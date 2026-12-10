@@ -9,7 +9,8 @@
 #   1. Install the Xcode Command Line Tools if `cc` is missing.
 #   2. Install Rust with rustup if `cargo` is missing.
 #   3. Build the release binary and assemble Crayon.app (apple_app.sh).
-#   4. Copy Crayon.app into DIR, /Applications by default.
+#   4. Copy Crayon.app into DIR, /Applications by default. If that fails,
+#      install into ~/Applications instead.
 #
 # Passing --prefix is handy for a local test install, e.g.
 #   ./install.sh --prefix "$HOME/Applications"
@@ -20,7 +21,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 DEST="/Applications"
 
 usage() {
-  sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
   exit 0
 }
 
@@ -95,17 +96,23 @@ APP="$ROOT/Crayon.app"
 # --- Install ------------------------------------------------------------
 [ -n "$DEST" ] || die "--prefix needs a non-empty directory"
 
-SUDO=""
-if ! mkdir -p "$DEST" 2>/dev/null; then
-  SUDO="sudo"
-  $SUDO mkdir -p "$DEST"
-fi
-if [ ! -w "$DEST" ]; then
-  SUDO="sudo"
-fi
+install_app() {
+  local dest="$1"
+  mkdir -p "$dest" 2>/dev/null || return 1
+  [ -w "$dest" ] || return 1
+  rm -rf "$dest/Crayon.app" || return 1
+  ditto "$APP" "$dest/Crayon.app" || return 1
+}
 
 echo "==> Installing Crayon.app into $DEST..."
-$SUDO rm -rf "$DEST/Crayon.app"
-$SUDO ditto "$APP" "$DEST/Crayon.app"
+if ! install_app "$DEST"; then
+  if [ "$DEST" = "/Applications" ]; then
+    DEST="$HOME/Applications"
+    echo "install: could not install into /Applications; using $DEST instead" >&2
+    install_app "$DEST" || die "could not install into $DEST"
+  else
+    die "could not install into $DEST"
+  fi
+fi
 
 echo "==> Installed $DEST/Crayon.app"

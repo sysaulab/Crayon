@@ -76,7 +76,8 @@ To build the app bundle and install it:
 
 The script installs the Xcode Command Line Tools (for `cc`) and Rust (via
 rustup) first if they are missing, runs `cargo build --release`, assembles
-`Crayon.app` with `apple_app.sh`, and copies it to the chosen directory.
+`Crayon.app` with `apple_app.sh`, and copies it to the chosen directory. If
+`/Applications` cannot be written, it installs into `~/Applications` instead.
 
 `--paper subtle|parchment|none` selects the background for that launch. Omit
 the flag to use the paper chosen in Crayon's Settings (initially `subtle`, a

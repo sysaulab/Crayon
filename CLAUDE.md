@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Paper: `--paper subtle|parchment|none` overrides the saved preference for that launch (omitted uses the Settings paper, initially `subtle`; `parchment` is the warm textured paper, `none` is plain white)
 - UI language: `--locale fr_CA` overrides the Settings/system language for that launch; `.crayon` scripts choose their own language with a first-line `-- locale fr_CA` header
 - Release build: `cargo build --release`
-- Install app bundle: `./install.sh [--prefix DIR]` (installs Rust/CLT if missing, builds release, runs `apple_app.sh`, copies `Crayon.app` into `/Applications` by default)
+- Install app bundle: `./install.sh [--prefix DIR]` (installs Rust/CLT if missing, builds release, runs `apple_app.sh`, copies `Crayon.app` into `/Applications` by default, falling back to `~/Applications` if that fails)
 - Format: `cargo fmt`
 - Lint: `cargo clippy`
 - Tests: `cargo test`
