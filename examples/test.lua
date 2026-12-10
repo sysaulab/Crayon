@@ -3,7 +3,7 @@
 --  Six scenes that exercise the entire Crayon API surface.
 --
 --  Global:  Left/Right/A/D (or gamepad) scene nav • 1..6 jump
---           H help • S save_png • R canvas.reset • Tab canvas.speed • Esc quit
+--           H help • S save_png • R canvas.reset • Tab canvas.speed • Q quit
 --  Scene 3 (flood fill): Left-click / Space add fill • C clear fills
 --  Scene 6 (audio): M play • P pause • X stop • L loop • T tempo • V vol
 --                   Y playmusic • U playsound • Space playnote
@@ -389,7 +389,7 @@ while true do
         if keydown(tostring(i)) then goto_scene(i) end
     end
 
-    if keydown("escape") then break end
+    if keydown("q") then break end
     if keydown("h")      then pcall(help, scenes[scene_index].name) end
     if keydown("r")      then canvas.reset(canvas.w(), canvas.h()) end
     if keydown("tab")    then

@@ -54,7 +54,7 @@ loop
         playsound pop.wav
         continue
     end
-    if key escape
+    if key q
         break
     end
     flip
@@ -84,6 +84,8 @@ pen red 6
 dot 400 300
 blot 420 300
 fullcircle 600 300 50 yellow
+polygon 100 400 300 400 200 600
+fullpolygon 500 400 700 400 600 600 coral
 ```
 
 Functions that are invoked are left as code, while ordinary words become strings.
@@ -94,7 +96,10 @@ Functions that are invoked are left as code, while ordinary words become strings
 
 `dot x y [color]` draws one solid dot, and `blot x y` makes one faint stamp
 (accumulated by `line`, `circle`, and `arc`; call it repeatedly for your own
-textures). `plot` is an alias for `dot`.
+textures). `plot` is an alias for `dot`. `polygon x1 y1 x2 y2 ...` joins the
+points in order and closes the shape; give it at least three points.
+`fullpolygon` takes the same points and fills the shape; an optional trailing
+word is the fill color (`fullpolygon 100 100 300 100 200 300 coral`).
 
 ## Text
 
@@ -161,6 +166,86 @@ loop
 end
 ```
 
+## Localization
+
+A `.crayon` file can choose a language on its first non-empty line:
+
+```crayon
+-- locale fr_CA
+pen #e63946 8
+```
+
+With `fr_CA`, use the French vocabulary below. The language is strict: English
+keywords and command names are rejected with an error that names the French
+word. Files without a directive use English. Localized words are reserved and
+cannot be variables.
+
+| English | `fr_CA` | English | `fr_CA` |
+|---|---|---|---|
+| loop | boucle | end | fin |
+| if | si | then | alors |
+| else | sinon | elseif | sinonsi |
+| while | tantque | for | pour |
+| in | dans | do | faire |
+| repeat | repeter | until | jusqua |
+| function | fonction | return | retourner |
+| local | local | true | vrai |
+| false | faux | nil | nul |
+| and | et | or | ou |
+| not | non | break | arreter |
+| continue | continuer | | |
+
+| English | `fr_CA` | English | `fr_CA` |
+|---|---|---|---|
+| pen | crayon | thickness | epaisseur |
+| line | ligne | dot | point |
+| blot | tache | circle | cercle |
+| arc | arc | rect | rectangle |
+| polygon | polygone | fullrect | rectangleplein |
+| fullpolygon | polygoneplein | fullcircle | cercleplein |
+| fullarc | arcplein | flood_fill | remplir |
+| flip_on | animation | flip | tourner |
+| flip_off | arretanimation | fps | ips |
+| clear | effacer | save_png | sauverpng |
+| drawtext | dessinertexte | playmusic | jouermusique |
+| playsound | jouerson | playnote | jouernote |
+| gp | manette | gpdown | manetteenfonce |
+| gpup | manettelache | gpaxis | manetteaxe |
+| gpconnected | manetteconnectee | key | touche |
+| keydown | toucheenfoncee | keyup | touchelachee |
+| mouse_down | sourisbouton | mouse_click | sourisclic |
+| setting | reglage | help | aide |
+| print | afficher | | |
+
+Fixed argument words are accepted in French too: `touche espace`, `touche
+gauche`, `manetteaxe gauchex`, and text styles such as `dessinertexte "Bonjour"
+gras`. Colors and note names remain canonical English (`red`, `#e63946`,
+`C4`); the French starter uses a hex color.
+
+Spanish (`es`), Italian (`it`), and German (`de`) are also embedded. Use the
+matching directive, for example:
+
+```crayon
+-- locale es
+lapiz #e63946 8
+circulo 800 600 220
+
+-- locale it
+penna #e63946 8
+cerchio 800 600 220
+
+-- locale de
+stift #e63946 8
+kreis 800 600 220
+```
+
+Each locale's full keyword and command vocabulary is in
+`assets/locales/<code>.toml`; the localized `ayuda`/`aiuto`/`hilfe` command
+shows it in the app. The app UI language (menus, Settings, dialogs, editor) is
+separate. It follows the macOS system language, can be changed in Settings, or
+can be overridden with `--locale fr_CA` (or `es`, `it`, `de`). See
+`docs/LOCALIZATION.md` for locale files and user overrides.
+
 ## Notes
 
 - `.crayon` files are converted to Lua before running.
@@ -178,5 +263,5 @@ end
 - `setting` is a flat API and works here: `setting volume 0.7` stores a value,
   and `volume = setting("volume")` reads it. Table values are Lua-only.
 - Errors report the original `.crayon` filename and line number (or `stdin` /
-  `console` for interactive input), with a short message explaining what was
+  `console` for the untitled editor script), with a short message explaining what was
   expected.

@@ -31,84 +31,55 @@ end
 
 refresh_metrics()
 
--- ─── 5×7 Bitmap Font ────────────────────────────────────────────────────
-local FONT = {
-  [" "]={0,0,0,0,0,0,0},
-  ["A"]={0x0E,0x11,0x11,0x1F,0x11,0x11,0x11},
-  ["B"]={0x1E,0x11,0x11,0x1E,0x11,0x11,0x1E},
-  ["C"]={0x0E,0x11,0x10,0x10,0x10,0x11,0x0E},
-  ["D"]={0x1E,0x11,0x11,0x11,0x11,0x11,0x1E},
-  ["E"]={0x1F,0x10,0x10,0x1E,0x10,0x10,0x1F},
-  ["F"]={0x1F,0x10,0x10,0x1E,0x10,0x10,0x10},
-  ["G"]={0x0E,0x11,0x10,0x17,0x11,0x11,0x0E},
-  ["H"]={0x11,0x11,0x11,0x1F,0x11,0x11,0x11},
-  ["I"]={0x0E,0x04,0x04,0x04,0x04,0x04,0x0E},
-  ["J"]={0x07,0x02,0x02,0x02,0x02,0x12,0x0C},
-  ["K"]={0x11,0x12,0x14,0x18,0x14,0x12,0x11},
-  ["L"]={0x10,0x10,0x10,0x10,0x10,0x10,0x1F},
-  ["M"]={0x11,0x1B,0x15,0x15,0x11,0x11,0x11},
-  ["N"]={0x11,0x11,0x19,0x15,0x13,0x11,0x11},
-  ["O"]={0x0E,0x11,0x11,0x11,0x11,0x11,0x0E},
-  ["P"]={0x1E,0x11,0x11,0x1E,0x10,0x10,0x10},
-  ["Q"]={0x0E,0x11,0x11,0x11,0x15,0x12,0x0D},
-  ["R"]={0x1E,0x11,0x11,0x1E,0x14,0x12,0x11},
-  ["S"]={0x0F,0x10,0x10,0x0E,0x01,0x01,0x1E},
-  ["T"]={0x1F,0x04,0x04,0x04,0x04,0x04,0x04},
-  ["U"]={0x11,0x11,0x11,0x11,0x11,0x11,0x0E},
-  ["V"]={0x11,0x11,0x11,0x11,0x11,0x0A,0x04},
-  ["W"]={0x11,0x11,0x11,0x15,0x15,0x15,0x0A},
-  ["X"]={0x11,0x11,0x0A,0x04,0x0A,0x11,0x11},
-  ["Y"]={0x11,0x11,0x0A,0x04,0x04,0x04,0x04},
-  ["Z"]={0x1F,0x01,0x02,0x04,0x08,0x10,0x1F},
-  ["0"]={0x0E,0x11,0x13,0x15,0x19,0x11,0x0E},
-  ["1"]={0x04,0x0C,0x04,0x04,0x04,0x04,0x0E},
-  ["2"]={0x0E,0x11,0x01,0x02,0x04,0x08,0x1F},
-  ["3"]={0x0E,0x11,0x01,0x06,0x01,0x11,0x0E},
-  ["4"]={0x02,0x06,0x0A,0x12,0x1F,0x02,0x02},
-  ["5"]={0x1F,0x10,0x1E,0x01,0x01,0x11,0x0E},
-  ["6"]={0x06,0x08,0x10,0x1E,0x11,0x11,0x0E},
-  ["7"]={0x1F,0x01,0x02,0x04,0x08,0x08,0x08},
-  ["8"]={0x0E,0x11,0x11,0x0E,0x11,0x11,0x0E},
-  ["9"]={0x0E,0x11,0x11,0x0F,0x01,0x02,0x0C},
-  [":"]={0,0x04,0x04,0,0x04,0x04,0},
-  ["."]={0,0,0,0,0,0x0C,0x0C},
-  ["-"]={0,0,0,0x1F,0,0,0},
-  ["!"]={0x04,0x04,0x04,0x04,0x04,0,0x04},
-  ["/"]={0x01,0x02,0x02,0x04,0x08,0x08,0x10},
-  ["?"]={0x0E,0x11,0x01,0x02,0x04,0,0x04},
-}
+-- ─── Text (embedded Noto Sans Mono) ────────────────────────────────────
+-- `px` keeps the old bitmap cell: a 7 px capital on a 6 px advance. Noto
+-- Sans Mono at 10×px has the same advance and cap height, so the HUD and
+-- title layout numbers keep their meaning.
+local TEXT_SCALE = 10
+local TEXT_MAX = 256          -- matches the API's size clamp
+local CAP_TOP = 0.352         -- line-box top to cap top, in ems
 
-local function text_w(str, px)
-  return math.max(0, #str * 6 * px - px)
+local function font_size(px)
+  return math.min((px or 2) * TEXT_SCALE, TEXT_MAX)
 end
 
-local function text(x, y, str, px, color)
-  pen(color or "black", 1)
-  px = px or 2
-  for i = 1, #str do
-    local ch = str:sub(i, i):upper()
-    local glyph = FONT[ch] or FONT["?"]
-    for row = 1, 7 do
-      local bits = glyph[row]
-      for col = 1, 5 do
-        if bits & (1 << (5 - col)) ~= 0 then
-          fullrect(x + (col - 1) * px, y + (row - 1) * px, px, px)
-        end
-      end
-    end
-    x = x + 6 * px
-  end
+local function font_attrs(px, color)
+  return {
+    size = font_size(px),
+    weight = 700,
+    color = color or "black",
+    line_height = 1,
+  }
+end
+
+local function text_w(str, px)
+  return (text.measure(str, font_attrs(px)))
+end
+
+-- `y` is the top of the capitals, as it was for the bitmap font.
+local function draw_text(x, y, str, px, color)
+  local attrs = font_attrs(px, color)
+  text.draw(str, x, y - attrs.size * CAP_TOP, attrs)
 end
 
 local function text_centered(y, str, px, color)
-  text(math.floor(W * 0.5 - text_w(str, px) * 0.5), y, str, px, color)
+  draw_text(math.floor(W * 0.5 - text_w(str, px) * 0.5), y, str, px, color)
 end
 
 local function label(x, y, str, px, fg, bg)
   local w = text_w(str, px)
   pen(bg, 1)
   fullrect(x - math.floor(px * 1.5), y - math.floor(px * 1.5), w + px * 3, 7 * px + px * 3)
-  text(x, y, str, px, fg)
+  draw_text(x, y, str, px, fg)
+end
+
+-- Centred caption on a black plate; used by the lap and countdown banners.
+local function banner(y, str, px, fg)
+  local w = text_w(str, px)
+  pen("black", 1)
+  fullrect(math.floor(W * 0.5 - w * 0.5 - px * 3), y - px * 3,
+           w + px * 6, 7 * px + px * 6)
+  text_centered(y, str, px, fg)
 end
 
 -- ─── Track shape ────────────────────────────────────────────────────────
@@ -273,16 +244,12 @@ local function paint_car(cx, base, s, paint, detail, lean, flame)
     box( 15, 10.5, 6, 3, "black")
   end
 
-  -- Engine cover / monocoque: smooth stepped taper
-  local steps
-  if detail >= 2 then steps = 14
-  elseif detail >= 1 then steps = 9
-  else steps = 4 end
-  for i = 0, steps - 1 do
-    local y0 = 4 + (34 / steps) * i
-    local w = 25 - (17 / (steps - 1)) * i
-    box(0, y0, w, 34 / steps + 0.8, body)
-  end
+  -- Engine cover / monocoque: one solid taper from sidepods to airbox
+  pen(body, 1)
+  fullpolygon(
+    X(-12.5, 4), Y(4), X(12.5, 4), Y(4),
+    X(4, 38), Y(38), X(-4, 38), Y(38),
+    body)
   box(0, 38, 6, 5, dark)              -- roll hoop / airbox
   if detail >= 1 then
     box(0, 9, 2.2, 28, accent)        -- racing stripe
@@ -537,35 +504,29 @@ local function sky()
   cloud(((drift * 0.7 + W * 0.72) % (W + 600)) - 300 + W * 0.4, b * 0.33, cs * 0.8)
 end
 
-local function peak(cx, base_y, half_w, height, color, step)
+local function peak(cx, base_y, half_w, height, color)
   pen(color, 1)
-  local n = math.max(1, math.floor(height / step))
-  for i = 0, n - 1 do
-    local w = half_w * (1 - i / n)
-    if w >= 1 then
-      fullrect(cx - w, base_y - (i + 1) * step, w * 2, step)
-    end
-  end
+  fullpolygon(cx - half_w, base_y, cx + half_w, base_y,
+              cx, base_y - height, color)
 end
 
 local function mountains()
   local parallax = -px * W * 0.012 - track_curve(pos) * W * 0.004
   local base_y = HORIZON + 3
-  local step = math.max(2, math.floor(H / 260))
 
   -- far ridge
-  peak(W * 0.14 + parallax, base_y, W * 0.24, H * 0.13, "midnightblue", step)
-  peak(W * 0.48 + parallax, base_y, W * 0.30, H * 0.16, "midnightblue", step)
-  peak(W * 0.84 + parallax, base_y, W * 0.22, H * 0.12, "midnightblue", step)
+  peak(W * 0.14 + parallax, base_y, W * 0.24, H * 0.13, "midnightblue")
+  peak(W * 0.48 + parallax, base_y, W * 0.30, H * 0.16, "midnightblue")
+  peak(W * 0.84 + parallax, base_y, W * 0.22, H * 0.12, "midnightblue")
   -- snow caps
-  peak(W * 0.48 + parallax, base_y - H * 0.095, W * 0.085, H * 0.065, "silver", step)
-  peak(W * 0.14 + parallax, base_y - H * 0.075, W * 0.065, H * 0.055, "silver", step)
+  peak(W * 0.48 + parallax, base_y - H * 0.095, W * 0.085, H * 0.065, "silver")
+  peak(W * 0.14 + parallax, base_y - H * 0.075, W * 0.065, H * 0.055, "silver")
 
   -- near ridge
-  peak(W * 0.04 + parallax, base_y, W * 0.20, H * 0.075, "darkgreen", step)
-  peak(W * 0.31 + parallax, base_y, W * 0.17, H * 0.095, "darkgreen", step)
-  peak(W * 0.66 + parallax, base_y, W * 0.22, H * 0.085, "darkgreen", step)
-  peak(W * 0.95 + parallax, base_y, W * 0.16, H * 0.065, "darkgreen", step)
+  peak(W * 0.04 + parallax, base_y, W * 0.20, H * 0.075, "darkgreen")
+  peak(W * 0.31 + parallax, base_y, W * 0.17, H * 0.095, "darkgreen")
+  peak(W * 0.66 + parallax, base_y, W * 0.22, H * 0.085, "darkgreen")
+  peak(W * 0.95 + parallax, base_y, W * 0.16, H * 0.065, "darkgreen")
 end
 
 local function road()
@@ -688,10 +649,10 @@ local function trees()
         pen("saddlebrown", 1)
         fullrect(x - 2.4 * t, y - hgt * 0.32, 4.8 * t, hgt * 0.32)
         pen("darkgreen", 1)
-        fullrect(x - wid * 0.50, y - hgt * 0.52, wid, hgt * 0.26)
-        fullrect(x - wid * 0.39, y - hgt * 0.72, wid * 0.78, hgt * 0.24)
-        fullrect(x - wid * 0.27, y - hgt * 0.89, wid * 0.54, hgt * 0.21)
-        fullrect(x - wid * 0.14, y - hgt * 1.00, wid * 0.28, hgt * 0.14)
+        fullpolygon(x, y - hgt,
+                    x - wid * 0.50, y - hgt * 0.30,
+                    x + wid * 0.50, y - hgt * 0.30,
+                    "darkgreen")
       end
     end
   end
@@ -812,10 +773,7 @@ local function overlays()
     local str = "LAP " .. lap
     local px = math.max(3, math.floor(p))
     local y = math.floor(H * 0.26)
-    local w = text_w(str, px)
-    pen("black", 1)
-    fullrect(W * 0.5 - w * 0.5 - px * 3, y - px * 3, w + px * 6, 7 * px + px * 6)
-    text_centered(y, str, px, "yellow")
+    banner(y, str, px, "yellow")
   end
 
   if state == "countdown" then
@@ -827,11 +785,8 @@ local function overlays()
       str = "GO!"
     end
     local px = math.max(4, math.floor(TITLE_PX * 2.4))
-    local w = text_w(str, px)
     local y = math.floor(H * 0.30)
-    pen("black", 1)
-    fullrect(W * 0.5 - w * 0.5 - px * 3, y - px * 3, w + px * 6, 7 * px + px * 6)
-    text_centered(y, str, px, countdown > 0 and "white" or "green")
+    banner(y, str, px, countdown > 0 and "white" or "green")
   end
 end
 

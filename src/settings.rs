@@ -2,7 +2,7 @@
 //!
 //! Each script gets its own file under `~/.crayon/settings/<hash>.toml`, where
 //! the hash is derived from the script's normalized path. Interactive commands
-//! use the same store under the `<console>` context.
+//! use the same store under the `<console>` context (the untitled editor script).
 
 use std::collections::HashSet;
 use std::fs;
@@ -15,6 +15,15 @@ use toml::{Table, Value};
 use crate::config;
 use crate::lua_api::api_error;
 
+fn msg(key: &str, args: &[(&str, &str)]) -> String {
+    crate::i18n::script_locale().error(key, args)
+}
+
+fn type_name(value: &LuaValue) -> String {
+    let locale = crate::i18n::script_locale();
+    locale.type_text(value.type_name()).to_string()
+}
+
 pub struct SettingsStore {
     path: Option<PathBuf>,
     table: Table,
@@ -22,7 +31,7 @@ pub struct SettingsStore {
 }
 
 impl SettingsStore {
-    /// Load the store for `context` (a script path, or `None` for `<console>`).
+    /// Load the store for `context` (a script path, or `None` for the untitled script).
     pub fn load(context: Option<&str>) -> Self {
         Self::load_with_dir(context, settings_dir())
     }
@@ -131,7 +140,7 @@ fn settings_dir() -> Option<PathBuf> {
     home_dir().map(|home| home.join(".crayon").join("settings"))
 }
 
-fn home_dir() -> Option<PathBuf> {
+pub(crate) fn home_dir() -> Option<PathBuf> {
     let var = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
     var("HOME")
         .map(PathBuf::from)
@@ -145,7 +154,7 @@ fn home_dir() -> Option<PathBuf> {
         })
 }
 
-/// Stable filename for a script path or the console.
+/// Stable filename for a script path or the untitled editor script.
 fn file_name(context: Option<&str>) -> String {
     let bytes = match context {
         Some(path) => fs::canonicalize(path)
@@ -166,7 +175,7 @@ fn fnv1a64(bytes: &[u8]) -> u64 {
     hash
 }
 
-fn read_capped(path: &Path) -> std::io::Result<String> {
+pub(crate) fn read_capped(path: &Path) -> std::io::Result<String> {
     let file = fs::File::open(path)?;
     let len = file.metadata()?.len();
     if len > config::MAX_SETTINGS_FILE_BYTES {
@@ -193,7 +202,7 @@ fn read_capped(path: &Path) -> std::io::Result<String> {
 /// files whose obvious nesting (brackets/braces and dotted key components)
 /// exceeds `limit`. The check is approximate; it only needs to be cheap and to
 /// accept the flat output produced by `persist`.
-fn toml_nesting_within(src: &str, limit: usize) -> bool {
+pub(crate) fn toml_nesting_within(src: &str, limit: usize) -> bool {
     let mut depth = 0usize;
     // Multi-line basic/literal strings ("""...""" / '''...''') span lines and
     // may contain brackets, so carry their state across the line loop.
@@ -266,7 +275,7 @@ fn toml_nesting_within(src: &str, limit: usize) -> bool {
     true
 }
 
-fn persist(path: &Path, table: &Table) -> Result<(), String> {
+pub(crate) fn persist(path: &Path, table: &Table) -> Result<(), String> {
     let text =
         toml::to_string_pretty(table).map_err(|e| format!("could not encode settings: {e}"))?;
     if let Some(parent) = path.parent() {
@@ -315,7 +324,7 @@ fn persist(path: &Path, table: &Table) -> Result<(), String> {
 /// Convert a Lua value to TOML. `nil` is handled by the caller (delete).
 fn lua_to_toml(value: &LuaValue, depth: usize, seen: &mut HashSet<usize>) -> mlua::Result<Value> {
     if depth > 64 {
-        return Err(api_error("setting", "value is nested too deeply"));
+        return Err(api_error("setting", msg("setting.nested", &[])));
     }
     Ok(match value {
         LuaValue::Boolean(b) => Value::Boolean(*b),
@@ -324,28 +333,20 @@ fn lua_to_toml(value: &LuaValue, depth: usize, seen: &mut HashSet<usize>) -> mlu
         LuaValue::Number(n) => {
             return Err(api_error(
                 "setting",
-                format!("numbers must be finite (got {n})"),
+                msg("setting.finite", &[("n", &n.to_string())]),
             ))
         }
         LuaValue::String(s) => Value::String(
             s.to_str()
-                .map_err(|_| api_error("setting", "strings must be valid UTF-8"))?
+                .map_err(|_| api_error("setting", msg("setting.utf8", &[])))?
                 .to_string(),
         ),
         LuaValue::Table(table) => table_to_toml(table, depth + 1, seen)?,
-        LuaValue::Nil => {
-            return Err(api_error(
-                "setting",
-                "nil is only allowed as the whole value (to remove a key)",
-            ))
-        }
+        LuaValue::Nil => return Err(api_error("setting", msg("setting.nil", &[]))),
         other => {
             return Err(api_error(
                 "setting",
-                format!(
-                    "values must be booleans, numbers, strings, tables, or nil (got {})",
-                    other.type_name()
-                ),
+                msg("setting.values", &[("got", &type_name(other))]),
             ))
         }
     })
@@ -354,7 +355,7 @@ fn lua_to_toml(value: &LuaValue, depth: usize, seen: &mut HashSet<usize>) -> mlu
 fn table_to_toml(table: &LuaTable, depth: usize, seen: &mut HashSet<usize>) -> mlua::Result<Value> {
     let pointer = table.to_pointer() as usize;
     if !seen.insert(pointer) {
-        return Err(api_error("setting", "tables cannot contain cycles"));
+        return Err(api_error("setting", msg("setting.cycles", &[])));
     }
 
     let result = (|| {
@@ -383,7 +384,7 @@ fn table_to_toml(table: &LuaTable, depth: usize, seen: &mut HashSet<usize>) -> m
             for index in 1..=len {
                 let value: LuaValue = table.get(index as i64)?;
                 if matches!(value, LuaValue::Nil) {
-                    return Err(api_error("setting", "arrays cannot contain nil"));
+                    return Err(api_error("setting", msg("setting.array_nil", &[])));
                 }
                 items.push(lua_to_toml(&value, depth + 1, seen)?);
             }
@@ -395,15 +396,12 @@ fn table_to_toml(table: &LuaTable, depth: usize, seen: &mut HashSet<usize>) -> m
                 let key = match key {
                     LuaValue::String(s) => s
                         .to_str()
-                        .map_err(|_| api_error("setting", "strings must be valid UTF-8"))?
+                        .map_err(|_| api_error("setting", msg("setting.utf8", &[])))?
                         .to_string(),
                     other => {
                         return Err(api_error(
                             "setting",
-                            format!(
-                                "table keys must be strings or a 1..n sequence (got {})",
-                                other.type_name()
-                            ),
+                            msg("setting.keys", &[("got", &type_name(&other))]),
                         ))
                     }
                 };
@@ -423,7 +421,7 @@ fn table_to_toml(table: &LuaTable, depth: usize, seen: &mut HashSet<usize>) -> m
 /// Convert TOML to fresh Lua values.
 fn toml_to_lua(lua: &Lua, value: &Value, depth: usize) -> mlua::Result<LuaValue> {
     if depth > config::MAX_SETTINGS_DEPTH {
-        return Err(api_error("setting", "value is nested too deeply"));
+        return Err(api_error("setting", msg("setting.nested", &[])));
     }
     Ok(match value {
         Value::String(s) => LuaValue::String(lua.create_string(s)?),
@@ -490,10 +488,7 @@ pub fn install_settings_api(
                     .map_err(|e| api_error("setting", e))?;
                 Ok(LuaValue::Nil)
             }
-            _ => Err(api_error(
-                "setting",
-                "too many arguments (use setting(), setting(key), or setting(key, value))",
-            )),
+            _ => Err(api_error("setting", msg("setting.too_many", &[]))),
         })?,
     )?;
     Ok(())
@@ -504,14 +499,11 @@ fn setting_key(args: &mlua::MultiValue) -> mlua::Result<String> {
         Some(LuaValue::String(s)) => s
             .to_str()
             .map(|s| s.to_string())
-            .map_err(|_| api_error("setting", "key must be valid UTF-8")),
-        Some(LuaValue::Nil) | None => Err(api_error(
-            "setting",
-            "key is missing (use setting(key) or setting(key, value))",
-        )),
+            .map_err(|_| api_error("setting", msg("setting.key_utf8", &[]))),
+        Some(LuaValue::Nil) | None => Err(api_error("setting", msg("setting.key_missing", &[]))),
         Some(other) => Err(api_error(
             "setting",
-            format!("key must be a string (got {})", other.type_name()),
+            msg("setting.key_type", &[("got", &type_name(other))]),
         )),
     }
 }

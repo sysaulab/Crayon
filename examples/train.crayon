@@ -1,0 +1,110 @@
+-- train.crayon — a little steam train rolling through the hills
+--
+-- Press SPACE to toot the whistle.
+-- Try changing the numbers and colors to see what happens!
+
+flip_on 30
+
+-- The train starts off the left side of the paper.
+x = -700
+
+loop
+    -- ── Sky, sun and clouds ──
+    clear lightskyblue
+
+    pen yellow
+    fullcircle 1380 170 80
+
+    pen white
+    fullcircle 260 170 45
+    fullcircle 320 160 60
+    fullcircle 385 175 40
+
+    -- ── Hills ──
+    pen forestgreen
+    fullpolygon 0 900 300 690 620 900
+    fullpolygon 520 900 880 620 1240 900
+    pen darkgreen
+    fullpolygon 1050 900 1330 720 1600 900
+
+    -- ── Grass ──
+    pen limegreen
+    fullrect 0 900 1600 300
+
+    -- ── Railway ──
+    pen saddlebrown 6
+    s = 0
+    loop
+        if s > 15
+            break
+        end
+        line (s * 100) 1040 (s * 100) 1090
+        s = s + 1
+    end
+    pen gray30 6
+    line 0 1045 1600 1045
+    line 0 1085 1600 1085
+
+    -- ── Engine (cab at the back, boiler and chimney in front) ──
+    pen red
+    fullrect x 850 110 170
+    fullrect x 900 240 120
+    pen black
+    fullrect (x + 190) 840 44 60
+
+    -- Puffs of smoke trailing behind
+    pen white
+    fullcircle (x + 212) 800 26
+    fullcircle (x + 172) 765 18
+    fullcircle (x + 196) 730 14
+
+    -- Engine wheels
+    pen black
+    fullcircle (x + 60) 1030 34
+    fullcircle (x + 200) 1030 34
+    pen lightgray
+    fullcircle (x + 60) 1030 12
+    fullcircle (x + 200) 1030 12
+
+    -- ── Two wagons behind the engine ──
+    w = 0
+    loop
+        if w > 1
+            break
+        end
+        wx = x - 300 - w * 300
+
+        -- coupling to the car in front
+        pen gray30 4
+        line (wx + 240) 960 (wx + 300) 960
+
+        if w == 0
+            pen royalblue
+        else
+            pen gold
+        end
+        fullrect wx 910 240 110
+        fullrect (wx + 15) 880 210 30
+
+        pen black
+        fullcircle (wx + 60) 1030 30
+        fullcircle (wx + 180) 1030 30
+        pen lightgray
+        fullcircle (wx + 60) 1030 10
+        fullcircle (wx + 180) 1030 10
+
+        w = w + 1
+    end
+
+    -- ── Move the train, then start again on the left ──
+    x = x + 5
+    if x > 1960
+        x = -900
+    end
+
+    -- ── Whistle and exit ──
+    if keydown space
+        playnote C6 0.15
+    end
+    flip
+end

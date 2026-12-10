@@ -10,6 +10,14 @@
   <string>org.sylvainsaucier.crayon</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>fr</string>
+    <string>es</string>
+    <string>it</string>
+    <string>de</string>
+  </array>
   <key>CFBundleName</key>
   <string>Crayon</string>
   <key>CFBundleDisplayName</key>

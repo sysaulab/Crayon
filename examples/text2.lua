@@ -36,7 +36,7 @@ local function draw_hud(t)
         color = "#f8fafc"
     })
 
-    local status = string.format("[%s]  Tab/1-3: scene  Space: pause  Esc: quit", mode_names[mode])
+    local status = string.format("[%s]  Tab/1-3: scene  Space: pause  Q: quit", mode_names[mode])
     local sw = text.measure(status, { size = 13, weight = 400, width = 80 })
     text.draw(status, W - 24 - sw, 22, {
         size = 13,
@@ -204,7 +204,7 @@ local function scene_terminal_flow(t)
 end
 
 while true do
-    if keydown("escape") then
+    if keydown("q") then
         break
     end
     if keydown("tab") or mouse_click("left") then

@@ -1,0 +1,8 @@
+code = "en"
+name = "English"
+aliases = ["en"]
+
+# English uses the canonical vocabulary; missing script entries are identity.
+# App/error/help strings are built into the binary as English defaults.
+# This file exists so a new locale can be created by copying a catalog and
+# translating its values.

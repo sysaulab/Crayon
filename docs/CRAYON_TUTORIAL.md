@@ -4,13 +4,13 @@
 
 Welcome to **Crayon**! With Crayon, you type simple words to paint pictures, write giant glowing posters, make sound effects, and build your own games.
 
-You don't need any coding experience to start. Just type a command, hit **Enter**, and watch it happen!
+You don't need any coding experience to start. Write your program on the back of the page, then press **ESC** to flip over and watch it happen!
 
 ---
 
 ## 1. Your First Picture in 30 Seconds
 
-Try typing these three lines into the console (press **Enter** after each one):
+Open Crayon without a script and you'll see the editor on the back of the page. Type these three lines, then press **ESC** to flip to the drawing:
 
 ```crayon
 clear "midnight blue"
@@ -45,8 +45,8 @@ pen "coral"                -- Pick your drawing color
 
 ### Draw Outlines vs. Filled Shapes
 
-* **Outlines:** `circle`, `rect`, `line`, `arc`
-* **Filled-in Shapes:** `fullcircle`, `fullrect`, `fullarc`, `blot`
+* **Outlines:** `circle`, `rect`, `line`, `arc`, `polygon`
+* **Filled-in Shapes:** `fullcircle`, `fullrect`, `fullarc`, `fullpolygon`, `blot`
 
 ```crayon
 -- Draw a smiling robot face!
@@ -130,7 +130,7 @@ You can check if someone is pressing a key or clicking the mouse to control char
 
 * Arrow keys: `"up"`, `"down"`, `"left"`, `"right"`
 * Letters & numbers: `"a"` to `"z"`, `"0"` to `"9"`
-* Action keys: `"space"`, `"enter"`, `"escape"`
+* Action keys: `"space"`, `"enter"` (ESC flips the page over to the editor)
 
 ### Mouse Controls
 

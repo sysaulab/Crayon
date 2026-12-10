@@ -1,0 +1,21 @@
+-- locale fr_CA
+-- Bonjour ! Un petit soleil et ses rayons.
+
+crayon #f4a261 10
+cercle 800 500 180
+
+crayon #e76f51 4
+rayon = 220
+boucle
+  ligne 800 500 (800 + rayon) 500
+  ligne 800 500 (800 - rayon) 500
+  ligne 800 500 800 (500 + rayon)
+  ligne 800 500 800 (500 - rayon)
+  rayon = rayon + 40
+  si rayon > 420 alors
+    arreter
+  fin
+fin
+
+crayon #2a9d8f 6
+dessinertexte "Bonjour !" gras

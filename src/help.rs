@@ -4,10 +4,12 @@ Crayon API reference
 DRAWING
   line(x1,y1,x2,y2)    circle(cx,cy,r)    dot(x,y)
   rect(x,y,w,h)        fullrect(x,y,w,h)  arc(cx,cy,r,a0,a1)   -- degrees
+  polygon(x1,y1, x2,y2, x3,y3, ...)   closed outline
+  fullpolygon(x1,y1, x2,y2, ...[,color])   filled polygon
   blot(x,y)            one faint stamp (build your own strokes)
   plot(x,y)            alias for dot
   flood_fill(x,y)
-  clear()
+  clear([color])
 
 PEN
   pen("red")        set color: any X11 name (red, skyblue,
@@ -100,9 +102,15 @@ SETTINGS  (persistent, per script)
   values: true/false, finite numbers, strings, tables
   file: ~/.crayon/settings/HASH.toml
 
-CONSOLE
-  Enter run   Up/Down history   Ctrl+L clear
-  Ctrl+C cancel/copy   Ctrl+V paste
+EDITOR  (back of the page; ESC flips between drawing and editor)
+  ESC               flip; leaving the editor runs the script
+  Cmd/Ctrl+,        open Settings (macOS)
+  Help menu         Crayon Manual (macOS)
+  Cmd/Ctrl+S        save the current script
+  Cmd/Ctrl+Z        undo (Shift adds redo)
+  Cmd/Ctrl+C/V/X    copy, paste, cut     Cmd/Ctrl+A select all
+  arrows, Home/End, PageUp/PageDown move; Shift selects
+  mouse             click places the caret; drag selects; wheel scrolls
 
 WINDOW & SCREEN
   mouse()                   cursor in canvas pixels
@@ -133,6 +141,8 @@ pub fn help_topic_text(topic: &str) -> Option<&'static str> {
         "circle" => "circle(cx, cy, r)\n  Draw a circle outline (not filled).\n  Use fullrect for solid areas.",
         "arc" => "arc(cx, cy, r, start_deg, end_deg)\n  0° is right, 90° is down. Example:\n    arc(400, 300, 200, 0, 180)  -- bottom half",
         "rect" => "rect(x, y, w, h)\n  Rectangle outline. Origin is top-left.",
+        "polygon" => "polygon(x1, y1, x2, y2, x3, y3, ...)\n  Closed outline through the points: consecutive points are joined\n  and the last one connects back to the first. Needs at least 3\n  points and an even number of arguments.\n  Example:\n    polygon(400, 100, 700, 500, 100, 500)",
+        "fullpolygon" => "fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])\n  Filled polygon through the points (even-odd rule). Spans fill solid,\n  like fullrect. Needs at least 3 points; color defaults to the active\n  pen color.\n  Example:\n    fullpolygon(400, 100, 700, 500, 100, 500, 'coral')",
         "fullrect" | "fill_rect" => "fullrect(x, y, w, h)\n  Solid rectangle. Rows are filled directly.",
         "flood_fill" => "flood_fill(x, y)\n  Fill the contiguous area around (x,y) whose color matches\n  the pixel at (x,y). Uses a 40-unit tolerance.",
         "dot" => "dot(x, y[, color])\n  One solid dot at standard opacity (85%), using the current pen width.\n  plot(x, y[, color]) is an alias. For textured strokes, use blot().",
@@ -151,11 +161,128 @@ pub fn help_topic_text(topic: &str) -> Option<&'static str> {
         "menu" => "menu — native menu bar (Lua only)\n\n  local tools = menu.add(\"Tools\")\n  menu.item(tools, \"Red ink\", { on_click = function() pen(\"red\") end })\n  menu.separator(tools)\n  local grid = false\n  local grid_item\n  grid_item = menu.item(tools, \"Show grid\", {\n    checked = grid,\n    on_click = function()\n      grid = not grid\n      menu.set_checked(grid_item, grid)\n    end,\n  })\n\n  menu.add(title[, items])          top-level menu -> handle\n  menu.submenu(parent, title[, items])  nested menu -> handle\n  menu.item(parent, label, opts?)   entry -> handle\n  menu.separator(parent)            divider -> handle\n  menu.remove(handle)               remove an entry (and its children)\n  menu.clear()                      remove every script menu\n  menu.set_enabled / set_checked / set_label\n\n  opts: on_click, enabled (default true), checked (makes a check item),\n        accelerator/shortcut (\"Ctrl+S\", \"Shift+Alt+K\", \"CmdOrCtrl+Q\").\n  items: an array of labels, \"-\" separators, and option tables.\n\n  Callbacks run between frames, so they can draw and change menus.\n  canvas.reset() clears script menus. .crayon deliberately has no objects,\n  so the menu API is available only from Lua.",
         "music" => "music — background songs\n\n  music.load(\"song.mid\")\n  music.loop(true)\n  music.play()\n  music.pause() / music.stop()\n  music.tempo(1.0) / music.volume(0.7)\n  music.playing() -> true/false",
         "sound" => "sound — sound effects and recorder notes\n\n  local s = sound.load(\"pop.wav\")\n  sound.play(s, { volume = 1.0, pitch = 1.0 })\n  local v = sound.start(s, { volume = 1.0, pitch = 1.0, loop = false })\n  sound.pitch(v, 1.25)\n  sound.volume(v, 0.5)\n  sound.stop(v)   -- or sound.stop() to stop all voices",
-        "setting" => "setting — persistent per-script values\n\n  setting()              sorted list of keys\n  setting(key)           value, or nil when missing\n  setting(key, value)    store a value; nil removes the key\n\n  Values: true/false, finite numbers, strings, and nested tables.\n  Functions, userdata, threads, cycles, and NaN/Inf are rejected.\n\n  Each script has its own file:\n    ~/.crayon/settings/<hash>.toml\n  The hash comes from the normalized script path; interactive commands\n  use the <console> file. Moving or renaming a script starts a new file.\n\n  .crayon examples:\n    setting volume 0.7\n    volume = setting(\"volume\")\n\n  Lua example:\n    setting(\"window\", { width = 800, height = 600, grid = true })\n    local cfg = setting(\"window\")\n    setting(\"window\", nil)   -- remove",
-        "console" => "Crayon console\n  Enter runs the current line.\n  Up / Down        command history\n  Ctrl+L           clear the transcript\n  Ctrl+C           copy a selection, cancel a block, or clear the line\n  Ctrl+V           paste into the input line\n  Ctrl+X           cut the input selection\n  Ctrl+A           select the input line (or all output when empty)\n  PageUp / PageDown  scroll the transcript\n  Drag in the transcript to select output lines; Ctrl+C copies them.\n\nThe console is Crayon-only: it runs .crayon commands and the flat API,\n  not a general shell. .crayon runs in a restricted environment: io, os,\n  load, loadfile, dofile, require, package, and debug are not available.\n  (Ordinary .lua scripts still have the full Lua standard library.)",
+        "setting" => "setting — persistent per-script values\n\n  setting()              sorted list of keys\n  setting(key)           value, or nil when missing\n  setting(key, value)    store a value; nil removes the key\n\n  Values: true/false, finite numbers, strings, and nested tables.\n  Functions, userdata, threads, cycles, and NaN/Inf are rejected.\n\n  Each script has its own file:\n    ~/.crayon/settings/<hash>.toml\n  The hash comes from the normalized script path; the untitled\n  editor script uses the <console> file. Moving or renaming a script starts a new file.\n\n  .crayon examples:\n    setting volume 0.7\n    volume = setting(\"volume\")\n\n  Lua example:\n    setting(\"window\", { width = 800, height = 600, grid = true })\n    local cfg = setting(\"window\")\n    setting(\"window\", nil)   -- remove",
+        "editor" | "console" => "Crayon editor (back of the page)\n\n  ESC              flip the page; leaving the editor runs the script\n  File menu        New Crayon, New Lua, Open, Save, Save As, Close Window\n  Cmd/Ctrl+,       open Settings (macOS)\n  Cmd/Ctrl+S       save the current script\n  Cmd/Ctrl+Z       undo (add Shift to redo)\n  Cmd/Ctrl+C/V/X   copy, paste, cut\n  Cmd/Ctrl+A       select all\n  Arrows/Home/End/PageUp/PageDown move; Shift extends the selection\n  Mouse            click to place the caret, drag to select, wheel to scroll\n\n  When a run fails the page flips back to the editor, the line is tinted,\n  and the error appears in the output strip. Unsaved edits are offered for\n  saving before New, Open, or Close Window.\n\nThe editor authors one script at a time and runs the flat .crayon API.\n  .crayon runs in a restricted environment: io, os, load, loadfile,\n  dofile, require, package, and debug are not available.\n  (Ordinary .lua scripts still have the full Lua standard library.)",
         "gamepad" => "gamepad — controllers\n\n  gp(\"a\")              true while a button is held\n  gpdown(\"a\")          true on the step pressed\n  gpup(\"a\")            true on the step released\n  gpaxis(\"leftx\")      axis value from -1 to 1\n  gpconnected()        true when a controller is connected\n\n  buttons: a b x y start select mode lt lt2 rt rt2\n           lthumb rthumb left right up down\n  axes: leftx lefty rightx righty lt rt\n\n  Triggers may arrive as buttons (lt/rt) or as axes;\n  checking both is the most portable option.\n\n  Example:\n    if gpconnected() then\n      local mx = gpaxis(\"leftx\")\n      if gpdown(\"a\") then fire() end\n    end",
         "window" => "Window and screen\n\n  window.width() / window.height()\n    Client area in physical pixels.\n  window.scale()\n    DPI scale factor (2.0 on a Retina display).\n  window.focused()\n    True while the drawing window has keyboard focus.\n  screen.width() / screen.height()\n    Primary monitor size in logical points.\n  mouse()\n    Cursor position in canvas pixels.\n  mouse.window()\n    Cursor position in window pixels.\n  canvas.w() / canvas.h()\n    Canvas resolution, which can differ from the window size.",
         _ => return None,
     };
     Some(text)
+}
+
+/// The editor's `help`: the flat `.crayon` API only.
+///
+/// The editor authors only `.crayon`, so table-style Lua APIs (`text.*`,
+/// `music.*`, `sound.*`, `menu.*`, `canvas.*`, `window.*`, `screen.*`,
+/// `mouse()`) are omitted rather than advertising commands it cannot run.
+pub const CRAYON_HELP_TEXT: &str = r##"
+Crayon help — the flat .crayon API
+
+DRAWING
+  line(x1,y1,x2,y2)      straight line
+  circle(cx,cy,r)        circle outline
+  arc(cx,cy,r,a0,a1)     arc; 0° is right, 90° is down
+  rect(x,y,w,h)          rectangle outline
+  polygon(x1,y1, x2,y2, ...)               closed outline
+  dot(x,y[,color])       one solid dot (plot is an alias)
+  blot(x,y)              one faint stamp
+  fullrect(x,y,w,h)      solid rectangle
+  fullcircle(cx,cy,r[,color])              solid circle
+  fullarc(cx,cy,r,a0,a1[,color])           solid pie slice
+  fullpolygon(x1,y1, x2,y2, ...[,color])   solid polygon
+  flood_fill(x,y)        fill matching area with the pen color
+  clear([color])         wipe the page, optionally tinted
+
+PEN
+  pen(color[, width])    e.g. pen red 6
+  thickness(width)       width 1..24
+  colors: X11 names (red, skyblue, ...) or #f00 / #FF0000
+
+TEXT
+  drawtext("hello"[, style[, color]])
+  styles: bold italic thin light medium semibold heavy black
+          condensed expanded underline
+  (text.* is Lua-only; drawtext is the whole text API here)
+
+FLIPBOOK
+  flip_on([fps])   flip()   flip_off()   fps(n)
+
+AUDIO
+  playmusic("song.mid")   playsound("pop.wav")
+  playnote(C4[, seconds])
+
+INPUT
+  key(name)   keydown(name)   keyup(name)
+  mouse_down(button)   mouse_click(button)
+  gp(name)   gpdown(name)   gpup(name)   gpaxis(name)   gpconnected()
+
+OUTPUT & SETTINGS
+  print(value)            write a line to the output strip
+  save_png("out.png")
+  setting()   setting(key)   setting(key, value)
+
+HELP
+  help          this list
+  help("line")  details on one command
+
+Only the flat API is available here. Table APIs (text.*, music.*, sound.*,
+canvas.*, menu.*, window.*, screen.*, mouse()) are Lua-only.
+"##;
+
+/// Localized flat `.crayon` reference, falling back to English.
+pub fn crayon_help_text_for(locale: &crate::i18n::LocaleData) -> String {
+    locale
+        .help_flat
+        .clone()
+        .unwrap_or_else(|| CRAYON_HELP_TEXT.to_string())
+}
+
+/// Topic lookup for the editor. Topics that only document Lua's table-style
+/// APIs are hidden because `.crayon` cannot call those tables.
+pub fn crayon_help_topic_text(topic: &str) -> Option<&'static str> {
+    if crate::lang_spec::LUA_ONLY_HELP_TOPICS.contains(&topic) {
+        return None;
+    }
+    help_topic_text(topic)
+}
+
+/// Localized topic lookup for `.crayon`. Accepts localized names/aliases and
+/// canonical topic names.
+pub fn crayon_help_topic_text_for(locale: &crate::i18n::LocaleData, topic: &str) -> Option<String> {
+    let canonical = locale.canonical_topic(topic).unwrap_or(topic);
+    if crate::lang_spec::LUA_ONLY_HELP_TOPICS.contains(&canonical) {
+        return None;
+    }
+    if let Some(topic) = locale.help_topics.get(canonical) {
+        return Some(topic.text.clone());
+    }
+    crayon_help_topic_text(canonical).map(str::to_string)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn editor_help_is_flat_api_only() {
+        assert!(
+            crayon_help_text_for(&crate::i18n::LocaleData::english()).contains("flat .crayon API")
+        );
+        for lua_topic in ["menu", "music", "sound", "window", "reset", "text"] {
+            assert!(
+                crayon_help_topic_text(lua_topic).is_none(),
+                "{lua_topic} should be hidden from editor help"
+            );
+            assert!(
+                help_topic_text(lua_topic).is_some(),
+                "{lua_topic} should stay in the full reference"
+            );
+        }
+        for flat_topic in ["line", "polygon", "fullpolygon", "drawtext", "setting"] {
+            assert!(
+                crayon_help_topic_text(flat_topic).is_some(),
+                "{flat_topic} should be available in editor help"
+            );
+        }
+    }
 }

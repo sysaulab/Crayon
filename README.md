@@ -28,11 +28,13 @@ Created by **Sylvain Saucier**.
 - **Native menus** — Lua scripts can build top-level menus, submenus, check
   items, separators, and shortcut hints with `menu.*` (Lua-only; `.crayon`
   deliberately has no object syntax).
-- **Crayon console window** — a dedicated REPL window with transcript,
-  history, scrolling, clipboard editing, and Crayon rendering; the terminal is
-  no longer required for interactive commands.
+- **Two-sided page** — the drawing is the front of a sheet of paper; the back
+  is a full editor with line numbers, syntax colours, selection, undo/redo,
+  clipboard, and mouse editing. ESC flips between them with a 3D page turn,
+  and leaving the editor runs the script.
 - **Per-script settings** — `setting()` persists values in
-  `~/.crayon/settings/<hash>.toml`, keyed by the script path (or `<console>`).
+  `~/.crayon/settings/<hash>.toml`, keyed by the script path (or `<console>`
+  for the untitled editor script).
 - **wgpu + winit** — native desktop windowing and GPU rendering.
 - **One config module** — paper texture, brightness, brush opacity, canvas
   resolution, pacing, and audio defaults are all constants in `src/config.rs`.
@@ -51,42 +53,74 @@ Created by **Sylvain Saucier**.
 
 ```sh
 cargo build
-cargo run                      # drawing window + Crayon console
+cargo run                      # open the editor on the back of the page
 cargo run -- f1.lua            # run a Lua script
 cargo run --release -- f1.lua  # smoother frame rate
 cargo run -- my_drawing.crayon # run the kid-friendly language
-cargo run -- --console examples/gorilla.lua  # show script output/errors in the console
 cargo run -- --crayon-to-lua my_drawing.crayon my_drawing.lua  # transpile only
 cargo run -- --paper parchment my_drawing.lua  # warm, visibly textured paper
 cargo run -- --paper none my_drawing.lua       # plain white, no texture
+cargo run -- --locale fr_CA                    # French app UI for this launch
+cargo run -- --locale es                       # Spanish app UI
 ```
 
 `--crayon-to-lua SOURCE DESTINATION` converts a `.crayon` file to Lua and
 exits without opening a window.
 
-`--paper subtle|parchment|none` selects the background. Omit the flag for
-`subtle`, a light texture close to white. `parchment` is the richer, warmer
-paper; `none` is a plain white field.
-
-`--console` opens the Crayon Console window even when a script is given or
-stdin is not a terminal, which is useful for watching script output and errors.
+`--paper subtle|parchment|none` selects the background for that launch. Omit
+the flag to use the paper chosen in Crayon's Settings (initially `subtle`, a
+light texture close to white). `parchment` is the richer, warmer paper; `none`
+is a plain white field. An explicit flag overrides the saved choice without
+changing it.
 
 Use `cargo run -- --help` for the full command-line reference.
 
-With no script in a terminal, Crayon opens the drawing window and a separate
-**Crayon Console** window. It is a Crayon-only REPL, not a general shell: type
-one `.crayon` command per line (`pen red 6`, `dot 400 300`, `clear`, …), or
-`help` for the reference. Multi-line `loop` and `if` blocks continue with a
-`...>` prompt until their matching `end`; `cancel` discards an unfinished block.
-The console keeps command history (Up/Down), supports input and transcript
-selection/clipboard (Ctrl/Cmd+C, V, X, A; drag output lines to select them),
-clears with Ctrl+L, and scrolls with PageUp/PageDown and the mouse wheel. Script
-`print` output and errors appear there too. Click the
-drawing window to give a running game keyboard focus; the console keeps its own
-history and input.
+Each document lives in its own window, and each window is one sheet of paper:
+the front is the drawing, the back is an editor for that window's script. ESC
+flips the page around its vertical centre with a 3D turn. Leaving the editor
+runs the buffer on a fresh page, so the drawing appears on the front.
 
-Piped stdin keeps the old quiet line-oriented behavior. Close either window to
-exit (scripts can also call `os.exit()`).
+- With no script, Crayon opens one editor window with a small starter program.
+- A script passed on the command line runs immediately in its window and starts
+  on the drawing front; ESC edits that script.
+- **New Crayon** (Cmd/Ctrl+N), **New Lua** (Shift+Cmd/Ctrl+N), **Open…**
+  (Cmd/Ctrl+O), and double-clicked documents each open a new window. Opening a
+  file that is already open focuses that window instead.
+- Only the focused window runs. Unfocused windows freeze on their last frame
+  and their audio stops until you return. Script-created menus follow the
+  focused window. Settings can keep every window running while Crayon is the
+  active app.
+- **Editor and runner menus differ.** On the editor side the menu bar shows
+  File and Help. While the drawing is running those are hidden so the script's
+  own menus have the space; pressing ESC returns them.
+- **Help > Crayon Manual** opens a scrollable guide that introduces programming,
+  explains the language with tables and examples, and walks through an animated
+  house-and-family scene. **Help > Lua API Reference** opens the complete Lua
+  API reference. Both are written in Markdown, rendered in their own windows,
+  and localized with the app language (English fallback).
+- **Settings…** (Cmd+,) opens the native macOS Settings window. Every change
+  applies to all open windows immediately and saves automatically; there are
+  no OK or Cancel buttons. Choose the paper texture, gamepad, audio output,
+  editor text size, whether unfocused windows keep running, and master music
+  and sound-effect volumes.
+- Each window has its own editor (line numbers, syntax colours, selection,
+  undo/redo, clipboard), output strip, and settings. Cmd/Ctrl+S saves that
+  window's file, Cmd/Ctrl+Z undoes (Shift adds redo), and Cmd/Ctrl+C/V/X/A
+  handle the clipboard. The mouse can place the caret, drag a selection, and
+  scroll.
+- **Save** and **Save As…** target the focused window. **Close Window**
+  (Cmd/Ctrl+W) offers to save that window if it has unsaved edits, then closes
+  it. On macOS the app stays running with no windows (the Dock icon, New, or
+  Open reopens one); on other platforms closing the last window quits.
+  **Quit** (Cmd+Q) asks about every modified window in turn and aborts on
+  Cancel.
+- If a run fails, that window flips back to its editor, the offending line is
+  tinted red, and the explanation appears at the bottom.
+- ESC is reserved for the flip and is not delivered to scripts.
+
+Piped stdin still runs commands quietly without opening an editor. On macOS,
+closing the last window leaves the app running (Cmd+Q quits). Scripts can also
+call `os.exit()`.
 
 ## Sample scripts
 
@@ -96,10 +130,12 @@ exit (scripts can also call `os.exit()`).
 | `3d.lua` | Wolfenstein-style raycast dungeon with sliding doors, guards, textured walls, props, a minimap, and a pistol | WASD/arrows or left stick move; Q/E or right stick turn; Shift or L-stick click run; Space or A/B/RT fire; Start/R restart; Select map; Y help |
 | `nibbles.lua` | Nibbles / Snake | Space or Enter starts; arrows or WASD steer |
 | `bomberman.lua` | Grid bomb-'em-up with power-ups | Arrows or WASD move; Space drops a bomb; P pauses; R restarts; gamepad D-pad + A/B |
-| `solitaire.lua` | Klondike solitaire with drag-and-drop, persistent options/best scores, native menus, music, sound, and a full-screen fireworks win | Drag a card/sequence or click to select then click a destination; double-click to auto-move; Z undo; R new game; M music; S sound; Esc quit |
+| `solitaire.lua` | Klondike solitaire with drag-and-drop, persistent options/best scores, native menus, music, sound, and a full-screen fireworks win | Drag a card/sequence or click to select then click a destination; double-click to auto-move; Z undo; R new game; M music; S sound; Q quit |
 | `gorilla.lua` | QBasic Gorillas port with arc-drawn gorillas, native menu, text, music, and sound | Space starts/fires; Up/Down aim; Left/Right power; Shift ×5; P pause; Game menu for sound, music, gravity, and new games |
 | `paint.lua` | Interactive paint program | Mouse draws; click the palette and width bar |
 | `text.crayon` | Flat `drawtext` terminal demo | None; draws once |
+| `train.crayon` | Tiny animated steam train, meant as a first `.crayon` read-along | Space toots the whistle |
+| `locomotive.crayon` | Static locomotive scene that uses every drawing primitive at least once | None; draws once |
 | `menu.lua` | Native menu-bar demo (Lua-only `menu.*`) | Use the menu bar; Cmd/Ctrl+G toggles a grid |
 | `text.lua` | Advanced `text.*` / variable-font demo | None; draws once |
 | `audio_test.lua` | Audio API self-test (synthetic WAV/MIDI) | None; prints a pass/fail result |
@@ -127,16 +163,17 @@ while true do
 end
 ```
 
-- [API.md](API.md) — the complete Lua API (drawing, colors, pages, input,
+- [API.md](docs/API.md) — the complete Lua API (drawing, colors, pages, input,
   audio, gamepad)
-- [CRAYONLANG.md](CRAYONLANG.md) — the `.crayon` language
+- [CRAYONLANG.md](docs/CRAYONLANG.md) — the `.crayon` language
+- [LOCALIZATION.md](docs/LOCALIZATION.md) — app and `.crayon` locales
 - `help()` or `help("dot")` from a running script
 
 ### Settings
 
 `setting()` stores persistent per-script values in
-`~/.crayon/settings/<hash>.toml`; interactive commands use the `<console>`
-file. `setting()` lists keys, `setting(key)` reads one (or `nil`), and
+`~/.crayon/settings/<hash>.toml`; the untitled editor script uses the
+`<console>` file. `setting()` lists keys, `setting(key)` reads one (or `nil`), and
 `setting(key, value)` writes one; `nil` removes it. Values can be booleans,
 finite numbers, strings, and nested tables.
 
@@ -146,6 +183,57 @@ local volume = setting("volume") or 0.7
 ```
 
 `setting` is a flat function, so `.crayon` can use it too: `setting volume 0.7`.
+
+### App preferences
+
+On macOS, **Crayon > Settings…** (Cmd+,) opens a single auto-saving pane.
+Choices apply to every open window at once and are stored in
+`~/.crayon/preferences.toml`; new windows inherit them. The pane controls:
+
+- **Paper** — the default texture. It is the light `subtle` paper internally
+  and on the command line; the other choices are **Parchment** and
+  **Plain white**.
+- **Gamepad** — **Any Gamepad** (the first connected controller) or a specific
+  controller. Selection falls back to the first connected pad if the saved one
+  is not available.
+- **Audio Output** — **System Default** or a named output device. Missing
+  devices fall back to the default and are reported; music restarts on the new
+  device when it was playing.
+- **Editor Text Size** — Small, Medium, or Large for every editor.
+- **Keep running when unfocused** — when on, all windows keep running while
+  Crayon is the active app (input and menus still follow the focused window);
+  when off, only the focused window runs and unfocused audio stops.
+- **Music** and **Sound Effects** — master volumes that multiply each script's
+  own volumes.
+
+### Localization
+
+A `.crayon` script chooses its language with a comment on the first non-empty
+line:
+
+```crayon
+-- locale fr_CA
+crayon #e63946 8
+cercle 800 600 220
+```
+
+`fr_CA`, `es`, `it`, and `de` are embedded. Each uses its own keywords and command names. The language is **strict**:
+English names such as `pen`, `line`, `if`, or `end` are rejected with a
+compile-style error that names the French word to use. Files without a
+directive keep using English exactly as before.
+
+- New Crayon documents created while the app is in French, Spanish, Italian, or
+  German start with the matching `-- locale` line and a localized starter.
+- Lua (`.lua`) stays English-only: no localized globals, help, or syntax.
+- Key names, gamepad buttons/axes, mouse buttons, and text styles are accepted
+  in the script language too (`touche espace`, `dessinertexte "..." gras`);
+  colors and note names stay canonical English.
+- The app UI language follows the macOS system language and can be changed in
+  Settings (**Language**) or with `--locale fr_CA` (or `es`, `it`, `de`). It
+  is independent of a script's directive.
+- Additional languages and wording overrides can be placed in
+  `~/.crayon/locales/*.toml`. They are read at startup; see
+  [docs/LOCALIZATION.md](docs/LOCALIZATION.md).
 
 Colors are any X11 name (`skyblue`, `light goldenrod yellow`, `gray42`) or hex
 (`#f00`, `#FF0000`). The table is
@@ -171,7 +259,7 @@ f1.lua:42: attempt to index a nil value (global 'car')
 
 Syntax errors are reported as `Syntax error: ...`. `.crayon` line numbers refer
 to the original `.crayon` file; commands typed on stdin are reported as
-`stdin`, and console commands as `console`.
+`stdin`, and the untitled editor script as `console`.
 
 ## Assets
 
@@ -187,7 +275,23 @@ Third-party assets retain their original terms; see
 - `src/` — Rust engine: rendering, canvas, brush, paper, Lua API, audio, input
 - `assets/` — color table and SoundFont
 - `*.lua` — sample scripts
-- `API.md`, `CRAYONLANG.md`, `CLAUDE.md` — documentation
+- `docs/API.md`, `docs/CRAYONLANG.md`, `docs/LOCALIZATION.md`, `CLAUDE.md` — documentation
+
+## Homebrew packaging
+
+`package_brew.sh` packages the complete source tree (including assets, docs,
+examples, and translations) and generates a Homebrew formula:
+
+```sh
+./package_brew.sh                    # writes dist/crayon-<version>.tar.gz + dist/crayon.rb
+./package_brew.sh --tap local/crayon # also copy the formula into a local tap
+brew install --build-from-source local/crayon/crayon
+```
+
+The default formula uses a `file://` URL for local installation. To publish it,
+upload the generated tarball and regenerate the formula with
+`--url https://…/crayon-<version>.tar.gz`; the script recomputes the SHA-256.
+The first Homebrew build installs Homebrew's Rust toolchain if needed.
 
 ## Testing
 

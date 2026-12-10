@@ -3,8 +3,10 @@ use std::collections::HashMap;
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use gilrs::{Axis, Button, Gilrs};
+use gilrs::{Axis, Button, GamepadId, Gilrs};
 use std::cell::RefCell;
+
+use crate::preferences::{resolve_pad, GamepadChoice, GamepadPreference, PadIdentity};
 
 pub struct InputState {
     pub window_size: Cell<(u32, u32)>,
@@ -17,8 +19,9 @@ pub struct InputState {
     mouse_pos: Cell<(f64, f64)>,
     mouse_down: RefCell<HashSet<String>>,
     mouse_clicked: RefCell<HashSet<String>>,
-    gilrs: RefCell<Option<Gilrs>>,
     gamepad_connected: Cell<bool>,
+    gamepad_preference: RefCell<Option<GamepadPreference>>,
+    active_gamepad: Cell<Option<GamepadId>>,
     gamepad_buttons_down: RefCell<HashSet<String>>,
     gamepad_buttons_pressed: RefCell<HashSet<String>>,
     gamepad_buttons_released: RefCell<HashSet<String>>,
@@ -28,7 +31,6 @@ pub struct InputState {
 
 impl InputState {
     pub fn new(w: u32, h: u32) -> Self {
-        let gilrs = Gilrs::new().ok();
         Self {
             window_size: Cell::new((w, h)),
             scale_factor: Cell::new(1.0),
@@ -40,8 +42,9 @@ impl InputState {
             mouse_pos: Cell::new((0.0, 0.0)),
             mouse_down: RefCell::new(HashSet::new()),
             mouse_clicked: RefCell::new(HashSet::new()),
-            gilrs: RefCell::new(gilrs),
             gamepad_connected: Cell::new(false),
+            gamepad_preference: RefCell::new(None),
+            active_gamepad: Cell::new(None),
             gamepad_buttons_down: RefCell::new(HashSet::new()),
             gamepad_buttons_pressed: RefCell::new(HashSet::new()),
             gamepad_buttons_released: RefCell::new(HashSet::new()),
@@ -52,13 +55,13 @@ impl InputState {
 
     // ... keep all previous methods ...
     pub fn is_key_down(&self, name: &str) -> bool {
-        self.keys_down.borrow().contains(&normalize(name))
+        self.keys_down.borrow().contains(&normalize_key(name))
     }
     pub fn was_key_pressed(&self, name: &str) -> bool {
-        self.keys_pressed.borrow().contains(&normalize(name))
+        self.keys_pressed.borrow().contains(&normalize_key(name))
     }
     pub fn was_key_released(&self, name: &str) -> bool {
-        self.keys_released.borrow().contains(&normalize(name))
+        self.keys_released.borrow().contains(&normalize_key(name))
     }
     pub fn mouse_pos_window(&self) -> (f64, f64) {
         self.mouse_pos.get()
@@ -70,13 +73,13 @@ impl InputState {
         self.mouse_clicked.borrow().contains(&normalize_mouse(name))
     }
     pub fn press_key(&self, name: &str) {
-        let n = normalize(name);
+        let n = normalize_key(name);
         if self.keys_down.borrow_mut().insert(n.clone()) {
             self.keys_pressed.borrow_mut().insert(n);
         }
     }
     pub fn release_key(&self, name: &str) {
-        let n = normalize(name);
+        let n = normalize_key(name);
         if self.keys_down.borrow_mut().remove(&n) {
             self.keys_released.borrow_mut().insert(n);
         }
@@ -104,6 +107,11 @@ impl InputState {
             self.clear_keys();
             self.mouse_down.borrow_mut().clear();
             self.mouse_clicked.borrow_mut().clear();
+            self.gamepad_connected.set(false);
+            self.gamepad_buttons_down.borrow_mut().clear();
+            self.gamepad_buttons_pressed.borrow_mut().clear();
+            self.gamepad_buttons_released.borrow_mut().clear();
+            self.gamepad_axes.borrow_mut().clear();
         }
     }
     pub fn clear_edges(&self) {
@@ -115,37 +123,68 @@ impl InputState {
     }
 
     // Gamepad
-    pub fn poll_gamepads(&self) {
+    pub fn set_gamepad_preference(&self, preference: Option<GamepadPreference>) {
+        *self.gamepad_preference.borrow_mut() = preference;
+        self.active_gamepad.set(None);
+        self.clear_gamepad_state();
+    }
+
+    fn clear_gamepad_state(&self) {
+        self.gamepad_buttons_down.borrow_mut().clear();
+        self.gamepad_buttons_pressed.borrow_mut().clear();
+        self.gamepad_buttons_released.borrow_mut().clear();
+        self.gamepad_axes.borrow_mut().clear();
+    }
+
+    pub fn poll_gamepads(&self, gilrs: &mut Option<Gilrs>) {
         self.gamepad_connected.set(false);
-        let mut g = self.gilrs.borrow_mut();
-        let Some(gilrs) = g.as_mut() else {
+        let Some(gilrs) = gilrs.as_mut() else {
+            self.active_gamepad.set(None);
             return;
         };
-        for (_id, _gp) in gilrs.gamepads() {
-            self.gamepad_connected.set(true);
-            // ensure axis defaults
+        // Snapshot connected pads first (the event queue needs &mut Gilrs).
+        let pads: Vec<(GamepadId, [u8; 16], String)> = gilrs
+            .gamepads()
+            .map(|(id, pad)| (id, pad.uuid(), pad.name().to_string()))
+            .collect();
+        let identities: Vec<PadIdentity<'_>> = pads
+            .iter()
+            .map(|(_, uuid, name)| PadIdentity {
+                uuid: *uuid,
+                name: name.as_str(),
+            })
+            .collect();
+        let preference = self.gamepad_preference.borrow().clone();
+        let resolved = resolve_pad(preference.as_ref(), &identities).map(|index| pads[index].0);
+        if self.active_gamepad.get() != resolved {
+            self.clear_gamepad_state();
+            self.active_gamepad.set(resolved);
         }
+        let active = self.active_gamepad.get();
+        self.gamepad_connected.set(active.is_some());
+
         while let Some(ev) = gilrs.next_event() {
             match ev.event {
-                gilrs::EventType::Connected => {
-                    self.gamepad_connected.set(true);
-                }
+                gilrs::EventType::Connected => {}
                 gilrs::EventType::Disconnected => {
-                    self.gamepad_connected
-                        .set(gilrs.gamepads().next().is_some());
+                    if Some(ev.id) == active {
+                        self.clear_gamepad_state();
+                        self.active_gamepad.set(None);
+                        self.gamepad_connected.set(false);
+                    }
                 }
-                gilrs::EventType::ButtonPressed(btn, _) => {
+                gilrs::EventType::ButtonPressed(btn, _) if Some(ev.id) == active => {
                     let name = button_name(btn);
                     self.gamepad_buttons_down.borrow_mut().insert(name.clone());
                     self.gamepad_buttons_pressed.borrow_mut().insert(name);
                 }
-                gilrs::EventType::ButtonReleased(btn, _) => {
+                gilrs::EventType::ButtonReleased(btn, _) if Some(ev.id) == active => {
                     let name = button_name(btn);
                     if self.gamepad_buttons_down.borrow_mut().remove(&name) {
                         self.gamepad_buttons_released.borrow_mut().insert(name);
                     }
                 }
-                gilrs::EventType::AxisChanged(axis, val, _) => {
+                gilrs::EventType::AxisChanged(axis, val, _) if Some(ev.id) == active => {
                     self.gamepad_axes.borrow_mut().insert(axis_name(axis), val);
                 }
                 _ => {}
@@ -159,32 +198,45 @@ impl InputState {
     pub fn is_gamepad_down(&self, name: &str) -> bool {
         self.gamepad_buttons_down
             .borrow()
-            .contains(&normalize(name))
+            .contains(&normalize_button(name))
     }
     pub fn was_gamepad_pressed(&self, name: &str) -> bool {
         self.gamepad_buttons_pressed
             .borrow()
-            .contains(&normalize(name))
+            .contains(&normalize_button(name))
     }
     pub fn was_gamepad_released(&self, name: &str) -> bool {
         self.gamepad_buttons_released
             .borrow()
-            .contains(&normalize(name))
+            .contains(&normalize_button(name))
     }
     pub fn gamepad_axis(&self, name: &str) -> f64 {
         *self
             .gamepad_axes
             .borrow()
-            .get(&normalize(name))
+            .get(&normalize_axis(name))
             .unwrap_or(&0.0) as f64
     }
 }
 
-fn normalize(s: &str) -> String {
-    s.trim().to_lowercase()
+fn normalize_key(s: &str) -> String {
+    let name = s.trim().to_lowercase();
+    crate::i18n::script_locale().key_name(&name)
 }
+
+fn normalize_button(s: &str) -> String {
+    let name = s.trim().to_lowercase();
+    crate::i18n::script_locale().button_name(&name)
+}
+
+fn normalize_axis(s: &str) -> String {
+    let name = s.trim().to_lowercase();
+    crate::i18n::script_locale().axis_name(&name)
+}
+
 fn normalize_mouse(s: &str) -> String {
-    s.trim().to_lowercase()
+    let name = s.trim().to_lowercase();
+    crate::i18n::script_locale().mouse_name(&name)
 }
 
 fn button_name(btn: Button) -> String {
@@ -222,6 +274,48 @@ fn axis_name(axis: Axis) -> String {
         Axis::RightZ => "rt".into(),
         _ => "unknown".into(),
     }
+}
+
+/// Popup choices for the Settings window: Any Gamepad, connected pads, and the
+/// saved pad when it is currently unavailable.
+pub fn gamepad_choices(
+    gilrs: Option<&Gilrs>,
+    saved: Option<&GamepadPreference>,
+) -> Vec<GamepadChoice> {
+    let mut choices = vec![GamepadChoice {
+        label: "Any Gamepad".to_string(),
+        preference: None,
+    }];
+    let mut labels: HashMap<String, usize> = HashMap::new();
+    let mut saved_found = false;
+    if let Some(gilrs) = gilrs {
+        for (_id, pad) in gilrs.gamepads() {
+            let name = pad.name().to_string();
+            let count = labels.entry(name.clone()).or_insert(0);
+            *count += 1;
+            let label = if *count == 1 {
+                name.clone()
+            } else {
+                format!("{name} ({count})")
+            };
+            if saved.is_some_and(|saved| saved.matches(pad.uuid(), &name)) {
+                saved_found = true;
+            }
+            choices.push(GamepadChoice {
+                label,
+                preference: Some(GamepadPreference::from_bytes(pad.uuid(), &name)),
+            });
+        }
+    }
+    if let Some(saved) = saved {
+        if !saved_found {
+            choices.push(GamepadChoice {
+                label: format!("{} (Unavailable)", saved.name),
+                preference: Some(saved.clone()),
+            });
+        }
+    }
+    choices
 }
 
 pub fn letterbox_vp(ww: f64, wh: f64, cw: f64, ch: f64) -> (f64, f64, f64, f64) {

@@ -136,7 +136,7 @@ local function crayon_stroke(x1, y1, x2, y2, color, radius)
     end
 end
 
-while not key("escape") do
+while not key("q") do
     frame = frame + 1
     t = t + 0.016
 

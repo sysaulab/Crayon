@@ -1,0 +1,401 @@
+code = "de"
+name = "Deutsch"
+aliases = ["de", "de-DE", "de-AT", "de-CH"]
+
+[keywords]
+loop = "schleife"
+end = "ende"
+break = "abbrechen"
+continue = "weiter"
+if = "wenn"
+then = "dann"
+else = "sonst"
+elseif = "sonstwenn"
+while = "solange"
+for = "fuer"
+in = "in"
+do = "mache"
+repeat = "wiederhole"
+until = "bis"
+function = "funktion"
+return = "zurueck"
+local = "lokal"
+true = "wahr"
+false = "falsch"
+nil = "nichts"
+and = "und"
+or = "oder"
+not = "nicht"
+
+[commands]
+pen = "stift"
+thickness = "dicke"
+line = "linie"
+dot = "punkt"
+blot = "fleck"
+circle = "kreis"
+arc = "bogen"
+rect = "rechteck"
+polygon = "vieleck"
+fullrect = "rechteckvoll"
+fullpolygon = "vieleckvoll"
+fullcircle = "kreisvoll"
+fullarc = "bogenvoll"
+flood_fill = "fuellen"
+flip_on = "animation"
+flip = "drehen"
+flip_off = "animationaus"
+fps = "ips"
+clear = "leeren"
+save_png = "speichernpng"
+drawtext = "schreibtext"
+playmusic = "musikspielen"
+playsound = "tonspielen"
+playnote = "notespielen"
+gp = "gamepad"
+gpdown = "gamepaddruck"
+gpup = "gamepadlos"
+gpaxis = "gamepadachse"
+gpconnected = "gamepadverbunden"
+key = "taste"
+keydown = "tastedruck"
+keyup = "tastelos"
+mouse_down = "mausedruck"
+mouse_click = "mausklick"
+setting = "einstellung"
+help = "hilfe"
+print = "drucken"
+
+[values.keys]
+leertaste = "space"
+eingabe = "enter"
+esc = "escape"
+links = "left"
+rechts = "right"
+oben = "up"
+unten = "down"
+tab = "tab"
+rueck = "backspace"
+umschalt = "shift"
+strg = "ctrl"
+alt = "alt"
+
+[values.buttons]
+links = "left"
+rechts = "right"
+oben = "up"
+unten = "down"
+start = "start"
+auswahl = "select"
+schulter = "lt"
+schulter2 = "lt2"
+schulter_rechts = "rt"
+schulter_rechts2 = "rt2"
+stick_links = "lthumb"
+stick_rechts = "rthumb"
+
+[values.axes]
+linksx = "leftx"
+linksy = "lefty"
+rechtsx = "rightx"
+rechtsy = "righty"
+
+[values.mouse]
+links = "left"
+rechts = "right"
+mitte = "middle"
+
+[values.styles]
+fett = "bold"
+kursiv = "italic"
+unterstrichen = "underline"
+duenn = "thin"
+leicht = "light"
+regulaer = "regular"
+normal = "normal"
+mittel = "medium"
+halbfett = "semibold"
+extrafett = "heavy"
+schwer = "black"
+schmal = "condensed"
+breit = "expanded"
+
+[app.menu]
+file = "Ablage"
+new_crayon = "Neues Crayon"
+new_lua = "Neues Lua"
+open = "Öffnen…"
+save = "Sichern"
+save_as = "Sichern unter…"
+close_window = "Fenster schließen"
+quit = "Beenden"
+about = "Über {app}"
+settings = "Einstellungen…"
+hide = "{app} ausblenden"
+hide_others = "Andere ausblenden"
+show_all = "Alle einblenden"
+quit_app = "{app} beenden"
+help = "Hilfe"
+manual = "Crayon-Handbuch"
+reference = "Lua-API-Referenz"
+
+[app.settings]
+title = "Einstellungen"
+language = "Sprache"
+system_default = "Systemeinstellung"
+paper = "Papier"
+paper_subtle = "Papier"
+paper_parchment = "Pergament"
+paper_none = "Einfach weiß"
+gamepad = "Gamepad"
+any_gamepad = "Beliebiges Gamepad"
+unavailable = "nicht verfügbar"
+audio_output = "Audioausgabe"
+system_audio = "Systemeinstellung"
+editor_text_size = "Textgröße"
+text_small = "Klein"
+text_medium = "Mittel"
+text_large = "Groß"
+background = "Ohne Fokus weiterlaufen"
+music = "Musik"
+sound_effects = "Soundeffekte"
+footnote = "Änderungen werden automatisch gesichert."
+
+[app.editor]
+untitled = "unbenannt.{ext}"
+header = "Zeile {line}, Spalte {col}      ESC  umdrehen und ausführen"
+empty_hint = "Schreibe dein Programm und drücke ESC, um die Seite umzudrehen und es auszuführen."
+saved = "gesichert {path}"
+save_failed = "„{path}“ konnte nicht gesichert werden: {detail}"
+no_path = "dieses Skript hat noch keine Datei; verwende Sichern unter"
+
+[app.dialogs]
+unsaved_title = "Ungesicherte Änderungen"
+unsaved_text = "Änderungen an {name} sichern?"
+save_title = "Skript sichern"
+filter_crayon = "Crayon-Skript"
+filter_lua = "Lua-Skript"
+open_title = "Crayon-Skript öffnen"
+open_filter = "Crayon- und Lua-Skripte"
+audio_title = "Audioausgabe"
+audio_missing = "Das Audiogerät „{name}“ ist nicht verfügbar; die Systemeinstellung wird verwendet."
+
+[app.warnings]
+read_failed = "Das Skript „{path}“ konnte nicht gelesen werden: {detail}"
+busy = "(Zeichnen läuft — warte oder schließe das Fenster)"
+input_cancelled = "(Eingabe abgebrochen)"
+nothing_to_cancel = "(nichts abzubrechen)"
+audio_unavailable = "das Audiogerät „{requested}“ ist nicht verfügbar; „{actual}“ wird verwendet"
+
+[errors]
+"app.unknown_locale" = "unbekannte Sprache „{code}“; Englisch wird verwendet"
+"preferences.no_home" = "Einstellungen: kein Benutzerverzeichnis; Standardwerte werden verwendet"
+"preferences.read" = "Einstellungen: „{path}“ konnte nicht gelesen werden: {detail}"
+"preferences.nested" = "Einstellungen: „{path}“ ist zu tief verschachtelt"
+"preferences.parse" = "Einstellungen: „{path}“ konnte nicht gelesen werden: {detail}"
+"locale.parse" = "Sprachdatei „{origin}“ konnte nicht gelesen werden: {detail}"
+"locale.read" = "Sprache „{origin}“ konnte nicht gelesen werden: {detail}"
+"locale.too_large" = "Sprachdatei „{origin}“ ist zu groß"
+"locale.incomplete" = "der Sprache „{origin}“ fehlt das Wort „{missing}“"
+"locale.bad_alias" = "die Sprache „{origin}“ enthält das ungültige Wort „{word}“"
+"locale.bad_value" = "die Sprache „{origin}“ enthält den ungültigen Wert „{word}“"
+"locale.duplicate" = "die Sprache „{origin}“ wiederholt das Wort „{word}“"
+"locale.collision" = "die Sprache „{origin}“ verwendet das Wort „{word}“ mehrfach"
+"locale.value_collision" = "die Sprache „{origin}“ verwendet das reservierte Wort „{word}“ als Wert"
+"transpile.unknown_locale" = "unbekannte Sprache „{code}“"
+"transpile.malformed_directive" = "ungültige Sprachanweisung (erwartet: -- locale de)"
+"transpile.english_keyword" = "das englische Schlüsselwort „{word}“ ist hier nicht erlaubt; verwende „{suggestion}“"
+"transpile.english_command" = "der englische Befehl „{word}“ ist hier nicht erlaubt; verwende „{suggestion}“"
+"transpile.english_alias" = "der englische Befehl „{word}“ ist in dieser Sprache nicht verfügbar; verwende „{suggestion}“"
+"transpile.reserved_variable" = "„{word}“ ist reserviert und kann kein Variablenname sein"
+"transpile.dotted_word" = "Objekte sind nicht verfügbar („{word}“ ist eine Zeichenkette); schreibe diese Funktion in Lua"
+"format.syntax" = "Syntaxfehler: {message}"
+"format.bad_argument" = "Argument {pos}"
+"format.bad_argument_named" = "Argument {pos} ({param})"
+"format.expected" = "erwartet: {expected}, erhalten: {got}"
+"format.missing" = "fehlt (erwartet: {expected})"
+"format.must_be" = "muss {expected} sein (erhalten: {got})"
+"format.conversion" = "erwartet: {expected}, erhalten: {got}"
+"help.lua_only" = "„{topic}“ ist nur für Lua; verwende 'hilfe' für die flache .crayon-API."
+"help.missing" = "keine Hilfe für „{topic}“; versuche 'hilfe'."
+"api.option.number" = "die Option „{key}“ muss eine Zahl sein (erhalten: {got})"
+"api.option.bool" = "die Option „{key}“ muss ein Wahrheitswert sein (erhalten: {got})"
+"api.option.string" = "die Option „{key}“ muss eine Zeichenkette sein (erhalten: {got})"
+"api.arg.number_missing" = "Argument {pos} ({name}) fehlt (erwartet: Zahl)"
+"api.arg.number" = "Argument {pos} ({name}) muss eine Zahl sein (erhalten: {got})"
+"api.arg.whole_missing" = "Argument {pos} ({name}) fehlt (erwartet: ganze Zahl)"
+"api.arg.whole" = "Argument {pos} ({name}) muss eine ganze Zahl sein (erhalten: {got})"
+"api.arg.string" = "Argument {pos} ({name}) muss eine Zeichenkette sein (erhalten: {got})"
+"api.arg.finite" = "Argument ({name}) muss eine endliche Zahl zwischen -1e9 und 1e9 sein"
+"api.color.unknown" = "unbekannte Farbe „{name}“ (verwende einen X11-Namen oder #RGB/#RRGGBB)"
+"api.color.hex" = "ungültige Hex-Farbe „{value}“ (verwende #RGB oder #RRGGBB)"
+"api.polygon.pairs" = "x,y-Paare erwartet, aber {count} Zahlen erhalten"
+"api.polygon.min" = "mindestens 3 Punkte als x,y-Paare (6 Zahlen) nötig, erhalten: {count}"
+"api.text.missing" = "Text fehlt"
+"api.text.type" = "Text muss eine Zeichenkette, Zahl oder ein Wahrheitswert sein (erhalten: {got})"
+"api.text.too_long" = "Text ist zu lang (Grenze: {limit} Zeichen pro Aufruf)"
+"api.text.style_unknown" = "unbekannter Textstil „{value}“ (verwende Wörter wie fett, kursiv, unterstrichen)"
+"api.text.attributes" = "Attribute müssen eine Tabelle oder eine Stilzeichenkette sein"
+"api.color.type" = "Farbe muss ein X11-Name oder eine Zeichenkette #RGB/#RRGGBB sein (erhalten: {got})"
+"api.menu.handle" = "Handle muss eine ganze Zahl von menu.add, menu.submenu oder menu.item sein (erhalten: {got})"
+"setting.nested" = "Wert ist zu tief verschachtelt"
+"setting.finite" = "Zahlen müssen endlich sein (erhalten: {n})"
+"setting.utf8" = "Zeichenketten müssen gültiges UTF-8 sein"
+"setting.nil" = "nil ist nur als ganzer Wert erlaubt (zum Entfernen eines Schlüssels)"
+"setting.values" = "Werte müssen Wahrheitswerte, Zahlen, Zeichenketten, Tabellen oder nil sein (erhalten: {got})"
+"setting.cycles" = "Tabellen dürfen keine Zyklen enthalten"
+"setting.array_nil" = "Arrays dürfen kein nil enthalten"
+"setting.keys" = "Tabellenschlüssel müssen Zeichenketten oder eine 1..n-Folge sein (erhalten: {got})"
+"setting.too_many" = "zu viele Argumente (verwende einstellung(), einstellung(schluessel) oder einstellung(schluessel, wert))"
+"setting.key_utf8" = "Schlüssel muss gültiges UTF-8 sein"
+"setting.key_missing" = "Schlüssel fehlt (verwende einstellung(schluessel) oder einstellung(schluessel, wert))"
+"setting.key_type" = "Schlüssel muss eine Zeichenkette sein (erhalten: {got})"
+"api.save_png.write" = "„{path}“ konnte nicht geschrieben werden: {detail}"
+"api.save_png.saved" = "gesichert {path}"
+"api.canvas.too_large" = "Breite und Höhe dürfen höchstens {limit} sein (erhalten: {width}x{height})"
+"api.drawtext.missing" = "Text fehlt (verwende schreibtext(text, attribute?, farbe?))"
+"api.drawtext.too_many" = "zu viele Argumente (verwende schreibtext(text, attribute?, farbe?))"
+"api.path.string" = "Pfad muss eine Zeichenkette sein (erhalten: {got})"
+"api.music.loop_bool" = "Argument 1 (enabled) muss ein Wahrheitswert sein (erhalten: {got})"
+"api.sound.value" = "Sound-ID oder Dateipfad erwartet (erhalten: {got})"
+"api.playnote.frequency" = "Frequenz muss größer als 0 sein (erhalten: {n})"
+"api.playnote.missing" = "Note fehlt (verwende einen Namen wie „C4“ oder eine Frequenz in Hz)"
+"api.playnote.type" = "Note muss ein Name oder eine Frequenz sein (erhalten: {got})"
+"api.playnote.range" = "Note „{name}“ ist außerhalb des Bereichs"
+"audio.open" = "{what} „{path}“ konnte nicht geöffnet werden: {detail}"
+"audio.not_regular" = "{what} „{path}“ konnte nicht geöffnet werden: keine reguläre Datei"
+"audio.too_large" = "{what} „{path}“ ist zu groß (Grenze: {limit} Bytes)"
+"audio.read" = "{what} „{path}“ konnte nicht gelesen werden: {detail}"
+"audio.decode_panic" = "Sound „{label}“ konnte nicht dekodiert werden: Decoder abgestürzt"
+"audio.decode" = "Sound „{label}“ konnte nicht dekodiert werden: {detail}"
+"audio.invalid_music_panic" = "ungültige Musikdatei „{path}“: Parser abgestürzt"
+"audio.invalid_music" = "ungültige Musikdatei „{path}“: {detail}"
+"audio.no_soundfont" = "kein Soundfont geladen"
+"audio.no_music" = "keine Musik geladen; rufe zuerst music.load(path) auf"
+"audio.sink" = "Fehler des Audiogeräts: {detail}"
+"audio.cannot_play" = "diese Musikdatei kann nicht abgespielt werden"
+"audio.unknown_sound" = "unbekannte Sound-ID: {id}"
+
+[types]
+number = "Zahl"
+string = "Zeichenkette"
+boolean = "Wahrheitswert"
+table = "Tabelle"
+function = "Funktion"
+nil = "nil"
+value = "Wert"
+
+[help]
+flat = """
+Crayon-Hilfe — die flache .crayon-API
+
+ZEICHNEN
+  linie(x1,y1,x2,y2)     gerade Linie
+  kreis(cx,cy,r)         Kreisumriss
+  bogen(cx,cy,r,a0,a1)   Bogen; 0° rechts, 90° unten
+  rechteck(x,y,w,h)      Rechteckumriss
+  vieleck(x1,y1, x2,y2, ...)               geschlossener Umriss
+  punkt(x,y[,farbe])     ein fester Punkt
+  fleck(x,y)             ein schwacher Abdruck
+  rechteckvoll(x,y,w,h)                    gefülltes Rechteck
+  kreisvoll(cx,cy,r[,farbe])               gefüllter Kreis
+  bogenvoll(cx,cy,r,a0,a1[,farbe])         gefüllter Sektor
+  vieleckvoll(x1,y1, x2,y2, ...[,farbe])   gefülltes Vieleck
+  fuellen(x,y)           füllt den Bereich mit der Stiftfarbe
+  leeren([farbe])        löscht die Seite, optional getönt
+
+STIFT
+  stift(farbe[, dicke])   z. B. stift #e63946 6
+  dicke(breite)           Breite 1..24
+  Farben: englische X11-Namen (red, skyblue, ...) oder #f00 / #FF0000
+
+TEXT
+  schreibtext("hallo"[, stil[, farbe]])
+  Stile: fett kursiv unterstrichen duenn leicht regulaer normal mittel
+         halbfett extrafett schwer schmal breit
+
+ANIMATION
+  animation([ips])   drehen()   animationaus()   ips(n)
+
+AUDIO
+  musikspielen("lied.mid")   tonspielen("pop.wav")
+  notespielen(C4[, sekunden])
+
+EINGABEN
+  taste(name)   tastedruck(name)   tastelos(name)
+  mausedruck(taste)   mausklick(taste)
+  gamepad(name)   gamepaddruck(name)   gamepadlos(name)
+  gamepadachse(name)   gamepadverbunden()
+
+AUSGABE UND EINSTELLUNGEN
+  drucken(wert)          schreibt eine Zeile in die Ausgabe
+  speichernpng("ausgabe.png")
+  einstellung()   einstellung(schluessel)   einstellung(schluessel, wert)
+
+HILFE
+  hilfe                  diese Liste
+  hilfe("linie")         Details zu einem Befehl
+
+Nur die flache API ist hier verfügbar. Tabellen-APIs (text.*, music.*,
+sound.*, canvas.*, menu.*, window.*, screen.*, mouse()) gibt es nur in Lua.
+"""
+
+[help.topics.line]
+name = "linie"
+aliases = ["gerade"]
+text = """
+linie(x1, y1, x2, y2)
+  Zeichnet eine gerade Linie mit dem aktuellen Stift.
+"""
+
+[help.topics.circle]
+name = "kreis"
+aliases = []
+text = """
+kreis(cx, cy, r)
+  Zeichnet den Umriss eines Kreises um (cx, cy) mit dem Radius r.
+"""
+
+[help.topics.dot]
+name = "punkt"
+aliases = []
+text = """
+punkt(x, y[, farbe])
+  Zeichnet einen festen Punkt bei (x, y). Die Farbe ist optional.
+"""
+
+[help.topics.pen]
+name = "stift"
+aliases = []
+text = """
+stift(farbe[, dicke])
+  Wählt die Farbe und optional die Dicke des Stifts.
+  Beispiel: stift #e63946 8
+"""
+
+[help.topics.drawtext]
+name = "schreibtext"
+aliases = []
+text = """
+schreibtext(text[, stil[, farbe]])
+  Schreibt Text an der Textcursorposition. Stile sind Wörter wie fett,
+  kursiv oder unterstrichen.
+"""
+
+[help.topics.key]
+name = "taste"
+aliases = []
+text = """
+taste(name) / tastedruck(name) / tastelos(name)
+  Prüft, ob eine Taste gedrückt, gerade gedrückt oder gerade losgelassen ist.
+  Namen: links, rechts, oben, unten, leertaste, eingabe, esc, ...
+"""
+
+[starter]
+crayon = """
+-- Mein erstes Crayon-Bild!
+-- Drücke ESC, um die Seite umzudrehen und es auszuführen.
+
+stift #e63946 8
+kreis 800 600 220
+"""

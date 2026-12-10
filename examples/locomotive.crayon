@@ -1,0 +1,144 @@
+-- locomotive.crayon — a still picture that uses every drawing primitive.
+--
+-- Watch for these calls as you read:
+--   clear  line  circle  arc  dot  plot  blot  rect
+--   fullrect  fullcircle  fullarc  polygon  fullpolygon  flood_fill
+
+-- ── Sky: clear() wipes the page, fullrect paints it blue ──
+clear
+pen lightskyblue
+fullrect 0 0 1600 1200
+
+-- ── Sun: fullcircle (filled) and circle (outline) ──
+pen yellow
+fullcircle 1380 170 80
+pen orange 5
+circle 1380 170 94
+
+-- ── Clouds: overlapping fullcircles ──
+pen white
+fullcircle 250 160 45
+fullcircle 310 150 60
+fullcircle 375 165 40
+fullcircle 870 120 35
+fullcircle 915 110 45
+fullcircle 955 125 30
+
+-- ── Birds: arc ──
+pen black 4
+arc 1060 210 26 200 340
+arc 1110 215 26 200 340
+arc 1200 170 20 200 340
+arc 1240 174 20 200 340
+
+-- ── Mountains: fullpolygon ──
+pen slategray
+fullpolygon 620 900 930 540 1240 900
+pen darkslategray
+fullpolygon 1080 900 1360 610 1600 900
+pen white
+fullpolygon 870 640 930 540 990 640
+
+-- ── Hillside: polygon outline, then flood_fill the inside ──
+pen darkgreen 8
+polygon 0 900 200 680 440 900
+pen darkgreen 4
+flood_fill 220 840
+
+-- ── Grass: fullrect ──
+pen limegreen
+fullrect 0 900 1600 300
+
+-- ── Headlight beam: fullarc (a pie slice) ──
+pen lightyellow 3
+fullarc 805 850 320 346 14
+
+-- ── Railway: line ──
+pen saddlebrown 10
+n = 0
+loop
+    if n > 15
+        break
+    end
+    line (n * 100) 1030 (n * 100) 1100
+    n = n + 1
+end
+pen gray30 8
+line 0 1045 1600 1045
+line 0 1085 1600 1085
+
+-- ── Locomotive body ──
+pen firebrick
+fullrect 220 700 200 250
+fullrect 400 800 400 160
+pen black
+fullrect 210 670 220 32
+fullrect 700 720 70 80
+fullrect 680 698 110 24
+pen darkred
+fullcircle 560 800 45
+
+-- Boiler bands
+pen black 6
+line 470 800 470 960
+line 600 800 600 960
+line 790 800 790 960
+
+-- Cab window: fullrect glass with a rect frame
+pen lightskyblue
+fullrect 265 740 110 85
+pen black 6
+rect 265 740 110 85
+
+-- Whistle
+pen gold
+fullrect 640 730 20 70
+
+-- Rivets: dot and its alias plot
+pen gold 6
+dot 430 820
+plot 470 820
+dot 510 820
+
+-- ── Cowcatcher: fullpolygon (drawn before the front wheel) ──
+pen firebrick
+fullpolygon 800 950 900 1060 800 1060
+
+-- ── Wheels ──
+pen black
+fullcircle 470 1020 80
+fullcircle 700 1020 80
+pen gray30
+fullcircle 470 1020 58
+fullcircle 700 1020 58
+
+-- Spokes and coupling rod: line
+pen gray40 6
+line 470 960 470 1080
+line 410 1020 530 1020
+line 700 960 700 1080
+line 640 1020 760 1020
+pen gray40 10
+line 470 1020 700 1020
+
+-- Hubs
+pen lightgray
+fullcircle 470 1020 16
+fullcircle 700 1020 16
+
+-- Front wheel: circle (outline) with a filled hub
+pen black 8
+circle 880 1040 44
+pen dimgray
+fullcircle 880 1040 34
+pen lightgray
+fullcircle 880 1040 10
+
+-- ── Smoke: blot (faint stamps) under fullcircle puffs ──
+pen white 20
+blot 720 660
+blot 690 620
+blot 715 575
+fullcircle 690 545 38
+fullcircle 735 500 46
+fullcircle 680 455 32

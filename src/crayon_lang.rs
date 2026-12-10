@@ -1,13 +1,8 @@
 use std::collections::HashSet;
+use std::sync::Arc;
 
-const GLOBAL_RESERVED: &[&str] = &[
-    "loop", "end", "break", "continue", "if", "then", "else", "elseif", "while", "for", "in", "do",
-    "repeat", "until", "function", "return", "local", "true", "false", "nil", "and", "or", "not",
-];
-
-fn is_global_reserved(word: &str) -> bool {
-    GLOBAL_RESERVED.contains(&word)
-}
+use crate::i18n::{english_error, LocaleData, LocaleRegistry};
+use crate::lang_spec;
 
 fn is_number_literal(tok: &str) -> bool {
     tok.parse::<f64>().is_ok()
@@ -22,13 +17,6 @@ fn is_identifier(tok: &str) -> bool {
         return false;
     }
     chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
-}
-
-/// True when a bare word should stay Lua code rather than becoming a string.
-/// In `.crayon`, any word containing a dot is a string (there are no objects);
-/// numbers with dots are tokenized as `Number` and are not affected.
-fn is_code_word(word: &str, scopes: &ScopeStack) -> bool {
-    is_global_reserved(word) || scopes.is_local(word)
 }
 
 fn escape_lua_string(s: &str) -> String {
@@ -246,8 +234,153 @@ impl ScopeStack {
     }
 }
 
-/// Renders an expression token slice, converting bare non-reserved non-local words into Lua strings.
-fn render_expr(tokens: &[Token], scopes: &ScopeStack) -> String {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TranspileError {
+    pub line: usize,
+    pub message: String,
+}
+
+impl std::fmt::Display for TranspileError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.message)
+    }
+}
+
+#[derive(Debug)]
+pub struct Transpiled {
+    pub lua: String,
+    pub locale: Arc<LocaleData>,
+}
+
+/// Resolve the locale from the first non-empty line, which may be
+/// `-- locale fr_CA`. `forced` is used only when there is no directive (stdin).
+fn directive_locale(
+    src: &str,
+    locales: &LocaleRegistry,
+    forced: Option<&str>,
+) -> Result<Arc<LocaleData>, TranspileError> {
+    for (index, raw_line) in src.lines().enumerate() {
+        let trimmed = raw_line.trim_start_matches('\u{feff}').trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let line = index + 1;
+        if let Some(comment) = trimmed.strip_prefix("--") {
+            let words: Vec<&str> = comment.split_whitespace().collect();
+            if words
+                .first()
+                .is_some_and(|word| word.eq_ignore_ascii_case("locale"))
+            {
+                if words.len() != 2 {
+                    return Err(TranspileError {
+                        line,
+                        message: english_error("transpile.malformed_directive")
+                            .unwrap_or("invalid language directive")
+                            .to_string(),
+                    });
+                }
+                return locales.resolve(words[1]).ok_or_else(|| TranspileError {
+                    line,
+                    message: crate::i18n::fill(
+                        english_error("transpile.unknown_locale").unwrap_or("unknown locale"),
+                        &[("code", words[1])],
+                    ),
+                });
+            }
+        }
+        break;
+    }
+    if let Some(code) = forced {
+        if let Some(locale) = locales.resolve(code) {
+            return Ok(locale);
+        }
+    }
+    Ok(locales.english())
+}
+
+enum Head {
+    Keyword(String),
+    Command(String),
+    Other(String),
+}
+
+fn english_keyword_error(locale: &LocaleData, word: &str, line: usize) -> Option<TranspileError> {
+    locale
+        .english_keyword_suggestion(word)
+        .map(|suggestion| TranspileError {
+            line,
+            message: locale.error(
+                "transpile.english_keyword",
+                &[("word", word), ("suggestion", suggestion)],
+            ),
+        })
+}
+
+fn english_command_error(locale: &LocaleData, word: &str, line: usize) -> Option<TranspileError> {
+    locale
+        .english_command_suggestion(word)
+        .map(|suggestion| TranspileError {
+            line,
+            message: locale.error(
+                "transpile.english_command",
+                &[("word", word), ("suggestion", suggestion)],
+            ),
+        })
+}
+
+fn english_alias_error(locale: &LocaleData, word: &str, line: usize) -> TranspileError {
+    let suggestion = locale.localized_command("dot");
+    TranspileError {
+        line,
+        message: locale.error(
+            "transpile.english_alias",
+            &[("word", word), ("suggestion", suggestion)],
+        ),
+    }
+}
+
+fn classify_head(word: &str, locale: &LocaleData, line: usize) -> Result<Head, TranspileError> {
+    if let Some(keyword) = locale.canonical_keyword(word) {
+        return Ok(Head::Keyword(keyword.to_string()));
+    }
+    if let Some(command) = locale.canonical_command(word) {
+        return Ok(Head::Command(command.to_string()));
+    }
+    if let Some(error) = english_keyword_error(locale, word, line) {
+        return Err(error);
+    }
+    if word == "plot" {
+        return Err(english_alias_error(locale, word, line));
+    }
+    if let Some(error) = english_command_error(locale, word, line) {
+        return Err(error);
+    }
+    Ok(Head::Other(word.to_string()))
+}
+
+fn takes_identifier(word: &str, locale: &LocaleData) -> bool {
+    if locale.is_english() {
+        !lang_spec::is_keyword(word)
+    } else {
+        !locale.is_reserved(word)
+    }
+}
+
+fn reserved_variable(word: &str, locale: &LocaleData, line: usize) -> TranspileError {
+    TranspileError {
+        line,
+        message: locale.error("transpile.reserved_variable", &[("word", word)]),
+    }
+}
+
+/// Renders an expression token slice, converting bare non-reserved non-local
+/// words into Lua strings and localized keywords/commands into canonical code.
+fn render_expr(
+    tokens: &[Token],
+    scopes: &ScopeStack,
+    locale: &LocaleData,
+    line: usize,
+) -> Result<String, TranspileError> {
     let mut out = Vec::with_capacity(tokens.len());
     for (idx, tok) in tokens.iter().enumerate() {
         match tok {
@@ -255,33 +388,53 @@ fn render_expr(tokens: &[Token], scopes: &ScopeStack) -> String {
             Token::Str(s) => out.push(escape_lua_string(s)),
             Token::Symbol(sym) => out.push(sym.clone()),
             Token::Word(w) => {
-                // A dotted word is always a string in `.crayon`; objects and
-                // member access belong in Lua. Otherwise, if followed by `(`,
-                // keep the word as a Lua function call identifier.
+                if let Some(keyword) = locale.canonical_keyword(w) {
+                    out.push(keyword.to_string());
+                    continue;
+                }
+                if let Some(error) = english_keyword_error(locale, w, line) {
+                    return Err(error);
+                }
                 let next_is_paren =
                     matches!(tokens.get(idx + 1), Some(Token::Symbol(s)) if s == "(");
-                if is_code_word(w, scopes) || (next_is_paren && !w.contains('.')) {
+                if next_is_paren && !w.contains('.') {
+                    if let Some(command) = locale.canonical_command(w) {
+                        out.push(command.to_string());
+                        continue;
+                    }
+                    if w == "plot" {
+                        return Err(english_alias_error(locale, w, line));
+                    }
+                    if let Some(error) = english_command_error(locale, w, line) {
+                        return Err(error);
+                    }
+                    out.push(w.clone());
+                    continue;
+                }
+                if scopes.is_local(w) {
                     out.push(w.clone());
                 } else {
+                    // Bare arguments stay strings; the API boundary maps
+                    // localized key/button/style values.
                     out.push(escape_lua_string(w));
                 }
             }
         }
     }
-    out.join(" ")
+    Ok(out.join(" "))
 }
 
 /// True when `tokens` could be the argument list of a bare command call.
-fn is_call_like(tokens: &[Token]) -> bool {
+fn is_call_like(tokens: &[Token], locale: &LocaleData) -> bool {
     !tokens.is_empty()
         && tokens.iter().all(|t| match t {
             Token::Symbol(s) => matches!(s.as_str(), "(" | ")" | ","),
-            Token::Word(w) => !is_global_reserved(w),
+            Token::Word(w) => locale.canonical_keyword(w).is_none(),
             _ => true,
         })
 }
 
-/// Splits on a top-level `and` / `or`, ignoring occurrences inside parens.
+/// Splits on a top-level operator word, ignoring occurrences inside parens.
 fn split_top_level<'a>(tokens: &'a [Token], op: &str) -> Vec<&'a [Token]> {
     let mut parts = Vec::new();
     let mut depth = 0i32;
@@ -301,54 +454,89 @@ fn split_top_level<'a>(tokens: &'a [Token], op: &str) -> Vec<&'a [Token]> {
     parts
 }
 
-/// Renders a condition. Bare command forms such as `key space` become calls
-/// (`key("space")`), including when joined by `and`, `or`, `not`, or parens.
-fn render_condition(tokens: &[Token], scopes: &ScopeStack) -> String {
+/// Renders a condition. Bare command forms such as `touche espace` become
+/// calls (`key("espace")`), including when joined by localized and/or/not.
+fn render_condition(
+    tokens: &[Token],
+    scopes: &ScopeStack,
+    locale: &LocaleData,
+    line: usize,
+) -> Result<String, TranspileError> {
     if tokens.is_empty() {
-        return String::new();
+        return Ok(String::new());
     }
 
-    // `or` has the lowest precedence, then `and`, then `not`.
-    let parts = split_top_level(tokens, "or");
+    let or_word = locale.localized_keyword("or");
+    let parts = split_top_level(tokens, or_word);
     if parts.len() > 1 {
-        return parts
-            .into_iter()
-            .map(|part| render_condition(part, scopes))
-            .collect::<Vec<_>>()
-            .join(" or ");
+        let mut rendered = Vec::new();
+        for part in parts {
+            rendered.push(render_condition(part, scopes, locale, line)?);
+        }
+        return Ok(rendered.join(" or "));
     }
 
-    let parts = split_top_level(tokens, "and");
+    let and_word = locale.localized_keyword("and");
+    let parts = split_top_level(tokens, and_word);
     if parts.len() > 1 {
-        return parts
-            .into_iter()
-            .map(|part| render_condition(part, scopes))
-            .collect::<Vec<_>>()
-            .join(" and ");
+        let mut rendered = Vec::new();
+        for part in parts {
+            rendered.push(render_condition(part, scopes, locale, line)?);
+        }
+        return Ok(rendered.join(" and "));
     }
 
-    if matches!(tokens.first(), Some(Token::Word(w)) if w == "not") {
-        return format!("not {}", render_condition(&tokens[1..], scopes));
+    let not_word = locale.localized_keyword("not");
+    if matches!(tokens.first(), Some(Token::Word(w)) if w == not_word) {
+        return Ok(format!(
+            "not {}",
+            render_condition(&tokens[1..], scopes, locale, line)?
+        ));
+    }
+    if let Some(Token::Word(word)) = tokens.first() {
+        if let Some(error) = english_keyword_error(locale, word, line) {
+            return Err(error);
+        }
     }
 
     if is_wrapped_in_parens(tokens) {
         let inner = &tokens[1..tokens.len() - 1];
-        return format!("({})", render_condition(inner, scopes));
+        return Ok(format!(
+            "({})",
+            render_condition(inner, scopes, locale, line)?
+        ));
     }
 
     if let Some(Token::Word(cmd)) = tokens.first() {
-        if !is_code_word(cmd, scopes) && !cmd.contains('.') {
+        if locale.canonical_keyword(cmd).is_none() && !scopes.is_local(cmd) && !cmd.contains('.') {
+            let canonical = match locale.canonical_command(cmd) {
+                Some(command) => command.to_string(),
+                None => {
+                    if cmd == "plot" {
+                        return Err(english_alias_error(locale, cmd, line));
+                    }
+                    if let Some(error) = english_command_error(locale, cmd, line) {
+                        return Err(error);
+                    }
+                    cmd.clone()
+                }
+            };
             let rest = &tokens[1..];
-            if is_call_like(rest) {
-                let args: Vec<String> = split_call_args(rest)
-                    .into_iter()
-                    .map(|slice| render_expr(slice, scopes))
-                    .collect();
-                return format!("{}({})", cmd, args.join(", "));
+            let known_command = locale.canonical_command(cmd).is_some()
+                || (locale.is_english() && lang_spec::is_flat_command(cmd));
+            if rest.is_empty() && known_command {
+                return Ok(format!("{canonical}()"));
+            }
+            if is_call_like(rest, locale) {
+                let mut args = Vec::new();
+                for slice in split_call_args(rest) {
+                    args.push(render_expr(slice, scopes, locale, line)?);
+                }
+                return Ok(format!("{canonical}({})", args.join(", ")));
             }
         }
     }
-    render_expr(tokens, scopes)
+    render_expr(tokens, scopes, locale, line)
 }
 
 /// True when the whole slice is one balanced `( ... )` group.
@@ -379,7 +567,8 @@ fn is_wrapped_in_parens(tokens: &[Token]) -> bool {
 }
 
 /// Splits argument tokens into separate arguments.
-/// Simple rule: each value token (`Word`, `Number`, `Str`) is one argument unless joined by binary operators (`+`, `-`, `*`, `/`, `%`, `..`).
+/// Simple rule: each value token (`Word`, `Number`, `Str`) is one argument
+/// unless joined by binary operators (`+`, `-`, `*`, `/`, `%`, `..`).
 fn split_call_args(tokens: &[Token]) -> Vec<&[Token]> {
     if tokens.is_empty() {
         return Vec::new();
@@ -427,13 +616,43 @@ fn split_call_args(tokens: &[Token]) -> Vec<&[Token]> {
     args
 }
 
+fn command_call(
+    command: &str,
+    arg_tokens: &[Token],
+    scopes: &ScopeStack,
+    locale: &LocaleData,
+    line: usize,
+    indent: &str,
+) -> Result<String, TranspileError> {
+    let mut arg_tokens = arg_tokens;
+    if is_wrapped_in_parens(arg_tokens) {
+        arg_tokens = &arg_tokens[1..arg_tokens.len() - 1];
+    }
+    let mut rendered_args = Vec::new();
+    for slice in split_call_args(arg_tokens) {
+        rendered_args.push(render_expr(slice, scopes, locale, line)?);
+    }
+    Ok(format!(
+        "{}{}({})",
+        indent,
+        command,
+        rendered_args.join(", ")
+    ))
+}
+
 /// Transpiles `.crayon` source code into valid Lua 5.4 source code.
-pub fn transpile(src: &str) -> String {
+pub fn transpile(
+    src: &str,
+    locales: &LocaleRegistry,
+    forced: Option<&str>,
+) -> Result<Transpiled, TranspileError> {
+    let locale = directive_locale(src, locales, forced)?;
     let mut scopes = ScopeStack::new();
     let mut block_kinds: Vec<&'static str> = Vec::new();
     let mut output_lines = Vec::new();
 
-    for raw_line in src.lines() {
+    for (index, raw_line) in src.lines().enumerate() {
+        let line = index + 1;
         let indent: String = raw_line.chars().take_while(|c| c.is_whitespace()).collect();
         let tokens = tokenize_line(raw_line);
 
@@ -442,142 +661,159 @@ pub fn transpile(src: &str) -> String {
             continue;
         }
 
-        match &tokens[0] {
-            // `loop` -> `while true do`
-            Token::Word(w) if w == "loop" && tokens.len() == 1 => {
-                scopes.push_loop();
-                block_kinds.push("loop");
-                output_lines.push(format!("{}while true do", indent));
-            }
+        let Some(Token::Word(first_word)) = tokens.first() else {
+            output_lines.push(render_expr(&tokens, &scopes, &locale, line)?);
+            continue;
+        };
+        let word = first_word.clone();
+        let head = classify_head(&word, &locale, line)?;
+        let is_assignment = matches!(tokens.get(1), Some(Token::Symbol(s)) if s == "=");
 
-            // `continue` -> `goto __continue_N`
-            Token::Word(w) if w == "continue" && tokens.len() == 1 => {
-                if let Some(label_id) = scopes.current_loop_label() {
-                    output_lines.push(format!("{}goto __continue_{}", indent, label_id));
-                } else {
-                    output_lines.push(format!("{}-- error: continue outside loop", indent));
+        match head {
+            Head::Keyword(keyword) => {
+                if is_assignment && !locale.is_english() {
+                    return Err(reserved_variable(&word, &locale, line));
                 }
-            }
-
-            // `break` -> `break`
-            Token::Word(w) if w == "break" && tokens.len() == 1 => {
-                output_lines.push(format!("{}break", indent));
-            }
-
-            // `if <cond> [then]` -> `if <cond> then`
-            Token::Word(w) if w == "if" => {
-                scopes.push_scope();
-                block_kinds.push("if");
-                let mut cond_tokens = &tokens[1..];
-                if matches!(cond_tokens.last(), Some(Token::Word(t)) if t == "then") {
-                    cond_tokens = &cond_tokens[..cond_tokens.len() - 1];
-                }
-                let cond = render_condition(cond_tokens, &scopes);
-                output_lines.push(format!("{}if {} then", indent, cond));
-            }
-
-            // `elseif <cond> [then]`
-            Token::Word(w) if w == "elseif" => {
-                scopes.pop_scope();
-                scopes.push_scope();
-                let mut cond_tokens = &tokens[1..];
-                if matches!(cond_tokens.last(), Some(Token::Word(t)) if t == "then") {
-                    cond_tokens = &cond_tokens[..cond_tokens.len() - 1];
-                }
-                let cond = render_condition(cond_tokens, &scopes);
-                output_lines.push(format!("{}elseif {} then", indent, cond));
-            }
-
-            // `else`
-            Token::Word(w) if w == "else" && tokens.len() == 1 => {
-                scopes.pop_scope();
-                scopes.push_scope();
-                output_lines.push(format!("{}else", indent));
-            }
-
-            // `end`
-            Token::Word(w) if w == "end" && tokens.len() == 1 => {
-                match block_kinds.pop() {
-                    Some("loop") => {
-                        match scopes.pop_loop() {
-                            // Keep the trailing label and `end` on one line so
-                            // compiled line numbers stay aligned with the
-                            // original `.crayon` source.
+                match keyword.as_str() {
+                    "loop" if tokens.len() == 1 => {
+                        scopes.push_loop();
+                        block_kinds.push("loop");
+                        output_lines.push(format!("{}while true do", indent));
+                    }
+                    "continue" if tokens.len() == 1 => {
+                        if let Some(label_id) = scopes.current_loop_label() {
+                            output_lines.push(format!("{}goto __continue_{}", indent, label_id));
+                        } else {
+                            output_lines.push(format!("{}-- error: continue outside loop", indent));
+                        }
+                    }
+                    "break" if tokens.len() == 1 => {
+                        output_lines.push(format!("{}break", indent));
+                    }
+                    "if" => {
+                        scopes.push_scope();
+                        block_kinds.push("if");
+                        let mut cond_tokens = &tokens[1..];
+                        let then_word = locale.localized_keyword("then");
+                        if matches!(cond_tokens.last(), Some(Token::Word(t)) if t == then_word) {
+                            cond_tokens = &cond_tokens[..cond_tokens.len() - 1];
+                        }
+                        let cond = render_condition(cond_tokens, &scopes, &locale, line)?;
+                        output_lines.push(format!("{}if {} then", indent, cond));
+                    }
+                    "elseif" => {
+                        scopes.pop_scope();
+                        scopes.push_scope();
+                        let mut cond_tokens = &tokens[1..];
+                        let then_word = locale.localized_keyword("then");
+                        if matches!(cond_tokens.last(), Some(Token::Word(t)) if t == then_word) {
+                            cond_tokens = &cond_tokens[..cond_tokens.len() - 1];
+                        }
+                        let cond = render_condition(cond_tokens, &scopes, &locale, line)?;
+                        output_lines.push(format!("{}elseif {} then", indent, cond));
+                    }
+                    "else" if tokens.len() == 1 => {
+                        scopes.pop_scope();
+                        scopes.push_scope();
+                        output_lines.push(format!("{}else", indent));
+                    }
+                    "end" if tokens.len() == 1 => match block_kinds.pop() {
+                        Some("loop") => match scopes.pop_loop() {
                             Some(label_id) => output_lines
                                 .push(format!("{}  ::__continue_{}:: end", indent, label_id)),
                             None => output_lines.push(format!("{}end", indent)),
+                        },
+                        Some(_) => {
+                            scopes.pop_scope();
+                            output_lines.push(format!("{}end", indent));
                         }
-                    }
-                    Some(_) => {
-                        scopes.pop_scope();
-                        output_lines.push(format!("{}end", indent));
-                    }
-                    None => {
-                        output_lines.push(format!("{}end", indent));
+                        None => output_lines.push(format!("{}end", indent)),
+                    },
+                    _ => {
+                        output_lines.push(render_expr(&tokens, &scopes, &locale, line)?);
                     }
                 }
             }
-
-            // Object access is not part of `.crayon`: a dotted word is always
-            // a string, so a line beginning with one has no statement form.
-            // Point the script author at Lua instead of emitting broken Lua.
-            Token::Word(w) if w.contains('.') => {
-                let msg = format!(
-                    "crayon: objects are not available ('{w}' is a string); write this feature in Lua"
-                );
-                output_lines.push(format!("{}error({})", indent, escape_lua_string(&msg)));
-            }
-
-            // Variable allocation: `<ident> = <expr...>`
-            Token::Word(name)
-                if is_identifier(name)
-                    && !is_global_reserved(name)
-                    && matches!(tokens.get(1), Some(Token::Symbol(s)) if s == "=") =>
-            {
-                let rhs = render_expr(&tokens[2..], &scopes);
-                scopes.declare_local(name);
-                output_lines.push(format!("{}{} = {}", indent, name, rhs));
-            }
-
-            // Command call: `<cmd> [arg1 arg2 ...]`
-            Token::Word(cmd) if !is_global_reserved(cmd) => {
-                let mut arg_tokens = &tokens[1..];
-                // Accept the familiar `cmd(a, b)` form as well as `cmd a b`.
-                if is_wrapped_in_parens(arg_tokens) {
-                    arg_tokens = &arg_tokens[1..arg_tokens.len() - 1];
+            Head::Command(command) => {
+                if is_assignment {
+                    if locale.is_english() && is_identifier(&word) && !lang_spec::is_keyword(&word)
+                    {
+                        let rhs = render_expr(&tokens[2..], &scopes, &locale, line)?;
+                        scopes.declare_local(&word);
+                        output_lines.push(format!("{}{} = {}", indent, word, rhs));
+                    } else {
+                        return Err(reserved_variable(&word, &locale, line));
+                    }
+                } else {
+                    output_lines.push(command_call(
+                        &command,
+                        &tokens[1..],
+                        &scopes,
+                        &locale,
+                        line,
+                        &indent,
+                    )?);
                 }
-                let arg_slices = split_call_args(arg_tokens);
-                let rendered_args: Vec<String> = arg_slices
-                    .into_iter()
-                    .map(|slice| render_expr(slice, &scopes))
-                    .collect();
-                output_lines.push(format!("{}{}({})", indent, cmd, rendered_args.join(", ")));
             }
-
-            // Fallback passthrough
-            _ => {
-                output_lines.push(render_expr(&tokens, &scopes));
+            Head::Other(other) => {
+                if other.contains('.') {
+                    let message = locale.error("transpile.dotted_word", &[("word", &other)]);
+                    output_lines.push(format!("{}error({})", indent, escape_lua_string(&message)));
+                } else if is_assignment
+                    && is_identifier(&other)
+                    && takes_identifier(&other, &locale)
+                {
+                    let rhs = render_expr(&tokens[2..], &scopes, &locale, line)?;
+                    scopes.declare_local(&other);
+                    output_lines.push(format!("{}{} = {}", indent, other, rhs));
+                } else if is_assignment && !locale.is_english() && locale.is_reserved(&other) {
+                    return Err(reserved_variable(&other, &locale, line));
+                } else {
+                    output_lines.push(command_call(
+                        &other,
+                        &tokens[1..],
+                        &scopes,
+                        &locale,
+                        line,
+                        &indent,
+                    )?);
+                }
             }
         }
     }
 
-    output_lines.join("\n")
+    Ok(Transpiled {
+        lua: output_lines.join("\n"),
+        locale,
+    })
 }
 
-/// True when `src` contains no unfinished `loop` or `if` block. The
-/// interactive prompt uses this to decide whether to keep collecting lines
-/// (and show a continuation cue) or to run what it has.
-pub fn is_complete(src: &str) -> bool {
+/// True when `src` contains no unfinished `loop` or `if` block, in the
+/// document's locale.
+pub fn source_locale(src: &str, locales: &LocaleRegistry) -> Arc<LocaleData> {
+    directive_locale(src, locales, None).unwrap_or_else(|_| locales.english())
+}
+
+pub fn is_complete(src: &str, locales: &LocaleRegistry, forced: Option<&str>) -> bool {
+    let Ok(locale) = directive_locale(src, locales, forced) else {
+        return true;
+    };
     let mut depth = 0i32;
     for raw_line in src.lines() {
         let tokens = tokenize_line(raw_line);
-        match tokens.first() {
-            Some(Token::Word(w)) if w == "loop" || w == "if" => depth += 1,
-            Some(Token::Word(w)) if w == "end" => depth -= 1,
+        let Some(Token::Word(word)) = tokens.first() else {
+            continue;
+        };
+        let canonical = locale
+            .canonical_keyword(word)
+            .map(str::to_string)
+            .or_else(|| lang_spec::is_keyword(word).then(|| word.clone()));
+        match canonical.as_deref() {
+            Some("loop") | Some("if") => depth += 1,
+            Some("end") => depth -= 1,
             _ => {}
         }
     }
-    // A stray `end` is complete: run it and let Lua report the error.
     depth <= 0
 }
 
@@ -585,30 +821,40 @@ pub fn is_complete(src: &str) -> bool {
 mod tests {
     use super::*;
 
+    fn tr(src: &str) -> String {
+        transpile(src, LocaleRegistry::embedded(), None)
+            .expect("transpile")
+            .lua
+    }
+
+    fn complete(src: &str) -> bool {
+        is_complete(src, LocaleRegistry::embedded(), None)
+    }
+
     #[test]
     fn detects_complete_interactive_blocks() {
-        assert!(is_complete(""));
-        assert!(is_complete("-- only a comment"));
-        assert!(is_complete("pen red 6"));
-        assert!(is_complete("tag = \"end\""));
-        assert!(is_complete("end")); // stray end is left for Lua to report
+        assert!(complete(""));
+        assert!(complete("-- only a comment"));
+        assert!(complete("pen red 6"));
+        assert!(complete("tag = \"end\""));
+        assert!(complete("end")); // stray end is left for Lua to report
 
-        assert!(!is_complete("loop"));
-        assert!(!is_complete("loop -- comment"));
-        assert!(!is_complete("loop\nclear"));
-        assert!(is_complete("loop\nclear\nend"));
+        assert!(!complete("loop"));
+        assert!(!complete("loop -- comment"));
+        assert!(!complete("loop\nclear"));
+        assert!(complete("loop\nclear\nend"));
 
-        assert!(!is_complete("if key space\npen red"));
-        assert!(!is_complete("if key space\npen red\nelse\npen blue"));
-        assert!(is_complete("if key space\npen red\nelse\npen blue\nend"));
+        assert!(!complete("if key space\npen red"));
+        assert!(!complete("if key space\npen red\nelse\npen blue"));
+        assert!(complete("if key space\npen red\nelse\npen blue\nend"));
 
-        assert!(!is_complete("if x\nloop\nclear\nend"));
-        assert!(is_complete("if x\nloop\nclear\nend\nend"));
+        assert!(!complete("if x\nloop\nclear\nend"));
+        assert!(complete("if x\nloop\nclear\nend\nend"));
     }
 
     #[test]
     fn transpiles_parenthesized_calls() {
-        let lua = transpile("line(1, 2, 3)\nfullcircle(400, 300, 50, yellow)\nline()\n");
+        let lua = tr("line(1, 2, 3)\nfullcircle(400, 300, 50, yellow)\nline()\n");
         assert!(lua.contains("line(1, 2, 3)"));
         assert!(lua.contains("fullcircle(400, 300, 50, \"yellow\")"));
         assert!(lua.contains("line()"));
@@ -638,7 +884,7 @@ loop
     save_png out.png
 end
 ";
-        let lua = transpile(src);
+        let lua = tr(src);
         assert!(
             lua.contains("if step > 10 or key(\"escape\") then"),
             "{lua}"
@@ -672,9 +918,8 @@ end
 
     #[test]
     fn transpiles_drawtext_styles_and_colors() {
-        let lua = transpile(
-            "drawtext \"Game Over\" bold red\ndrawtext \"Subtitle\" #00ffaa\ndrawtext Hello\n",
-        );
+        let lua =
+            tr("drawtext \"Game Over\" bold red\ndrawtext \"Subtitle\" #00ffaa\ndrawtext Hello\n");
         assert!(
             lua.contains("drawtext(\"Game Over\", \"bold\", \"red\")"),
             "{lua}"
@@ -685,7 +930,7 @@ end
 
     #[test]
     fn bare_object_lines_point_to_lua() {
-        let lua = transpile("music.play\n");
+        let lua = tr("music.play\n");
         assert!(lua.contains("error("), "{lua}");
         assert!(lua.contains("music.play"), "{lua}");
         assert!(lua.contains("in Lua"), "{lua}");
@@ -699,7 +944,7 @@ end
     #[test]
     fn stress_example_transpiles_to_valid_lua() {
         let src = include_str!("../examples/stress.crayon");
-        let lua = transpile(src);
+        let lua = tr(src);
         mlua::Lua::new()
             .load(&lua)
             .set_name("stress.lua")
@@ -732,7 +977,7 @@ loop
     flip
 end
 "#;
-        let lua = transpile(src);
+        let lua = tr(src);
         assert!(lua.contains("cx = 400"));
         assert!(lua.contains("cy = 300"));
         assert!(lua.contains("pen(\"red\", 6)"));
@@ -750,5 +995,135 @@ end
             src.lines().count(),
             "transpiled line numbers must match source lines"
         );
+    }
+
+    #[test]
+    fn transpiles_a_strict_french_script() {
+        let src = "-- locale fr_CA\ncrayon #e63946 8\ncercle 800 600 220\nsi vrai\ndessinertexte \"Bonjour\" gras\nfin\n";
+        let transpiled = transpile(src, LocaleRegistry::embedded(), None).expect("french");
+        let lua = transpiled.lua;
+        assert_eq!(transpiled.locale.code, "fr_CA");
+        assert!(lua.contains("pen(\"#e63946\", 8)"), "{lua}");
+        assert!(lua.contains("circle(800, 600, 220)"), "{lua}");
+        assert!(lua.contains("if true then"), "{lua}");
+        assert!(lua.contains("drawtext(\"Bonjour\", \"gras\")"), "{lua}");
+        assert!(lua.contains("end"), "{lua}");
+        assert_eq!(lua.lines().count(), src.lines().count());
+        mlua::Lua::new()
+            .load(&lua)
+            .set_name("bonjour.lua")
+            .into_function()
+            .expect("valid Lua");
+    }
+
+    #[test]
+    fn rejects_english_keywords_and_commands_in_french() {
+        let error = transpile(
+            "-- locale fr_CA\nline 0 0 10 10\n",
+            LocaleRegistry::embedded(),
+            None,
+        )
+        .expect_err("english command must fail");
+        assert_eq!(error.line, 2);
+        assert!(error.message.contains("ligne"), "{}", error.message);
+
+        let error = transpile(
+            "-- locale fr_CA\nsi vrai\nfin\n",
+            LocaleRegistry::embedded(),
+            None,
+        )
+        .expect("localized if works");
+        assert!(error.lua.contains("if true then"));
+
+        let error = transpile(
+            "-- locale fr_CA\nif vrai\nfin\n",
+            LocaleRegistry::embedded(),
+            None,
+        )
+        .expect_err("english if must fail");
+        assert!(error.message.contains("si"), "{}", error.message);
+    }
+
+    #[test]
+    fn french_argument_words_remain_strings() {
+        let src = "-- locale fr_CA\ncrayon red\nsi touche espace alors\n  cercle 1 2 3\nfin\n";
+        let lua = transpile(src, LocaleRegistry::embedded(), None)
+            .expect("french")
+            .lua;
+        assert!(lua.contains("pen(\"red\")"), "{lua}");
+        assert!(lua.contains("if key(\"espace\") then"), "{lua}");
+    }
+
+    #[test]
+    fn french_blocks_are_complete() {
+        let locales = LocaleRegistry::embedded();
+        assert!(!is_complete("-- locale fr_CA\nsi vrai", locales, None));
+        assert!(is_complete("-- locale fr_CA\nsi vrai\nfin", locales, None));
+        assert!(!is_complete("-- locale fr_CA\nboucle", locales, None));
+        assert!(is_complete("-- locale fr_CA\nboucle\nfin", locales, None));
+    }
+
+    #[test]
+    fn directive_errors_are_reported() {
+        let locales = LocaleRegistry::embedded();
+        let error = transpile("-- locale xx_XX\n", locales, None).expect_err("unknown locale");
+        assert_eq!(error.line, 1);
+        let error = transpile("-- locale\n", locales, None).expect_err("malformed");
+        assert_eq!(error.line, 1);
+        // A directive that is not on the first non-empty line is just a comment.
+        let lua = transpile("-- note\n-- locale fr_CA\npen red\n", locales, None)
+            .expect("english document")
+            .lua;
+        assert!(lua.contains("pen(\"red\")"), "{lua}");
+    }
+
+    #[test]
+    fn zero_arg_commands_work_in_conditions() {
+        let lua = transpile(
+            "-- locale fr_CA\nsi manetteconnectee alors\n  cercle 1 2 3\nfin\n",
+            LocaleRegistry::embedded(),
+            None,
+        )
+        .expect("french")
+        .lua;
+        assert!(lua.contains("if gpconnected() then"), "{lua}");
+    }
+
+    #[test]
+    fn embedded_spanish_italian_and_german_scripts_transpile() {
+        let cases = [
+            (
+                "es",
+                "lapiz red\nsi verdadero entonces\n  circulo 1 2 3\nfin\n",
+            ),
+            ("it", "penna red\nse vero allora\n  cerchio 1 2 3\nfine\n"),
+            ("de", "stift red\nwenn wahr dann\n  kreis 1 2 3\nende\n"),
+        ];
+        for (code, body) in cases {
+            let source = format!("-- locale {code}\n{body}");
+            let lua = transpile(&source, LocaleRegistry::embedded(), None)
+                .unwrap_or_else(|error| panic!("{code}: {}", error.message))
+                .lua;
+            assert!(lua.contains("pen(\"red\")"), "{code}: {lua}");
+            assert!(lua.contains("if true then"), "{code}: {lua}");
+            assert!(lua.contains("circle(1, 2, 3)"), "{code}: {lua}");
+            assert!(lua.contains("end"), "{code}: {lua}");
+            assert_eq!(lua.lines().count(), source.lines().count(), "{code}");
+        }
+    }
+
+    #[test]
+    fn every_localized_locale_rejects_english_commands() {
+        let cases = [("es", "lapiz"), ("it", "penna"), ("de", "stift")];
+        for (code, suggestion) in cases {
+            let source = format!("-- locale {code}\npen red\n");
+            let error = transpile(&source, LocaleRegistry::embedded(), None)
+                .expect_err("English command must fail");
+            assert!(
+                error.message.contains(suggestion),
+                "{code}: {}",
+                error.message
+            );
+        }
     }
 }

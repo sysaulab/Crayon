@@ -246,47 +246,31 @@ pub const DEFAULT_FPS: u32 = 24;
 pub const MIN_FPS: u32 = 1;
 pub const MAX_FPS: u32 = 240;
 
-// ─────────────────────────────────────────────────────────────────────────
-// Console window
-// ─────────────────────────────────────────────────────────────────────────
+// ── Editor back page ────────────────────────────────────────────────────
 
-/// Console window title and input prompts.
-pub const CONSOLE_TITLE: &str = "Crayon Console";
-pub const CONSOLE_PROMPT: &str = "crayon> ";
-pub const CONSOLE_CONTINUATION_PROMPT: &str = "...> ";
+/// Font size of the code on the back of the page, in canvas pixels.
+pub const EDITOR_FONT_SIZE: f32 = 26.0;
+/// Line-height multiplier for code.
+pub const EDITOR_LINE_HEIGHT: f32 = 1.3;
+/// Font size of the header and the output strip.
+pub const EDITOR_SMALL_FONT_SIZE: f32 = 19.0;
+/// Outer margin of the editor page.
+pub const EDITOR_MARGIN: f32 = 24.0;
+/// Height of the title strip at the top.
+pub const EDITOR_HEADER_HEIGHT: f32 = 56.0;
+/// Height of the output strip at the bottom.
+pub const EDITOR_FOOTER_HEIGHT: f32 = 96.0;
+/// Caret blink period.
+pub const EDITOR_CARET_BLINK_MS: u64 = 530;
+/// How many transcript lines the output strip shows.
+pub const EDITOR_OUTPUT_LINES: usize = 3;
+/// Duration of the front/back page flip.
+pub const FLIP_DURATION_MS: u64 = 450;
 
-/// Initial logical size of the interactive console window.
-pub const CONSOLE_WINDOW_WIDTH: f64 = 760.0;
-pub const CONSOLE_WINDOW_HEIGHT: f64 = 480.0;
+// ── Output transcript ───────────────────────────────────────────────────
 
-/// Smallest logical size the console window may be resized to.
-pub const CONSOLE_MIN_WIDTH: f64 = 420.0;
-pub const CONSOLE_MIN_HEIGHT: f64 = 260.0;
-
-/// Console font size in logical points (scaled by the window's DPI factor).
-pub const CONSOLE_FONT_SIZE: f32 = 15.0;
-pub const CONSOLE_LINE_HEIGHT: f32 = 1.35;
-
-/// Inner margin in logical points.
-pub const CONSOLE_MARGIN: f64 = 14.0;
-/// Padding around the input/status area in logical points.
-pub const CONSOLE_PADDING: f64 = 6.0;
-
-/// Maximum number of transcript lines retained by the console.
-pub const CONSOLE_MAX_LINES: usize = 4000;
-
-/// Caret blink interval in milliseconds.
-pub const CONSOLE_CARET_BLINK_MS: u64 = 530;
-
-pub const CONSOLE_TEXT_COLOR: [u8; 3] = [30, 30, 30];
-pub const CONSOLE_ERROR_COLOR: [u8; 3] = [166, 42, 42];
-pub const CONSOLE_ECHO_COLOR: [u8; 3] = [90, 96, 115];
-pub const CONSOLE_PROMPT_COLOR: [u8; 3] = [44, 96, 150];
-pub const CONSOLE_STATUS_COLOR: [u8; 3] = [120, 120, 125];
-pub const CONSOLE_SELECTION_COLOR: [u8; 3] = [205, 220, 245];
-pub const CONSOLE_CARET_COLOR: [u8; 3] = [30, 30, 30];
-pub const CONSOLE_SCROLLBAR_COLOR: [u8; 3] = [180, 180, 185];
-pub const CONSOLE_SEPARATOR_COLOR: [u8; 3] = [220, 218, 210];
+/// Maximum number of transcript lines retained for the editor's output strip.
+pub const OUTPUT_MAX_LINES: usize = 4000;
 
 // ─────────────────────────────────────────────────────────────────────────
 // Audio
@@ -295,6 +279,11 @@ pub const CONSOLE_SEPARATOR_COLOR: [u8; 3] = [220, 218, 210];
 /// Synthesis sample rate and render chunk size (in frames).
 pub const AUDIO_SAMPLE_RATE: u32 = 44100;
 pub const AUDIO_CHUNK_FRAMES: usize = 512;
+
+/// Master volume sliders in the Settings window (multiply script volumes).
+pub const DEFAULT_MASTER_VOLUME: f32 = 1.0;
+pub const MIN_MASTER_VOLUME: f32 = 0.0;
+pub const MAX_MASTER_VOLUME: f32 = 1.0;
 
 /// Defaults for a newly loaded MIDI song.
 pub const DEFAULT_MUSIC_VOLUME: f32 = 0.7;

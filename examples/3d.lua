@@ -1176,7 +1176,6 @@ local function handle_global_keys()
   if keydown("m") or gpdown("select") then toggle_minimap() end
   if keydown("h") or gpdown("y") then show_help = not show_help end
   if keydown("r") or gpdown("start") then restart_level() end
-  if show_help and keydown("escape") then show_help = false end
 end
 
 local function update_doors(dt)

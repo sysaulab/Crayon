@@ -24,32 +24,74 @@ fn clamp_finite(value: f32, min: f32, max: f32, default: f32) -> f32 {
     }
 }
 
+fn effective_music_volume(inner: &AudioInner) -> f32 {
+    (inner.music_volume * inner.master_music_volume)
+        .clamp(config::MIN_SOUND_VOLUME, config::MAX_SOUND_VOLUME)
+}
+
+fn effective_sfx_volume(base: f32, master: f32) -> f32 {
+    (base * master).clamp(config::MIN_SOUND_VOLUME, config::MAX_SOUND_VOLUME)
+}
+
+/// Trim, drop empties, deduplicate, and sort device names for a stable popup.
+fn unique_device_names(names: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut result: Vec<String> = Vec::new();
+    for name in names {
+        let name = name.trim().to_string();
+        if !name.is_empty() && !result.contains(&name) {
+            result.push(name);
+        }
+    }
+    result.sort();
+    result
+}
+
+fn msg(key: &str, args: &[(&str, &str)]) -> String {
+    crate::i18n::script_locale().error(key, args)
+}
+
 /// Open a regular file and read at most `limit` bytes. Rejects devices, pipes,
 /// and oversized files so a script cannot turn a path into an unbounded read.
 fn read_file_capped(path: &str, what: &str, limit: u64) -> Result<Vec<u8>, String> {
-    let file = File::open(path).map_err(|e| format!("cannot open {what} '{}': {}", path, e))?;
-    let meta = file
-        .metadata()
-        .map_err(|e| format!("cannot open {what} '{}': {}", path, e))?;
+    let open_error = |e: std::io::Error| {
+        msg(
+            "audio.open",
+            &[("what", what), ("path", path), ("detail", &e.to_string())],
+        )
+    };
+    let too_large = || {
+        msg(
+            "audio.too_large",
+            &[
+                ("what", what),
+                ("path", path),
+                ("limit", &limit.to_string()),
+            ],
+        )
+    };
+    let file = File::open(path).map_err(open_error)?;
+    let meta = file.metadata().map_err(|e| {
+        msg(
+            "audio.open",
+            &[("what", what), ("path", path), ("detail", &e.to_string())],
+        )
+    })?;
     if !meta.is_file() {
-        return Err(format!("cannot open {what} '{}': not a regular file", path));
+        return Err(msg("audio.not_regular", &[("what", what), ("path", path)]));
     }
     if meta.len() > limit {
-        return Err(format!(
-            "{what} '{}' is too large (limit {} bytes)",
-            path, limit
-        ));
+        return Err(too_large());
     }
 
     let mut bytes = Vec::new();
-    file.take(limit + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|e| format!("cannot read {what} '{}': {}", path, e))?;
+    file.take(limit + 1).read_to_end(&mut bytes).map_err(|e| {
+        msg(
+            "audio.read",
+            &[("what", what), ("path", path), ("detail", &e.to_string())],
+        )
+    })?;
     if bytes.len() as u64 > limit {
-        return Err(format!(
-            "{what} '{}' is too large (limit {} bytes)",
-            path, limit
-        ));
+        return Err(too_large());
     }
     Ok(bytes)
 }
@@ -187,8 +229,13 @@ fn decode_sound(bytes: &[u8], label: &str) -> Result<Decoder<std::io::Cursor<Vec
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         Decoder::new(std::io::Cursor::new(bytes.to_vec()))
     }))
-    .map_err(|_| format!("cannot decode sound '{}': decoder panicked", label))?
-    .map_err(|e| format!("cannot decode sound '{}': {}", label, e))
+    .map_err(|_| msg("audio.decode_panic", &[("label", label)]))?
+    .map_err(|e| {
+        msg(
+            "audio.decode",
+            &[("label", label), ("detail", &e.to_string())],
+        )
+    })
 }
 
 struct MusicSource {
@@ -262,7 +309,7 @@ impl Iterator for MusicSource {
             self.refill();
         }
         let frame_idx = self.pos / 2;
-        let sample = if self.pos % 2 == 0 {
+        let sample = if self.pos.is_multiple_of(2) {
             self.buf_l[frame_idx]
         } else {
             self.buf_r[frame_idx]
@@ -296,6 +343,8 @@ struct LoadedSample {
 
 struct ActiveVoice {
     sink: Sink,
+    /// Script-requested volume before the master volume is applied.
+    base_volume: f32,
 }
 
 struct AudioInner {
@@ -306,6 +355,9 @@ struct AudioInner {
     music_loop: bool,
     music_tempo: f32,
     music_volume: f32,
+    master_music_volume: f32,
+    master_sfx_volume: f32,
+    device_name: Option<String>,
     music_playing: bool,
     music_sink: Option<Sink>,
     music_tempo_atomic: Arc<AtomicU32>,
@@ -321,45 +373,169 @@ pub struct AudioEngine {
 }
 
 impl AudioEngine {
-    pub fn new() -> Self {
-        let inner = match OutputStream::try_default() {
-            Ok((stream, stream_handle)) => {
-                let mut cursor = std::io::Cursor::new(SC55_SF2_BYTES);
-                let sound_font = match SoundFont::new(&mut cursor) {
-                    Ok(sf) => Some(Arc::new(sf)),
-                    Err(e) => {
-                        eprintln!("warning: could not load SC-55 soundfont: {}", e);
-                        None
-                    }
-                };
-                Some(AudioInner {
-                    _stream: stream,
-                    stream_handle,
-                    sound_font,
-                    loaded_midi: None,
-                    music_loop: config::DEFAULT_MUSIC_LOOP,
-                    music_tempo: config::DEFAULT_MUSIC_TEMPO,
-                    music_volume: config::DEFAULT_MUSIC_VOLUME,
-                    music_playing: false,
-                    music_sink: None,
-                    music_tempo_atomic: Arc::new(AtomicU32::new(
-                        config::DEFAULT_MUSIC_TEMPO.to_bits(),
-                    )),
-                    music_playing_atomic: Arc::new(AtomicBool::new(false)),
-                    samples: HashMap::new(),
-                    next_sample_id: 1,
-                    voices: HashMap::new(),
-                    next_voice_id: 1,
-                })
-            }
-            Err(e) => {
-                eprintln!("warning: audio unavailable ({})", e);
+    /// Create the engine on a named output device (or the system default).
+    pub fn new_with_output(device: Option<&str>) -> Self {
+        let inner = match Self::open_inner(device, None) {
+            Ok(inner) => Some(inner),
+            Err(error) => {
+                eprintln!("warning: audio unavailable ({error})");
                 None
             }
         };
         Self {
             inner: Mutex::new(inner),
         }
+    }
+
+    /// Enumerate deduplicated, sorted output device names.
+    pub fn output_devices(&self) -> Result<Vec<String>, String> {
+        use rodio::cpal::traits::{DeviceTrait, HostTrait};
+        let host = rodio::cpal::default_host();
+        let devices = host
+            .output_devices()
+            .map_err(|error| format!("could not list audio devices: {error}"))?;
+        let names = devices.filter_map(|device| device.name().ok());
+        Ok(unique_device_names(names))
+    }
+
+    /// Switch the shared engine to another output device. Returns the device
+    /// name actually opened (which is the default when the requested name is
+    /// missing or cannot be opened).
+    pub fn set_output_device(&self, device: Option<&str>) -> Result<Option<String>, String> {
+        let opened = Self::open_output(device)?;
+        let actual = opened.2.clone();
+        let mut guard = self.inner.lock().unwrap();
+        let previous = guard.take();
+        *guard = Some(Self::build_inner(opened, previous));
+        Ok(actual)
+    }
+
+    pub fn current_output_device(&self) -> Option<String> {
+        self.inner
+            .lock()
+            .unwrap()
+            .as_ref()
+            .and_then(|inner| inner.device_name.clone())
+    }
+
+    fn load_sound_font() -> Option<Arc<SoundFont>> {
+        let mut cursor = std::io::Cursor::new(SC55_SF2_BYTES);
+        match SoundFont::new(&mut cursor) {
+            Ok(font) => Some(Arc::new(font)),
+            Err(error) => {
+                eprintln!("warning: could not load SC-55 soundfont: {error}");
+                None
+            }
+        }
+    }
+
+    fn open_inner(
+        device: Option<&str>,
+        previous: Option<AudioInner>,
+    ) -> Result<AudioInner, String> {
+        let opened = Self::open_output(device)?;
+        Ok(Self::build_inner(opened, previous))
+    }
+
+    fn open_output(
+        device: Option<&str>,
+    ) -> Result<(OutputStream, OutputStreamHandle, Option<String>), String> {
+        use rodio::cpal::traits::{DeviceTrait, HostTrait};
+        let host = rodio::cpal::default_host();
+        if let Some(name) = device {
+            let found = host.output_devices().ok().and_then(|mut devices| {
+                devices.find(|candidate| candidate.name().ok().as_deref() == Some(name))
+            });
+            match found {
+                Some(found) => match OutputStream::try_from_device(&found) {
+                    Ok((stream, handle)) => {
+                        return Ok((stream, handle, Some(name.to_string())));
+                    }
+                    Err(error) => {
+                        eprintln!("warning: could not open audio device '{name}': {error}");
+                    }
+                },
+                None => {
+                    eprintln!("warning: audio device '{name}' not found; using the system default");
+                }
+            }
+        }
+        let (stream, handle) =
+            OutputStream::try_default().map_err(|error| format!("audio unavailable: {error}"))?;
+        let default_name = host
+            .default_output_device()
+            .and_then(|device| device.name().ok());
+        Ok((stream, handle, default_name))
+    }
+
+    fn build_inner(
+        (stream, stream_handle, device_name): (OutputStream, OutputStreamHandle, Option<String>),
+        previous: Option<AudioInner>,
+    ) -> AudioInner {
+        let restart_music = previous
+            .as_ref()
+            .is_some_and(|inner| inner.music_playing && inner.loaded_midi.is_some());
+        let (
+            sound_font,
+            loaded_midi,
+            music_loop,
+            music_tempo,
+            music_volume,
+            master_music_volume,
+            master_sfx_volume,
+            samples,
+            next_sample_id,
+            next_voice_id,
+        ) = match previous {
+            Some(inner) => (
+                inner.sound_font,
+                inner.loaded_midi,
+                inner.music_loop,
+                inner.music_tempo,
+                inner.music_volume,
+                inner.master_music_volume,
+                inner.master_sfx_volume,
+                inner.samples,
+                inner.next_sample_id,
+                inner.next_voice_id,
+            ),
+            None => (
+                Self::load_sound_font(),
+                None,
+                config::DEFAULT_MUSIC_LOOP,
+                config::DEFAULT_MUSIC_TEMPO,
+                config::DEFAULT_MUSIC_VOLUME,
+                config::DEFAULT_MASTER_VOLUME,
+                config::DEFAULT_MASTER_VOLUME,
+                HashMap::new(),
+                1,
+                1,
+            ),
+        };
+        let mut inner = AudioInner {
+            _stream: stream,
+            stream_handle,
+            sound_font,
+            loaded_midi,
+            music_loop,
+            music_tempo,
+            music_volume,
+            master_music_volume,
+            master_sfx_volume,
+            device_name,
+            music_playing: false,
+            music_sink: None,
+            music_tempo_atomic: Arc::new(AtomicU32::new(music_tempo.to_bits())),
+            music_playing_atomic: Arc::new(AtomicBool::new(false)),
+            samples,
+            next_sample_id,
+            voices: HashMap::new(),
+            next_voice_id,
+        };
+        if restart_music {
+            let _ = Self::rebuild_music_sink(&mut inner);
+        }
+        inner
     }
 
     // ── Music (.mid) ──
@@ -379,8 +555,13 @@ impl AudioEngine {
         let midi = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             MidiFile::new(&mut std::io::Cursor::new(&data))
         }))
-        .map_err(|_| format!("invalid music file '{}': parser panicked", path))?
-        .map_err(|e| format!("invalid music file '{}': {}", path, e))?;
+        .map_err(|_| msg("audio.invalid_music_panic", &[("path", path)]))?
+        .map_err(|e| {
+            msg(
+                "audio.invalid_music",
+                &[("path", path), ("detail", &e.to_string())],
+            )
+        })?;
 
         let mut guard = self.inner.lock().unwrap();
         if let Some(inner) = guard.as_mut() {
@@ -394,14 +575,14 @@ impl AudioEngine {
             old.stop();
         }
         let Some(sf) = inner.sound_font.clone() else {
-            return Err("no soundfont loaded".into());
+            return Err(msg("audio.no_soundfont", &[]));
         };
         let Some(midi) = inner.loaded_midi.clone() else {
-            return Err("no music loaded; call music.load(path) first".into());
+            return Err(msg("audio.no_music", &[]));
         };
-        let sink =
-            Sink::try_new(&inner.stream_handle).map_err(|e| format!("audio sink error: {}", e))?;
-        sink.set_volume(inner.music_volume);
+        let sink = Sink::try_new(&inner.stream_handle)
+            .map_err(|e| msg("audio.sink", &[("detail", &e.to_string())]))?;
+        sink.set_volume(effective_music_volume(inner));
 
         inner.music_playing_atomic.store(true, Ordering::Relaxed);
         inner
@@ -417,7 +598,7 @@ impl AudioEngine {
             Ok(src) => src,
             Err(_) => {
                 inner.music_playing_atomic.store(false, Ordering::Relaxed);
-                return Err("cannot play this music file".into());
+                return Err(msg("audio.cannot_play", &[]));
             }
         };
         inner.music_tempo_atomic = src.tempo.clone();
@@ -511,7 +692,43 @@ impl AudioEngine {
         };
         inner.music_volume = v;
         if let Some(sink) = inner.music_sink.as_ref() {
-            sink.set_volume(v);
+            sink.set_volume(effective_music_volume(inner));
+        }
+    }
+
+    pub fn set_master_music_volume(&self, volume: f32) {
+        let volume = clamp_finite(
+            volume,
+            config::MIN_MASTER_VOLUME,
+            config::MAX_MASTER_VOLUME,
+            config::DEFAULT_MASTER_VOLUME,
+        );
+        let mut guard = self.inner.lock().unwrap();
+        let Some(inner) = guard.as_mut() else {
+            return;
+        };
+        inner.master_music_volume = volume;
+        if let Some(sink) = inner.music_sink.as_ref() {
+            sink.set_volume(effective_music_volume(inner));
+        }
+    }
+
+    pub fn set_master_sfx_volume(&self, volume: f32) {
+        let volume = clamp_finite(
+            volume,
+            config::MIN_MASTER_VOLUME,
+            config::MAX_MASTER_VOLUME,
+            config::DEFAULT_MASTER_VOLUME,
+        );
+        let mut guard = self.inner.lock().unwrap();
+        let Some(inner) = guard.as_mut() else {
+            return;
+        };
+        inner.master_sfx_volume = volume;
+        for voice in inner.voices.values() {
+            voice
+                .sink
+                .set_volume(effective_sfx_volume(voice.base_volume, volume));
         }
     }
 
@@ -557,18 +774,22 @@ impl AudioEngine {
             return Ok(());
         };
         let Some(sample) = inner.samples.get(&sample_id) else {
-            return Err(format!("unknown sound id {}", sample_id));
+            return Err(msg(
+                "audio.unknown_sound",
+                &[("id", &sample_id.to_string())],
+            ));
         };
         let label = format!("sound {}", sample_id);
         let decoder = decode_sound(sample.bytes.as_slice(), &label)?;
-        let sink =
-            Sink::try_new(&inner.stream_handle).map_err(|e| format!("audio sink error: {}", e))?;
-        sink.set_volume(clamp_finite(
+        let sink = Sink::try_new(&inner.stream_handle)
+            .map_err(|e| msg("audio.sink", &[("detail", &e.to_string())]))?;
+        let base = clamp_finite(
             volume,
             config::MIN_SOUND_VOLUME,
             config::MAX_SOUND_VOLUME,
             config::DEFAULT_SOUND_VOLUME,
-        ));
+        );
+        sink.set_volume(effective_sfx_volume(base, inner.master_sfx_volume));
         sink.set_speed(clamp_finite(
             pitch,
             config::MIN_SOUND_PITCH,
@@ -593,18 +814,22 @@ impl AudioEngine {
             return Ok(0);
         };
         let Some(sample) = inner.samples.get(&sample_id) else {
-            return Err(format!("unknown sound id {}", sample_id));
+            return Err(msg(
+                "audio.unknown_sound",
+                &[("id", &sample_id.to_string())],
+            ));
         };
         let label = format!("sound {}", sample_id);
         let decoder = decode_sound(sample.bytes.as_slice(), &label)?;
-        let sink =
-            Sink::try_new(&inner.stream_handle).map_err(|e| format!("audio sink error: {}", e))?;
-        sink.set_volume(clamp_finite(
+        let sink = Sink::try_new(&inner.stream_handle)
+            .map_err(|e| msg("audio.sink", &[("detail", &e.to_string())]))?;
+        let base = clamp_finite(
             volume,
             config::MIN_SOUND_VOLUME,
             config::MAX_SOUND_VOLUME,
             config::DEFAULT_SOUND_VOLUME,
-        ));
+        );
+        sink.set_volume(effective_sfx_volume(base, inner.master_sfx_volume));
         sink.set_speed(clamp_finite(
             pitch,
             config::MIN_SOUND_PITCH,
@@ -621,7 +846,13 @@ impl AudioEngine {
 
         let voice_id = inner.next_voice_id;
         inner.next_voice_id += 1;
-        inner.voices.insert(voice_id, ActiveVoice { sink });
+        inner.voices.insert(
+            voice_id,
+            ActiveVoice {
+                sink,
+                base_volume: base,
+            },
+        );
         Ok(voice_id)
     }
 
@@ -641,17 +872,21 @@ impl AudioEngine {
     }
 
     pub fn sound_volume(&self, voice_id: u32, volume: f32) {
-        let guard = self.inner.lock().unwrap();
-        let Some(inner) = guard.as_ref() else {
+        let mut guard = self.inner.lock().unwrap();
+        let Some(inner) = guard.as_mut() else {
             return;
         };
-        if let Some(v) = inner.voices.get(&voice_id) {
-            v.sink.set_volume(clamp_finite(
+        let master = inner.master_sfx_volume;
+        if let Some(voice) = inner.voices.get_mut(&voice_id) {
+            voice.base_volume = clamp_finite(
                 volume,
                 config::MIN_SOUND_VOLUME,
                 config::MAX_SOUND_VOLUME,
                 config::DEFAULT_SOUND_VOLUME,
-            ));
+            );
+            voice
+                .sink
+                .set_volume(effective_sfx_volume(voice.base_volume, master));
         }
     }
 
@@ -713,7 +948,7 @@ impl AudioEngine {
             Ok(s) => s,
             Err(_) => return,
         };
-        sink.set_volume(volume.clamp(config::MIN_SOUND_VOLUME, config::MAX_SOUND_VOLUME));
+        sink.set_volume(effective_sfx_volume(volume, inner.master_sfx_volume));
         sink.append(src);
         sink.play();
         sink.detach();
@@ -731,7 +966,7 @@ mod tests {
 
     #[test]
     fn missing_and_non_regular_sound_paths_are_rejected() {
-        let engine = AudioEngine::new();
+        let engine = AudioEngine::new_with_output(None);
         assert!(engine.sound_load("this-file-does-not-exist.wav").is_err());
         #[cfg(unix)]
         assert!(engine.sound_load("/dev/zero").is_err());
@@ -745,6 +980,25 @@ mod tests {
 
         let empty = b"MThd\x00\x00\x00\x06\x00\x00\x00\x00\x00\x60";
         assert!(validate_midi_chunks(empty).is_ok());
+    }
+
+    #[test]
+    fn master_volumes_multiply_and_clamp() {
+        assert!((effective_sfx_volume(0.5, 1.0) - 0.5).abs() < 1e-6);
+        assert!((effective_sfx_volume(0.5, 0.5) - 0.25).abs() < 1e-6);
+        assert_eq!(effective_sfx_volume(0.5, 0.0), 0.0);
+        assert_eq!(effective_sfx_volume(10.0, 1.0), config::MAX_SOUND_VOLUME);
+    }
+
+    #[test]
+    fn device_names_are_trimmed_unique_and_sorted() {
+        let names = unique_device_names([
+            "  B ".to_string(),
+            "A".to_string(),
+            "B".to_string(),
+            "".to_string(),
+        ]);
+        assert_eq!(names, vec!["A".to_string(), "B".to_string()]);
     }
 
     #[test]

@@ -1,0 +1,400 @@
+code = "fr_CA"
+name = "Français (Canada)"
+aliases = ["fr", "fr-CA", "français"]
+
+[keywords]
+loop = "boucle"
+end = "fin"
+break = "arreter"
+continue = "continuer"
+if = "si"
+then = "alors"
+else = "sinon"
+elseif = "sinonsi"
+while = "tantque"
+for = "pour"
+in = "dans"
+do = "faire"
+repeat = "repeter"
+until = "jusqua"
+function = "fonction"
+return = "retourner"
+local = "local"
+true = "vrai"
+false = "faux"
+nil = "nul"
+and = "et"
+or = "ou"
+not = "non"
+
+[commands]
+pen = "crayon"
+thickness = "epaisseur"
+line = "ligne"
+dot = "point"
+blot = "tache"
+circle = "cercle"
+arc = "arc"
+rect = "rectangle"
+polygon = "polygone"
+fullrect = "rectangleplein"
+fullpolygon = "polygoneplein"
+fullcircle = "cercleplein"
+fullarc = "arcplein"
+flood_fill = "remplir"
+flip_on = "animation"
+flip = "tourner"
+flip_off = "arretanimation"
+fps = "ips"
+clear = "effacer"
+save_png = "sauverpng"
+drawtext = "dessinertexte"
+playmusic = "jouermusique"
+playsound = "jouerson"
+playnote = "jouernote"
+gp = "manette"
+gpdown = "manetteenfonce"
+gpup = "manettelache"
+gpaxis = "manetteaxe"
+gpconnected = "manetteconnectee"
+key = "touche"
+keydown = "toucheenfoncee"
+keyup = "touchelachee"
+mouse_down = "sourisbouton"
+mouse_click = "sourisclic"
+setting = "reglage"
+help = "aide"
+print = "afficher"
+
+[values.keys]
+espace = "space"
+entree = "enter"
+echap = "escape"
+gauche = "left"
+droite = "right"
+haut = "up"
+bas = "down"
+tabulation = "tab"
+retour = "backspace"
+maj = "shift"
+controle = "ctrl"
+alt = "alt"
+
+[values.buttons]
+gauche = "left"
+droite = "right"
+haut = "up"
+bas = "down"
+demarrer = "start"
+selection = "select"
+gachette = "lt"
+gachette2 = "lt2"
+gachette_droite = "rt"
+gachette_droite2 = "rt2"
+pouce_gauche = "lthumb"
+pouce_droit = "rthumb"
+
+[values.axes]
+gauchex = "leftx"
+gauchey = "lefty"
+droitex = "rightx"
+droitey = "righty"
+
+[values.mouse]
+gauche = "left"
+droite = "right"
+milieu = "middle"
+
+[values.styles]
+gras = "bold"
+italique = "italic"
+souligne = "underline"
+mince = "thin"
+leger = "light"
+ordinaire = "regular"
+normal = "normal"
+moyen = "medium"
+demigras = "semibold"
+tresgras = "heavy"
+condense = "condensed"
+etendu = "expanded"
+
+[app.menu]
+file = "Fichier"
+new_crayon = "Nouveau crayon"
+new_lua = "Nouveau Lua"
+open = "Ouvrir…"
+save = "Enregistrer"
+save_as = "Enregistrer sous…"
+close_window = "Fermer la fenêtre"
+quit = "Quitter"
+about = "À propos de {app}"
+settings = "Réglages…"
+hide = "Masquer {app}"
+hide_others = "Masquer les autres"
+show_all = "Tout afficher"
+quit_app = "Quitter {app}"
+help = "Aide"
+manual = "Manuel Crayon"
+reference = "Référence de l'API Lua"
+
+[app.settings]
+title = "Réglages"
+language = "Langue"
+system_default = "Réglage du système"
+paper = "Papier"
+paper_subtle = "Papier"
+paper_parchment = "Parchemin"
+paper_none = "Blanc uni"
+gamepad = "Manette"
+any_gamepad = "N'importe quelle manette"
+unavailable = "indisponible"
+audio_output = "Sortie audio"
+system_audio = "Réglage du système"
+editor_text_size = "Taille du texte"
+text_small = "Petite"
+text_medium = "Moyenne"
+text_large = "Grande"
+background = "Continuer à rouler sans focus"
+music = "Musique"
+sound_effects = "Effets sonores"
+footnote = "Les changements sont enregistrés automatiquement."
+
+[app.editor]
+untitled = "sans_titre.{ext}"
+header = "Ligne {line}, Col {col}      ÉCHAP  retourner et exécuter"
+empty_hint = "Tape ton programme, puis appuie sur ÉCHAP pour retourner la page et l'exécuter."
+saved = "enregistré {path}"
+save_failed = "impossible d'enregistrer « {path} » : {detail}"
+no_path = "ce script n'a pas encore de fichier; utilisez Enregistrer sous"
+
+[app.dialogs]
+unsaved_title = "Modifications non enregistrées"
+unsaved_text = "Enregistrer les modifications à {name} ?"
+save_title = "Enregistrer le script"
+filter_crayon = "Script Crayon"
+filter_lua = "Script Lua"
+open_title = "Ouvrir un script Crayon"
+open_filter = "Scripts Crayon et Lua"
+audio_title = "Sortie audio"
+audio_missing = "Le périphérique audio « {name} » est indisponible; le réglage du système sera utilisé."
+
+[app.warnings]
+read_failed = "Impossible de lire le script « {path} » : {detail}"
+busy = "(dessin en cours — attendez ou fermez la fenêtre)"
+input_cancelled = "(entrée annulée)"
+nothing_to_cancel = "(rien à annuler)"
+audio_unavailable = "le périphérique audio « {requested} » est indisponible; « {actual} » sera utilisé"
+
+[errors]
+"app.unknown_locale" = "langue inconnue « {code} »; l'anglais sera utilisé"
+"preferences.no_home" = "préférences : aucun dossier personnel; les valeurs par défaut seront utilisées"
+"preferences.read" = "préférences : impossible de lire « {path} » : {detail}"
+"preferences.nested" = "préférences : « {path} » est imbriqué trop profondément"
+"preferences.parse" = "préférences : impossible d'analyser « {path} » : {detail}"
+"locale.parse" = "impossible d'analyser le fichier de langue « {origin} » : {detail}"
+"locale.read" = "impossible de lire la langue « {origin} » : {detail}"
+"locale.too_large" = "le fichier de langue « {origin} » est trop volumineux"
+"locale.incomplete" = "la langue « {origin} » n'a pas le mot « {missing} »"
+"locale.bad_alias" = "la langue « {origin} » contient le mot invalide « {word} »"
+"locale.bad_value" = "la langue « {origin} » contient la valeur invalide « {word} »"
+"locale.duplicate" = "la langue « {origin} » répète le mot « {word} »"
+"locale.collision" = "la langue « {origin} » réutilise le mot « {word} »"
+"locale.value_collision" = "la langue « {origin} » utilise le mot réservé « {word} » comme valeur d'argument"
+"transpile.unknown_locale" = "langue inconnue « {code} »"
+"transpile.malformed_directive" = "directive de langue invalide (attendu : -- locale fr_CA)"
+"transpile.english_keyword" = "le mot-clé anglais « {word} » n'est pas permis ici; utilisez « {suggestion} »"
+"transpile.english_command" = "la commande anglaise « {word} » n'est pas permise ici; utilisez « {suggestion} »"
+"transpile.english_alias" = "la commande anglaise « {word} » n'est pas disponible dans cette langue; utilisez « {suggestion} »"
+"transpile.reserved_variable" = "« {word} » est réservé et ne peut pas être un nom de variable"
+"transpile.dotted_word" = "les objets ne sont pas disponibles (« {word} » est une chaîne); écrivez cette fonctionnalité en Lua"
+"format.syntax" = "Erreur de syntaxe : {message}"
+"format.bad_argument" = "argument {pos}"
+"format.bad_argument_named" = "argument {pos} ({param})"
+"format.expected" = "un {expected} était attendu, mais un {got} a été reçu"
+"format.missing" = "est manquant (attendu : un {expected})"
+"format.must_be" = "doit être un {expected} (reçu : {got})"
+"format.conversion" = "un {expected} était attendu, mais un {got} a été reçu"
+"help.lua_only" = "« {topic} » existe seulement en Lua; utilisez 'aide' pour l'API plate .crayon."
+"help.missing" = "aucune aide pour « {topic} »; essayez 'aide'."
+"api.option.number" = "l'option « {key} » doit être un nombre (reçu : {got})"
+"api.option.bool" = "l'option « {key} » doit être un booléen (reçu : {got})"
+"api.option.string" = "l'option « {key} » doit être une chaîne (reçu : {got})"
+"api.arg.number_missing" = "l'argument {pos} ({name}) est manquant (attendu : un nombre)"
+"api.arg.number" = "l'argument {pos} ({name}) doit être un nombre (reçu : {got})"
+"api.arg.whole_missing" = "l'argument {pos} ({name}) est manquant (attendu : un nombre entier)"
+"api.arg.whole" = "l'argument {pos} ({name}) doit être un nombre entier (reçu : {got})"
+"api.arg.string" = "l'argument {pos} ({name}) doit être une chaîne (reçu : {got})"
+"api.arg.finite" = "l'argument ({name}) doit être un nombre fini entre -1e9 et 1e9"
+"api.color.unknown" = "couleur inconnue « {name} » (utilisez un nom X11 ou #RGB/#RRGGBB)"
+"api.color.hex" = "couleur hexadécimale invalide « {value} » (utilisez #RGB ou #RRGGBB)"
+"api.polygon.pairs" = "paires x,y attendues, mais {count} nombres reçus"
+"api.polygon.min" = "il faut au moins 3 points en paires x,y (6 nombres), reçu : {count}"
+"api.text.missing" = "le texte est manquant"
+"api.text.type" = "le texte doit être une chaîne, un nombre ou un booléen (reçu : {got})"
+"api.text.too_long" = "le texte est trop long (limite : {limit} caractères par appel)"
+"api.text.style_unknown" = "style de texte inconnu « {value} » (utilisez des mots comme gras, italique, souligne)"
+"api.text.attributes" = "les attributs doivent être une table ou une chaîne de styles"
+"api.color.type" = "la couleur doit être un nom X11 ou une chaîne #RGB/#RRGGBB (reçu : {got})"
+"api.menu.handle" = "le handle doit être un entier retourné par menu.add, menu.submenu ou menu.item (reçu : {got})"
+"setting.nested" = "la valeur est imbriquée trop profondément"
+"setting.finite" = "les nombres doivent être finis (reçu : {n})"
+"setting.utf8" = "les chaînes doivent être un UTF-8 valide"
+"setting.nil" = "nil n'est permis que comme valeur entière (pour retirer une clé)"
+"setting.values" = "les valeurs doivent être des booléens, nombres, chaînes, tables ou nil (reçu : {got})"
+"setting.cycles" = "les tables ne peuvent pas contenir de cycles"
+"setting.array_nil" = "les tableaux ne peuvent pas contenir nil"
+"setting.keys" = "les clés de table doivent être des chaînes ou une séquence 1..n (reçu : {got})"
+"setting.too_many" = "trop d'arguments (utilisez setting(), setting(clé) ou setting(clé, valeur))"
+"setting.key_utf8" = "la clé doit être un UTF-8 valide"
+"setting.key_missing" = "la clé est manquante (utilisez setting(clé) ou setting(clé, valeur))"
+"setting.key_type" = "la clé doit être une chaîne (reçu : {got})"
+"api.save_png.write" = "impossible d'écrire « {path} » : {detail}"
+"api.save_png.saved" = "enregistré {path}"
+"api.canvas.too_large" = "la largeur et la hauteur doivent être au plus {limit} (reçu : {width}x{height})"
+"api.drawtext.missing" = "le texte est manquant (utilisez dessinertexte(texte, attributs?, couleur?))"
+"api.drawtext.too_many" = "trop d'arguments (utilisez dessinertexte(texte, attributs?, couleur?))"
+"api.path.string" = "le chemin doit être une chaîne (reçu : {got})"
+"api.music.loop_bool" = "l'argument 1 (enabled) doit être un booléen (reçu : {got})"
+"api.sound.value" = "un identifiant de son ou un chemin de fichier était attendu (reçu : {got})"
+"api.playnote.frequency" = "la fréquence doit être supérieure à 0 (reçu : {n})"
+"api.playnote.missing" = "la note est manquante (utilisez un nom comme « C4 » ou une fréquence en Hz)"
+"api.playnote.type" = "la note doit être un nom ou une fréquence (reçu : {got})"
+"api.playnote.range" = "la note « {name} » est hors portée"
+"audio.open" = "impossible d'ouvrir {what} « {path} » : {detail}"
+"audio.not_regular" = "impossible d'ouvrir {what} « {path} » : ce n'est pas un fichier régulier"
+"audio.too_large" = "{what} « {path} » est trop volumineux (limite : {limit} octets)"
+"audio.read" = "impossible de lire {what} « {path} » : {detail}"
+"audio.decode_panic" = "impossible de décoder le son « {label} » : le décodeur a planté"
+"audio.decode" = "impossible de décoder le son « {label} » : {detail}"
+"audio.invalid_music_panic" = "fichier musical invalide « {path} » : l'analyseur a planté"
+"audio.invalid_music" = "fichier musical invalide « {path} » : {detail}"
+"audio.no_soundfont" = "aucune police de sons chargée"
+"audio.no_music" = "aucune musique chargée; appelez music.load(path) d'abord"
+"audio.sink" = "erreur du périphérique audio : {detail}"
+"audio.cannot_play" = "impossible de jouer ce fichier musical"
+"audio.unknown_sound" = "identifiant de son inconnu : {id}"
+
+[types]
+number = "nombre"
+string = "chaîne"
+boolean = "booléen"
+table = "table"
+function = "fonction"
+nil = "nil"
+value = "valeur"
+
+[help]
+flat = """
+Aide Crayon — l'API plate .crayon
+
+DESSIN
+  ligne(x1,y1,x2,y2)     ligne droite
+  cercle(cx,cy,r)        contour de cercle
+  arc(cx,cy,r,a0,a1)     arc; 0° est à droite, 90° vers le bas
+  rectangle(x,y,w,h)     contour de rectangle
+  polygone(x1,y1, x2,y2, ...)              contour fermé
+  point(x,y[,couleur])   un point solide
+  tache(x,y)             une marque pâle
+  rectangleplein(x,y,w,h)                  rectangle solide
+  cercleplein(cx,cy,r[,couleur])           disque plein
+  arcplein(cx,cy,r,a0,a1[,couleur])        secteur plein
+  polygoneplein(x1,y1, x2,y2, ...[,couleur])  polygone solide
+  remplir(x,y)           remplit la zone de la couleur du crayon
+  effacer([couleur])     efface la page, optionnellement teintée
+
+CRAYON
+  crayon(couleur[, largeur])   ex. crayon #e63946 6
+  epaisseur(largeur)            largeur 1..24
+  couleurs : noms X11 en anglais (red, skyblue, ...) ou #f00 / #FF0000
+
+TEXTE
+  dessinertexte("bonjour"[, style[, couleur]])
+  styles : gras italique mince leger normal moyen demigras tresgras
+           condense etendu souligne
+
+ANIMATION
+  animation([ips])   tourner()   arretanimation()   ips(n)
+
+AUDIO
+  jouermusique("chanson.mid")   jouerson("pop.wav")
+  jouernote(C4[, secondes])
+
+ENTRÉES
+  touche(nom)   toucheenfoncee(nom)   touchelachee(nom)
+  sourisbouton(bouton)   sourisclic(bouton)
+  manette(nom)   manetteenfonce(nom)   manettelache(nom)
+  manetteaxe(nom)   manetteconnectee()
+
+SORTIE ET RÉGLAGES
+  afficher(valeur)       écrit une ligne dans la sortie
+  sauverpng("sortie.png")
+  reglage()   reglage(cle)   reglage(cle, valeur)
+
+AIDE
+  aide                    cette liste
+  aide("ligne")           détails sur une commande
+
+Seule l'API plate est disponible ici. Les API de tables (text.*, music.*,
+sound.*, canvas.*, menu.*, window.*, screen.*, mouse()) sont réservées à Lua.
+"""
+
+[help.topics.line]
+name = "ligne"
+aliases = ["droite"]
+text = """
+ligne(x1, y1, x2, y2)
+  Trace une ligne droite avec le crayon courant.
+"""
+
+[help.topics.circle]
+name = "cercle"
+aliases = []
+text = """
+cercle(cx, cy, r)
+  Trace le contour d'un cercle centré à (cx, cy) avec le rayon r.
+"""
+
+[help.topics.dot]
+name = "point"
+aliases = []
+text = """
+point(x, y[, couleur])
+  Pose un point solide à (x, y). La couleur est optionnelle.
+"""
+
+[help.topics.pen]
+name = "crayon"
+aliases = []
+text = """
+crayon(couleur[, largeur])
+  Choisit la couleur et, optionnellement, la largeur du crayon.
+  Exemple : crayon #e63946 8
+"""
+
+[help.topics.drawtext]
+name = "dessinertexte"
+aliases = []
+text = """
+dessinertexte(texte[, style[, couleur]])
+  Écrit du texte à la position du curseur de texte. Les styles sont des
+  mots comme gras, italique, souligne.
+"""
+
+[help.topics.key]
+name = "touche"
+aliases = []
+text = """
+touche(nom) / toucheenfoncee(nom) / touchelachee(nom)
+  Vérifie si une touche est enfoncée, vient d'être enfoncée ou relâchée.
+  Noms : gauche, droite, haut, bas, espace, entree, echap, tabulation, ...
+"""
+
+[starter]
+crayon = """
+-- Ma première image Crayon !
+-- Appuie sur ÉCHAP pour retourner la page et l'exécuter.
+
+crayon #e63946 8
+cercle 800 600 220
+"""

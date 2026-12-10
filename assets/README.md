@@ -34,3 +34,20 @@ with `include_bytes!`, so no runtime font lookup is required.
 The font comes from the Noto project (Google Fonts) and is distributed under
 the SIL Open Font License 1.1. See the font's own metadata for the full
 license and attribution.
+
+
+## Locales (`locales/*.toml`)
+
+`en.toml`, `fr_CA.toml`, `es.toml`, `it.toml`, and `de.toml` are embedded in the binary with `include_str!`.
+They define the `.crayon` keywords/commands/values, app strings, flat help,
+error templates, and starters. `en` is the fallback. Users can override or add
+locales in `~/.crayon/locales/`; see `docs/LOCALIZATION.md`.
+
+
+## Manual (`manual.md`)
+
+The built-in **Help > Crayon Manual** guide. It uses a small Markdown subset
+(headings, bold/italic, tables, rules, lists, and fenced code blocks) rendered
+in a native scrollable window. **Help > Lua API Reference** renders the
+repository's `docs/API.md` through the same viewer. The UI-language versions
+are `assets/manual.<code>.md` and `docs/API.<code>.md` (English fallback).

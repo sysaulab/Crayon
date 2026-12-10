@@ -7,7 +7,7 @@ pub struct CrayonCanvas {
 impl CrayonCanvas {
     pub fn new(w: u32, h: u32) -> Self {
         // Dimensions are validated at the API boundary (canvas.reset, the
-        // console window size, and the defaults). Use usize arithmetic so the
+        // editor page size, and the defaults). Use usize arithmetic so the
         // byte count cannot overflow as it did when this was a u32 expression.
         let len = (w as usize)
             .checked_mul(h as usize)

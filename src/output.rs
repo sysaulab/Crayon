@@ -1,8 +1,8 @@
-//! Shared output sink for the REPL.
+//! Shared output sink for scripts.
 //!
-//! In terminal mode this behaves like the old `println!`/`eprintln!` paths.
-//! In console mode it appends bounded transcript lines that the console window
-//! consumes. The sink is thread-safe so startup warnings can use it too.
+//! In terminal mode this behaves like `println!`/`eprintln!`. In window mode it
+//! keeps a bounded transcript that the editor's output strip consumes. The sink
+//! is thread-safe so startup warnings can use it too.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
@@ -13,7 +13,6 @@ use crate::config;
 pub enum LineKind {
     Normal,
     Error,
-    Echo,
 }
 
 #[derive(Clone, Debug)]
@@ -25,7 +24,7 @@ pub struct OutputLine {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum OutputMode {
     Terminal,
-    Console,
+    Transcript,
 }
 
 #[derive(Clone)]
@@ -50,18 +49,14 @@ impl Output {
         }
     }
 
-    pub fn console() -> Self {
+    pub fn transcript() -> Self {
         Self {
             inner: Arc::new(Mutex::new(OutputInner {
                 lines: VecDeque::new(),
                 version: 1,
             })),
-            mode: OutputMode::Console,
+            mode: OutputMode::Transcript,
         }
-    }
-
-    pub fn is_console(&self) -> bool {
-        self.mode == OutputMode::Console
     }
 
     /// Append normal output or print it to stdout.
@@ -74,13 +69,6 @@ impl Output {
         self.push(LineKind::Error, text.into());
     }
 
-    /// Echo a submitted console command. This is console-only.
-    pub fn echo(&self, text: impl Into<String>) {
-        if self.mode == OutputMode::Console {
-            self.push(LineKind::Echo, text.into());
-        }
-    }
-
     fn push(&self, kind: LineKind, text: String) {
         match self.mode {
             OutputMode::Terminal => match kind {
@@ -89,13 +77,13 @@ impl Output {
                         eprintln!("{line}");
                     }
                 }
-                LineKind::Normal | LineKind::Echo => {
+                LineKind::Normal => {
                     for line in split_lines(&text) {
                         println!("{line}");
                     }
                 }
             },
-            OutputMode::Console => {
+            OutputMode::Transcript => {
                 let mut inner = self.inner.lock().unwrap();
                 for line in split_lines(&text) {
                     inner.lines.push_back(OutputLine {
@@ -103,7 +91,7 @@ impl Output {
                         text: line.to_string(),
                     });
                 }
-                while inner.lines.len() > config::CONSOLE_MAX_LINES {
+                while inner.lines.len() > config::OUTPUT_MAX_LINES {
                     inner.lines.pop_front();
                 }
                 inner.version = inner.version.wrapping_add(1);
@@ -117,15 +105,6 @@ impl Output {
 
     pub fn snapshot(&self) -> Vec<OutputLine> {
         self.inner.lock().unwrap().lines.iter().cloned().collect()
-    }
-
-    /// Drop all transcript lines (console mode only).
-    pub fn clear(&self) {
-        if self.mode == OutputMode::Console {
-            let mut inner = self.inner.lock().unwrap();
-            inner.lines.clear();
-            inner.version = inner.version.wrapping_add(1);
-        }
     }
 }
 
@@ -145,33 +124,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn console_output_is_bounded_and_versioned() {
-        let out = Output::console();
+    fn transcript_output_is_bounded_and_versioned() {
+        let out = Output::transcript();
         let v0 = out.version();
-        for i in 0..(config::CONSOLE_MAX_LINES + 10) {
+        for i in 0..(config::OUTPUT_MAX_LINES + 10) {
             out.line(format!("line {i}"));
         }
         let snapshot = out.snapshot();
-        assert_eq!(snapshot.len(), config::CONSOLE_MAX_LINES);
+        assert_eq!(snapshot.len(), config::OUTPUT_MAX_LINES);
         assert_eq!(
             snapshot.last().unwrap().text,
-            format!("line {}", config::CONSOLE_MAX_LINES + 9)
+            format!("line {}", config::OUTPUT_MAX_LINES + 9)
         );
         assert!(out.version() > v0);
     }
 
     #[test]
-    fn clear_empties_the_transcript() {
-        let out = Output::console();
-        out.line("a");
-        out.error("b");
-        out.clear();
-        assert!(out.snapshot().is_empty());
-    }
-
-    #[test]
     fn multiline_text_becomes_separate_lines() {
-        let out = Output::console();
+        let out = Output::transcript();
         out.line("one\ntwo\n");
         let texts: Vec<_> = out.snapshot().into_iter().map(|l| l.text).collect();
         assert_eq!(texts, ["one", "two"]);

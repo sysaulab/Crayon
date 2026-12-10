@@ -349,7 +349,7 @@ impl TextEngine {
         let ch = canvas.height as i32;
 
         // Clip the glyph rectangle up front. This keeps text drawn far outside
-        // the canvas (or the console input clip) cheap, and avoids i32 overflow
+        // the canvas (or the editor clip) cheap, and avoids i32 overflow
         // when a cursor has grown to an extreme value.
         let gw = glyph.width as i32;
         let gh = glyph.height as i32;

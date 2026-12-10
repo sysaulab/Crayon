@@ -11,6 +11,7 @@
 //! handler or a render pass.
 
 use std::collections::{HashMap, VecDeque};
+use std::sync::Arc;
 
 use mlua::{Function, Lua, RegistryKey};
 use muda::accelerator::Accelerator;
@@ -19,11 +20,46 @@ use muda::{
 };
 use winit::window::Window;
 
+use crate::i18n::{fill, LocaleData};
+use crate::preferences::PreferencesChange;
+
 /// An event sent to the winit loop so a native menu click wakes it from
 /// `ControlFlow::Wait` and reaches Lua between frames.
 #[derive(Debug)]
 pub enum UserEvent {
     Menu(MenuEvent),
+    /// macOS asked the app to reopen after its last window was closed.
+    Reopen,
+    /// A line arrived on piped stdin.
+    Stdin(String),
+    /// The native Settings window changed a preference.
+    PreferencesChanged(PreferencesChange),
+    /// The native Settings window was closed.
+    SettingsClosed,
+}
+
+/// Application-level File menu commands, handled by `App` rather than Lua.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppAction {
+    NewCrayon,
+    NewLua,
+    Open,
+    Save,
+    SaveAs,
+    CloseWindow,
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    Quit,
+    Settings,
+    Manual,
+    Reference,
+}
+
+/// Which built-in menu root is active. The editor shows File/Help; the
+/// runner leaves the menu bar to the script's own menus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuMode {
+    Editor,
+    Runner,
 }
 
 /// Options for a `menu.item(...)` entry.
@@ -60,16 +96,87 @@ enum Node {
     },
 }
 
-/// Owns the root menu bar and the script-created entries below it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MenuSlot {
+    File,
+    NewCrayon,
+    NewLua,
+    Open,
+    Save,
+    SaveAs,
+    CloseWindow,
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    Quit,
+    Settings,
+    About,
+    Hide,
+    HideOthers,
+    ShowAll,
+    QuitApp,
+    Help,
+    Manual,
+    Reference,
+}
+
+enum BuiltinHandle {
+    Submenu(Submenu),
+    Item(MenuItem),
+    Predefined(PredefinedMenuItem),
+}
+
+impl BuiltinHandle {
+    fn set_text(&self, text: &str) {
+        match self {
+            Self::Submenu(menu) => menu.set_text(text),
+            Self::Item(item) => item.set_text(text),
+            Self::Predefined(item) => item.set_text(text),
+        }
+    }
+}
+
+fn builtin_label(slot: MenuSlot, locale: &LocaleData) -> String {
+    match slot {
+        MenuSlot::File => locale.app_text("menu.file"),
+        MenuSlot::NewCrayon => locale.app_text("menu.new_crayon"),
+        MenuSlot::NewLua => locale.app_text("menu.new_lua"),
+        MenuSlot::Open => locale.app_text("menu.open"),
+        MenuSlot::Save => locale.app_text("menu.save"),
+        MenuSlot::SaveAs => locale.app_text("menu.save_as"),
+        MenuSlot::CloseWindow => locale.app_text("menu.close_window"),
+        MenuSlot::Quit => locale.app_text("menu.quit"),
+        MenuSlot::Settings => locale.app_text("menu.settings"),
+        MenuSlot::About => fill(&locale.app_text("menu.about"), &[("app", "Crayon")]),
+        MenuSlot::Hide => fill(&locale.app_text("menu.hide"), &[("app", "Crayon")]),
+        MenuSlot::HideOthers => locale.app_text("menu.hide_others"),
+        MenuSlot::ShowAll => locale.app_text("menu.show_all"),
+        MenuSlot::QuitApp => fill(&locale.app_text("menu.quit_app"), &[("app", "Crayon")]),
+        MenuSlot::Help => locale.app_text("menu.help"),
+        MenuSlot::Manual => locale.app_text("menu.manual"),
+        MenuSlot::Reference => locale.app_text("menu.reference"),
+    }
+}
+
+/// Owns one menu tree: the app File menu plus the script-created entries below
+/// it. Every window has a manager with a unique key; key 0 is the fallback
+/// manager used by macOS when no window is open. Attaching a root is separate
+/// from building it (see `prepare`/`attach`/`detach`).
 ///
-/// Handles are opaque positive integers handed to Lua. The root menu is
-/// created lazily on the first top-level `menu.add`, so scripts that never use
-/// the API leave the platform's default menu bar untouched.
+/// Handles are opaque positive integers handed to Lua.
 pub struct MenuManager {
-    root: Option<Menu>,
+    key: u64,
+    editor_root: Option<Menu>,
+    runner_root: Option<Menu>,
+    mode: MenuMode,
+    attached: bool,
     nodes: HashMap<u64, Node>,
     /// Menu ids of clickable items, mapped to their Lua handle.
     callbacks_by_id: HashMap<MenuId, u64>,
+    /// Application File-menu items, mapped to their built-in action.
+    app_by_id: HashMap<MenuId, AppAction>,
+    app_pending: VecDeque<AppAction>,
+    locale: Arc<LocaleData>,
+    editor_builtin: Vec<(MenuSlot, BuiltinHandle)>,
+    runner_builtin: Vec<(MenuSlot, BuiltinHandle)>,
     next_handle: u64,
     pending: VecDeque<MenuId>,
     #[cfg(target_os = "windows")]
@@ -79,16 +186,25 @@ pub struct MenuManager {
 impl MenuManager {
     /// `window` is used on Windows to attach the menu bar; elsewhere it is
     /// ignored. Passing `None` is useful for tests that never create menus.
-    pub fn new(window: Option<&Window>) -> Self {
+    pub fn new(window: Option<&Window>, key: u64) -> Self {
         #[cfg(target_os = "windows")]
         let hwnd = window.and_then(window_hwnd);
         #[cfg(not(target_os = "windows"))]
         let _ = window;
 
         Self {
-            root: None,
+            key,
+            editor_root: None,
+            runner_root: None,
+            mode: MenuMode::Editor,
+            attached: false,
             nodes: HashMap::new(),
             callbacks_by_id: HashMap::new(),
+            app_by_id: HashMap::new(),
+            app_pending: VecDeque::new(),
+            locale: Arc::new(LocaleData::english()),
+            editor_builtin: Vec::new(),
+            runner_builtin: Vec::new(),
             next_handle: 1,
             pending: VecDeque::new(),
             #[cfg(target_os = "windows")]
@@ -96,22 +212,54 @@ impl MenuManager {
         }
     }
 
-    fn ensure_root(&mut self) -> Result<(), String> {
-        if self.root.is_some() {
+    pub fn set_locale(&mut self, locale: Arc<LocaleData>) {
+        self.locale = locale;
+    }
+
+    /// Rebuild the translated labels of the built-in File/app menu items.
+    pub fn apply_language(&mut self, locale: Arc<LocaleData>) {
+        self.locale = locale;
+        for (slot, handle) in self.editor_builtin.iter().chain(self.runner_builtin.iter()) {
+            handle.set_text(&builtin_label(*slot, &self.locale));
+        }
+    }
+
+    /// Switch between the editor menu (File/Help) and the runner menu
+    /// (script-created menus only), reattaching the active root if needed.
+    pub fn set_mode(&mut self, mode: MenuMode) {
+        if self.mode == mode {
+            return;
+        }
+        let attached = self.attached;
+        if attached {
+            self.detach();
+        }
+        self.mode = mode;
+        if attached {
+            if let Err(error) = self.attach() {
+                eprintln!("{error}");
+            }
+        }
+    }
+
+    /// Build both menu trees without attaching either to the platform menu bar.
+    pub fn prepare(&mut self) -> Result<(), String> {
+        self.ensure_editor_root()?;
+        self.ensure_runner_root()
+    }
+
+    /// Attach this manager's root as the active platform menu bar.
+    pub fn attach(&mut self) -> Result<(), String> {
+        self.ensure_editor_root()?;
+        self.ensure_runner_root()?;
+        if self.attached {
             return Ok(());
         }
-
-        let root = Menu::new();
-
+        let Some(root) = self.current_root() else {
+            return Ok(());
+        };
         #[cfg(target_os = "macos")]
-        {
-            // `init_for_nsapp` replaces the application menu, so keep the
-            // standard app menu (About/Hide/Quit) that macOS users expect.
-            add_macos_app_menu(&root)
-                .map_err(|e| format!("could not create the application menu: {e}"))?;
-            root.init_for_nsapp();
-        }
-
+        root.init_for_nsapp();
         #[cfg(target_os = "windows")]
         {
             let Some(hwnd) = self.hwnd else {
@@ -121,13 +269,107 @@ impl MenuManager {
             unsafe { root.init_for_hwnd(hwnd) }
                 .map_err(|e| format!("could not attach the menu bar: {e}"))?;
         }
-
-        self.root = Some(root);
+        self.attached = true;
         Ok(())
     }
 
-    fn menu_id(handle: u64) -> MenuId {
-        MenuId::new(format!("crayon.menu.{handle}"))
+    /// Detach only if this manager is the currently attached one.
+    pub fn detach(&mut self) {
+        if !self.attached {
+            return;
+        }
+        if let Some(root) = self.current_root() {
+            #[cfg(target_os = "macos")]
+            root.remove_for_nsapp();
+            #[cfg(target_os = "windows")]
+            if let Some(hwnd) = self.hwnd {
+                // SAFETY: detach runs while the window still exists.
+                let _ = unsafe { root.remove_for_hwnd(hwnd) };
+            }
+        }
+        self.attached = false;
+    }
+
+    fn current_root(&self) -> Option<&Menu> {
+        match self.mode {
+            MenuMode::Editor => self.editor_root.as_ref(),
+            MenuMode::Runner => self.runner_root.as_ref(),
+        }
+    }
+
+    fn ensure_editor_root(&mut self) -> Result<(), String> {
+        if self.editor_root.is_some() {
+            return Ok(());
+        }
+
+        let root = Menu::new();
+
+        #[cfg(target_os = "macos")]
+        {
+            // `init_for_nsapp` replaces the application menu, so keep the
+            // standard app menu (About/Hide/Quit) that macOS users expect.
+            add_macos_app_menu(
+                &root,
+                &mut self.app_by_id,
+                self.key,
+                &self.locale,
+                &mut self.editor_builtin,
+            )
+            .map_err(|e| format!("could not create the application menu: {e}"))?;
+        }
+
+        add_app_file_menu(
+            &root,
+            &mut self.app_by_id,
+            self.key,
+            self.key != 0,
+            &self.locale,
+            &mut self.editor_builtin,
+        )
+        .map_err(|e| format!("could not create the File menu: {e}"))?;
+
+        #[cfg(target_os = "macos")]
+        add_help_menu(
+            &root,
+            &mut self.app_by_id,
+            self.key,
+            &self.locale,
+            &mut self.editor_builtin,
+        )
+        .map_err(|e| format!("could not create the Help menu: {e}"))?;
+
+        self.editor_root = Some(root);
+        Ok(())
+    }
+
+    fn ensure_runner_root(&mut self) -> Result<(), String> {
+        if self.runner_root.is_some() {
+            return Ok(());
+        }
+
+        let root = Menu::new();
+        #[cfg(target_os = "macos")]
+        add_macos_app_menu(
+            &root,
+            &mut self.app_by_id,
+            self.key,
+            &self.locale,
+            &mut self.runner_builtin,
+        )
+        .map_err(|e| format!("could not create the application menu: {e}"))?;
+        self.runner_root = Some(root);
+        Ok(())
+    }
+
+    fn menu_id(&self, handle: u64) -> MenuId {
+        MenuId::new(format!("crayon.w{}.menu.{handle}", self.key))
+    }
+
+    /// Extract the window key from a menu id (`crayon.w{key}.*`).
+    pub fn parse_owner(id: &MenuId) -> Option<u64> {
+        let rest = id.0.strip_prefix("crayon.w")?;
+        let (key, _) = rest.split_once('.')?;
+        key.parse().ok()
     }
 
     fn parent_menu_mut(&mut self, parent: u64) -> Result<(&mut Submenu, &mut Vec<u64>), String> {
@@ -142,13 +384,13 @@ impl MenuManager {
 
     /// Create a top-level menu and return its handle.
     pub fn add(&mut self, title: &str) -> Result<u64, String> {
-        self.ensure_root()?;
+        self.ensure_runner_root()?;
 
         let handle = self.next_handle;
-        let id = Self::menu_id(handle);
+        let id = self.menu_id(handle);
         let submenu = Submenu::with_id(id, title, true);
 
-        let root = self.root.as_ref().expect("root menu exists");
+        let root = self.runner_root.as_ref().expect("runner root exists");
         root.append(&submenu)
             .map_err(|e| format!("cannot add menu '{title}': {e}"))?;
 
@@ -167,7 +409,7 @@ impl MenuManager {
     /// Create a nested submenu under `parent`.
     pub fn submenu(&mut self, parent: u64, title: &str) -> Result<u64, String> {
         let handle = self.next_handle;
-        let id = Self::menu_id(handle);
+        let id = self.menu_id(handle);
         let submenu = Submenu::with_id(id, title, true);
 
         {
@@ -207,7 +449,7 @@ impl MenuManager {
         };
 
         let handle = self.next_handle;
-        let id = Self::menu_id(handle);
+        let id = self.menu_id(handle);
         let item = match opts.checked {
             Some(checked) => MenuItemKind::Check(CheckMenuItem::with_id(
                 id.clone(),
@@ -293,7 +535,7 @@ impl MenuManager {
             } => {
                 match parent {
                     None => {
-                        if let Some(root) = &self.root {
+                        if let Some(root) = &self.runner_root {
                             root.remove(&submenu)
                                 .map_err(|e| format!("cannot remove menu {handle}: {e}"))?;
                         }
@@ -343,17 +585,13 @@ impl MenuManager {
     /// are released cleanly and platforms never touch a destroyed window.
     pub fn shutdown(&mut self) {
         self.clear();
-        if let Some(root) = self.root.take() {
-            #[cfg(target_os = "macos")]
-            root.remove_for_nsapp();
-            #[cfg(target_os = "windows")]
-            if let Some(hwnd) = self.hwnd {
-                // SAFETY: shutdown runs from the close handler while the
-                // window handle is still valid.
-                let _ = unsafe { root.remove_for_hwnd(hwnd) };
-            }
-            drop(root);
-        }
+        self.detach();
+        self.editor_root = None;
+        self.runner_root = None;
+    }
+
+    pub fn has_pending(&self) -> bool {
+        !self.pending.is_empty() || !self.app_pending.is_empty()
     }
 
     /// Remove every script-created menu and item.
@@ -447,7 +685,16 @@ impl MenuManager {
 
     /// Remember a native menu event until the main loop can dispatch it.
     pub fn queue_event(&mut self, event: &MenuEvent) {
-        self.pending.push_back(event.id.clone());
+        if let Some(action) = self.app_by_id.get(&event.id).copied() {
+            self.app_pending.push_back(action);
+        } else {
+            self.pending.push_back(event.id.clone());
+        }
+    }
+
+    /// Take queued File-menu commands.
+    pub fn drain_app_actions(&mut self) -> Vec<AppAction> {
+        self.app_pending.drain(..).collect()
     }
 
     /// Translate queued menu ids into Lua handles, dropping stale clicks.
@@ -487,22 +734,169 @@ fn remove_item(submenu: &Submenu, item: &MenuItemKind) -> muda::Result<()> {
     }
 }
 
+/// A standard Help menu holding the built-in manual.
+#[cfg(target_os = "macos")]
+fn add_help_menu(
+    root: &Menu,
+    app_by_id: &mut HashMap<MenuId, AppAction>,
+    key: u64,
+    locale: &LocaleData,
+    builtin: &mut Vec<(MenuSlot, BuiltinHandle)>,
+) -> muda::Result<()> {
+    let help = Submenu::new(locale.app_text("menu.help"), true);
+    builtin.push((MenuSlot::Help, BuiltinHandle::Submenu(help.clone())));
+    let id = MenuId::new(format!("crayon.w{key}.app.manual"));
+    let item = MenuItem::with_id(id.clone(), locale.app_text("menu.manual"), true, None);
+    help.append(&item)?;
+    builtin.push((MenuSlot::Manual, BuiltinHandle::Item(item)));
+    app_by_id.insert(id, AppAction::Manual);
+
+    let id = MenuId::new(format!("crayon.w{key}.app.reference"));
+    let item = MenuItem::with_id(id.clone(), locale.app_text("menu.reference"), true, None);
+    help.append(&item)?;
+    builtin.push((MenuSlot::Reference, BuiltinHandle::Item(item)));
+    app_by_id.insert(id, AppAction::Reference);
+    root.append(&help)
+}
+
+/// The application's File menu: open, save, save as, and close the window.
+fn add_app_file_menu(
+    root: &Menu,
+    app_by_id: &mut HashMap<MenuId, AppAction>,
+    key: u64,
+    document_actions: bool,
+    locale: &LocaleData,
+    builtin: &mut Vec<(MenuSlot, BuiltinHandle)>,
+) -> muda::Result<()> {
+    let file = Submenu::new(locale.app_text("menu.file"), true);
+    builtin.push((MenuSlot::File, BuiltinHandle::Submenu(file.clone())));
+    let mut entries: Vec<(MenuSlot, &str, &str, AppAction, bool)> = vec![
+        (
+            MenuSlot::NewCrayon,
+            "new_crayon",
+            "CmdOrCtrl+N",
+            AppAction::NewCrayon,
+            false,
+        ),
+        (
+            MenuSlot::NewLua,
+            "new_lua",
+            "CmdOrCtrl+Shift+N",
+            AppAction::NewLua,
+            true,
+        ),
+        (
+            MenuSlot::Open,
+            "open",
+            "CmdOrCtrl+O",
+            AppAction::Open,
+            document_actions,
+        ),
+    ];
+    if document_actions {
+        entries.extend([
+            (
+                MenuSlot::Save,
+                "save",
+                "CmdOrCtrl+S",
+                AppAction::Save,
+                false,
+            ),
+            (
+                MenuSlot::SaveAs,
+                "save_as",
+                "CmdOrCtrl+Shift+S",
+                AppAction::SaveAs,
+                true,
+            ),
+            (
+                MenuSlot::CloseWindow,
+                "close",
+                "CmdOrCtrl+W",
+                AppAction::CloseWindow,
+                false,
+            ),
+        ]);
+    }
+    for (slot, slug, accelerator, action, separator_after) in entries {
+        let id = MenuId::new(format!("crayon.w{key}.app.{slug}"));
+        let accelerator = accelerator.parse::<Accelerator>().ok();
+        let item = MenuItem::with_id(id.clone(), builtin_label(slot, locale), true, accelerator);
+        file.append(&item)?;
+        builtin.push((slot, BuiltinHandle::Item(item)));
+        app_by_id.insert(id, action);
+        if separator_after {
+            file.append(&PredefinedMenuItem::separator())?;
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        file.append(&PredefinedMenuItem::separator())?;
+        let id = MenuId::new(format!("crayon.w{key}.app.quit"));
+        let item = MenuItem::with_id(
+            id.clone(),
+            builtin_label(MenuSlot::Quit, locale),
+            true,
+            "CmdOrCtrl+Q".parse::<Accelerator>().ok(),
+        );
+        file.append(&item)?;
+        builtin.push((MenuSlot::Quit, BuiltinHandle::Item(item)));
+        app_by_id.insert(id, AppAction::Quit);
+    }
+    root.append(&file)
+}
+
 /// On macOS the first submenu is the application menu. Replacing the default
 /// menu bar would otherwise lose About/Hide/Quit (including Cmd+Q).
 #[cfg(target_os = "macos")]
-fn add_macos_app_menu(root: &Menu) -> muda::Result<()> {
+fn add_macos_app_menu(
+    root: &Menu,
+    app_by_id: &mut HashMap<MenuId, AppAction>,
+    key: u64,
+    locale: &LocaleData,
+    builtin: &mut Vec<(MenuSlot, BuiltinHandle)>,
+) -> muda::Result<()> {
     let name = crate::config::WINDOW_TITLE;
     let app = Submenu::new(name, true);
-    app.append(&PredefinedMenuItem::about(
-        Some(&format!("About {name}")),
+    let about = PredefinedMenuItem::about(
+        Some(&fill(&locale.app_text("menu.about"), &[("app", name)])),
         None,
-    ))?;
+    );
+    app.append(&about)?;
+    builtin.push((MenuSlot::About, BuiltinHandle::Predefined(about)));
     app.append(&PredefinedMenuItem::separator())?;
-    app.append(&PredefinedMenuItem::hide(Some(&format!("Hide {name}"))))?;
-    app.append(&PredefinedMenuItem::hide_others(Some("Hide Others")))?;
-    app.append(&PredefinedMenuItem::show_all(Some("Show All")))?;
+    let settings_id = MenuId::new(format!("crayon.w{key}.app.settings"));
+    let settings = MenuItem::with_id(
+        settings_id.clone(),
+        locale.app_text("menu.settings"),
+        true,
+        "CmdOrCtrl+,".parse::<Accelerator>().ok(),
+    );
+    app.append(&settings)?;
+    builtin.push((MenuSlot::Settings, BuiltinHandle::Item(settings)));
+    app_by_id.insert(settings_id, AppAction::Settings);
     app.append(&PredefinedMenuItem::separator())?;
-    app.append(&PredefinedMenuItem::quit(Some(&format!("Quit {name}"))))?;
+    let hide =
+        PredefinedMenuItem::hide(Some(&fill(&locale.app_text("menu.hide"), &[("app", name)])));
+    app.append(&hide)?;
+    builtin.push((MenuSlot::Hide, BuiltinHandle::Predefined(hide)));
+    let hide_others = PredefinedMenuItem::hide_others(Some(&locale.app_text("menu.hide_others")));
+    app.append(&hide_others)?;
+    builtin.push((MenuSlot::HideOthers, BuiltinHandle::Predefined(hide_others)));
+    let show_all = PredefinedMenuItem::show_all(Some(&locale.app_text("menu.show_all")));
+    app.append(&show_all)?;
+    builtin.push((MenuSlot::ShowAll, BuiltinHandle::Predefined(show_all)));
+    app.append(&PredefinedMenuItem::separator())?;
+    let quit_id = MenuId::new(format!("crayon.w{key}.app.quit"));
+    let quit = MenuItem::with_id(
+        quit_id.clone(),
+        fill(&locale.app_text("menu.quit_app"), &[("app", name)]),
+        true,
+        "CmdOrCtrl+Q".parse::<Accelerator>().ok(),
+    );
+    app.append(&quit)?;
+    builtin.push((MenuSlot::QuitApp, BuiltinHandle::Item(quit)));
+    app_by_id.insert(quit_id, AppAction::Quit);
     root.append(&app)
 }
 
@@ -513,5 +907,27 @@ fn window_hwnd(window: &Window) -> Option<isize> {
     match window.window_handle().ok()?.as_raw() {
         RawWindowHandle::Win32(handle) => Some(handle.hwnd.get()),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn menu_ids_encode_their_owner() {
+        assert_eq!(
+            MenuManager::parse_owner(&MenuId::new("crayon.w7.menu.3")),
+            Some(7)
+        );
+        assert_eq!(
+            MenuManager::parse_owner(&MenuId::new("crayon.w0.app.open")),
+            Some(0)
+        );
+        assert_eq!(
+            MenuManager::parse_owner(&MenuId::new("crayon.menu.3")),
+            None
+        );
+        assert_eq!(MenuManager::parse_owner(&MenuId::new("other")), None);
     }
 }

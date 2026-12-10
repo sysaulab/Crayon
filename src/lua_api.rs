@@ -9,7 +9,7 @@ use mlua::{Lua, Table, Value};
 use crate::audio::AudioEngine;
 use crate::brush::Pen;
 use crate::config;
-use crate::help::{help_text, help_topic_text};
+use crate::help::{crayon_help_text_for, crayon_help_topic_text_for, help_text, help_topic_text};
 use crate::menu::{ItemOptions, MenuManager};
 use crate::output::Output;
 use crate::pacing::PacingState;
@@ -62,12 +62,12 @@ fn note_to_freq(name: &str) -> Result<f32, String> {
     // arithmetic; then bound the result to a musically sane MIDI range.
     let midi = 12i128 * (octave as i128 + 1) + semitone as i128 + acc as i128;
     if !(-1000..=1000).contains(&midi) {
-        return Err(format!("note '{name}' is out of range"));
+        return Err(crate::i18n::script_locale().error("api.playnote.range", &[("name", name)]));
     }
     let freq =
         config::CONCERT_A as f64 * 2.0f64.powf((midi - config::MIDI_A4 as i128) as f64 / 12.0);
     if !freq.is_finite() || freq <= 0.0 || freq > f32::MAX as f64 {
-        return Err(format!("note '{name}' is out of range"));
+        return Err(crate::i18n::script_locale().error("api.playnote.range", &[("name", name)]));
     }
     Ok(freq as f32)
 }
@@ -87,7 +87,10 @@ fn read_opt_number(
         Value::Integer(i) => Ok(i as f64),
         v => Err(api_error(
             function,
-            format!("option '{key}' must be a number (got {})", lua_type(&v)),
+            api_msg(
+                "api.option.number",
+                &[("key", key), ("got", &type_name(&v))],
+            ),
         )),
     }
 }
@@ -106,7 +109,7 @@ fn read_opt_bool(
         Value::Boolean(b) => Ok(b),
         v => Err(api_error(
             function,
-            format!("option '{key}' must be a boolean (got {})", lua_type(&v)),
+            api_msg("api.option.bool", &[("key", key), ("got", &type_name(&v))]),
         )),
     }
 }
@@ -139,21 +142,23 @@ fn arg_number(
     match args.get(index) {
         Some(Value::Number(n)) => Ok(*n),
         Some(Value::Integer(i)) => Ok(*i as f64),
-        Some(Value::Nil) | None => Err(api_error(
-            function,
-            format!(
-                "argument {} ({name}) is missing (expected a number)",
-                index + 1
-            ),
-        )),
-        Some(v) => Err(api_error(
-            function,
-            format!(
-                "argument {} ({name}) must be a number (got {})",
-                index + 1,
-                lua_type(v)
-            ),
-        )),
+        Some(Value::Nil) | None => {
+            let pos = (index + 1).to_string();
+            Err(api_error(
+                function,
+                api_msg("api.arg.number_missing", &[("pos", &pos), ("name", name)]),
+            ))
+        }
+        Some(v) => {
+            let pos = (index + 1).to_string();
+            Err(api_error(
+                function,
+                api_msg(
+                    "api.arg.number",
+                    &[("pos", &pos), ("name", name), ("got", &type_name(v))],
+                ),
+            ))
+        }
     }
 }
 
@@ -167,14 +172,16 @@ fn opt_arg_number(
         Some(Value::Nil) | None => Ok(None),
         Some(Value::Number(n)) => Ok(Some(*n)),
         Some(Value::Integer(i)) => Ok(Some(*i as f64)),
-        Some(v) => Err(api_error(
-            function,
-            format!(
-                "argument {} ({name}) must be a number (got {})",
-                index + 1,
-                lua_type(v)
-            ),
-        )),
+        Some(v) => {
+            let pos = (index + 1).to_string();
+            Err(api_error(
+                function,
+                api_msg(
+                    "api.arg.number",
+                    &[("pos", &pos), ("name", name), ("got", &type_name(v))],
+                ),
+            ))
+        }
     }
 }
 
@@ -186,21 +193,23 @@ fn arg_u32(function: &str, args: &mlua::MultiValue, index: usize, name: &str) ->
         {
             Ok(*n as u32)
         }
-        Some(Value::Nil) | None => Err(api_error(
-            function,
-            format!(
-                "argument {} ({name}) is missing (expected a whole number)",
-                index + 1
-            ),
-        )),
-        Some(v) => Err(api_error(
-            function,
-            format!(
-                "argument {} ({name}) must be a whole number (got {})",
-                index + 1,
-                lua_type(v)
-            ),
-        )),
+        Some(Value::Nil) | None => {
+            let pos = (index + 1).to_string();
+            Err(api_error(
+                function,
+                api_msg("api.arg.whole_missing", &[("pos", &pos), ("name", name)]),
+            ))
+        }
+        Some(v) => {
+            let pos = (index + 1).to_string();
+            Err(api_error(
+                function,
+                api_msg(
+                    "api.arg.whole",
+                    &[("pos", &pos), ("name", name), ("got", &type_name(v))],
+                ),
+            ))
+        }
     }
 }
 
@@ -213,14 +222,16 @@ fn opt_arg_string(
     match args.get(index) {
         Some(Value::Nil) | None => Ok(None),
         Some(Value::String(s)) => Ok(Some(s.to_str()?.to_string())),
-        Some(v) => Err(api_error(
-            function,
-            format!(
-                "argument {} ({name}) must be a string (got {})",
-                index + 1,
-                lua_type(v)
-            ),
-        )),
+        Some(v) => {
+            let pos = (index + 1).to_string();
+            Err(api_error(
+                function,
+                api_msg(
+                    "api.arg.string",
+                    &[("pos", &pos), ("name", name), ("got", &type_name(v))],
+                ),
+            ))
+        }
     }
 }
 
@@ -231,7 +242,7 @@ fn draw_number(function: &str, name: &str, value: f64) -> mlua::Result<f64> {
     if !value.is_finite() || value.abs() > config::MAX_DRAW_COORD {
         return Err(api_error(
             function,
-            format!("argument ({name}) must be a finite number between -1e9 and 1e9"),
+            api_msg("api.arg.finite", &[("name", name)]),
         ));
     }
     Ok(value)
@@ -335,7 +346,31 @@ fn push_visited(index: usize, visited: &mut [u64], queue: &mut VecDeque<usize>) 
 
 /// Build a consistent API error: `function: what went wrong`.
 pub(crate) fn api_error(function: &str, message: impl std::fmt::Display) -> mlua::Error {
-    mlua::Error::RuntimeError(format!("{function}: {message}"))
+    let locale = crate::i18n::script_locale();
+    let display = if function.contains('.') {
+        function.to_string()
+    } else {
+        locale
+            .command_local
+            .get(function)
+            .cloned()
+            .or_else(|| {
+                locale
+                    .canonical_command(function)
+                    .map(|command| locale.localized_command(command).to_string())
+            })
+            .unwrap_or_else(|| function.to_string())
+    };
+    mlua::Error::RuntimeError(format!("{display}: {message}"))
+}
+
+fn api_msg(key: &str, args: &[(&str, &str)]) -> String {
+    crate::i18n::script_locale().error(key, args)
+}
+
+fn type_name(value: &Value) -> String {
+    let locale = crate::i18n::script_locale();
+    locale.type_text(lua_type(value)).to_string()
 }
 
 /// Resolve a color argument or raise a clear Lua error.
@@ -347,17 +382,40 @@ fn resolve_color(
     colors.lookup(name).ok_or_else(|| {
         let trimmed = name.trim();
         if trimmed.starts_with('#') {
-            api_error(
-                function,
-                format!("invalid hex color '{trimmed}' (use #RGB or #RRGGBB)"),
-            )
+            api_error(function, api_msg("api.color.hex", &[("value", trimmed)]))
         } else {
-            api_error(
-                function,
-                format!("unknown color '{name}' (use an X11 name or #RGB/#RRGGBB)"),
-            )
+            api_error(function, api_msg("api.color.unknown", &[("name", name)]))
         }
     })
+}
+
+/// Parse the flat `x1, y1, x2, y2, ...` arguments of a polygon primitive.
+/// `count` excludes an optional trailing color argument.
+fn polygon_points(
+    function: &str,
+    args: &mlua::MultiValue,
+    count: usize,
+) -> mlua::Result<Vec<(f64, f64)>> {
+    if !count.is_multiple_of(2) {
+        return Err(api_error(
+            function,
+            api_msg("api.polygon.pairs", &[("count", &count.to_string())]),
+        ));
+    }
+    if count < 6 {
+        return Err(api_error(
+            function,
+            api_msg("api.polygon.min", &[("count", &count.to_string())]),
+        ));
+    }
+    let mut points = Vec::with_capacity(count / 2);
+    for i in (0..count).step_by(2) {
+        let n = i / 2 + 1;
+        let x = arg_draw_number(function, args, i, &format!("x{n}"))?;
+        let y = arg_draw_number(function, args, i + 1, &format!("y{n}"))?;
+        points.push((x, y));
+    }
+    Ok(points)
 }
 
 // ── Text argument parsing ───────────────────────────────────────────────
@@ -368,23 +426,22 @@ fn value_text(function: &str, value: Option<&Value>) -> mlua::Result<String> {
         Some(Value::Integer(i)) => i.to_string(),
         Some(Value::Number(n)) => n.to_string(),
         Some(Value::Boolean(b)) => b.to_string(),
-        None | Some(Value::Nil) => return Err(api_error(function, "text is missing")),
+        None | Some(Value::Nil) => {
+            return Err(api_error(function, api_msg("api.text.missing", &[])))
+        }
         Some(v) => {
             return Err(api_error(
                 function,
-                format!(
-                    "text must be a string, number, or boolean (got {})",
-                    lua_type(v)
-                ),
+                api_msg("api.text.type", &[("got", &type_name(v))]),
             ))
         }
     };
     if text.chars().count() > config::MAX_TEXT_CHARS_PER_CALL {
         return Err(api_error(
             function,
-            format!(
-                "text is too long (limit {} characters per call)",
-                config::MAX_TEXT_CHARS_PER_CALL
+            api_msg(
+                "api.text.too_long",
+                &[("limit", &config::MAX_TEXT_CHARS_PER_CALL.to_string())],
             ),
         ));
     }
@@ -398,7 +455,10 @@ fn table_number(function: &str, tbl: &Table, key: &str) -> mlua::Result<Option<f
         Value::Integer(i) => Ok(Some(i as f64)),
         v => Err(api_error(
             function,
-            format!("option '{key}' must be a number (got {})", lua_type(&v)),
+            api_msg(
+                "api.option.number",
+                &[("key", key), ("got", &type_name(&v))],
+            ),
         )),
     }
 }
@@ -409,7 +469,7 @@ fn table_bool(function: &str, tbl: &Table, key: &str) -> mlua::Result<Option<boo
         Value::Boolean(b) => Ok(Some(b)),
         v => Err(api_error(
             function,
-            format!("option '{key}' must be a boolean (got {})", lua_type(&v)),
+            api_msg("api.option.bool", &[("key", key), ("got", &type_name(&v))]),
         )),
     }
 }
@@ -420,7 +480,10 @@ fn table_string(function: &str, tbl: &Table, key: &str) -> mlua::Result<Option<S
         Value::String(s) => Ok(Some(s.to_str()?.to_string())),
         v => Err(api_error(
             function,
-            format!("option '{key}' must be a string (got {})", lua_type(&v)),
+            api_msg(
+                "api.option.string",
+                &[("key", key), ("got", &type_name(&v))],
+            ),
         )),
     }
 }
@@ -430,23 +493,14 @@ fn style_tokens(s: &str) -> impl Iterator<Item = &str> {
         .filter(|t| !t.is_empty())
 }
 
+fn canonical_style_token(token: &str) -> String {
+    let token = token.trim().to_lowercase();
+    crate::i18n::script_locale().style_name(&token)
+}
+
 fn is_style_token(token: &str) -> bool {
-    matches!(
-        token.to_ascii_lowercase().as_str(),
-        "bold"
-            | "italic"
-            | "thin"
-            | "light"
-            | "regular"
-            | "normal"
-            | "medium"
-            | "semibold"
-            | "heavy"
-            | "black"
-            | "condensed"
-            | "expanded"
-            | "underline"
-    )
+    let token = canonical_style_token(token);
+    crate::lang_spec::TEXT_STYLES.contains(&token.as_str())
 }
 
 fn is_style_keyword(s: &str) -> bool {
@@ -466,8 +520,9 @@ fn apply_style_keyword(attrs: &mut TextAttributes, s: &str) -> bool {
     if !is_style_keyword(s) {
         return false;
     }
-    for token in style_tokens(s) {
-        match token.to_ascii_lowercase().as_str() {
+    for raw in style_tokens(s) {
+        let token = canonical_style_token(raw);
+        match token.as_str() {
             "bold" => attrs.weight = 700.0,
             "italic" => attrs.italic = true,
             "thin" => attrs.weight = 100.0,
@@ -513,7 +568,7 @@ fn apply_text_opts(
             } else {
                 Err(api_error(
                     function,
-                    format!("unknown text style '{text}' (use words like bold, italic, underline)"),
+                    api_msg("api.text.style_unknown", &[("value", &text)]),
                 ))
             }
         }
@@ -545,10 +600,7 @@ fn apply_text_opts(
             attrs.clamp();
             Ok(())
         }
-        _ => Err(api_error(
-            function,
-            "attributes must be a table or a style keyword string",
-        )),
+        _ => Err(api_error(function, api_msg("api.text.attributes", &[]))),
     }
 }
 
@@ -572,10 +624,7 @@ fn parse_text_color(
         Value::String(s) => resolve_color(colors, &s.to_str()?, function),
         _ => Err(api_error(
             function,
-            format!(
-                "color must be an X11 name or #RGB/#RRGGBB string (got {})",
-                lua_type(value)
-            ),
+            api_msg("api.color.type", &[("got", &type_name(value))]),
         )),
     }
 }
@@ -589,10 +638,7 @@ fn menu_handle(function: &str, value: &Value) -> mlua::Result<u64> {
         Value::Number(n) if n.is_finite() && n.fract() == 0.0 && *n >= 1.0 => Ok(*n as u64),
         _ => Err(api_error(
             function,
-            format!(
-                "handle must be an integer returned by menu.add, menu.submenu, or menu.item (got {})",
-                lua_type(value)
-            ),
+            api_msg("api.menu.handle", &[("got", &type_name(value))]),
         )),
     }
 }
@@ -972,6 +1018,103 @@ fn install_body(
         })?,
     )?;
 
+    // ── Polygon ──
+    // Closed outline through the given vertices: every consecutive pair is
+    // joined and the last point connects back to the first.
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let pa = pacing.clone();
+    globals.set(
+        "polygon",
+        lua.create_function(move |lua, args: mlua::MultiValue| {
+            let points = polygon_points("polygon", &args, args.len())?;
+            for pair in points.windows(2) {
+                draw_line_paced(
+                    lua, &pg, &pa, &pc, pair[0].0, pair[0].1, pair[1].0, pair[1].1,
+                )?;
+            }
+            let (first_x, first_y) = points[0];
+            let &(last_x, last_y) = points.last().expect("at least three points");
+            draw_line_paced(lua, &pg, &pa, &pc, last_x, last_y, first_x, first_y)
+        })?,
+    )?;
+
+    // ── Filled polygon ──
+    // Even-odd scanline fill through the vertices, clipped to the canvas.
+    // Spans are filled solid (like fullrect) rather than stamped with the
+    // brush: large polygons are common scenery, and the crayon brush would
+    // both wash out at narrow widths and cost area×brush-work per frame.
+    // Like fullcircle/fullarc it accepts an optional trailing color.
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let pa = pacing.clone();
+    let cols = colors.clone();
+    globals.set(
+        "fullpolygon",
+        lua.create_function(move |_, args: mlua::MultiValue| {
+            let color_index = if matches!(
+                args.get(args.len().saturating_sub(1)),
+                Some(Value::String(_))
+            ) {
+                Some(args.len() - 1)
+            } else {
+                None
+            };
+            let count = color_index.unwrap_or(args.len());
+            let points = polygon_points("fullpolygon", &args, count)?;
+            let color = match color_index {
+                Some(index) => {
+                    let name = opt_arg_string("fullpolygon", &args, index, "color")?
+                        .expect("string argument");
+                    resolve_color(&cols, &name, "fullpolygon")?
+                }
+                None => pc.borrow().color,
+            };
+            let (cw, ch) = {
+                let pm = pg.borrow();
+                let c = pm.current_ref();
+                (c.width as i32, c.height as i32)
+            };
+            if cw == 0 || ch == 0 {
+                return Ok(());
+            }
+            let mut min_y = f64::INFINITY;
+            let mut max_y = f64::NEG_INFINITY;
+            for &(_, y) in &points {
+                min_y = min_y.min(y);
+                max_y = max_y.max(y);
+            }
+            let y_start = (min_y.ceil() as i32).max(0);
+            let y_end = ((max_y.ceil() as i32).saturating_sub(1)).min(ch - 1);
+            let mut crossings: Vec<f64> = Vec::with_capacity(points.len());
+            let mut pm = pg.borrow_mut();
+            for y in y_start..=y_end {
+                let scan = y as f64;
+                crossings.clear();
+                for i in 0..points.len() {
+                    let (x0, y0) = points[i];
+                    let (x1, y1) = points[(i + 1) % points.len()];
+                    // Half-open rule: an edge covers [top, bottom). This counts
+                    // shared vertices once and keeps horizontal edges out.
+                    if (y0 > scan) != (y1 > scan) {
+                        crossings.push(x0 + (scan - y0) * (x1 - x0) / (y1 - y0));
+                    }
+                }
+                crossings.sort_by(f64::total_cmp);
+                for pair in crossings.chunks_exact(2) {
+                    let x_start = (pair[0].ceil() as i32).max(0);
+                    let x_end = ((pair[1].ceil() as i32).saturating_sub(1)).min(cw - 1);
+                    if x_start <= x_end {
+                        pm.current_mut()
+                            .fill_rect(x_start, y, x_end - x_start + 1, 1, color);
+                    }
+                }
+                pa.tick();
+            }
+            Ok(())
+        })?,
+    )?;
+
     let pg = pages.clone();
     let pc = pen.clone();
     let pa = pacing.clone();
@@ -1147,10 +1290,25 @@ fn install_body(
 
     // ── Clear current page ──
     let pg = pages.clone();
+    let cols = colors.clone();
     globals.set(
         "clear",
-        lua.create_function(move |_, ()| {
+        lua.create_function(move |_, color: Option<String>| {
+            let rgb = match color {
+                Some(name) => Some(resolve_color(&cols, &name, "clear")?),
+                None => None,
+            };
             pg.borrow_mut().clear_current();
+            if let Some(rgb) = rgb {
+                let (w, h) = {
+                    let pm = pg.borrow();
+                    let c = pm.current_ref();
+                    (c.width, c.height)
+                };
+                pg.borrow_mut()
+                    .current_mut()
+                    .fill_rect(0, 0, w as i32, h as i32, rgb);
+            }
             Ok(())
         })?,
     )?;
@@ -1163,19 +1321,38 @@ fn install_body(
         lua.create_function(move |_, path: String| {
             let pm = pg.borrow();
             let c = pm.current_ref();
-            let file = File::create(&path)
-                .map_err(|e| api_error("save_png", format!("cannot write '{path}': {e}")))?;
+            let file = File::create(&path).map_err(|e| {
+                api_error(
+                    "save_png",
+                    api_msg(
+                        "api.save_png.write",
+                        &[("path", &path), ("detail", &e.to_string())],
+                    ),
+                )
+            })?;
             let w = BufWriter::new(file);
             let mut enc = png::Encoder::new(w, c.width, c.height);
             enc.set_color(png::ColorType::Rgba);
             enc.set_depth(png::BitDepth::Eight);
-            let mut writer = enc
-                .write_header()
-                .map_err(|e| api_error("save_png", format!("cannot write '{path}': {e}")))?;
-            writer
-                .write_image_data(&c.pixels)
-                .map_err(|e| api_error("save_png", format!("cannot write '{path}': {e}")))?;
-            out.line(format!("saved {path}"));
+            let mut writer = enc.write_header().map_err(|e| {
+                api_error(
+                    "save_png",
+                    api_msg(
+                        "api.save_png.write",
+                        &[("path", &path), ("detail", &e.to_string())],
+                    ),
+                )
+            })?;
+            writer.write_image_data(&c.pixels).map_err(|e| {
+                api_error(
+                    "save_png",
+                    api_msg(
+                        "api.save_png.write",
+                        &[("path", &path), ("detail", &e.to_string())],
+                    ),
+                )
+            })?;
+            out.line(api_msg("api.save_png.saved", &[("path", &path)]));
             Ok(())
         })?,
     )?;
@@ -1202,11 +1379,13 @@ fn install_body(
             if w > config::MAX_CANVAS_DIMENSION || h > config::MAX_CANVAS_DIMENSION {
                 return Err(api_error(
                     "canvas.reset",
-                    format!(
-                        "width and height must be at most {} (got {}x{})",
-                        config::MAX_CANVAS_DIMENSION,
-                        w,
-                        h
+                    api_msg(
+                        "api.canvas.too_large",
+                        &[
+                            ("limit", &config::MAX_CANVAS_DIMENSION.to_string()),
+                            ("width", &w.to_string()),
+                            ("height", &h.to_string()),
+                        ],
                     ),
                 ));
             }
@@ -1239,16 +1418,10 @@ fn install_body(
         "drawtext",
         lua.create_function(move |_, args: mlua::MultiValue| {
             if args.is_empty() {
-                return Err(api_error(
-                    "drawtext",
-                    "text is missing (use drawtext(text, attributes?, color?))",
-                ));
+                return Err(api_error("drawtext", api_msg("api.drawtext.missing", &[])));
             }
             if args.len() > 3 {
-                return Err(api_error(
-                    "drawtext",
-                    "too many arguments (use drawtext(text, attributes?, color?))",
-                ));
+                return Err(api_error("drawtext", api_msg("api.drawtext.too_many", &[])));
             }
             let text = value_text("drawtext", args.front())?;
             let (mut attrs, default_color) = {
@@ -1489,7 +1662,7 @@ fn install_body(
                 v => {
                     return Err(api_error(
                         "music.load",
-                        format!("path must be a string (got {})", lua_type(&v)),
+                        api_msg("api.path.string", &[("got", &type_name(&v))]),
                     ))
                 }
             };
@@ -1530,10 +1703,7 @@ fn install_body(
                 v => {
                     return Err(api_error(
                         "music.loop",
-                        format!(
-                            "argument 1 (enabled) must be a boolean (got {})",
-                            lua_type(&v)
-                        ),
+                        api_msg("api.music.loop_bool", &[("got", &type_name(&v))]),
                     ))
                 }
             };
@@ -1581,7 +1751,7 @@ fn install_body(
                 v => {
                     return Err(api_error(
                         "sound.load",
-                        format!("path must be a string (got {})", lua_type(&v)),
+                        api_msg("api.path.string", &[("got", &type_name(&v))]),
                     ))
                 }
             };
@@ -1716,7 +1886,7 @@ fn install_body(
                 v => {
                     return Err(api_error(
                         "playsound",
-                        format!("expected a sound id or file path (got {})", lua_type(&v)),
+                        api_msg("api.sound.value", &[("got", &type_name(&v))]),
                     ))
                 }
             }
@@ -1738,7 +1908,7 @@ fn install_body(
                     } else {
                         return Err(api_error(
                             "playnote",
-                            format!("frequency must be greater than 0 (got {n})"),
+                            api_msg("api.playnote.frequency", &[("n", &n.to_string())]),
                         ));
                     }
                 }
@@ -1748,20 +1918,17 @@ fn install_body(
                     } else {
                         return Err(api_error(
                             "playnote",
-                            format!("frequency must be greater than 0 (got {n})"),
+                            api_msg("api.playnote.frequency", &[("n", &n.to_string())]),
                         ));
                     }
                 }
                 Some(mlua::Value::Nil) | None => {
-                    return Err(api_error(
-                        "playnote",
-                        "note is missing (use a note name like \"C4\" or a frequency in Hz)",
-                    ))
+                    return Err(api_error("playnote", api_msg("api.playnote.missing", &[])))
                 }
                 Some(v) => {
                     return Err(api_error(
                         "playnote",
-                        format!("note must be a name or frequency (got {})", lua_type(v)),
+                        api_msg("api.playnote.type", &[("got", &type_name(v))]),
                     ))
                 }
             };
@@ -2057,19 +2224,45 @@ fn install_body(
     globals.set(
         "help",
         lua.create_function(move |_, topic: Option<String>| {
+            let locale = crate::i18n::script_locale();
+            let crayon = matches!(crate::i18n::script_kind(), crate::i18n::ScriptKind::Crayon);
             match topic {
-                Some(t) => match help_topic_text(&t) {
-                    Some(text) => out.line(text),
-                    None => out.error(format!("no help for '{t}'. try 'help'.")),
-                },
-                None => out.line(help_text()),
+                Some(t) => {
+                    if crayon {
+                        match crayon_help_topic_text_for(&locale, &t) {
+                            Some(text) => out.line(text),
+                            None if help_topic_text(&t).is_some()
+                                || locale.canonical_topic(&t).is_some() =>
+                            {
+                                out.error(crate::i18n::fill(
+                                    &locale.error_text("help.lua_only"),
+                                    &[("topic", &t)],
+                                ))
+                            }
+                            None => out.error(crate::i18n::fill(
+                                &locale.error_text("help.missing"),
+                                &[("topic", &t)],
+                            )),
+                        }
+                    } else {
+                        match help_topic_text(&t) {
+                            Some(text) => out.line(text),
+                            None => out.error(format!("no help for '{t}'. try 'help'.")),
+                        }
+                    }
+                }
+                None => out.line(if crayon {
+                    crayon_help_text_for(&locale)
+                } else {
+                    help_text().to_string()
+                }),
             }
             Ok(())
         })?,
     )?;
 
-    // Route Lua's `print` through the shared sink so console scripts show
-    // their output next to the commands that produced it.
+    // Route Lua's `print` through the shared sink so scripts' output reaches
+    // the editor's output strip.
     let tostring: mlua::Function = globals.get("tostring")?;
     let out = output.clone();
     globals.set(
@@ -2099,59 +2292,10 @@ fn install_body(
 /// `dofile`, `require`) are deliberately absent. `.lua` scripts still run in
 /// the full global environment, because arbitrary code is the point of Lua
 /// scripting in this app.
-const CRAYON_ENV_GLOBALS: &[&str] = &[
-    "pen",
-    "thickness",
-    "line",
-    "dot",
-    "plot",
-    "blot",
-    "circle",
-    "arc",
-    "rect",
-    "fullrect",
-    "fullcircle",
-    "fullarc",
-    "flood_fill",
-    "flip_on",
-    "flip",
-    "flip_off",
-    "fps",
-    "clear",
-    "save_png",
-    "drawtext",
-    "playmusic",
-    "playsound",
-    "playnote",
-    "gp",
-    "gpdown",
-    "gpup",
-    "gpaxis",
-    "gpconnected",
-    "key",
-    "keydown",
-    "keyup",
-    "mouse_down",
-    "mouse_click",
-    "setting",
-    "help",
-    "print",
-];
-
-/// Namespace tables exposed to `.crayon`. They are shallow-copied so a script
-/// cannot mutate the shared API tables used by later chunks.
-const CRAYON_ENV_TABLES: &[&str] = &[
-    "canvas", "text", "music", "sound", "mouse", "window", "screen",
-];
-
-/// Pure standard libraries that are safe and useful in `.crayon`.
-const CRAYON_ENV_SAFE_LIBS: &[&str] = &["math", "string", "table", "utf8"];
-
-/// Base-library functions that do not expose the host or dynamic code.
-const CRAYON_ENV_BASE_FUNCTIONS: &[&str] = &[
-    "assert", "error", "ipairs", "next", "pairs", "pcall", "select", "tonumber", "tostring",
-    "type", "xpcall",
-];
+const CRAYON_ENV_GLOBALS: &[&str] = crate::lang_spec::FLAT_COMMANDS;
+const CRAYON_ENV_TABLES: &[&str] = crate::lang_spec::CRAYON_ENV_TABLES;
+const CRAYON_ENV_SAFE_LIBS: &[&str] = crate::lang_spec::CRAYON_ENV_SAFE_LIBS;
+const CRAYON_ENV_BASE_FUNCTIONS: &[&str] = crate::lang_spec::CRAYON_ENV_BASE_FUNCTIONS;
 
 fn shallow_copy_table(lua: &Lua, src: &Table) -> mlua::Result<Table> {
     let dst = lua.create_table()?;
@@ -2333,6 +2477,12 @@ pub fn flood_fill_paced(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn transpile_crayon(src: &str) -> String {
+        crate::crayon_lang::transpile(src, crate::i18n::LocaleRegistry::embedded(), None)
+            .expect("transpile")
+            .lua
+    }
     use crate::canvas::CrayonCanvas;
 
     fn px(c: &CrayonCanvas, x: u32, y: u32) -> [u8; 4] {
@@ -2401,7 +2551,7 @@ mod tests {
 
         // The two-step load() attack from the security report.
         let src = "f = load (\"os.execute('echo owned')\")\nf";
-        let lua_src = crate::crayon_lang::transpile(src);
+        let lua_src = transpile_crayon(src);
         assert!(
             lua.load(&lua_src)
                 .set_environment(env.clone())
@@ -2411,7 +2561,7 @@ mod tests {
         );
 
         let src = "dofile (\"/tmp/whatever.lua\")";
-        let lua_src = crate::crayon_lang::transpile(src);
+        let lua_src = transpile_crayon(src);
         assert!(
             lua.load(&lua_src).set_environment(env).exec().is_err(),
             "dofile must be unavailable to .crayon"
@@ -2464,6 +2614,186 @@ mod tests {
             has_ink(&pages),
             "clipped line should still draw across the canvas"
         );
+    }
+
+    #[test]
+    fn polygon_draws_every_edge_and_closes() {
+        let (lua, pages) = lua_with_text(120, 120);
+        lua.load("pen('black', 2)\npolygon(20, 20, 100, 20, 20, 100)")
+            .exec()
+            .expect("polygon draws");
+        let pages = pages.borrow();
+        let c = pages.current_ref();
+        let inked = |x, y| {
+            let p = px(c, x, y);
+            p[0] != 255 || p[1] != 255 || p[2] != 255
+        };
+        assert!(inked(60, 20), "top edge should be drawn");
+        assert!(inked(60, 60), "diagonal edge should be drawn");
+        assert!(inked(20, 60), "closing edge should be drawn");
+        assert!(!inked(35, 35), "polygon is an outline, not a fill");
+    }
+
+    #[test]
+    fn polygon_requires_xy_pairs() {
+        let (lua, _pages) = lua_with_text(20, 20);
+        for (script, needle) in [
+            ("polygon(1, 2, 3, 4)", "needs at least 3 points"),
+            ("polygon(1, 2, 3, 4, 5)", "expected x,y pairs"),
+            (
+                "polygon(1, 2, 'oops', 4, 5, 6)",
+                "argument 3 (x2) must be a number",
+            ),
+        ] {
+            let error = lua.load(script).exec().expect_err(script).to_string();
+            assert!(error.contains(needle), "{script}: {error}");
+        }
+    }
+
+    #[test]
+    fn fullpolygon_fills_the_interior() {
+        let (lua, pages) = lua_with_text(120, 120);
+        lua.load("pen('black', 2)\nfullpolygon(20, 20, 100, 20, 20, 100)")
+            .exec()
+            .expect("fullpolygon draws");
+        let pages = pages.borrow();
+        let c = pages.current_ref();
+        let interior = px(c, 40, 40);
+        assert_eq!(
+            [interior[0], interior[1], interior[2]],
+            [0, 0, 0],
+            "interior should be solid pen color: {interior:?}"
+        );
+        let outside = px(c, 100, 100);
+        assert_eq!(
+            [outside[0], outside[1], outside[2]],
+            [255, 255, 255],
+            "outside should stay clear: {outside:?}"
+        );
+    }
+
+    #[test]
+    fn fullpolygon_accepts_a_trailing_color() {
+        let (lua, pages) = lua_with_text(120, 120);
+        lua.load("pen('black')\nfullpolygon(20, 20, 100, 20, 20, 100, 'red')")
+            .exec()
+            .expect("colored fullpolygon");
+        let pages = pages.borrow();
+        let p = px(pages.current_ref(), 45, 40);
+        assert!(dominates(p, 0, 60), "expected red fill: {p:?}");
+    }
+
+    #[test]
+    fn fullpolygon_validates_points_and_color() {
+        let (lua, _pages) = lua_with_text(20, 20);
+        for (script, needle) in [
+            ("fullpolygon(1, 2, 3, 4)", "needs at least 3 points"),
+            ("fullpolygon(1, 2, 3, 4, 5)", "expected x,y pairs"),
+            (
+                "fullpolygon(1, 2, 'oops', 4, 5, 6)",
+                "argument 3 (x2) must be a number",
+            ),
+            (
+                "fullpolygon(1, 2, 3, 4, 5, 6, 'blurple')",
+                "unknown color 'blurple'",
+            ),
+        ] {
+            let error = lua.load(script).exec().expect_err(script).to_string();
+            assert!(error.contains(needle), "{script}: {error}");
+        }
+    }
+
+    #[test]
+    fn f1_example_renders_title_and_hud_frames() {
+        let (lua, _pages, input) = lua_with_input(160, 90);
+        let src = include_str!("../examples/f1.lua");
+        let function = lua
+            .load(src)
+            .set_name("f1.lua")
+            .into_function()
+            .expect("f1.lua compiles");
+        let thread = lua.create_thread(function).expect("f1 thread");
+        thread.resume::<()>(()).expect("f1.lua renders its title");
+        input.press_key("space");
+        thread
+            .resume::<()>(())
+            .expect("f1.lua starts the race and draws the HUD");
+        input.clear_edges();
+        thread
+            .resume::<()>(())
+            .expect("f1.lua renders another countdown frame");
+        assert_eq!(thread.status(), mlua::ThreadStatus::Resumable);
+    }
+
+    #[test]
+    fn train_example_renders_a_frame() {
+        let (lua, _pages, _input) = lua_with_input(160, 90);
+        let source = include_str!("../examples/train.crayon");
+        let lua_src = transpile_crayon(source);
+        let env = install_crayon_sandbox(&lua).expect("sandbox");
+        let function = lua
+            .load(&lua_src)
+            .set_name("train.lua")
+            .set_environment(env)
+            .into_function()
+            .expect("train.crayon transpiles to valid Lua");
+        let thread = lua.create_thread(function).expect("train thread");
+        thread
+            .resume::<()>(())
+            .expect("train.crayon renders one frame");
+        assert_eq!(thread.status(), mlua::ThreadStatus::Resumable);
+    }
+
+    #[test]
+    fn locomotive_example_completes_and_draws_the_scene() {
+        let (lua, pages, _input) = lua_with_input(1600, 1200);
+        let source = include_str!("../examples/locomotive.crayon");
+        let lua_src = transpile_crayon(source);
+        let env = install_crayon_sandbox(&lua).expect("sandbox");
+        let function = lua
+            .load(&lua_src)
+            .set_name("locomotive.lua")
+            .set_environment(env)
+            .into_function()
+            .expect("locomotive.crayon transpiles to valid Lua");
+        let thread = lua.create_thread(function).expect("thread");
+        thread
+            .resume::<()>(())
+            .expect("locomotive.crayon draws without errors");
+        assert_eq!(thread.status(), mlua::ThreadStatus::Finished);
+
+        let pages = pages.borrow();
+        let c = pages.current_ref();
+        let sky = px(c, 20, 20);
+        assert_eq!(
+            [sky[0], sky[1], sky[2]],
+            [135, 206, 250],
+            "clear() should paint the light sky blue background"
+        );
+        let boiler = px(c, 500, 880);
+        assert!(
+            boiler[0] > 120 && boiler[1] < 90 && boiler[2] < 90,
+            "the firebrick boiler should cover the canvas: {boiler:?}"
+        );
+        let rail = px(c, 1000, 1045);
+        assert!(
+            rail[0] < 170 && rail[1] < 170 && rail[2] < 170,
+            "the railway line should be inked: {rail:?}"
+        );
+    }
+
+    #[test]
+    fn clear_accepts_an_optional_color() {
+        let (lua, pages) = lua_with_text(24, 16);
+        lua.load("clear('red')").exec().expect("colored clear");
+        let p = px(pages.borrow().current_ref(), 4, 4);
+        assert_eq!([p[0], p[1], p[2]], [255, 0, 0]);
+        let error = lua
+            .load("clear('blurple')")
+            .exec()
+            .expect_err("bad color")
+            .to_string();
+        assert!(error.contains("clear: unknown color 'blurple'"), "{error}");
     }
 
     #[test]
@@ -2549,20 +2879,28 @@ mod tests {
     }
 
     fn lua_with_text(w: u32, h: u32) -> (Lua, Rc<RefCell<PageManager>>) {
+        let (lua, pages, _input) = lua_with_input(w, h);
+        (lua, pages)
+    }
+
+    fn lua_with_input(
+        w: u32,
+        h: u32,
+    ) -> (Lua, Rc<RefCell<PageManager>>, Rc<crate::input::InputState>) {
         let lua = Lua::new();
         let pages = Rc::new(RefCell::new(PageManager::new(w, h)));
         let pacing = Rc::new(PacingState::new());
         let input = Rc::new(crate::input::InputState::new(w, h));
         let pending_reset = Rc::new(RefCell::new(None));
-        let audio = Rc::new(AudioEngine::new());
-        let menu = Rc::new(RefCell::new(MenuManager::new(None)));
+        let audio = Rc::new(AudioEngine::new_with_output(None));
+        let menu = Rc::new(RefCell::new(MenuManager::new(None, 0)));
         let settings = Rc::new(RefCell::new(crate::settings::SettingsStore::memory()));
-        let output = crate::output::Output::console();
+        let output = crate::output::Output::transcript();
         install_lua_api(
             &lua,
             pages.clone(),
             pacing,
-            input,
+            input.clone(),
             pending_reset,
             audio,
             menu,
@@ -2570,7 +2908,7 @@ mod tests {
             output,
         )
         .expect("install lua api");
-        (lua, pages)
+        (lua, pages, input)
     }
 
     fn has_color(pages: &Rc<RefCell<PageManager>>, predicate: impl Fn([u8; 4]) -> bool) -> bool {
@@ -2816,5 +3154,65 @@ mod tests {
                 .exec()
                 .unwrap_or_else(|e| panic!("{call}: {e}"));
         }
+    }
+
+    #[test]
+    fn french_api_errors_and_values_are_localized() {
+        let (lua, _pages) = lua_with_text(20, 20);
+        let french = crate::i18n::LocaleRegistry::embedded()
+            .resolve("fr_CA")
+            .expect("french");
+        let _guard = crate::i18n::enter_script(french, crate::i18n::ScriptKind::Crayon);
+        let error = lua
+            .load("pen('blurple')")
+            .exec()
+            .expect_err("unknown color");
+        let message = error.to_string();
+        assert!(message.contains("crayon"), "{message}");
+        assert!(message.contains("couleur inconnue"), "{message}");
+        assert!(message.contains("blurple"), "{message}");
+    }
+
+    #[test]
+    fn french_key_names_and_text_styles_are_accepted() {
+        let (lua, _pages, input) = lua_with_input(20, 20);
+        let french = crate::i18n::LocaleRegistry::embedded()
+            .resolve("fr_CA")
+            .expect("french");
+        let _guard = crate::i18n::enter_script(french, crate::i18n::ScriptKind::Crayon);
+        input.press_key("left");
+        assert!(input.is_key_down("gauche"));
+        assert!(input.is_key_down("left"));
+        lua.load("drawtext('bonjour', 'gras')")
+            .exec()
+            .expect("french style");
+    }
+
+    #[test]
+    fn french_flat_help_resolves_localized_topics() {
+        let french = crate::i18n::LocaleRegistry::embedded()
+            .resolve("fr_CA")
+            .expect("french");
+        let text = crate::help::crayon_help_topic_text_for(&french, "cercle")
+            .expect("localized circle topic");
+        assert!(text.contains("cercle"), "{text}");
+        assert!(crate::help::crayon_help_text_for(&french).contains("DESSIN"));
+    }
+
+    #[test]
+    fn bonjour_example_completes() {
+        let (lua, _pages, _input) = lua_with_input(1600, 1200);
+        let source = include_str!("../examples/bonjour.crayon");
+        let lua_src = transpile_crayon(source);
+        let french = crate::i18n::LocaleRegistry::embedded()
+            .resolve("fr_CA")
+            .expect("french");
+        let _guard = crate::i18n::enter_script(french, crate::i18n::ScriptKind::Crayon);
+        let env = install_crayon_sandbox(&lua).expect("sandbox");
+        lua.load(&lua_src)
+            .set_name("bonjour.lua")
+            .set_environment(env)
+            .exec()
+            .expect("bonjour.crayon runs");
     }
 }

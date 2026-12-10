@@ -8,13 +8,19 @@
 //! for the event loop to pick up in `about_to_wait`.
 
 use std::ffi::{c_char, CStr};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
 use objc2::{class, ffi, msg_send, sel};
+use winit::event_loop::EventLoopProxy;
+
+use crate::menu::UserEvent;
 
 /// Paths requested by the system but not yet consumed by the event loop.
 static OPENED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Wakes the event loop when macOS asks a windowless app to reopen.
+static PROXY: OnceLock<EventLoopProxy<UserEvent>> = OnceLock::new();
 
 /// Files the system asked us to open since the last call.
 pub fn take_opened_files() -> Vec<String> {
@@ -71,11 +77,27 @@ unsafe fn ns_string(text: *mut AnyObject) -> Option<String> {
     )
 }
 
+/// `-applicationShouldHandleReopen:hasVisibleWindows:` — the Dock icon was
+/// clicked while the window was closed. Queue a `Reopen` event so the event
+/// loop wakes from `ControlFlow::Wait`.
+unsafe extern "C-unwind" fn should_reopen(
+    _delegate: *mut AnyObject,
+    _selector: Sel,
+    _application: *mut AnyObject,
+    _has_visible_windows: i8,
+) -> i8 {
+    if let Some(proxy) = PROXY.get() {
+        let _ = proxy.send_event(UserEvent::Reopen);
+    }
+    1 // YES
+}
+
 /// Teach winit's application delegate to receive opened documents.
 ///
 /// Call once on the main thread after the winit event loop exists (which
 /// creates the application and its delegate) and before it starts running.
-pub fn install() {
+pub fn install(proxy: EventLoopProxy<UserEvent>) {
+    let _ = PROXY.set(proxy);
     // SAFETY: `NSApplication` and its delegate exist once the event loop has
     // been created.
     let app: *mut AnyObject = unsafe { msg_send![class!(NSApplication), sharedApplication] };
@@ -108,6 +130,22 @@ pub fn install() {
             sel!(application:openFiles:),
             implementation,
             c"v@:@@".as_ptr(),
+        );
+    }
+
+    let reopen: Imp = unsafe {
+        std::mem::transmute::<
+            unsafe extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject, i8) -> i8,
+            Imp,
+        >(should_reopen)
+    };
+    // SAFETY: BOOL returns 'c'; the arguments are the application and a BOOL.
+    unsafe {
+        let _ = ffi::class_addMethod(
+            class,
+            sel!(applicationShouldHandleReopen:hasVisibleWindows:),
+            reopen,
+            c"c@:@c".as_ptr(),
         );
     }
 }

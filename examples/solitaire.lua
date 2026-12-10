@@ -1,7 +1,7 @@
 -- solitaire.lua — Klondike solitaire for Crayon
 -- Drag a card (or a valid sequence) onto a destination, or click a card and
 -- then click where it should go. Double-click sends a card to the best place.
--- Z undo, R new game, M music, S sound, ESC quit.
+-- Z undo, R new game, M music, S sound, Q quit.
 --
 -- The flipbook is our off-screen buffer: each frame is composed into the back
 -- buffer and presented with flip(), so a dragged stack can be redrawn every
@@ -1192,7 +1192,7 @@ local function draw_hud()
   fullrect(0, H - HINT_H, W, HINT_H)
   pen(GOLD, 1)
   fullrect(0, H - HINT_H, W, 2)
-  local hint = "CLICK STOCK TO DRAW    DRAG OR CLICK A CARD    Z UNDO    R NEW GAME    M MUSIC    S SOUND    ESC QUIT"
+  local hint = "CLICK STOCK TO DRAW    DRAG OR CLICK A CARD    Z UNDO    R NEW GAME    M MUSIC    S SOUND    Q QUIT"
   local hint_w = text.measure(hint, { size = HINT_PX, weight = 700 })
   text.draw(hint, (W - hint_w) * 0.5, H - HINT_H + (HINT_H - HINT_PX * 1.25) * 0.5,
     { size = HINT_PX, weight = 700, color = CREAM })
@@ -1398,7 +1398,7 @@ local function render_win()
   end
   draw_centered(
     H * 0.78,
-    "R NEW GAME    Z UNDO    M MUSIC    S SOUND    ESC QUIT",
+    "R NEW GAME    Z UNDO    M MUSIC    S SOUND    Q QUIT",
     math.max(14, math.floor(WIN_PX * 0.19)),
     CREAM
   )
@@ -1474,7 +1474,7 @@ while true do
   clock = clock + dt
   refresh_layout()
 
-  if keydown("escape") then
+  if keydown("q") then
     os.exit(0)
   end
   if keydown("m") then set_music(not music_enabled) end

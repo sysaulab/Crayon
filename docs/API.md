@@ -1,20 +1,83 @@
 # Crayon API Reference
 
 Lua globals available to scripts run by Crayon. Scripts can be `.lua` files or
-`.crayon` files (see `CRAYONLANG.md`).
+`.crayon` files (see `CRAYONLANG.md`). On macOS this reference is also available
+under **Help > Lua API Reference**.
 
-## Console
+## Editor and the page flip
 
-With no script in a terminal, Crayon opens the drawing window and a separate
-Crayon Console window. It is a Crayon REPL, not a general shell: it runs
-`.crayon` commands and their flat API, with `help` for the reference. `print`,
-errors, and API output appear in the console.
+Each document lives in its own window, and each window is one sheet of paper.
+The front is the drawing; the back is an editor for that window's script. ESC
+flips the page around its vertical centre with a little perspective. Leaving
+the editor by pressing ESC runs the buffer on a fresh page, so you see the
+result on the front.
 
-Console editing: Enter runs; Up/Down recall history; Ctrl+L clears the
-transcript; Ctrl+C copies a selection, cancels a block, or clears the line;
-Ctrl+V pastes; Ctrl+X cuts; Ctrl+A selects the input (or all output when the
-input is empty); PageUp/PageDown scroll. Drag in the transcript to select output
-lines. `--console` opens the console even for script runs or non-TTY launches.
+- A script passed on the command line runs immediately and starts with the
+  drawing side up. The editor holds its source.
+- With no script, Crayon starts one window on the editor's back side with a
+  small starter program.
+- New Crayon, New Lua, Open…, and Finder/`open` documents each open a new
+  window; opening a file that is already open focuses its window instead.
+- Only the focused window runs Lua, animates, plays audio, and blinks its
+  caret. Unfocused windows freeze on their last frame and their audio stops;
+  they resume when focused. Script-created menus follow the focused window.
+  The Settings option **Keep running when unfocused** instead lets every
+  window run while Crayon is the active app (input and menus stay focused).
+- **Crayon > Settings…** (Cmd+,) opens a native auto-saving pane: paper
+  texture, gamepad, audio output, editor text size, background-window
+  behaviour, and master music/sound-effect volumes. Changes apply to all open
+  windows immediately and persist in `~/.crayon/preferences.toml`. The
+  default paper is labelled **Paper** in Settings but is stored as `subtle`;
+  `--paper` overrides the saved choice for one launch.
+- Each window has its own editor (line numbers, syntax colours, selection,
+  undo/redo, caret, output strip), settings, undo history, and transcript.
+  The editor authors one file at a time; there are no tabs.
+- Save/Save As target the focused window. Close Window offers to save that
+  window's edits, then closes it. On macOS the app remains running with no
+  windows (Dock/New/Open reopens one); other platforms quit with the last
+  window. Quit prompts for every modified window and aborts on Cancel.
+- When a run fails, that window flips back to its editor, the offending source
+  line is tinted, and the explanation appears at the bottom. Compile errors
+  keep you on the editor instead of flipping to a blank drawing.
+- ESC is reserved for the flip and is not delivered to scripts' `key("escape")`.
+
+`print`, errors, and other API output appear in the focused window's editor
+output strip. `help` writes the flat `.crayon` reference there; Lua-only table
+topics such as `menu`, `music`, `text.*` and `window` are omitted.
+
+## Manual
+
+On macOS, **Help > Crayon Manual** opens a scrollable Markdown guide in its own
+window. It introduces programming, explains the `.crayon` language with tables
+and examples, and builds an animated house-and-family scene. The manual window
+can be closed with Cmd+W; the document windows stay open.
+
+## Localization
+
+`.crayon` scripts choose a language with a header comment on the first
+non-empty line:
+
+```crayon
+-- locale fr_CA
+```
+
+The selected locale is strict: only that language's keywords and flat command
+names are accepted. English canonical names (`pen`, `line`, `if`, `end`, ...)
+produce a compile error naming the localized word. Files without a directive
+behave exactly as before (English). `.lua` scripts remain English-only: there
+are no localized Lua globals, and Lua help and errors stay English.
+
+Embedded locales are `en`, `fr_CA`, `es`, `it`, and `de`. Localized scripts
+still emit canonical Lua, so the API tables and Lua behavior do not change. Key names, gamepad buttons/axes, mouse buttons, and text styles
+are accepted in the script language (`touche espace`, `dessinertexte "..." gras`);
+colors and note names stay canonical English. The flat `.crayon` help and API
+errors follow the document's locale.
+
+The app UI language follows the macOS system language and can be selected in
+Settings (**Language**) or overridden for a launch with `--locale fr_CA`. New
+Crayon documents use the app language for their directive and starter. Locale
+files are embedded and may be extended or overridden in
+`~/.crayon/locales/*.toml`; see [LOCALIZATION.md](LOCALIZATION.md).
 
 ## Errors
 
@@ -41,6 +104,14 @@ app; they simply draw their visible portion.
 - `arc(cx, cy, r, start_deg, end_deg)` — arc. 0° is right, 90° is down.
 - `circle(cx, cy, r)` — circle outline.
 - `rect(x, y, w, h)` — rectangle outline.
+- `polygon(x1, y1, x2, y2, x3, y3, ...)` — closed polygon outline through the
+  points; consecutive points are joined and the last one connects back to the
+  first. Requires at least 3 `(x, y)` pairs and an even number of arguments.
+- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — filled polygon using
+  the even-odd rule. Fills solid spans (like `fullrect`) rather than the faint
+  crayon brush, so large shapes stay opaque and cheap. Needs at least 3
+  `(x, y)` pairs. `color` is optional and accepts any color name or hex value;
+  it defaults to the active pen color.
 - `fullrect(x, y, w, h)` — solid rectangle.
 - `fullcircle(cx, cy, r, color?)` — filled circle. `color` is optional and
   accepts any color name or hex value.
@@ -53,14 +124,14 @@ app; they simply draw their visible portion.
   build your own textured strokes; `line`, `circle` and `arc` are built from
   sequences of these. (This was `plot`'s old behavior.)
 - `flood_fill(x, y)` — fill contiguous region.
-- `clear()` — clear current page.
+- `clear([color])` — clear the current page, optionally filling it with a color.
 
 ## Pen
 
 - `pen(color)` or `pen(color, radius)` — set color (and optional width 1..24).
 - `thickness(n)` — set brush radius.
 - Colors: wherever a color is accepted — `pen`, `dot`, `fullcircle`,
-  `fullarc` — use any X11 color name, e.g. `red`, `skyblue`,
+  `fullarc`, `fullpolygon` — use any X11 color name, e.g. `red`, `skyblue`,
   `light goldenrod yellow`, `gray42`, or hex notation `#f00` / `#FF0000`
   (3 or 6 digits, case-insensitive). Lookup is case-insensitive and ignores
   spaces, hyphens and underscores. The complete table lives in
@@ -147,7 +218,7 @@ then a persistent `text.attributes{ color = ... }`, then the active pen color.
 - `mouse_down(btn)` — true while held (`left`, `right`, `middle`).
 - `mouse_click(btn)` — true on the step clicked.
 
-Key names: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `escape`, `backspace`.
+Key names: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC is reserved for flipping the page and is not delivered to scripts.
 
 ## Window and screen
 
@@ -163,7 +234,7 @@ Key names: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, 
 
 Each script gets a persistent TOML file at
 `~/.crayon/settings/<hash>.toml`, where the hash is derived from the normalized
-script path. Interactive commands use the `<console>` context. Moving or
+script path. The untitled/editor script uses the `<console>` context. Moving or
 renaming a script starts a new settings file.
 
 - `setting()` — returns a sorted array of top-level keys.
@@ -193,9 +264,38 @@ The settings file is user-editable TOML. A malformed file is reported at
 startup and the script begins with empty settings; writing a setting then
 rewrites the file in normalized TOML form (comments are not preserved).
 
+### App preferences (macOS)
+
+**Crayon > Settings…** (Cmd+,) opens one native pane that saves on every
+change, with no OK/Cancel buttons. Preferences are app-wide (not per script)
+and live in `~/.crayon/preferences.toml`:
+
+- **Paper** selects the default texture. Internally and on the command line
+  the light default remains `subtle`; **Parchment** is `parchment` and
+  **Plain white** is `none`. An explicit `--paper` flag overrides the saved
+  value for that launch only.
+- **Gamepad** picks **Any Gamepad** (the first connected pad) or a specific
+  model. If it is unavailable, Crayon uses the first connected pad.
+- **Audio Output** picks the system default or a named device. A missing
+  device falls back to the default with a message; playing music restarts on
+  the new device.
+- **Editor Text Size** scales every editor (Small, Medium, Large).
+- **Keep running when unfocused** keeps all windows running while Crayon is
+  the active app. With it off, only the focused window runs and unfocused
+  audio stops.
+- **Music** and **Sound Effects** are master volumes (0–100%) multiplied by
+  each script's own `music.volume`/`sound` volumes.
+
+Changes apply immediately to every open window, and new windows inherit them.
+
 ## Menu (Lua only)
 
-`menu` builds native menus. It is intentionally **not** part of `.crayon`:
+`menu` builds native menus. Script menus live on the **runner** side of the
+page: the editor menu bar shows File and Help, and flipping to the drawing
+replaces them with the script's menus (the Crayon application menu stays
+available). Flipping back to the editor restores File and Help.
+
+It is intentionally **not** part of `.crayon`:
 that language has no objects or member access. Menus belong to the running
 script; on macOS the standard application menu (About/Hide/Quit, including
 Cmd+Q) is kept alongside script menus. The menu bar is created lazily on the
@@ -311,4 +411,6 @@ controller and platform; checking both is the portable option.
 
 - `save_png(path)` — save current page as PNG. Captures the buffer being actively drawn to; call after composing a page and before `flip()`.
 - `fps(n)` — set flipbook frame rate.
-- `help(topic)` — show help.
+- `help(topic)` — show help. The editor shows only flat `.crayon` topics;
+  Lua-only topics (`menu`, `music`, `sound`, `window`, `text`, `reset`) report
+  that they are Lua-only.

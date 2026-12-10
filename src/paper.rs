@@ -17,6 +17,39 @@ pub enum PaperStyle {
 // Deterministic PRNG so the paper is stable across regenerations.
 struct SplitMix64(u64);
 
+impl PaperStyle {
+    pub const ALL: [Self; 3] = [Self::Subtle, Self::Parchment, Self::None];
+
+    /// Stable key used by the global preferences file (do not rename).
+    pub fn preference_key(self) -> &'static str {
+        match self {
+            Self::Subtle => "subtle",
+            Self::Parchment => "parchment",
+            Self::None => "none",
+        }
+    }
+
+    pub fn from_preference_key(key: &str) -> Option<Self> {
+        match key {
+            "subtle" => Some(Self::Subtle),
+            "parchment" => Some(Self::Parchment),
+            "none" => Some(Self::None),
+            _ => None,
+        }
+    }
+
+    #[allow(dead_code)] // English fallback and tests; Settings uses the locale catalog.
+    /// Label shown in the Settings window. The default texture is presented as
+    /// "Paper" while keeping its internal/CLI name `subtle`.
+    pub fn ui_label(self) -> &'static str {
+        match self {
+            Self::Subtle => "Paper",
+            Self::Parchment => "Parchment",
+            Self::None => "Plain white",
+        }
+    }
+}
+
 impl SplitMix64 {
     fn new(seed: u64) -> Self {
         Self(seed)
