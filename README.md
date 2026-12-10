@@ -67,6 +67,17 @@ cargo run -- --locale es                       # Spanish app UI
 `--crayon-to-lua SOURCE DESTINATION` converts a `.crayon` file to Lua and
 exits without opening a window.
 
+To build the app bundle and install it:
+
+```sh
+./install.sh                    # builds Crayon.app and copies it to /Applications
+./install.sh --prefix ~/Applications  # install somewhere else
+```
+
+The script installs the Xcode Command Line Tools (for `cc`) and Rust (via
+rustup) first if they are missing, runs `cargo build --release`, assembles
+`Crayon.app` with `apple_app.sh`, and copies it to the chosen directory.
+
 `--paper subtle|parchment|none` selects the background for that launch. Omit
 the flag to use the paper chosen in Crayon's Settings (initially `subtle`, a
 light texture close to white). `parchment` is the richer, warmer paper; `none`

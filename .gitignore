@@ -20,3 +20,4 @@ target/
 # Homebrew packaging output
 /dist/
 .DS_Store
+.DS_Store
