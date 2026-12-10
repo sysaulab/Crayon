@@ -1,0 +1,17 @@
+-- text.crayon — flat drawtext terminal demo (advanced API: text.lua)
+flip_on 30
+clear
+pen black
+
+drawtext "Crayon Text Engine" bold
+drawtext "Noto Sans Mono, embedded and variable."
+drawtext "Score: 100" #00aa66
+
+pen blue
+drawtext "Inherits the active pen color."
+drawtext "Condensed italic" "condensed italic"
+drawtext "Underlined" underline
+drawtext "Game Over" "bold italic" red
+
+flip
+flip_off

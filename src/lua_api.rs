@@ -1,0 +1,2820 @@
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::fs::File;
+use std::io::BufWriter;
+use std::rc::Rc;
+
+use mlua::{Lua, Table, Value};
+
+use crate::audio::AudioEngine;
+use crate::brush::Pen;
+use crate::config;
+use crate::help::{help_text, help_topic_text};
+use crate::menu::{ItemOptions, MenuManager};
+use crate::output::Output;
+use crate::pacing::PacingState;
+use crate::page::PageManager;
+use crate::text::{TextAttributes, TextEngine};
+
+fn note_to_freq(name: &str) -> Result<f32, String> {
+    let s = name.trim().to_uppercase();
+    if let Ok(n) = s.parse::<f32>() {
+        if n.is_finite() && n > 0.0 {
+            return Ok(n);
+        }
+        return Err(format!("frequency must be greater than 0 (got {n})"));
+    }
+
+    let chars: Vec<char> = s.chars().collect();
+    let Some(&note) = chars.first() else {
+        return Err("note is missing (use a name like \"C4\" or a frequency in Hz)".into());
+    };
+    let semitone = match note {
+        'C' => 0,
+        'D' => 2,
+        'E' => 4,
+        'F' => 5,
+        'G' => 7,
+        'A' => 9,
+        'B' => 11,
+        _ => {
+            return Err(format!(
+                "unknown note '{name}' (use a name like \"C4\" or a frequency in Hz)"
+            ))
+        }
+    };
+
+    let mut acc: i64 = 0;
+    let mut i = 1usize;
+    while i < chars.len() && chars[i] == '#' {
+        acc += 1;
+        i += 1;
+    }
+    let rest: String = chars[i..].iter().collect();
+    let octave: i64 = if rest.is_empty() {
+        config::DEFAULT_NOTE_OCTAVE as i64
+    } else {
+        rest.parse()
+            .map_err(|_| format!("invalid octave in note '{name}' (use a name like \"C4\")"))?
+    };
+
+    // Use i128 so an absurd octave reported by the parser cannot overflow the
+    // arithmetic; then bound the result to a musically sane MIDI range.
+    let midi = 12i128 * (octave as i128 + 1) + semitone as i128 + acc as i128;
+    if !(-1000..=1000).contains(&midi) {
+        return Err(format!("note '{name}' is out of range"));
+    }
+    let freq =
+        config::CONCERT_A as f64 * 2.0f64.powf((midi - config::MIDI_A4 as i128) as f64 / 12.0);
+    if !freq.is_finite() || freq <= 0.0 || freq > f32::MAX as f64 {
+        return Err(format!("note '{name}' is out of range"));
+    }
+    Ok(freq as f32)
+}
+
+fn read_opt_number(
+    function: &str,
+    tbl: Option<&Table>,
+    key: &str,
+    default: f64,
+) -> mlua::Result<f64> {
+    let Some(t) = tbl else {
+        return Ok(default);
+    };
+    match t.get::<Value>(key)? {
+        Value::Nil => Ok(default),
+        Value::Number(n) => Ok(n),
+        Value::Integer(i) => Ok(i as f64),
+        v => Err(api_error(
+            function,
+            format!("option '{key}' must be a number (got {})", lua_type(&v)),
+        )),
+    }
+}
+
+fn read_opt_bool(
+    function: &str,
+    tbl: Option<&Table>,
+    key: &str,
+    default: bool,
+) -> mlua::Result<bool> {
+    let Some(t) = tbl else {
+        return Ok(default);
+    };
+    match t.get::<Value>(key)? {
+        Value::Nil => Ok(default),
+        Value::Boolean(b) => Ok(b),
+        v => Err(api_error(
+            function,
+            format!("option '{key}' must be a boolean (got {})", lua_type(&v)),
+        )),
+    }
+}
+
+/// Lua 5.4 has separate integer and float values; accept both as numbers.
+#[cfg(test)]
+fn value_number(v: Option<&Value>) -> Option<f64> {
+    match v {
+        Some(Value::Number(n)) => Some(*n),
+        Some(Value::Integer(i)) => Some(*i as f64),
+        _ => None,
+    }
+}
+
+/// Lua's integer and float values are both just "number" to a script author.
+fn lua_type(value: &Value) -> &'static str {
+    match value {
+        Value::Integer(_) | Value::Number(_) => "number",
+        other => other.type_name(),
+    }
+}
+
+/// Read a required numeric argument with a named, user-facing error.
+fn arg_number(
+    function: &str,
+    args: &mlua::MultiValue,
+    index: usize,
+    name: &str,
+) -> mlua::Result<f64> {
+    match args.get(index) {
+        Some(Value::Number(n)) => Ok(*n),
+        Some(Value::Integer(i)) => Ok(*i as f64),
+        Some(Value::Nil) | None => Err(api_error(
+            function,
+            format!(
+                "argument {} ({name}) is missing (expected a number)",
+                index + 1
+            ),
+        )),
+        Some(v) => Err(api_error(
+            function,
+            format!(
+                "argument {} ({name}) must be a number (got {})",
+                index + 1,
+                lua_type(v)
+            ),
+        )),
+    }
+}
+
+fn opt_arg_number(
+    function: &str,
+    args: &mlua::MultiValue,
+    index: usize,
+    name: &str,
+) -> mlua::Result<Option<f64>> {
+    match args.get(index) {
+        Some(Value::Nil) | None => Ok(None),
+        Some(Value::Number(n)) => Ok(Some(*n)),
+        Some(Value::Integer(i)) => Ok(Some(*i as f64)),
+        Some(v) => Err(api_error(
+            function,
+            format!(
+                "argument {} ({name}) must be a number (got {})",
+                index + 1,
+                lua_type(v)
+            ),
+        )),
+    }
+}
+
+fn arg_u32(function: &str, args: &mlua::MultiValue, index: usize, name: &str) -> mlua::Result<u32> {
+    match args.get(index) {
+        Some(Value::Integer(i)) if *i >= 0 && *i <= u32::MAX as i64 => Ok(*i as u32),
+        Some(Value::Number(n))
+            if n.is_finite() && n.fract() == 0.0 && *n >= 0.0 && *n <= u32::MAX as f64 =>
+        {
+            Ok(*n as u32)
+        }
+        Some(Value::Nil) | None => Err(api_error(
+            function,
+            format!(
+                "argument {} ({name}) is missing (expected a whole number)",
+                index + 1
+            ),
+        )),
+        Some(v) => Err(api_error(
+            function,
+            format!(
+                "argument {} ({name}) must be a whole number (got {})",
+                index + 1,
+                lua_type(v)
+            ),
+        )),
+    }
+}
+
+fn opt_arg_string(
+    function: &str,
+    args: &mlua::MultiValue,
+    index: usize,
+    name: &str,
+) -> mlua::Result<Option<String>> {
+    match args.get(index) {
+        Some(Value::Nil) | None => Ok(None),
+        Some(Value::String(s)) => Ok(Some(s.to_str()?.to_string())),
+        Some(v) => Err(api_error(
+            function,
+            format!(
+                "argument {} ({name}) must be a string (got {})",
+                index + 1,
+                lua_type(v)
+            ),
+        )),
+    }
+}
+
+/// Validate a number that feeds drawing geometry. Rejecting non-finite and
+/// absurd magnitudes keeps the clipping/Bresenham arithmetic in range and
+/// prevents a single call from asking for an unbounded amount of work.
+fn draw_number(function: &str, name: &str, value: f64) -> mlua::Result<f64> {
+    if !value.is_finite() || value.abs() > config::MAX_DRAW_COORD {
+        return Err(api_error(
+            function,
+            format!("argument ({name}) must be a finite number between -1e9 and 1e9"),
+        ));
+    }
+    Ok(value)
+}
+
+/// Read a required drawing argument (`arg_number` plus `draw_number`).
+fn arg_draw_number(
+    function: &str,
+    args: &mlua::MultiValue,
+    index: usize,
+    name: &str,
+) -> mlua::Result<f64> {
+    draw_number(function, name, arg_number(function, args, index, name)?)
+}
+
+/// Clip a line segment to an axis-aligned rectangle (Liang–Barsky).
+/// Returns `None` when the segment lies entirely outside the rectangle.
+#[allow(clippy::too_many_arguments)] // two points plus a rectangle
+fn clip_segment(
+    x0: f64,
+    y0: f64,
+    x1: f64,
+    y1: f64,
+    min_x: f64,
+    min_y: f64,
+    max_x: f64,
+    max_y: f64,
+) -> Option<(f64, f64, f64, f64)> {
+    let dx = x1 - x0;
+    let dy = y1 - y0;
+    let mut t0 = 0.0f64;
+    let mut t1 = 1.0f64;
+
+    for (p, q) in [
+        (-dx, x0 - min_x),
+        (dx, max_x - x0),
+        (-dy, y0 - min_y),
+        (dy, max_y - y0),
+    ] {
+        if p == 0.0 {
+            if q < 0.0 {
+                return None;
+            }
+        } else {
+            let t = q / p;
+            if p < 0.0 {
+                if t > t1 {
+                    return None;
+                }
+                if t > t0 {
+                    t0 = t;
+                }
+            } else {
+                if t < t0 {
+                    return None;
+                }
+                if t < t1 {
+                    t1 = t;
+                }
+            }
+        }
+    }
+
+    Some((x0 + t0 * dx, y0 + t0 * dy, x0 + t1 * dx, y0 + t1 * dy))
+}
+
+/// Integer bounding box of a circle, clipped to the current canvas. Iterating
+/// only this box makes a filled shape cost O(canvas), independent of its
+/// radius. Returns `None` when the circle is entirely off-canvas.
+fn filled_bounds(
+    pages: &Rc<RefCell<PageManager>>,
+    cx: f64,
+    cy: f64,
+    rr: f64,
+) -> Option<(i32, i32, i32, i32)> {
+    let (cw, ch) = {
+        let pm = pages.borrow();
+        let c = pm.current_ref();
+        (c.width as f64, c.height as f64)
+    };
+    let x0 = (cx - rr).ceil().max(-1.0).min(cw);
+    let x1 = (cx + rr).floor().max(-1.0).min(cw);
+    let y0 = (cy - rr).ceil().max(-1.0).min(ch);
+    let y1 = (cy + rr).floor().max(-1.0).min(ch);
+    if x0 > x1 || y0 > y1 {
+        None
+    } else {
+        Some((x0 as i32, x1 as i32, y0 as i32, y1 as i32))
+    }
+}
+
+/// Mark a flood-fill pixel visited and enqueue it (one bit per pixel).
+fn push_visited(index: usize, visited: &mut [u64], queue: &mut VecDeque<usize>) {
+    let bit = 1u64 << (index & 63);
+    let slot = &mut visited[index >> 6];
+    if *slot & bit == 0 {
+        *slot |= bit;
+        queue.push_back(index);
+    }
+}
+
+/// Build a consistent API error: `function: what went wrong`.
+pub(crate) fn api_error(function: &str, message: impl std::fmt::Display) -> mlua::Error {
+    mlua::Error::RuntimeError(format!("{function}: {message}"))
+}
+
+/// Resolve a color argument or raise a clear Lua error.
+fn resolve_color(
+    colors: &crate::colors::ColorTable,
+    name: &str,
+    function: &str,
+) -> mlua::Result<[u8; 3]> {
+    colors.lookup(name).ok_or_else(|| {
+        let trimmed = name.trim();
+        if trimmed.starts_with('#') {
+            api_error(
+                function,
+                format!("invalid hex color '{trimmed}' (use #RGB or #RRGGBB)"),
+            )
+        } else {
+            api_error(
+                function,
+                format!("unknown color '{name}' (use an X11 name or #RGB/#RRGGBB)"),
+            )
+        }
+    })
+}
+
+// ── Text argument parsing ───────────────────────────────────────────────
+
+fn value_text(function: &str, value: Option<&Value>) -> mlua::Result<String> {
+    let text = match value {
+        Some(Value::String(s)) => s.to_str()?.to_string(),
+        Some(Value::Integer(i)) => i.to_string(),
+        Some(Value::Number(n)) => n.to_string(),
+        Some(Value::Boolean(b)) => b.to_string(),
+        None | Some(Value::Nil) => return Err(api_error(function, "text is missing")),
+        Some(v) => {
+            return Err(api_error(
+                function,
+                format!(
+                    "text must be a string, number, or boolean (got {})",
+                    lua_type(v)
+                ),
+            ))
+        }
+    };
+    if text.chars().count() > config::MAX_TEXT_CHARS_PER_CALL {
+        return Err(api_error(
+            function,
+            format!(
+                "text is too long (limit {} characters per call)",
+                config::MAX_TEXT_CHARS_PER_CALL
+            ),
+        ));
+    }
+    Ok(text)
+}
+
+fn table_number(function: &str, tbl: &Table, key: &str) -> mlua::Result<Option<f64>> {
+    match tbl.get::<Value>(key)? {
+        Value::Nil => Ok(None),
+        Value::Number(n) => Ok(Some(n)),
+        Value::Integer(i) => Ok(Some(i as f64)),
+        v => Err(api_error(
+            function,
+            format!("option '{key}' must be a number (got {})", lua_type(&v)),
+        )),
+    }
+}
+
+fn table_bool(function: &str, tbl: &Table, key: &str) -> mlua::Result<Option<bool>> {
+    match tbl.get::<Value>(key)? {
+        Value::Nil => Ok(None),
+        Value::Boolean(b) => Ok(Some(b)),
+        v => Err(api_error(
+            function,
+            format!("option '{key}' must be a boolean (got {})", lua_type(&v)),
+        )),
+    }
+}
+
+fn table_string(function: &str, tbl: &Table, key: &str) -> mlua::Result<Option<String>> {
+    match tbl.get::<Value>(key)? {
+        Value::Nil => Ok(None),
+        Value::String(s) => Ok(Some(s.to_str()?.to_string())),
+        v => Err(api_error(
+            function,
+            format!("option '{key}' must be a string (got {})", lua_type(&v)),
+        )),
+    }
+}
+
+fn style_tokens(s: &str) -> impl Iterator<Item = &str> {
+    s.split(|c: char| c.is_whitespace() || c == ',')
+        .filter(|t| !t.is_empty())
+}
+
+fn is_style_token(token: &str) -> bool {
+    matches!(
+        token.to_ascii_lowercase().as_str(),
+        "bold"
+            | "italic"
+            | "thin"
+            | "light"
+            | "regular"
+            | "normal"
+            | "medium"
+            | "semibold"
+            | "heavy"
+            | "black"
+            | "condensed"
+            | "expanded"
+            | "underline"
+    )
+}
+
+fn is_style_keyword(s: &str) -> bool {
+    let mut any = false;
+    for token in style_tokens(s) {
+        any = true;
+        if !is_style_token(token) {
+            return false;
+        }
+    }
+    any
+}
+
+/// Apply one or more space/comma-separated style keywords. Returns false if
+/// any token is not a style keyword.
+fn apply_style_keyword(attrs: &mut TextAttributes, s: &str) -> bool {
+    if !is_style_keyword(s) {
+        return false;
+    }
+    for token in style_tokens(s) {
+        match token.to_ascii_lowercase().as_str() {
+            "bold" => attrs.weight = 700.0,
+            "italic" => attrs.italic = true,
+            "thin" => attrs.weight = 100.0,
+            "light" => attrs.weight = 300.0,
+            "regular" | "normal" => {
+                attrs.weight = config::TEXT_DEFAULT_WEIGHT;
+                attrs.width = config::TEXT_DEFAULT_WIDTH;
+            }
+            "medium" => attrs.weight = 500.0,
+            "semibold" => attrs.weight = 600.0,
+            "heavy" => attrs.weight = 800.0,
+            // Note: `black` is a style keyword by design; use `#000000` for
+            // the color when the second `drawtext` argument is ambiguous.
+            "black" => attrs.weight = 900.0,
+            "condensed" => attrs.width = 75.0,
+            "expanded" => attrs.width = config::TEXT_MAX_WIDTH,
+            "underline" => attrs.underline = true,
+            _ => {}
+        }
+    }
+    attrs.clamp();
+    true
+}
+
+/// Merge an optional attributes table / style keyword string into `attrs`.
+/// A `color` field is resolved into `color_override`.
+fn apply_text_opts(
+    function: &str,
+    colors: &crate::colors::ColorTable,
+    attrs: &mut TextAttributes,
+    color_override: &mut Option<[u8; 3]>,
+    opts: Option<&Value>,
+) -> mlua::Result<()> {
+    let Some(opts) = opts else {
+        return Ok(());
+    };
+    match opts {
+        Value::Nil => Ok(()),
+        Value::String(s) => {
+            let text = s.to_str()?.to_string();
+            if apply_style_keyword(attrs, &text) {
+                Ok(())
+            } else {
+                Err(api_error(
+                    function,
+                    format!("unknown text style '{text}' (use words like bold, italic, underline)"),
+                ))
+            }
+        }
+        Value::Table(t) => {
+            if let Some(v) = table_number(function, t, "size")? {
+                attrs.size = v as f32;
+            }
+            if let Some(v) = table_number(function, t, "weight")? {
+                attrs.weight = v as f32;
+            }
+            if let Some(v) = table_number(function, t, "width")? {
+                attrs.width = v as f32;
+            }
+            if let Some(v) = table_bool(function, t, "italic")? {
+                attrs.italic = v;
+            }
+            if let Some(v) = table_bool(function, t, "underline")? {
+                attrs.underline = v;
+            }
+            if let Some(v) = table_number(function, t, "line_height")? {
+                attrs.line_height = v as f32;
+            }
+            if let Some(v) = table_number(function, t, "letter_spacing")? {
+                attrs.letter_spacing = v as f32;
+            }
+            if let Some(name) = table_string(function, t, "color")? {
+                *color_override = Some(resolve_color(colors, &name, function)?);
+            }
+            attrs.clamp();
+            Ok(())
+        }
+        _ => Err(api_error(
+            function,
+            "attributes must be a table or a style keyword string",
+        )),
+    }
+}
+
+fn is_style_or_table(value: &Value) -> bool {
+    match value {
+        Value::Table(_) => true,
+        Value::String(s) => s
+            .to_str()
+            .map(|text| is_style_keyword(&text))
+            .unwrap_or(false),
+        _ => false,
+    }
+}
+
+fn parse_text_color(
+    function: &str,
+    colors: &crate::colors::ColorTable,
+    value: &Value,
+) -> mlua::Result<[u8; 3]> {
+    match value {
+        Value::String(s) => resolve_color(colors, &s.to_str()?, function),
+        _ => Err(api_error(
+            function,
+            format!(
+                "color must be an X11 name or #RGB/#RRGGBB string (got {})",
+                lua_type(value)
+            ),
+        )),
+    }
+}
+
+// ── Menu argument parsing ────────────────────────────────────────────────
+
+/// Accept the integer handles returned by the `menu` constructors.
+fn menu_handle(function: &str, value: &Value) -> mlua::Result<u64> {
+    match value {
+        Value::Integer(i) if *i > 0 => Ok(*i as u64),
+        Value::Number(n) if n.is_finite() && n.fract() == 0.0 && *n >= 1.0 => Ok(*n as u64),
+        _ => Err(api_error(
+            function,
+            format!(
+                "handle must be an integer returned by menu.add, menu.submenu, or menu.item (got {})",
+                lua_type(value)
+            ),
+        )),
+    }
+}
+
+fn parse_accelerator_text(text: &str) -> Result<muda::accelerator::Accelerator, String> {
+    text.parse::<muda::accelerator::Accelerator>()
+        .map_err(|e| e.to_string())
+}
+
+fn menu_accelerator(
+    function: &str,
+    value: Option<&Value>,
+) -> mlua::Result<Option<muda::accelerator::Accelerator>> {
+    match value {
+        None | Some(Value::Nil) => Ok(None),
+        Some(Value::String(s)) => {
+            let text = s.to_str()?.to_string();
+            parse_accelerator_text(&text)
+                .map(Some)
+                .map_err(|_| {
+                    api_error(
+                        function,
+                        format!(
+                            "invalid accelerator '{text}' (use a modifier and a key, like \"Ctrl+S\" or \"Shift+Alt+K\")"
+                        ),
+                    )
+                })
+        }
+        Some(v) => Err(api_error(
+            function,
+            format!(
+                "option 'accelerator' must be a string such as \"Ctrl+S\" (got {})",
+                lua_type(v)
+            ),
+        )),
+    }
+}
+
+fn menu_item_options(function: &str, table: Option<&Table>) -> mlua::Result<ItemOptions> {
+    let Some(t) = table else {
+        return Ok(ItemOptions::default());
+    };
+
+    let enabled = match t.get::<Value>("enabled")? {
+        Value::Nil => true,
+        Value::Boolean(b) => b,
+        v => {
+            return Err(api_error(
+                function,
+                format!("option 'enabled' must be a boolean (got {})", lua_type(&v)),
+            ))
+        }
+    };
+    let checked = match t.get::<Value>("checked")? {
+        Value::Nil => None,
+        Value::Boolean(b) => Some(b),
+        v => {
+            return Err(api_error(
+                function,
+                format!("option 'checked' must be a boolean (got {})", lua_type(&v)),
+            ))
+        }
+    };
+    let callback = match t.get::<Value>("on_click")? {
+        Value::Nil => None,
+        Value::Function(f) => Some(f),
+        v => {
+            return Err(api_error(
+                function,
+                format!(
+                    "option 'on_click' must be a function (got {})",
+                    lua_type(&v)
+                ),
+            ))
+        }
+    };
+    // `shortcut` is an alias for `accelerator`.
+    let accelerator_value = match t.get::<Value>("accelerator")? {
+        Value::Nil => t.get::<Value>("shortcut")?,
+        value => value,
+    };
+
+    Ok(ItemOptions {
+        enabled,
+        checked,
+        accelerator: menu_accelerator(function, Some(&accelerator_value))?,
+        callback,
+    })
+}
+
+fn menu_entry_label(t: &Table) -> mlua::Result<Option<String>> {
+    if let Some(label) = t.get::<Option<String>>("label")? {
+        return Ok(Some(label));
+    }
+    if let Some(label) = t.get::<Option<String>>("text")? {
+        return Ok(Some(label));
+    }
+    t.get::<Option<String>>(1i64)
+}
+
+fn add_menu_entry(
+    function: &str,
+    lua: &Lua,
+    menu: &Rc<RefCell<MenuManager>>,
+    parent: u64,
+    entry: Value,
+) -> mlua::Result<()> {
+    match entry {
+        Value::Nil => Ok(()),
+        Value::String(s) => {
+            let label = s.to_str()?.to_string();
+            if label == "-" || label == "---" {
+                menu.borrow_mut()
+                    .separator(parent)
+                    .map_err(|e| api_error(function, e))?;
+            } else {
+                menu.borrow_mut()
+                    .item(lua, parent, &label, ItemOptions::default())
+                    .map_err(|e| api_error(function, e))?;
+            }
+            Ok(())
+        }
+        Value::Table(t) => {
+            match t.get::<Value>("separator")? {
+                Value::Boolean(true) => {
+                    menu.borrow_mut()
+                        .separator(parent)
+                        .map_err(|e| api_error(function, e))?;
+                    return Ok(());
+                }
+                Value::Nil | Value::Boolean(false) => {}
+                v => {
+                    return Err(api_error(
+                        function,
+                        format!(
+                            "option 'separator' must be a boolean (got {})",
+                            lua_type(&v)
+                        ),
+                    ))
+                }
+            }
+            let label = menu_entry_label(&t)?.ok_or_else(|| {
+                api_error(
+                    function,
+                    "item tables need a string 'label' (or a [1] string)",
+                )
+            })?;
+            let options = menu_item_options(function, Some(&t))?;
+            menu.borrow_mut()
+                .item(lua, parent, &label, options)
+                .map_err(|e| api_error(function, e))?;
+            Ok(())
+        }
+        v => Err(api_error(
+            function,
+            format!(
+                "items must be labels, \"-\" separators, or tables (got {})",
+                lua_type(&v)
+            ),
+        )),
+    }
+}
+
+fn add_menu_entries(
+    function: &str,
+    lua: &Lua,
+    menu: &Rc<RefCell<MenuManager>>,
+    parent: u64,
+    items: &Table,
+) -> mlua::Result<()> {
+    for index in 1..=items.raw_len() {
+        let entry: Value = items.get(index as i64)?;
+        add_menu_entry(function, lua, menu, parent, entry)?;
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)] // one shared API setup for every subsystem
+pub fn install_lua_api(
+    lua: &Lua,
+    pages: Rc<RefCell<PageManager>>,
+    pacing: Rc<PacingState>,
+    input: Rc<crate::input::InputState>,
+    pending_reset: Rc<RefCell<Option<(u32, u32)>>>,
+    audio: Rc<AudioEngine>,
+    menu: Rc<RefCell<MenuManager>>,
+    settings: Rc<RefCell<crate::settings::SettingsStore>>,
+    output: Output,
+) -> mlua::Result<()> {
+    install_body(
+        lua,
+        pages,
+        pacing,
+        input,
+        pending_reset,
+        audio,
+        menu,
+        settings,
+        output,
+    )
+}
+
+#[allow(clippy::too_many_arguments)] // see install_lua_api
+fn install_body(
+    lua: &Lua,
+    pages: Rc<RefCell<PageManager>>,
+    pacing: Rc<PacingState>,
+    input: Rc<crate::input::InputState>,
+    _pending_reset: Rc<RefCell<Option<(u32, u32)>>>,
+    audio: Rc<AudioEngine>,
+    menu: Rc<RefCell<MenuManager>>,
+    settings: Rc<RefCell<crate::settings::SettingsStore>>,
+    output: Output,
+) -> mlua::Result<()> {
+    let globals = lua.globals();
+    let pen = Rc::new(RefCell::new(Pen::new()));
+    let colors = Rc::new(crate::colors::ColorTable::load().map_err(mlua::Error::RuntimeError)?);
+    let text_engine = Rc::new(RefCell::new(TextEngine::new()));
+
+    // ── Pen ──
+    let p = pen.clone();
+    let cols = colors.clone();
+    globals.set(
+        "pen",
+        lua.create_function(move |_, (color, radius): (String, Option<i32>)| {
+            let c = resolve_color(&cols, &color, "pen")?;
+            let mut ps = p.borrow_mut();
+            ps.color = c;
+            if let Some(r) = radius {
+                ps.set_radius(r);
+            }
+            Ok(())
+        })?,
+    )?;
+
+    let p = pen.clone();
+    globals.set(
+        "thickness",
+        lua.create_function(move |_, r: i32| {
+            p.borrow_mut().set_radius(r);
+            Ok(())
+        })?,
+    )?;
+
+    // ── Drawing ──
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let pa = pacing.clone();
+    globals.set(
+        "line",
+        lua.create_function(move |lua, (x0, y0, x1, y1): (f64, f64, f64, f64)| {
+            let x0 = draw_number("line", "x1", x0)?;
+            let y0 = draw_number("line", "y1", y0)?;
+            let x1 = draw_number("line", "x2", x1)?;
+            let y1 = draw_number("line", "y2", y1)?;
+            draw_line_paced(lua, &pg, &pa, &pc, x0, y0, x1, y1)
+        })?,
+    )?;
+
+    // ── Dots ──
+    // `dot` (with `plot` kept as its legacy alias) lays down one visible dot
+    // at the brush's standard opacity. `blot` is the single faint stamp that
+    // line/circle/arc accumulate internally.
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let pa = pacing.clone();
+    let cols = colors.clone();
+    let dot_fn = lua.create_function(move |_, (x, y, color): (f64, f64, Option<String>)| {
+        let x = draw_number("dot", "x", x)?;
+        let y = draw_number("dot", "y", y)?;
+        let (brush, cur) = {
+            let p = pc.borrow();
+            (p.brush.clone(), p.color)
+        };
+        let c = match color {
+            Some(name) => resolve_color(&cols, &name, "dot")?,
+            None => cur,
+        };
+        pg.borrow_mut()
+            .current_mut()
+            .stamp_solid(x as i32, y as i32, &brush, c);
+        pa.tick();
+        Ok(())
+    })?;
+    globals.set("dot", dot_fn.clone())?;
+    globals.set("plot", dot_fn)?;
+
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let pa = pacing.clone();
+    globals.set(
+        "blot",
+        lua.create_function(move |_, (x, y): (f64, f64)| {
+            let x = draw_number("blot", "x", x)?;
+            let y = draw_number("blot", "y", y)?;
+            let (brush, color) = {
+                let p = pc.borrow();
+                (p.brush.clone(), p.color)
+            };
+            {
+                let mut pm = pg.borrow_mut();
+                pm.current_mut().stamp(x as i32, y as i32, &brush, color);
+            }
+            pa.tick();
+            Ok(())
+        })?,
+    )?;
+
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let pa = pacing.clone();
+    globals.set(
+        "circle",
+        lua.create_function(move |lua, (cx, cy, r): (f64, f64, f64)| {
+            let cx = draw_number("circle", "cx", cx)?;
+            let cy = draw_number("circle", "cy", cy)?;
+            let r = draw_number("circle", "r", r)?;
+            let segs = (r.abs() * config::CIRCLE_SEGMENTS_PER_RADIUS)
+                .clamp(config::MIN_CIRCLE_SEGMENTS, config::MAX_CIRCLE_SEGMENTS)
+                as u32;
+            for i in 0..segs {
+                let a0 = (i as f64) * std::f64::consts::TAU / segs as f64;
+                let a1 = ((i + 1) as f64) * std::f64::consts::TAU / segs as f64;
+                let x0 = cx + r * a0.cos();
+                let y0 = cy + r * a0.sin();
+                let x1 = cx + r * a1.cos();
+                let y1 = cy + r * a1.sin();
+                draw_line_paced(lua, &pg, &pa, &pc, x0, y0, x1, y1)?;
+            }
+            Ok(())
+        })?,
+    )?;
+
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let pa = pacing.clone();
+    globals.set(
+        "arc",
+        lua.create_function(move |lua, (cx, cy, r, a0, a1): (f64, f64, f64, f64, f64)| {
+            let cx = draw_number("arc", "cx", cx)?;
+            let cy = draw_number("arc", "cy", cy)?;
+            let r = draw_number("arc", "r", r)?;
+            let a0 = draw_number("arc", "start", a0)?;
+            let a1 = draw_number("arc", "end", a1)?;
+            let a0 = a0.to_radians();
+            let a1 = a1.to_radians();
+            let span = (a1 - a0).abs();
+            let segs = (span * r.abs() / config::ARC_SEGMENTS_PER_RADIUS)
+                .clamp(config::MIN_ARC_SEGMENTS, config::MAX_ARC_SEGMENTS)
+                as u32;
+            let mut prev = (cx + r * a0.cos(), cy + r * a0.sin());
+            for i in 1..=segs {
+                let t = a0 + (a1 - a0) * (i as f64) / (segs as f64);
+                let p = (cx + r * t.cos(), cy + r * t.sin());
+                draw_line_paced(lua, &pg, &pa, &pc, prev.0, prev.1, p.0, p.1)?;
+                prev = p;
+            }
+            Ok(())
+        })?,
+    )?;
+
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let pa = pacing.clone();
+    globals.set(
+        "rect",
+        lua.create_function(move |lua, (x, y, w, h): (f64, f64, f64, f64)| {
+            let x = draw_number("rect", "x", x)?;
+            let y = draw_number("rect", "y", y)?;
+            let w = draw_number("rect", "w", w)?;
+            let h = draw_number("rect", "h", h)?;
+            draw_line_paced(lua, &pg, &pa, &pc, x, y, x + w, y)?;
+            draw_line_paced(lua, &pg, &pa, &pc, x + w, y, x + w, y + h)?;
+            draw_line_paced(lua, &pg, &pa, &pc, x + w, y + h, x, y + h)?;
+            draw_line_paced(lua, &pg, &pa, &pc, x, y + h, x, y)?;
+            Ok(())
+        })?,
+    )?;
+
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let pa = pacing.clone();
+    globals.set(
+        "fullrect",
+        lua.create_function(move |_lua, (x, y, w, h): (f64, f64, f64, f64)| {
+            let x = draw_number("fullrect", "x", x)?;
+            let y = draw_number("fullrect", "y", y)?;
+            let w = draw_number("fullrect", "w", w)?;
+            let h = draw_number("fullrect", "h", h)?;
+            let color = pc.borrow().color;
+            let mut pm = pg.borrow_mut();
+            let c = pm.current_mut();
+            c.fill_rect(x as i32, y as i32, w as i32, h as i32, color);
+            pa.tick();
+            Ok(())
+        })?,
+    )?;
+
+    // ── Filled circle / arc ──
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let pa = pacing.clone();
+    let cols = colors.clone();
+    globals.set(
+        "fullcircle",
+        lua.create_function(move |_lua, args: mlua::MultiValue| {
+            let cx = arg_draw_number("fullcircle", &args, 0, "cx")?;
+            let cy = arg_draw_number("fullcircle", &args, 1, "cy")?;
+            let r = arg_draw_number("fullcircle", &args, 2, "r")?;
+            let color = match opt_arg_string("fullcircle", &args, 3, "color")? {
+                Some(name) => resolve_color(&cols, &name, "fullcircle")?,
+                None => pc.borrow().color,
+            };
+            let brush = pc.borrow().brush.clone();
+            let rr = r.abs();
+            let Some((x0, x1, y0, y1)) = filled_bounds(&pg, cx, cy, rr) else {
+                return Ok(());
+            };
+            let mut pm = pg.borrow_mut();
+            for yy in y0..=y1 {
+                for xx in x0..=x1 {
+                    let dx = xx as f64 - cx;
+                    let dy = yy as f64 - cy;
+                    if dx * dx + dy * dy <= rr * rr {
+                        let c = pm.current_mut();
+                        c.stamp_fill(xx, yy, &brush, color);
+                    }
+                }
+                pa.tick();
+            }
+            Ok(())
+        })?,
+    )?;
+
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let pa = pacing.clone();
+    let cols = colors.clone();
+    globals.set(
+        "fullarc",
+        lua.create_function(move |_lua, args: mlua::MultiValue| {
+            let cx = arg_draw_number("fullarc", &args, 0, "cx")?;
+            let cy = arg_draw_number("fullarc", &args, 1, "cy")?;
+            let r = arg_draw_number("fullarc", &args, 2, "r")?;
+            let start_deg = arg_draw_number("fullarc", &args, 3, "start")?;
+            let end_deg = arg_draw_number("fullarc", &args, 4, "end")?;
+            let color = match opt_arg_string("fullarc", &args, 5, "color")? {
+                Some(name) => resolve_color(&cols, &name, "fullarc")?,
+                None => pc.borrow().color,
+            };
+            let brush = pc.borrow().brush.clone();
+            let rr = r.abs();
+            let s = start_deg.to_radians();
+            let e = end_deg.to_radians();
+            let in_range = |a: f64| -> bool {
+                if s <= e {
+                    a >= s && a <= e
+                } else {
+                    a >= s || a <= e
+                }
+            };
+            let Some((x0, x1, y0, y1)) = filled_bounds(&pg, cx, cy, rr) else {
+                return Ok(());
+            };
+            let mut pm = pg.borrow_mut();
+            for yy in y0..=y1 {
+                for xx in x0..=x1 {
+                    let dx = xx as f64 - cx;
+                    let dy = yy as f64 - cy;
+                    if dx * dx + dy * dy <= rr * rr {
+                        let mut a = dy.atan2(dx);
+                        if a < 0.0 {
+                            a += std::f64::consts::TAU;
+                        }
+                        if in_range(a) {
+                            let c = pm.current_mut();
+                            c.stamp_fill(xx, yy, &brush, color);
+                        }
+                    }
+                }
+                pa.tick();
+            }
+            Ok(())
+        })?,
+    )?;
+
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let pa = pacing.clone();
+    globals.set(
+        "flood_fill",
+        lua.create_function(move |lua, (x, y): (f64, f64)| {
+            let x = draw_number("flood_fill", "x", x)?;
+            let y = draw_number("flood_fill", "y", y)?;
+            flood_fill_paced(lua, &pg, &pa, &pc, x as i32, y as i32)
+        })?,
+    )?;
+
+    // ── Flipbook (double buffering) ──
+    let pg = pages.clone();
+    let pa = pacing.clone();
+    globals.set(
+        "flip_on",
+        lua.create_function(move |_, fps: Option<u32>| {
+            if let Some(n) = fps {
+                pa.set_fps(n);
+            }
+            pg.borrow_mut().flip_on();
+            pa.fast.set(true);
+            pa.next_frame.set(None);
+            Ok(())
+        })?,
+    )?;
+
+    let pg = pages.clone();
+    let pa = pacing.clone();
+    globals.set(
+        "_flip",
+        lua.create_function(move |_, ()| {
+            let mut pm = pg.borrow_mut();
+            if pm.flip_mode {
+                pm.flip();
+                pa.schedule_next();
+                Ok(true)
+            } else {
+                Ok(false)
+            }
+        })?,
+    )?;
+
+    let pg = pages.clone();
+    let pa = pacing.clone();
+    globals.set(
+        "flip_off",
+        lua.create_function(move |_, ()| {
+            pg.borrow_mut().flip_off();
+            pa.fast.set(false);
+            pa.next_frame.set(None);
+            Ok(())
+        })?,
+    )?;
+
+    // ── Frame rate ──
+    let pa = pacing.clone();
+    globals.set(
+        "fps",
+        lua.create_function(move |_, n: u32| {
+            pa.set_fps(n);
+            Ok(())
+        })?,
+    )?;
+
+    // ── Clear current page ──
+    let pg = pages.clone();
+    globals.set(
+        "clear",
+        lua.create_function(move |_, ()| {
+            pg.borrow_mut().clear_current();
+            Ok(())
+        })?,
+    )?;
+
+    // ── Save current page ──
+    let pg = pages.clone();
+    let out = output.clone();
+    globals.set(
+        "save_png",
+        lua.create_function(move |_, path: String| {
+            let pm = pg.borrow();
+            let c = pm.current_ref();
+            let file = File::create(&path)
+                .map_err(|e| api_error("save_png", format!("cannot write '{path}': {e}")))?;
+            let w = BufWriter::new(file);
+            let mut enc = png::Encoder::new(w, c.width, c.height);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            let mut writer = enc
+                .write_header()
+                .map_err(|e| api_error("save_png", format!("cannot write '{path}': {e}")))?;
+            writer
+                .write_image_data(&c.pixels)
+                .map_err(|e| api_error("save_png", format!("cannot write '{path}': {e}")))?;
+            out.line(format!("saved {path}"));
+            Ok(())
+        })?,
+    )?;
+
+    // ── Canvas table ──
+    let tbl = lua.create_table()?;
+    let pa = pacing.clone();
+    tbl.set(
+        "speed",
+        lua.create_function(move |_, n: Option<u8>| -> mlua::Result<i64> {
+            if let Some(n) = n {
+                pa.speed.set(n.min(config::MAX_SPEED));
+            }
+            Ok(pa.speed.get() as i64)
+        })?,
+    )?;
+    let pg = pages.clone();
+    let m = menu.clone();
+    tbl.set(
+        "reset",
+        lua.create_function(move |_, (w, h): (u32, u32)| {
+            let w = w.max(config::MIN_CANVAS_DIMENSION);
+            let h = h.max(config::MIN_CANVAS_DIMENSION);
+            if w > config::MAX_CANVAS_DIMENSION || h > config::MAX_CANVAS_DIMENSION {
+                return Err(api_error(
+                    "canvas.reset",
+                    format!(
+                        "width and height must be at most {} (got {}x{})",
+                        config::MAX_CANVAS_DIMENSION,
+                        w,
+                        h
+                    ),
+                ));
+            }
+            pg.borrow_mut().reset(w, h);
+            // A canvas reset starts a fresh scene; drop menus made for the
+            // old one so a re-run cannot accumulate duplicates.
+            m.borrow_mut().clear();
+            Ok(())
+        })?,
+    )?;
+    let pg = pages.clone();
+    tbl.set(
+        "w",
+        lua.create_function(move |_, ()| Ok(pg.borrow().current_ref().width as i64))?,
+    )?;
+    let pg = pages.clone();
+    tbl.set(
+        "h",
+        lua.create_function(move |_, ()| Ok(pg.borrow().current_ref().height as i64))?,
+    )?;
+    globals.set("canvas", tbl)?;
+
+    // ── Text ──
+    // Global drawtext: terminal-style print + newline, usable from .crayon.
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let cols = colors.clone();
+    let te = text_engine.clone();
+    globals.set(
+        "drawtext",
+        lua.create_function(move |_, args: mlua::MultiValue| {
+            if args.is_empty() {
+                return Err(api_error(
+                    "drawtext",
+                    "text is missing (use drawtext(text, attributes?, color?))",
+                ));
+            }
+            if args.len() > 3 {
+                return Err(api_error(
+                    "drawtext",
+                    "too many arguments (use drawtext(text, attributes?, color?))",
+                ));
+            }
+            let text = value_text("drawtext", args.front())?;
+            let (mut attrs, default_color) = {
+                let pm = pg.borrow();
+                (pm.text.defaults.clone(), pm.text.default_color)
+            };
+            let mut color_override = None;
+            let mut explicit_color: Option<[u8; 3]> = None;
+            match args.len() {
+                2 => {
+                    let second = args.get(1).expect("second argument");
+                    if is_style_or_table(second) {
+                        apply_text_opts(
+                            "drawtext",
+                            &cols,
+                            &mut attrs,
+                            &mut color_override,
+                            Some(second),
+                        )?;
+                    } else {
+                        explicit_color = Some(parse_text_color("drawtext", &cols, second)?);
+                    }
+                }
+                3 => {
+                    let second = args.get(1).expect("second argument");
+                    apply_text_opts(
+                        "drawtext",
+                        &cols,
+                        &mut attrs,
+                        &mut color_override,
+                        Some(second),
+                    )?;
+                    let third = args.get(2).expect("third argument");
+                    explicit_color = Some(parse_text_color("drawtext", &cols, third)?);
+                }
+                _ => {}
+            }
+            let color = color_override
+                .or(explicit_color)
+                .unwrap_or(default_color.unwrap_or(pc.borrow().color));
+            let mut pm = pg.borrow_mut();
+            let (canvas, state) = pm.current_mut_with_text();
+            te.borrow_mut().println(state, canvas, &text, &attrs, color);
+            Ok(())
+        })?,
+    )?;
+
+    let text_tbl = lua.create_table()?;
+
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let cols = colors.clone();
+    let te = text_engine.clone();
+    text_tbl.set(
+        "print",
+        lua.create_function(move |_, args: mlua::MultiValue| {
+            let text = value_text("text.print", args.front())?;
+            let (mut attrs, default_color) = {
+                let pm = pg.borrow();
+                (pm.text.defaults.clone(), pm.text.default_color)
+            };
+            let mut color_override = None;
+            apply_text_opts(
+                "text.print",
+                &cols,
+                &mut attrs,
+                &mut color_override,
+                args.get(1),
+            )?;
+            let color = color_override.unwrap_or(default_color.unwrap_or(pc.borrow().color));
+            let mut pm = pg.borrow_mut();
+            let (canvas, state) = pm.current_mut_with_text();
+            te.borrow_mut().print(state, canvas, &text, &attrs, color);
+            Ok(())
+        })?,
+    )?;
+
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let cols = colors.clone();
+    let te = text_engine.clone();
+    text_tbl.set(
+        "println",
+        lua.create_function(move |_, args: mlua::MultiValue| {
+            let text = match args.front() {
+                None | Some(Value::Nil) => String::new(),
+                value => value_text("text.println", value)?,
+            };
+            let (mut attrs, default_color) = {
+                let pm = pg.borrow();
+                (pm.text.defaults.clone(), pm.text.default_color)
+            };
+            let mut color_override = None;
+            apply_text_opts(
+                "text.println",
+                &cols,
+                &mut attrs,
+                &mut color_override,
+                args.get(1),
+            )?;
+            let color = color_override.unwrap_or(default_color.unwrap_or(pc.borrow().color));
+            let mut pm = pg.borrow_mut();
+            let (canvas, state) = pm.current_mut_with_text();
+            te.borrow_mut().println(state, canvas, &text, &attrs, color);
+            Ok(())
+        })?,
+    )?;
+
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let cols = colors.clone();
+    let te = text_engine.clone();
+    text_tbl.set(
+        "draw",
+        lua.create_function(move |_, args: mlua::MultiValue| {
+            let text = value_text("text.draw", args.front())?;
+            let x = arg_number("text.draw", &args, 1, "x")? as f32;
+            let y = arg_number("text.draw", &args, 2, "y")? as f32;
+            let (mut attrs, default_color) = {
+                let pm = pg.borrow();
+                (pm.text.defaults.clone(), pm.text.default_color)
+            };
+            let mut color_override = None;
+            apply_text_opts(
+                "text.draw",
+                &cols,
+                &mut attrs,
+                &mut color_override,
+                args.get(3),
+            )?;
+            let color = color_override.unwrap_or(default_color.unwrap_or(pc.borrow().color));
+            let mut pm = pg.borrow_mut();
+            let (canvas, _state) = pm.current_mut_with_text();
+            te.borrow_mut().draw(canvas, &text, x, y, &attrs, color);
+            Ok(())
+        })?,
+    )?;
+
+    let pg = pages.clone();
+    text_tbl.set(
+        "at",
+        lua.create_function(move |_, args: mlua::MultiValue| {
+            let x = arg_number("text.at", &args, 0, "x")? as f32;
+            let y = arg_number("text.at", &args, 1, "y")? as f32;
+            pg.borrow_mut().text.set_at(x, y);
+            Ok(())
+        })?,
+    )?;
+
+    let pg = pages.clone();
+    let te = text_engine.clone();
+    text_tbl.set(
+        "newline",
+        lua.create_function(move |_, count: Option<f64>| {
+            let attrs = pg.borrow().text.defaults.clone();
+            let mut pm = pg.borrow_mut();
+            te.borrow()
+                .newline(&mut pm.text, &attrs, count.unwrap_or(1.0) as f32);
+            Ok(())
+        })?,
+    )?;
+
+    let pg = pages.clone();
+    text_tbl.set(
+        "pos",
+        lua.create_function(move |_, ()| {
+            let pm = pg.borrow();
+            Ok((pm.text.cursor_x as f64, pm.text.cursor_y as f64))
+        })?,
+    )?;
+
+    let pg = pages.clone();
+    let cols = colors.clone();
+    text_tbl.set(
+        "attributes",
+        lua.create_function(move |_, opts: Option<Value>| {
+            // Read the current style without holding the borrow: the options
+            // table may have an `__index` metamethod that re-enters the API.
+            let (mut attrs, mut color) = {
+                let pm = pg.borrow();
+                (pm.text.defaults.clone(), pm.text.default_color)
+            };
+            apply_text_opts(
+                "text.attributes",
+                &cols,
+                &mut attrs,
+                &mut color,
+                opts.as_ref(),
+            )?;
+            let mut pm = pg.borrow_mut();
+            pm.text.defaults = attrs;
+            pm.text.default_color = color;
+            Ok(())
+        })?,
+    )?;
+
+    let pg = pages.clone();
+    text_tbl.set(
+        "reset",
+        lua.create_function(move |_, ()| {
+            pg.borrow_mut().text.reset_to_defaults();
+            Ok(())
+        })?,
+    )?;
+
+    let pg = pages.clone();
+    let cols = colors.clone();
+    let te = text_engine.clone();
+    text_tbl.set(
+        "measure",
+        lua.create_function(move |_, args: mlua::MultiValue| {
+            let text = value_text("text.measure", args.front())?;
+            let mut attrs = pg.borrow().text.defaults.clone();
+            let mut ignored_color = None;
+            apply_text_opts(
+                "text.measure",
+                &cols,
+                &mut attrs,
+                &mut ignored_color,
+                args.get(1),
+            )?;
+            let (width, height) = te.borrow_mut().measure(&text, &attrs);
+            Ok((width as f64, height as f64))
+        })?,
+    )?;
+
+    globals.set("text", text_tbl)?;
+
+    // ── Music table ──
+    let music_tbl = lua.create_table()?;
+
+    let au = audio.clone();
+    music_tbl.set(
+        "load",
+        lua.create_function(move |_, path: Value| {
+            let path = match path {
+                Value::String(s) => s.to_str()?.to_string(),
+                v => {
+                    return Err(api_error(
+                        "music.load",
+                        format!("path must be a string (got {})", lua_type(&v)),
+                    ))
+                }
+            };
+            au.music_load(&path).map_err(|e| api_error("music.load", e))
+        })?,
+    )?;
+
+    let au = audio.clone();
+    music_tbl.set(
+        "play",
+        lua.create_function(move |_, ()| au.music_play().map_err(|e| api_error("music.play", e)))?,
+    )?;
+
+    let au = audio.clone();
+    music_tbl.set(
+        "pause",
+        lua.create_function(move |_, ()| {
+            au.music_pause();
+            Ok(())
+        })?,
+    )?;
+
+    let au = audio.clone();
+    music_tbl.set(
+        "stop",
+        lua.create_function(move |_, ()| {
+            au.music_stop();
+            Ok(())
+        })?,
+    )?;
+
+    let au = audio.clone();
+    music_tbl.set(
+        "loop",
+        lua.create_function(move |_, enabled: Value| {
+            let enabled = match enabled {
+                Value::Boolean(b) => b,
+                v => {
+                    return Err(api_error(
+                        "music.loop",
+                        format!(
+                            "argument 1 (enabled) must be a boolean (got {})",
+                            lua_type(&v)
+                        ),
+                    ))
+                }
+            };
+            au.music_loop(enabled);
+            Ok(())
+        })?,
+    )?;
+
+    let au = audio.clone();
+    music_tbl.set(
+        "tempo",
+        lua.create_function(move |_, tempo: f64| {
+            au.music_tempo(tempo as f32);
+            Ok(())
+        })?,
+    )?;
+
+    let au = audio.clone();
+    music_tbl.set(
+        "volume",
+        lua.create_function(move |_, args: mlua::MultiValue| {
+            let vol = arg_number("music.volume", &args, 0, "volume")? as f32;
+            au.music_volume(vol);
+            Ok(())
+        })?,
+    )?;
+
+    let au = audio.clone();
+    music_tbl.set(
+        "playing",
+        lua.create_function(move |_, ()| Ok(au.music_playing()))?,
+    )?;
+
+    globals.set("music", music_tbl)?;
+
+    // ── Sound table ──
+    let sound_tbl = lua.create_table()?;
+
+    let au = audio.clone();
+    sound_tbl.set(
+        "load",
+        lua.create_function(move |_, path: Value| {
+            let path = match path {
+                Value::String(s) => s.to_str()?.to_string(),
+                v => {
+                    return Err(api_error(
+                        "sound.load",
+                        format!("path must be a string (got {})", lua_type(&v)),
+                    ))
+                }
+            };
+            let id = au
+                .sound_load(&path)
+                .map_err(|e| api_error("sound.load", e))?;
+            Ok(id as i64)
+        })?,
+    )?;
+
+    let au = audio.clone();
+    sound_tbl.set(
+        "play",
+        lua.create_function(move |_, (id, opts): (u32, Option<Table>)| {
+            let vol = read_opt_number(
+                "sound.play",
+                opts.as_ref(),
+                "volume",
+                config::DEFAULT_SOUND_VOLUME as f64,
+            )? as f32;
+            let pitch = read_opt_number(
+                "sound.play",
+                opts.as_ref(),
+                "pitch",
+                config::DEFAULT_SOUND_PITCH as f64,
+            )? as f32;
+            au.sound_play(id, vol, pitch)
+                .map_err(|e| api_error("sound.play", e))
+        })?,
+    )?;
+
+    let au = audio.clone();
+    sound_tbl.set(
+        "start",
+        lua.create_function(move |_, (id, opts): (u32, Option<Table>)| {
+            let vol = read_opt_number(
+                "sound.start",
+                opts.as_ref(),
+                "volume",
+                config::DEFAULT_SOUND_VOLUME as f64,
+            )? as f32;
+            let pitch = read_opt_number(
+                "sound.start",
+                opts.as_ref(),
+                "pitch",
+                config::DEFAULT_SOUND_PITCH as f64,
+            )? as f32;
+            let looping = read_opt_bool("sound.start", opts.as_ref(), "loop", false)?;
+            let voice_id = au
+                .sound_start(id, vol, pitch, looping)
+                .map_err(|e| api_error("sound.start", e))?;
+            Ok(voice_id as i64)
+        })?,
+    )?;
+
+    let au = audio.clone();
+    sound_tbl.set(
+        "pitch",
+        lua.create_function(move |_, (voice_id, pitch): (u32, f64)| {
+            au.sound_pitch(voice_id, pitch as f32);
+            Ok(())
+        })?,
+    )?;
+
+    let au = audio.clone();
+    sound_tbl.set(
+        "volume",
+        lua.create_function(move |_, args: mlua::MultiValue| {
+            let voice_id = arg_u32("sound.volume", &args, 0, "voice")?;
+            let vol = arg_number("sound.volume", &args, 1, "volume")? as f32;
+            au.sound_volume(voice_id, vol);
+            Ok(())
+        })?,
+    )?;
+
+    let au = audio.clone();
+    sound_tbl.set(
+        "stop",
+        lua.create_function(move |_, voice_id: Option<u32>| {
+            au.sound_stop(voice_id);
+            Ok(())
+        })?,
+    )?;
+
+    globals.set("sound", sound_tbl)?;
+
+    // ── Intuitive audio helpers ──
+    let au = audio.clone();
+    globals.set(
+        "playmusic",
+        lua.create_function(move |_, path: String| {
+            au.music_load(&path)
+                .map_err(|e| api_error("playmusic", e))?;
+            au.music_play().map_err(|e| api_error("playmusic", e))?;
+            Ok(())
+        })?,
+    )?;
+
+    let au = audio.clone();
+    globals.set(
+        "playsound",
+        lua.create_function(move |_, val: mlua::Value| {
+            match val {
+                mlua::Value::String(s) => {
+                    let owned = s.to_str()?.to_string();
+                    let id = au
+                        .sound_load(&owned)
+                        .map_err(|e| api_error("playsound", e))?;
+                    au.sound_play(
+                        id,
+                        config::DEFAULT_SOUND_VOLUME,
+                        config::DEFAULT_SOUND_PITCH,
+                    )
+                    .map_err(|e| api_error("playsound", e))?;
+                }
+                mlua::Value::Integer(i) => {
+                    au.sound_play(
+                        i as u32,
+                        config::DEFAULT_SOUND_VOLUME,
+                        config::DEFAULT_SOUND_PITCH,
+                    )
+                    .map_err(|e| api_error("playsound", e))?;
+                }
+                mlua::Value::Number(n) => {
+                    au.sound_play(
+                        n as u32,
+                        config::DEFAULT_SOUND_VOLUME,
+                        config::DEFAULT_SOUND_PITCH,
+                    )
+                    .map_err(|e| api_error("playsound", e))?;
+                }
+                v => {
+                    return Err(api_error(
+                        "playsound",
+                        format!("expected a sound id or file path (got {})", lua_type(&v)),
+                    ))
+                }
+            }
+            Ok(())
+        })?,
+    )?;
+
+    let au = audio.clone();
+    globals.set(
+        "playnote",
+        lua.create_function(move |_, args: mlua::MultiValue| {
+            let freq = match args.front() {
+                Some(mlua::Value::String(s)) => {
+                    note_to_freq(&s.to_str()?).map_err(|e| api_error("playnote", e))?
+                }
+                Some(mlua::Value::Number(n)) => {
+                    if n.is_finite() && *n > 0.0 {
+                        *n as f32
+                    } else {
+                        return Err(api_error(
+                            "playnote",
+                            format!("frequency must be greater than 0 (got {n})"),
+                        ));
+                    }
+                }
+                Some(mlua::Value::Integer(n)) => {
+                    if *n > 0 {
+                        *n as f32
+                    } else {
+                        return Err(api_error(
+                            "playnote",
+                            format!("frequency must be greater than 0 (got {n})"),
+                        ));
+                    }
+                }
+                Some(mlua::Value::Nil) | None => {
+                    return Err(api_error(
+                        "playnote",
+                        "note is missing (use a note name like \"C4\" or a frequency in Hz)",
+                    ))
+                }
+                Some(v) => {
+                    return Err(api_error(
+                        "playnote",
+                        format!("note must be a name or frequency (got {})", lua_type(v)),
+                    ))
+                }
+            };
+            let dur = opt_arg_number("playnote", &args, 1, "duration")?
+                .unwrap_or(config::DEFAULT_NOTE_DURATION as f64);
+            au.play_note(freq, dur as f32, config::DEFAULT_SOUND_VOLUME);
+            Ok(())
+        })?,
+    )?;
+
+    // ── Gamepad ──
+    let inp = input.clone();
+    globals.set(
+        "gp",
+        lua.create_function(move |_, name: String| Ok(inp.is_gamepad_down(&name)))?,
+    )?;
+    let inp = input.clone();
+    globals.set(
+        "gpdown",
+        lua.create_function(move |_, name: String| Ok(inp.was_gamepad_pressed(&name)))?,
+    )?;
+    let inp = input.clone();
+    globals.set(
+        "gpup",
+        lua.create_function(move |_, name: String| Ok(inp.was_gamepad_released(&name)))?,
+    )?;
+    let inp = input.clone();
+    globals.set(
+        "gpaxis",
+        lua.create_function(move |_, name: String| Ok(inp.gamepad_axis(&name)))?,
+    )?;
+    let inp = input.clone();
+    globals.set(
+        "gpconnected",
+        lua.create_function(move |_, ()| Ok(inp.gamepad_connected()))?,
+    )?;
+
+    // ── Input ──
+    let inp = input.clone();
+    globals.set(
+        "key",
+        lua.create_function(move |_, name: String| Ok(inp.is_key_down(&name)))?,
+    )?;
+
+    let inp = input.clone();
+    globals.set(
+        "keydown",
+        lua.create_function(move |_, name: String| Ok(inp.was_key_pressed(&name)))?,
+    )?;
+
+    let inp = input.clone();
+    globals.set(
+        "keyup",
+        lua.create_function(move |_, name: String| Ok(inp.was_key_released(&name)))?,
+    )?;
+
+    let inp = input.clone();
+    let pg = pages.clone();
+    let mouse_pos = lua.create_function(move |_, ()| {
+        let (wx, wy) = inp.mouse_pos_window();
+        let (ww, wh) = inp.window_size.get();
+        let (cw, ch) = {
+            let pm = pg.borrow();
+            match pm.displayed_ref() {
+                Some(c) => (c.width as f64, c.height as f64),
+                None => (1.0, 1.0),
+            }
+        };
+        let (x, y) = crate::input::window_to_canvas(wx, wy, ww as f64, wh as f64, cw, ch);
+        Ok((x, y))
+    })?;
+    let mouse_tbl = lua.create_table()?;
+    let inp = input.clone();
+    mouse_tbl.set(
+        "window",
+        lua.create_function(move |_, ()| {
+            let (x, y) = inp.mouse_pos_window();
+            Ok((x, y))
+        })?,
+    )?;
+    let mouse_mt = lua.create_table()?;
+    mouse_mt.set("__call", mouse_pos)?;
+    mouse_tbl.set_metatable(Some(mouse_mt))?;
+    globals.set("mouse", mouse_tbl)?;
+
+    let window_tbl = lua.create_table()?;
+    let inp = input.clone();
+    window_tbl.set(
+        "width",
+        lua.create_function(move |_, ()| Ok(inp.window_size.get().0 as i64))?,
+    )?;
+    let inp = input.clone();
+    window_tbl.set(
+        "height",
+        lua.create_function(move |_, ()| Ok(inp.window_size.get().1 as i64))?,
+    )?;
+    let inp = input.clone();
+    window_tbl.set(
+        "scale",
+        lua.create_function(move |_, ()| Ok(inp.scale_factor.get()))?,
+    )?;
+    let inp = input.clone();
+    window_tbl.set(
+        "focused",
+        lua.create_function(move |_, ()| Ok(inp.focused.get()))?,
+    )?;
+    globals.set("window", window_tbl)?;
+
+    let screen_tbl = lua.create_table()?;
+    let inp = input.clone();
+    screen_tbl.set(
+        "width",
+        lua.create_function(move |_, ()| Ok(inp.screen_size.get().0))?,
+    )?;
+    let inp = input.clone();
+    screen_tbl.set(
+        "height",
+        lua.create_function(move |_, ()| Ok(inp.screen_size.get().1))?,
+    )?;
+    globals.set("screen", screen_tbl)?;
+
+    let inp = input.clone();
+    globals.set(
+        "mouse_down",
+        lua.create_function(move |_, name: String| Ok(inp.is_mouse_down(&name)))?,
+    )?;
+
+    let inp = input.clone();
+    globals.set(
+        "mouse_click",
+        lua.create_function(move |_, name: String| Ok(inp.was_mouse_clicked(&name)))?,
+    )?;
+
+    lua.load("function flip() if _flip() then coroutine.yield() end end")
+        .exec()?;
+
+    // ── Menu (Lua only) ──
+    // `.crayon` has no object syntax, so menus are reachable only from Lua.
+    let menu_tbl = lua.create_table()?;
+
+    let m = menu.clone();
+    menu_tbl.set(
+        "add",
+        lua.create_function(move |lua, (title, items): (String, Option<Table>)| {
+            let handle = m
+                .borrow_mut()
+                .add(&title)
+                .map_err(|e| api_error("menu.add", e))?;
+            if let Some(items) = items {
+                if let Err(e) = add_menu_entries("menu.add", lua, &m, handle, &items) {
+                    let _ = m.borrow_mut().remove(handle);
+                    return Err(e);
+                }
+            }
+            Ok(handle as i64)
+        })?,
+    )?;
+
+    let m = menu.clone();
+    menu_tbl.set(
+        "submenu",
+        lua.create_function(
+            move |lua, (parent, title, items): (Value, String, Option<Table>)| {
+                let parent = menu_handle("menu.submenu", &parent)?;
+                let handle = m
+                    .borrow_mut()
+                    .submenu(parent, &title)
+                    .map_err(|e| api_error("menu.submenu", e))?;
+                if let Some(items) = items {
+                    if let Err(e) = add_menu_entries("menu.submenu", lua, &m, handle, &items) {
+                        let _ = m.borrow_mut().remove(handle);
+                        return Err(e);
+                    }
+                }
+                Ok(handle as i64)
+            },
+        )?,
+    )?;
+
+    let m = menu.clone();
+    menu_tbl.set(
+        "item",
+        lua.create_function(
+            move |lua, (parent, label, opts): (Value, String, Option<Table>)| {
+                let parent = menu_handle("menu.item", &parent)?;
+                let options = menu_item_options("menu.item", opts.as_ref())?;
+                let handle = m
+                    .borrow_mut()
+                    .item(lua, parent, &label, options)
+                    .map_err(|e| api_error("menu.item", e))?;
+                Ok(handle as i64)
+            },
+        )?,
+    )?;
+
+    let m = menu.clone();
+    menu_tbl.set(
+        "separator",
+        lua.create_function(move |_, parent: Value| {
+            let parent = menu_handle("menu.separator", &parent)?;
+            let handle = m
+                .borrow_mut()
+                .separator(parent)
+                .map_err(|e| api_error("menu.separator", e))?;
+            Ok(handle as i64)
+        })?,
+    )?;
+
+    let m = menu.clone();
+    menu_tbl.set(
+        "remove",
+        lua.create_function(move |_, handle: Value| {
+            let handle = menu_handle("menu.remove", &handle)?;
+            m.borrow_mut()
+                .remove(handle)
+                .map_err(|e| api_error("menu.remove", e))
+        })?,
+    )?;
+
+    let m = menu.clone();
+    menu_tbl.set(
+        "clear",
+        lua.create_function(move |_, ()| {
+            m.borrow_mut().clear();
+            Ok(())
+        })?,
+    )?;
+
+    let m = menu.clone();
+    menu_tbl.set(
+        "set_enabled",
+        lua.create_function(move |_, (handle, enabled): (Value, Value)| {
+            let handle = menu_handle("menu.set_enabled", &handle)?;
+            let enabled = match enabled {
+                Value::Boolean(b) => b,
+                v => {
+                    return Err(api_error(
+                        "menu.set_enabled",
+                        format!(
+                            "argument 2 (enabled) must be a boolean (got {})",
+                            lua_type(&v)
+                        ),
+                    ))
+                }
+            };
+            m.borrow_mut()
+                .set_enabled(handle, enabled)
+                .map_err(|e| api_error("menu.set_enabled", e))
+        })?,
+    )?;
+
+    let m = menu.clone();
+    menu_tbl.set(
+        "set_checked",
+        lua.create_function(move |_, (handle, checked): (Value, Value)| {
+            let handle = menu_handle("menu.set_checked", &handle)?;
+            let checked = match checked {
+                Value::Boolean(b) => b,
+                v => {
+                    return Err(api_error(
+                        "menu.set_checked",
+                        format!(
+                            "argument 2 (checked) must be a boolean (got {})",
+                            lua_type(&v)
+                        ),
+                    ))
+                }
+            };
+            m.borrow_mut()
+                .set_checked(handle, checked)
+                .map_err(|e| api_error("menu.set_checked", e))
+        })?,
+    )?;
+
+    let m = menu.clone();
+    menu_tbl.set(
+        "set_label",
+        lua.create_function(move |_, (handle, label): (Value, String)| {
+            let handle = menu_handle("menu.set_label", &handle)?;
+            m.borrow_mut()
+                .set_label(handle, &label)
+                .map_err(|e| api_error("menu.set_label", e))
+        })?,
+    )?;
+
+    globals.set("menu", menu_tbl)?;
+
+    // ── Settings ──
+    crate::settings::install_settings_api(lua, settings)?;
+
+    // ── help ──
+    let out = output.clone();
+    globals.set(
+        "help",
+        lua.create_function(move |_, topic: Option<String>| {
+            match topic {
+                Some(t) => match help_topic_text(&t) {
+                    Some(text) => out.line(text),
+                    None => out.error(format!("no help for '{t}'. try 'help'.")),
+                },
+                None => out.line(help_text()),
+            }
+            Ok(())
+        })?,
+    )?;
+
+    // Route Lua's `print` through the shared sink so console scripts show
+    // their output next to the commands that produced it.
+    let tostring: mlua::Function = globals.get("tostring")?;
+    let out = output.clone();
+    globals.set(
+        "print",
+        lua.create_function(move |_, args: mlua::MultiValue| {
+            let mut parts = Vec::with_capacity(args.len());
+            for value in args {
+                let text: String = tostring.call(value)?;
+                parts.push(text);
+            }
+            out.line(parts.join("\t"));
+            Ok(())
+        })?,
+    )?;
+
+    let _ = Value::Nil;
+    Ok(())
+}
+
+// ── `.crayon` sandbox ────────────────────────────────────────────────────
+
+/// Globals available to `.crayon` scripts.
+///
+/// `.crayon` is transpiled to Lua and normally runs in this restricted
+/// environment. The standard libraries that can reach the host (`io`, `os`,
+/// `package`, `debug`) and the dynamic-code entry points (`load`, `loadfile`,
+/// `dofile`, `require`) are deliberately absent. `.lua` scripts still run in
+/// the full global environment, because arbitrary code is the point of Lua
+/// scripting in this app.
+const CRAYON_ENV_GLOBALS: &[&str] = &[
+    "pen",
+    "thickness",
+    "line",
+    "dot",
+    "plot",
+    "blot",
+    "circle",
+    "arc",
+    "rect",
+    "fullrect",
+    "fullcircle",
+    "fullarc",
+    "flood_fill",
+    "flip_on",
+    "flip",
+    "flip_off",
+    "fps",
+    "clear",
+    "save_png",
+    "drawtext",
+    "playmusic",
+    "playsound",
+    "playnote",
+    "gp",
+    "gpdown",
+    "gpup",
+    "gpaxis",
+    "gpconnected",
+    "key",
+    "keydown",
+    "keyup",
+    "mouse_down",
+    "mouse_click",
+    "setting",
+    "help",
+    "print",
+];
+
+/// Namespace tables exposed to `.crayon`. They are shallow-copied so a script
+/// cannot mutate the shared API tables used by later chunks.
+const CRAYON_ENV_TABLES: &[&str] = &[
+    "canvas", "text", "music", "sound", "mouse", "window", "screen",
+];
+
+/// Pure standard libraries that are safe and useful in `.crayon`.
+const CRAYON_ENV_SAFE_LIBS: &[&str] = &["math", "string", "table", "utf8"];
+
+/// Base-library functions that do not expose the host or dynamic code.
+const CRAYON_ENV_BASE_FUNCTIONS: &[&str] = &[
+    "assert", "error", "ipairs", "next", "pairs", "pcall", "select", "tonumber", "tostring",
+    "type", "xpcall",
+];
+
+fn shallow_copy_table(lua: &Lua, src: &Table) -> mlua::Result<Table> {
+    let dst = lua.create_table()?;
+    for pair in src.pairs::<Value, Value>() {
+        let (key, value) = pair?;
+        dst.set(key, value)?;
+    }
+    if let Some(metatable) = src.metatable() {
+        dst.set_metatable(Some(metatable))?;
+    }
+    Ok(dst)
+}
+
+/// Build the restricted global environment used for `.crayon` chunks.
+pub fn install_crayon_sandbox(lua: &Lua) -> mlua::Result<Table> {
+    let env = lua.create_table()?;
+    let globals = lua.globals();
+
+    for name in CRAYON_ENV_GLOBALS {
+        env.set(*name, globals.get::<Value>(*name)?)?;
+    }
+    for name in CRAYON_ENV_TABLES {
+        let table: Table = globals.get(*name)?;
+        env.set(*name, shallow_copy_table(lua, &table)?)?;
+    }
+    for name in CRAYON_ENV_SAFE_LIBS {
+        let table: Table = globals.get(*name)?;
+        env.set(*name, shallow_copy_table(lua, &table)?)?;
+    }
+    for name in CRAYON_ENV_BASE_FUNCTIONS {
+        env.set(*name, globals.get::<Value>(*name)?)?;
+    }
+    if let Ok(version) = globals.get::<Value>("_VERSION") {
+        env.set("_VERSION", version)?;
+    }
+
+    Ok(env)
+}
+
+#[allow(clippy::too_many_arguments)] // script-facing geometry entry point
+pub fn draw_line_paced(
+    _lua: &Lua,
+    pages: &Rc<RefCell<PageManager>>,
+    pacing: &Rc<PacingState>,
+    pen: &Rc<RefCell<Pen>>,
+    x0: f64,
+    y0: f64,
+    x1: f64,
+    y1: f64,
+) -> mlua::Result<()> {
+    let (brush, color) = {
+        let p = pen.borrow();
+        (p.brush.clone(), p.color)
+    };
+
+    // Clip to the canvas expanded by the brush so a huge coordinate cannot
+    // drive an unbounded (or, with wrapped i32 arithmetic, infinite) loop.
+    // Stamps whose centre is farther than the brush radius outside the canvas
+    // cannot affect any pixel, so dropping them is visually equivalent.
+    let (cw, ch) = {
+        let pm = pages.borrow();
+        let c = pm.current_ref();
+        (c.width as f64, c.height as f64)
+    };
+    let pad = brush.radius as f64 + 1.0;
+    let Some((x0, y0, x1, y1)) = clip_segment(x0, y0, x1, y1, -pad, -pad, cw + pad, ch + pad)
+    else {
+        return Ok(());
+    };
+
+    let mut x0 = x0 as i32;
+    let mut y0 = y0 as i32;
+    let x1 = x1 as i32;
+    let y1 = y1 as i32;
+    let dx = (x1 - x0).abs();
+    let sx = if x0 < x1 { 1 } else { -1 };
+    let dy = -(y1 - y0).abs();
+    let sy = if y0 < y1 { 1 } else { -1 };
+    let mut err = dx + dy;
+    loop {
+        {
+            let mut pm = pages.borrow_mut();
+            pm.current_mut().stamp(x0, y0, &brush, color);
+        }
+        pacing.tick();
+        if x0 == x1 && y0 == y1 {
+            break;
+        }
+        let e2 = 2 * err;
+        if e2 >= dy {
+            err += dy;
+            x0 += sx;
+        }
+        if e2 <= dx {
+            err += dx;
+            y0 += sy;
+        }
+    }
+    Ok(())
+}
+
+pub fn flood_fill_paced(
+    _lua: &Lua,
+    pages: &Rc<RefCell<PageManager>>,
+    pacing: &Rc<PacingState>,
+    pen: &Rc<RefCell<Pen>>,
+    x: i32,
+    y: i32,
+) -> mlua::Result<()> {
+    let (brush, color) = {
+        let p = pen.borrow();
+        (p.brush.clone(), p.color)
+    };
+
+    let (src, w, h, snapshot) = {
+        let pm = pages.borrow();
+        let c = pm.current_ref();
+        if x < 0 || y < 0 || x as u32 >= c.width || y as u32 >= c.height {
+            return Ok(());
+        }
+        let w = c.width as usize;
+        let h = c.height as usize;
+        let i = ((y as usize) * w + x as usize) * 4;
+        (
+            [c.pixels[i], c.pixels[i + 1], c.pixels[i + 2]],
+            w,
+            h,
+            c.pixels.clone(),
+        )
+    };
+
+    let tol_sq: i32 = config::FLOOD_FILL_TOLERANCE * config::FLOOD_FILL_TOLERANCE;
+    // One bit per pixel: at the maximum canvas size this is 2 MiB instead of
+    // the 16 MiB a Vec<bool> would need.
+    let total = w * h;
+    let mut visited = vec![0u64; total.div_ceil(64)];
+    let mut queue: VecDeque<usize> = VecDeque::new();
+    let seed = (y as usize) * w + x as usize;
+    queue.push_back(seed);
+    visited[seed >> 6] |= 1u64 << (seed & 63);
+
+    while let Some(idx) = queue.pop_front() {
+        let px = idx % w;
+        let py = idx / w;
+        let filled = {
+            let mut pm = pages.borrow_mut();
+            let c = pm.current_mut();
+            let i = idx * 4;
+            let dr = snapshot[i] as i32 - src[0] as i32;
+            let dg = snapshot[i + 1] as i32 - src[1] as i32;
+            let db = snapshot[i + 2] as i32 - src[2] as i32;
+            if dr * dr + dg * dg + db * db > tol_sq {
+                false
+            } else {
+                c.stamp_fill(px as i32, py as i32, &brush, color);
+                true
+            }
+        };
+        if !filled {
+            continue;
+        }
+        if px + 1 < w {
+            push_visited(idx + 1, &mut visited, &mut queue);
+        }
+        if px > 0 {
+            push_visited(idx - 1, &mut visited, &mut queue);
+        }
+        if py + 1 < h {
+            push_visited(idx + w, &mut visited, &mut queue);
+        }
+        if py > 0 {
+            push_visited(idx - w, &mut visited, &mut queue);
+        }
+        pacing.tick();
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::canvas::CrayonCanvas;
+
+    fn px(c: &CrayonCanvas, x: u32, y: u32) -> [u8; 4] {
+        let i = ((y * c.width + x) * 4) as usize;
+        [
+            c.pixels[i],
+            c.pixels[i + 1],
+            c.pixels[i + 2],
+            c.pixels[i + 3],
+        ]
+    }
+
+    #[test]
+    fn value_number_accepts_integers_and_floats() {
+        assert_eq!(value_number(Some(&Value::Integer(42))), Some(42.0));
+        assert_eq!(value_number(Some(&Value::Number(3.5))), Some(3.5));
+        assert_eq!(value_number(None), None);
+    }
+
+    #[test]
+    fn note_names_are_validated() {
+        assert!((note_to_freq("A4").unwrap() - 440.0).abs() < 0.01);
+        assert!((note_to_freq("440").unwrap() - 440.0).abs() < 0.01);
+        assert!(note_to_freq("C#4").is_ok());
+        assert!(note_to_freq("C").is_ok());
+        assert!(note_to_freq("H4").is_err());
+        assert!(note_to_freq("loud").is_err());
+        assert!(note_to_freq("-5").is_err());
+        assert!(note_to_freq("C4x").is_err());
+        // These used to overflow i32 (debug panic) or produce an infinite
+        // frequency; they must now be ordinary errors.
+        assert!(note_to_freq("C2147483647").is_err());
+        assert!(note_to_freq("C99999999999999999999").is_err());
+    }
+
+    #[test]
+    fn crayon_sandbox_hides_host_libraries() {
+        let (lua, _pages) = lua_with_text(40, 40);
+        let env = install_crayon_sandbox(&lua).expect("sandbox");
+        let hidden: mlua::MultiValue = lua
+            .load("return io, os, load, loadfile, dofile, require, package, debug, _G")
+            .set_environment(env.clone())
+            .eval()
+            .expect("sandbox chunk");
+        assert_eq!(hidden.len(), 9);
+        for value in hidden.iter() {
+            assert!(
+                matches!(value, Value::Nil),
+                "host global leaked into .crayon sandbox: {}",
+                value.type_name()
+            );
+        }
+
+        let (pen_ok, math_ok, string_ok): (bool, bool, bool) = lua
+            .load("return pen ~= nil, math ~= nil, string ~= nil")
+            .set_environment(env)
+            .eval()
+            .expect("sandbox chunk");
+        assert!(pen_ok && math_ok && string_ok);
+    }
+
+    #[test]
+    fn transpiled_crayon_cannot_reach_load_or_dofile() {
+        let (lua, _pages) = lua_with_text(20, 20);
+        let env = install_crayon_sandbox(&lua).expect("sandbox");
+
+        // The two-step load() attack from the security report.
+        let src = "f = load (\"os.execute('echo owned')\")\nf";
+        let lua_src = crate::crayon_lang::transpile(src);
+        assert!(
+            lua.load(&lua_src)
+                .set_environment(env.clone())
+                .exec()
+                .is_err(),
+            "load must be unavailable to .crayon"
+        );
+
+        let src = "dofile (\"/tmp/whatever.lua\")";
+        let lua_src = crate::crayon_lang::transpile(src);
+        assert!(
+            lua.load(&lua_src).set_environment(env).exec().is_err(),
+            "dofile must be unavailable to .crayon"
+        );
+    }
+
+    #[test]
+    fn sandbox_chunks_can_still_yield_through_flip() {
+        let (lua, _pages) = lua_with_text(20, 20);
+        let env = install_crayon_sandbox(&lua).expect("sandbox");
+        let function = lua
+            .load("flip_on(30)\nflip()\nflip_off()\nreturn true")
+            .set_environment(env)
+            .into_function()
+            .expect("sandbox chunk compiles");
+        let thread = lua.create_thread(function).expect("thread");
+
+        thread.resume::<()>(()).expect("first resume yields");
+        assert_eq!(thread.status(), mlua::ThreadStatus::Resumable);
+        let finished: bool = thread.resume(()).expect("second resume");
+        assert!(finished);
+    }
+
+    #[test]
+    fn canvas_reset_rejects_oversized_dimensions() {
+        let (lua, pages) = lua_with_text(32, 24);
+        let error = lua
+            .load("canvas.reset(8193, 10)")
+            .exec()
+            .expect_err("oversized reset must be rejected")
+            .to_string();
+        assert!(error.contains("canvas.reset"), "{error}");
+        assert!(error.contains("at most"), "{error}");
+        assert_eq!(pages.borrow().current_ref().width, 32);
+        assert_eq!(pages.borrow().current_ref().height, 24);
+
+        // Zero is still clamped to the minimum, as before.
+        lua.load("canvas.reset(0, 0)").exec().expect("tiny reset");
+        assert_eq!(pages.borrow().current_ref().width, 1);
+        assert_eq!(pages.borrow().current_ref().height, 1);
+    }
+
+    #[test]
+    fn huge_line_coordinates_are_clipped_not_looped() {
+        let (lua, pages) = lua_with_text(64, 32);
+        lua.load("pen('black', 2)\nline(-1e9, 16, 1e9, 16)")
+            .exec()
+            .expect("clipped line");
+        assert!(
+            has_ink(&pages),
+            "clipped line should still draw across the canvas"
+        );
+    }
+
+    #[test]
+    fn huge_filled_circle_is_clipped_to_the_canvas() {
+        let (lua, pages) = lua_with_text(20, 20);
+        // Used to iterate ~4e18 pixels; now only the visible bounding box.
+        lua.load("fullcircle(10, 10, 1e9)")
+            .exec()
+            .expect("clipped fullcircle");
+        assert!(has_ink(&pages), "a huge circle should cover the canvas");
+    }
+
+    #[test]
+    fn text_attributes_options_can_reenter_without_panicking() {
+        let (lua, pages) = lua_with_text(40, 40);
+        lua.load(
+            r#"
+            local t = setmetatable({}, { __index = function(_, key)
+                if key == "size" then clear() end
+                return nil
+            end })
+            text.attributes(t)
+            "#,
+        )
+        .exec()
+        .expect("re-entrant options must not panic");
+        assert_eq!(pages.borrow().current_ref().width, 40);
+    }
+
+    #[test]
+    fn invalid_colors_are_lua_errors() {
+        let table = crate::colors::ColorTable::parse("255 0 0 red\n").unwrap();
+        assert_eq!(resolve_color(&table, "red", "pen").unwrap(), [255, 0, 0]);
+        assert_eq!(resolve_color(&table, "#f00", "pen").unwrap(), [255, 0, 0]);
+        let e = resolve_color(&table, "nope", "pen")
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("pen: unknown color 'nope'"), "{e}");
+        assert!(e.contains("X11 name"), "{e}");
+        let e = resolve_color(&table, "#ff", "pen").unwrap_err().to_string();
+        assert!(e.contains("pen: invalid hex color '#ff'"), "{e}");
+        assert!(e.contains("#RGB or #RRGGBB"), "{e}");
+    }
+
+    #[test]
+    fn fill_rect_fills_and_clips_negative_origin() {
+        let mut c = CrayonCanvas::new(4, 3);
+        c.fill_rect(-1, -1, 3, 2, [1, 2, 3]);
+        for y in 0..3 {
+            for x in 0..4 {
+                let expected = if x < 2 && y == 0 {
+                    [1, 2, 3, 255]
+                } else {
+                    [255, 255, 255, 255]
+                };
+                assert_eq!(px(&c, x, y), expected, "pixel {x},{y}");
+            }
+        }
+    }
+
+    #[test]
+    fn fill_rect_clips_to_canvas_edges() {
+        let mut c = CrayonCanvas::new(5, 2);
+        c.fill_rect(3, 1, 10, 10, [9, 8, 7]);
+        for x in 0..5 {
+            let expected = if x >= 3 {
+                [9, 8, 7, 255]
+            } else {
+                [255, 255, 255, 255]
+            };
+            assert_eq!(px(&c, x, 0), [255, 255, 255, 255], "row 0 is untouched");
+            assert_eq!(px(&c, x, 1), expected, "pixel {x},1");
+        }
+    }
+
+    #[test]
+    fn fill_rect_ignores_empty_area() {
+        let mut c = CrayonCanvas::new(3, 3);
+        c.fill_rect(0, 0, 0, 3, [1, 1, 1]);
+        c.fill_rect(0, 0, 3, -1, [1, 1, 1]);
+        c.fill_rect(9, 9, 4, 4, [1, 1, 1]);
+        assert!(c.pixels.iter().all(|&v| v == 255));
+    }
+
+    fn lua_with_text(w: u32, h: u32) -> (Lua, Rc<RefCell<PageManager>>) {
+        let lua = Lua::new();
+        let pages = Rc::new(RefCell::new(PageManager::new(w, h)));
+        let pacing = Rc::new(PacingState::new());
+        let input = Rc::new(crate::input::InputState::new(w, h));
+        let pending_reset = Rc::new(RefCell::new(None));
+        let audio = Rc::new(AudioEngine::new());
+        let menu = Rc::new(RefCell::new(MenuManager::new(None)));
+        let settings = Rc::new(RefCell::new(crate::settings::SettingsStore::memory()));
+        let output = crate::output::Output::console();
+        install_lua_api(
+            &lua,
+            pages.clone(),
+            pacing,
+            input,
+            pending_reset,
+            audio,
+            menu,
+            settings,
+            output,
+        )
+        .expect("install lua api");
+        (lua, pages)
+    }
+
+    fn has_color(pages: &Rc<RefCell<PageManager>>, predicate: impl Fn([u8; 4]) -> bool) -> bool {
+        pages
+            .borrow()
+            .current_ref()
+            .pixels
+            .chunks_exact(4)
+            .any(|p| predicate([p[0], p[1], p[2], p[3]]))
+    }
+
+    fn has_ink(pages: &Rc<RefCell<PageManager>>) -> bool {
+        has_color(pages, |p| p[0] != 255 || p[1] != 255 || p[2] != 255)
+    }
+
+    /// True when one channel clearly dominates the other two.
+    fn dominates(p: [u8; 4], channel: usize, margin: i32) -> bool {
+        let value = p[channel] as i32;
+        (0..3)
+            .filter(|&i| i != channel)
+            .all(|i| value > p[i] as i32 + margin)
+    }
+
+    #[test]
+    fn drawtext_disambiguates_style_and_color() {
+        let (lua, pages) = lua_with_text(500, 240);
+
+        // "black" is a style keyword, so the color inherits the blue pen.
+        lua.load("pen('blue')\nclear()\ndrawtext('X', 'black')")
+            .exec()
+            .unwrap();
+        assert!(
+            has_color(&pages, |p| dominates(p, 2, 30)),
+            "style keyword should inherit the blue pen color"
+        );
+
+        lua.load("clear()\ndrawtext('X', 'red')").exec().unwrap();
+        assert!(
+            has_color(&pages, |p| dominates(p, 0, 30)),
+            "a non-style second argument should be treated as a color"
+        );
+
+        lua.load("clear()\ndrawtext('X', '#00ff00')")
+            .exec()
+            .unwrap();
+        assert!(
+            has_color(&pages, |p| dominates(p, 1, 30)),
+            "hex color should apply"
+        );
+
+        lua.load("clear()\ndrawtext('X', { weight = 800 }, '#0000ff')")
+            .exec()
+            .unwrap();
+        assert!(
+            has_color(&pages, |p| dominates(p, 2, 30)),
+            "table attributes plus explicit color should apply"
+        );
+    }
+
+    #[test]
+    fn text_namespace_cursor_measure_and_attributes() {
+        let (lua, pages) = lua_with_text(600, 300);
+        let script = r#"
+            text.attributes{ size = 28, weight = 700, underline = true }
+            local w, h = text.measure("Hello")
+            assert(w > 0 and h > 0)
+            local base_h = h
+            text.at(60, 80)
+            local x0, y0 = text.pos()
+            assert(x0 == 60 and y0 == 80)
+            text.println("Hello")
+            local x1, y1 = text.pos()
+            assert(x1 == 60 and y1 > 80)
+            text.draw("HUD", 100, 180)
+            local x2, y2 = text.pos()
+            assert(x2 == x1 and y2 == y1)
+            text.newline(2)
+            local x3, y3 = text.pos()
+            assert(x3 == 60 and y3 > y1)
+            clear()
+            local x4, y4 = text.pos()
+            assert(x4 == 16 and y4 == 16)
+            local _, h2 = text.measure("Hello")
+            assert(math.abs(h2 - base_h) < 0.01)
+            text.reset()
+            local _, h3 = text.measure("Hello")
+            assert(h3 < h2)
+            drawtext("after reset")
+            local x5, y5 = text.pos()
+            assert(x5 == 16 and y5 > 16)
+        "#;
+        lua.load(script).exec().unwrap();
+        assert!(has_ink(&pages), "expected text ink on the canvas");
+    }
+
+    #[test]
+    fn text_color_persists_until_reset() {
+        let (lua, pages) = lua_with_text(400, 200);
+        lua.load("text.attributes{ color = 'red' }\nclear()\ntext.print('X')")
+            .exec()
+            .unwrap();
+        assert!(
+            has_color(&pages, |p| dominates(p, 0, 30)),
+            "persistent text color should apply"
+        );
+        lua.load("text.reset()\npen('blue')\nclear()\ntext.print('X')")
+            .exec()
+            .unwrap();
+        assert!(
+            has_color(&pages, |p| dominates(p, 2, 30)),
+            "reset should restore pen-color inheritance"
+        );
+    }
+
+    #[test]
+    fn window_screen_and_mouse_windows_are_exposed() {
+        let (lua, _pages) = lua_with_text(320, 240);
+        let script = r#"
+            assert(window.width() == 320, "window.width")
+            assert(window.height() == 240, "window.height")
+            assert(math.abs(window.scale() - 1.0) < 1e-9, "window.scale")
+            assert(window.focused() == true, "window.focused")
+
+            local sx, sy = screen.width(), screen.height()
+            assert(type(sx) == "number" and type(sy) == "number", "screen size")
+
+            local mx, my = mouse()
+            assert(type(mx) == "number" and type(my) == "number", "mouse()")
+            local wx, wy = mouse.window()
+            assert(wx == 0 and wy == 0, "mouse.window()")
+        "#;
+        lua.load(script).exec().unwrap();
+    }
+
+    #[test]
+    fn settings_get_set_list_and_delete() {
+        let (lua, _pages) = lua_with_text(100, 100);
+        let script = r#"
+            assert(#setting() == 0, "fresh settings should be empty")
+            assert(setting("missing") == nil)
+
+            setting("volume", 0.7)
+            setting("grid", true)
+            setting("name", "crayon")
+            setting("cfg", { volume = 0.5, tags = { "a", "b" }, on = true })
+
+            local keys = setting()
+            table.sort(keys)
+            assert(#keys == 4, #keys)
+            assert(keys[1] == "cfg" and keys[2] == "grid"
+               and keys[3] == "name" and keys[4] == "volume", table.concat(keys, ","))
+
+            assert(setting("volume") == 0.7)
+            local cfg = setting("cfg")
+            assert(cfg.volume == 0.5 and cfg.tags[1] == "a"
+               and cfg.tags[2] == "b" and cfg.on == true)
+
+            setting("volume", nil)
+            assert(setting("volume") == nil)
+
+            local ok, err = pcall(setting, "bad", function() end)
+            assert(not ok, "function values must be rejected")
+            assert(tostring(err):find("setting: values must be", 1, true), tostring(err))
+
+            local cycle = {}
+            cycle.self = cycle
+            local ok2, err2 = pcall(setting, "cycle", cycle)
+            assert(not ok2, "cyclic tables must be rejected")
+            assert(tostring(err2):find("cycles", 1, true), tostring(err2))
+        "#;
+        lua.load(script).exec().unwrap();
+    }
+
+    #[test]
+    fn menu_handles_must_be_positive_integers() {
+        assert_eq!(menu_handle("menu.item", &Value::Integer(3)).unwrap(), 3);
+        assert_eq!(menu_handle("menu.item", &Value::Number(7.0)).unwrap(), 7);
+        assert!(menu_handle("menu.item", &Value::Integer(0)).is_err());
+        assert!(menu_handle("menu.item", &Value::Number(1.5)).is_err());
+        assert!(menu_handle("menu.item", &Value::Boolean(true)).is_err());
+    }
+
+    #[test]
+    fn menu_accelerator_parsing_accepts_common_forms() {
+        assert!(parse_accelerator_text("Ctrl+S").is_ok());
+        assert!(parse_accelerator_text("Shift+Alt+K").is_ok());
+        assert!(parse_accelerator_text("CmdOrCtrl+Q").is_ok());
+        assert!(parse_accelerator_text("not+a+key").is_err());
+    }
+
+    #[test]
+    fn api_errors_name_the_function_and_option() {
+        let (lua, _pages) = lua_with_text(100, 100);
+        let script = r#"
+            local ok, err = pcall(music.loop, "yes")
+            assert(not ok, "music.loop accepted a string")
+            assert(tostring(err):find("music.loop: argument 1 (enabled) must be a boolean", 1, true),
+                   tostring(err))
+
+            local ok2, err2 = pcall(text.attributes, { italic = 1 })
+            assert(not ok2, "text.attributes accepted a number for italic")
+            assert(tostring(err2):find("text.attributes: option 'italic' must be a boolean", 1, true),
+                   tostring(err2))
+
+            local ok3, err3 = pcall(sound.play, 1, { volume = "loud" })
+            assert(not ok3, "sound.play accepted a string volume")
+            assert(tostring(err3):find("sound.play: option 'volume' must be a number", 1, true),
+                   tostring(err3))
+
+            local ok4, err4 = pcall(fullcircle, 1, 2)
+            assert(not ok4, "fullcircle accepted a missing radius")
+            assert(tostring(err4):find("fullcircle: argument 3 (r) is missing", 1, true),
+                   tostring(err4))
+
+            local ok5, err5 = pcall(playnote, -1)
+            assert(not ok5, "playnote accepted a negative frequency")
+            assert(tostring(err5):find("playnote: frequency must be greater than 0", 1, true),
+                   tostring(err5))
+
+            local ok6, err6 = pcall(playnote, "loud")
+            assert(not ok6, "playnote accepted an unknown note")
+            assert(tostring(err6):find("playnote: unknown note 'loud'", 1, true),
+                   tostring(err6))
+        "#;
+        lua.load(script).exec().unwrap();
+    }
+
+    #[test]
+    fn menu_operations_reject_unknown_handles() {
+        let (lua, _pages) = lua_with_text(100, 100);
+        for call in [
+            "menu.remove(999)",
+            "menu.set_enabled(999, true)",
+            "menu.set_checked(999, true)",
+            "menu.set_label(999, 'x')",
+        ] {
+            let script = format!(
+                "local ok, err = pcall(function() {call} end)\n\
+                 assert(not ok, 'expected failure')\n\
+                 assert(tostring(err):find('unknown menu handle 999'), tostring(err))"
+            );
+            lua.load(&script)
+                .exec()
+                .unwrap_or_else(|e| panic!("{call}: {e}"));
+        }
+    }
+}

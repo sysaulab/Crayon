@@ -1,0 +1,161 @@
+pub const HELP_TEXT: &str = r##"
+Crayon API reference
+
+DRAWING
+  line(x1,y1,x2,y2)    circle(cx,cy,r)    dot(x,y)
+  rect(x,y,w,h)        fullrect(x,y,w,h)  arc(cx,cy,r,a0,a1)   -- degrees
+  blot(x,y)            one faint stamp (build your own strokes)
+  plot(x,y)            alias for dot
+  flood_fill(x,y)
+  clear()
+
+PEN
+  pen("red")        set color: any X11 name (red, skyblue,
+                    light goldenrod yellow, gray42, ...)
+                    or hex: "#f00", "#FF0000"
+  pen("red", 8)     set color and width
+  thickness(8)      set width 1..24
+
+TEXT  (embedded Noto Sans Mono)
+  drawtext("hello")       terminal print; advances down the page
+  drawtext("hi", "bold", "red")
+  text.print(str[,opts])  draw at cursor, advance horizontally
+  text.println([str])     print then move to the next line
+  text.draw(str,x,y[,opts])  draw without moving the cursor
+  text.at(x,y)            move cursor and left margin
+  text.newline(n?)        move down n lines (default 1)
+  text.pos()              -> x, y
+  text.attributes(opts)   merge persistent defaults
+  text.reset()            restore defaults and cursor
+  text.measure(str[,opts]) -> width, height
+  opts: {size=18, weight=400, width=100, italic=false,
+         underline=false, line_height=1.25, letter_spacing=0,
+         color="red"}
+  styles: bold italic thin light medium semibold heavy black
+          condensed expanded underline
+  color defaults to the active pen color.
+
+FLIPBOOK  (double buffering)
+  flip_on()         start double-buffering at the current fps (default 24)
+  flip_on(60)       ...or override the frame rate for this session
+  flip()            present back buffer; new blank back ready; waits
+                    until the next frame's deadline to resume
+  flip_off()        exit; last presented frame becomes the canvas
+  fps(n)            change frame rate at any time (1..240)
+
+CANVAS
+  canvas.speed(0..10)    default 6; 0 = instant, 10 = very slow
+  canvas.reset(w, h)     resize all pages (clears everything)
+  canvas.w()  canvas.h()   current size in pixels
+
+MUSIC
+  music.load(path)       load a song file
+  music.play()           start or resume song
+  music.pause()          pause song
+  music.stop()           stop song
+  music.loop(bool)       repeat song (true/false)
+  music.tempo(n)         speed factor (1.0 = normal)
+  music.volume(n)        volume (0.0..1.0)
+  music.playing()        true while song is playing
+
+SOUND
+  sound.load(path)          load a sound or recorder note
+  sound.play(snd, opts?)    play once ({ volume, pitch })
+  sound.start(snd, opts?)   start a voice ({ volume, pitch, loop }) -> voice
+  sound.pitch(voice, p)     adjust pitch ratio of a running voice
+  sound.volume(voice, v)    adjust volume of a running voice
+  sound.stop(voice?)        stop one voice or all voices
+
+GAMEPAD
+  gp(name)            true while held
+  gpdown(name)        true on the step pressed
+  gpup(name)          true on the step released
+  gpaxis(name)        axis value (-1..1)
+  gpconnected()       true when a controller is connected
+  buttons: a b x y start select mode
+           lt lt2 rt rt2 lthumb rthumb
+           left right up down
+  axes: leftx lefty rightx righty lt rt
+
+OUTPUT
+  save_png("out.png")
+
+MENU  (Lua only — .crayon has no objects)
+  menu.add("Tools")          top-level menu -> handle
+  menu.submenu(parent, "Ink")    nested menu -> handle
+  menu.item(parent, "Reset", opts?) -> handle
+     opts: { on_click = function() ... end, checked = true,
+              enabled = true, accelerator = "Ctrl+S" }
+  menu.separator(parent)     divider -> handle
+  menu.remove(handle)        remove an entry and its children
+  menu.clear()               remove all script menus
+  menu.set_enabled(handle, true/false)
+  menu.set_checked(handle, true/false)   -- checkable items only
+  menu.set_label(handle, "New label")
+
+SETTINGS  (persistent, per script)
+  setting()             list keys
+  setting(key)          get value (nil if missing)
+  setting(key, value)   set; nil removes
+  values: true/false, finite numbers, strings, tables
+  file: ~/.crayon/settings/HASH.toml
+
+CONSOLE
+  Enter run   Up/Down history   Ctrl+L clear
+  Ctrl+C cancel/copy   Ctrl+V paste
+
+WINDOW & SCREEN
+  mouse()                   cursor in canvas pixels
+  mouse.window()            cursor in window pixels
+  window.width()/height()   client area, physical pixels
+  window.scale()            DPI scale factor
+  window.focused()
+  screen.width()/height()   primary monitor, logical points
+  (canvas.w()/canvas.h() are canvas pixels)
+
+ERRORS
+  API mistakes name the function and argument:
+    line: argument 3 (x2) must be a number, got string
+    pen: unknown color 'blurple' (use an X11 name or #RGB/#RRGGBB)
+
+HELP
+  help           this list
+  help("music")  details on music or sound
+"##;
+
+pub fn help_text() -> &'static str {
+    HELP_TEXT
+}
+
+pub fn help_topic_text(topic: &str) -> Option<&'static str> {
+    let text = match topic {
+        "line" => "line(x1, y1, x2, y2)\n  Draw a straight line with the current pen.\n  Pacing applies: the crayon crawls along the line.",
+        "circle" => "circle(cx, cy, r)\n  Draw a circle outline (not filled).\n  Use fullrect for solid areas.",
+        "arc" => "arc(cx, cy, r, start_deg, end_deg)\n  0° is right, 90° is down. Example:\n    arc(400, 300, 200, 0, 180)  -- bottom half",
+        "rect" => "rect(x, y, w, h)\n  Rectangle outline. Origin is top-left.",
+        "fullrect" | "fill_rect" => "fullrect(x, y, w, h)\n  Solid rectangle. Rows are filled directly.",
+        "flood_fill" => "flood_fill(x, y)\n  Fill the contiguous area around (x,y) whose color matches\n  the pixel at (x,y). Uses a 40-unit tolerance.",
+        "dot" => "dot(x, y[, color])\n  One solid dot at standard opacity (85%), using the current pen width.\n  plot(x, y[, color]) is an alias. For textured strokes, use blot().",
+        "plot" => "plot(x, y[, color])\n  Alias for dot().",
+        "blot" => "blot(x, y)\n  One faint brush stamp. line(), circle() and arc() are built from\n  sequences of these; call it repeatedly to build your own strokes.",
+        "colors" => "Colors\n  Any X11 name (red, skyblue, light goldenrod yellow, gray42, ...)\n  or hex (#f00, #FF0000). The table is assets/x11-colors.txt;\n  set CRAYON_COLORS=/path/to/file to override it.\n  Unknown names and bad hex raise an error.",
+        "reset" => "canvas.reset(w, h)\n  Resize all pages to w×h and clear. Each dimension must be\n  1..4096. The canvas is scaled to the window.",
+        "save_png" => "save_png(\"out.png\")\n  Save the current page to a PNG. Paper texture is not\n  included — just the crayon layer on white.",
+        "flip_on" => "flip_on([fps])\n  Enable double-buffering. All draw calls target a back buffer\n  that isn't displayed until flip() is called. Pacing is bypassed:\n  the frame is drawn as fast as possible.\n  Default frame rate is 24 fps; pass a number to override:\n    flip_on(60)",
+        "flip" => "flip()\n  Present the back buffer. A fresh blank back buffer is allocated\n  for the next frame, and the script yields until one interval\n  (1 / fps seconds) has elapsed. The event loop sleeps via\n  ControlFlow::WaitUntil in the meantime — no spin, no drift.",
+        "flip_off" => "flip_off()\n  Exit flipbook mode. The last presented frame becomes the working\n  canvas, and normal single-buffered drawing resumes.",
+        "fps" => "fps(n)\n  Set the flipbook frame rate to n (1..240). Affects the current\n  session and any subsequent flip_on() that doesn't override it.\n  To set the rate at startup, prefer flip_on(n).",
+        "flipbook" => "flipbook — double-buffered frame-by-frame drawing\n\n  flip_on()       start at the current fps (default 24)\n  flip_on(60)     ...or pick a frame rate now\n  flip()          present frame; waits for next deadline to resume\n  flip_off()      exit\n\n  Example:\n    flip_on(30)\n    for i=1,60 do\n      circle(400, 300, i*5)\n      flip()\n    end\n    flip_off()",
+        "text" => "text — embedded Noto Sans Mono variable font\n\n  drawtext(str[, attributes[, color]])\n    Terminal-style print: draws at the text cursor and moves to the next\n    line. Defaults to the active pen color.\n  text.print / println / draw / at / newline / pos / attributes\n  text.reset / measure\n  attributes: { size, weight, width, italic, underline, line_height,\n                letter_spacing, color }\n  styles: bold italic thin light medium semibold heavy black\n          condensed expanded underline\n  .crayon scripts use the flat drawtext command; text.* is Lua-only.\n  Note: `black` is a style keyword, so use #000000 for the color when the\n  second drawtext argument is ambiguous.",
+        "drawtext" => "drawtext(text[, attributes[, color]])\n  Prints terminal-style at the current text cursor, then advances to the\n  next line. Color defaults to the active pen color.\n  .crayon examples:\n    drawtext Hello\n    drawtext \"Game Over\" bold red\n    drawtext \"Subtitle\" #00ffaa\n    drawtext \"Bold italic\" \"bold italic\"\n  In Lua, attributes may also be a table; see help(\"text\").",
+        "menu" => "menu — native menu bar (Lua only)\n\n  local tools = menu.add(\"Tools\")\n  menu.item(tools, \"Red ink\", { on_click = function() pen(\"red\") end })\n  menu.separator(tools)\n  local grid = false\n  local grid_item\n  grid_item = menu.item(tools, \"Show grid\", {\n    checked = grid,\n    on_click = function()\n      grid = not grid\n      menu.set_checked(grid_item, grid)\n    end,\n  })\n\n  menu.add(title[, items])          top-level menu -> handle\n  menu.submenu(parent, title[, items])  nested menu -> handle\n  menu.item(parent, label, opts?)   entry -> handle\n  menu.separator(parent)            divider -> handle\n  menu.remove(handle)               remove an entry (and its children)\n  menu.clear()                      remove every script menu\n  menu.set_enabled / set_checked / set_label\n\n  opts: on_click, enabled (default true), checked (makes a check item),\n        accelerator/shortcut (\"Ctrl+S\", \"Shift+Alt+K\", \"CmdOrCtrl+Q\").\n  items: an array of labels, \"-\" separators, and option tables.\n\n  Callbacks run between frames, so they can draw and change menus.\n  canvas.reset() clears script menus. .crayon deliberately has no objects,\n  so the menu API is available only from Lua.",
+        "music" => "music — background songs\n\n  music.load(\"song.mid\")\n  music.loop(true)\n  music.play()\n  music.pause() / music.stop()\n  music.tempo(1.0) / music.volume(0.7)\n  music.playing() -> true/false",
+        "sound" => "sound — sound effects and recorder notes\n\n  local s = sound.load(\"pop.wav\")\n  sound.play(s, { volume = 1.0, pitch = 1.0 })\n  local v = sound.start(s, { volume = 1.0, pitch = 1.0, loop = false })\n  sound.pitch(v, 1.25)\n  sound.volume(v, 0.5)\n  sound.stop(v)   -- or sound.stop() to stop all voices",
+        "setting" => "setting — persistent per-script values\n\n  setting()              sorted list of keys\n  setting(key)           value, or nil when missing\n  setting(key, value)    store a value; nil removes the key\n\n  Values: true/false, finite numbers, strings, and nested tables.\n  Functions, userdata, threads, cycles, and NaN/Inf are rejected.\n\n  Each script has its own file:\n    ~/.crayon/settings/<hash>.toml\n  The hash comes from the normalized script path; interactive commands\n  use the <console> file. Moving or renaming a script starts a new file.\n\n  .crayon examples:\n    setting volume 0.7\n    volume = setting(\"volume\")\n\n  Lua example:\n    setting(\"window\", { width = 800, height = 600, grid = true })\n    local cfg = setting(\"window\")\n    setting(\"window\", nil)   -- remove",
+        "console" => "Crayon console\n  Enter runs the current line.\n  Up / Down        command history\n  Ctrl+L           clear the transcript\n  Ctrl+C           copy a selection, cancel a block, or clear the line\n  Ctrl+V           paste into the input line\n  Ctrl+X           cut the input selection\n  Ctrl+A           select the input line (or all output when empty)\n  PageUp / PageDown  scroll the transcript\n  Drag in the transcript to select output lines; Ctrl+C copies them.\n\nThe console is Crayon-only: it runs .crayon commands and the flat API,\n  not a general shell. .crayon runs in a restricted environment: io, os,\n  load, loadfile, dofile, require, package, and debug are not available.\n  (Ordinary .lua scripts still have the full Lua standard library.)",
+        "gamepad" => "gamepad — controllers\n\n  gp(\"a\")              true while a button is held\n  gpdown(\"a\")          true on the step pressed\n  gpup(\"a\")            true on the step released\n  gpaxis(\"leftx\")      axis value from -1 to 1\n  gpconnected()        true when a controller is connected\n\n  buttons: a b x y start select mode lt lt2 rt rt2\n           lthumb rthumb left right up down\n  axes: leftx lefty rightx righty lt rt\n\n  Triggers may arrive as buttons (lt/rt) or as axes;\n  checking both is the most portable option.\n\n  Example:\n    if gpconnected() then\n      local mx = gpaxis(\"leftx\")\n      if gpdown(\"a\") then fire() end\n    end",
+        "window" => "Window and screen\n\n  window.width() / window.height()\n    Client area in physical pixels.\n  window.scale()\n    DPI scale factor (2.0 on a Retina display).\n  window.focused()\n    True while the drawing window has keyboard focus.\n  screen.width() / screen.height()\n    Primary monitor size in logical points.\n  mouse()\n    Cursor position in canvas pixels.\n  mouse.window()\n    Cursor position in window pixels.\n  canvas.w() / canvas.h()\n    Canvas resolution, which can differ from the window size.",
+        _ => return None,
+    };
+    Some(text)
+}

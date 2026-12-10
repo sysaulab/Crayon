@@ -1,0 +1,87 @@
+-- Stress test for the minimal .crayon subset
+-- Covers: flat commands, math, colors, escapes, and basic loop / if control flow
+
+flip_on 60
+
+cx = 400
+cy = 300
+
+-- Unary minus, grouping, string concat, and comparisons
+offset = -25
+radius = (offset + 75) * 2 - 10
+tag = "test-" .. "v1"
+is_wide = cx >= 200 and cy > 0
+
+-- Control flow is exercised first. There is deliberately no `flip` inside the
+-- loop: every branch still runs, but none of its intermediate frames are
+-- presented. The static primitive study below is the only thing shown.
+step = 0
+loop
+    step = step + 1
+    clear
+
+    if key space
+        playsound pop.wav
+        if step % 2 == 0
+            continue
+        end
+    end
+
+    if step > 10 or key escape
+        break
+    end
+
+    if step < 3
+        pen #abc 2
+        dot (cx + step * 10) cy
+    elseif step < 7
+        pen cyan 4
+        line cx cy (cx + 40) (cy + offset)
+    else
+        pen "dark orange" 8
+        rect (cx - 50) (cy - 50) 100 100
+        fullrect (cx - 20) (cy - 20) 40 40
+    end
+end
+
+-- Audio stress: these are placeholder file names, so keep them in a block
+-- that never runs. The transpiler still has to translate the escaped and
+-- quoted forms. playnote needs no files, so it can run for real.
+if false
+    playmusic my\ song.mid
+    playsound "pop.wav"
+    playsound click\ sound.wav
+end
+playnote C4
+playnote 440 0.15
+
+-- Colors: bare X11, quoted multi-word, 3-digit hex, 6-digit hex
+clear
+pen red 3
+pen "light goldenrod yellow" 12
+pen #f00
+pen #00FFAA 6
+
+-- Optional color arguments and grouped coordinate arguments
+dot cx cy
+dot (cx + 20) cy #0f0
+dot (cx - 20) cy royalblue
+plot (cx + 40) cy
+blot (cx - 40) cy
+fullcircle cx cy 30
+fullcircle (cx + 90) cy 24 #123456
+
+-- Arcs and circles, spaced out so each one is easy to see.
+pen red 4
+fullarc 750 450 100 0 135
+fullarc 1000 450 100 180 270 "medium slate blue"
+pen blue 4
+arc 450 800 radius 0 180
+pen green 4
+circle 950 800 radius
+
+flood_fill cx cy
+
+save_png stress_output.png
+flip
+flip_off
