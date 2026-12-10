@@ -191,6 +191,8 @@ struct App {
     file: Option<String>,
     paper: PaperStyle,
     interactive: bool,
+    /// `--console` was passed, so opening a document keeps the console.
+    console_forced: bool,
     proxy: EventLoopProxy<UserEvent>,
 }
 
@@ -202,6 +204,44 @@ fn print_prompt(continuation: bool) {
 }
 
 impl App {
+    /// Create the console window once the app is up and no document took over.
+    /// Deferring it from `resumed` means a Finder document launch is seen by
+    /// `about_to_wait` first and never creates a console that closes instantly.
+    fn ensure_console(&mut self, event_loop: &ActiveEventLoop) {
+        if !self.interactive || self.console.is_some() || self.state.is_none() {
+            return;
+        }
+        let console_window = std::sync::Arc::new(
+            event_loop
+                .create_window(
+                    Window::default_attributes()
+                        .with_title(config::CONSOLE_TITLE)
+                        .with_inner_size(LogicalSize::new(
+                            config::CONSOLE_WINDOW_WIDTH,
+                            config::CONSOLE_WINDOW_HEIGHT,
+                        ))
+                        .with_min_inner_size(LogicalSize::new(
+                            config::CONSOLE_MIN_WIDTH,
+                            config::CONSOLE_MIN_HEIGHT,
+                        )),
+                )
+                .expect("console window"),
+        );
+        let console = {
+            let gpu = self.gpu.as_ref().expect("gpu context");
+            ConsoleWindow::new(
+                gpu,
+                console_window.clone(),
+                self.paper,
+                self.output.clone(),
+                self.console_tx.clone(),
+            )
+        };
+        self.console = Some(console);
+        console_window.focus_window();
+        console_window.request_redraw();
+    }
+
     fn request_exit(&mut self, event_loop: &ActiveEventLoop) {
         if let Some(s) = self.state.as_mut() {
             s.menu.borrow_mut().shutdown();
@@ -258,35 +298,6 @@ impl ApplicationHandler<UserEvent> for App {
         state.input.focused.set(true);
         self.gpu = Some(gpu);
         self.state = Some(state);
-
-        if self.interactive {
-            let console_window = std::sync::Arc::new(
-                event_loop
-                    .create_window(
-                        Window::default_attributes()
-                            .with_title(config::CONSOLE_TITLE)
-                            .with_inner_size(LogicalSize::new(
-                                config::CONSOLE_WINDOW_WIDTH,
-                                config::CONSOLE_WINDOW_HEIGHT,
-                            ))
-                            .with_min_inner_size(LogicalSize::new(
-                                config::CONSOLE_MIN_WIDTH,
-                                config::CONSOLE_MIN_HEIGHT,
-                            )),
-                    )
-                    .expect("console window"),
-            );
-            let gpu = self.gpu.as_ref().expect("gpu context");
-            self.console = Some(ConsoleWindow::new(
-                gpu,
-                console_window.clone(),
-                self.paper,
-                self.output.clone(),
-                self.console_tx.clone(),
-            ));
-            console_window.focus_window();
-            console_window.request_redraw();
-        }
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
@@ -395,13 +406,28 @@ impl ApplicationHandler<UserEvent> for App {
         // Finder "Open With" documents arrive as Apple Events, which can land
         // before or after the startup script. An open document replaces the
         // current scene.
+        // Leave queued documents for later if the app is not up yet:
+        // `take_opened_files` consumes them, and a pre-`resumed` turn has no
+        // state to load them into.
         #[cfg(target_os = "macos")]
-        for path in open_events::take_opened_files() {
-            if let Some(s) = self.state.as_mut() {
-                s.open_script(&path);
-                handled = true;
+        if self.state.is_some() {
+            for path in open_events::take_opened_files() {
+                if let Some(s) = self.state.as_mut() {
+                    s.open_script(&path);
+                    handled = true;
+                }
+                // A document launch opens the console only because Finder's
+                // stdin is not a terminal; once a script arrives, treat it like
+                // a script run and hide the console (unless `--console` forced it).
+                if !self.console_forced {
+                    self.console = None;
+                    self.interactive = false;
+                }
             }
         }
+        // A plain interactive launch gets its console here, a turn after
+        // `resumed`, so a startup document is seen first.
+        self.ensure_console(event_loop);
         if let Ok(command) = self.console_rx.try_recv() {
             if let Some(s) = self.state.as_mut() {
                 match command {
@@ -466,6 +492,16 @@ impl ApplicationHandler<UserEvent> for App {
     }
 }
 
+/// True when the binary runs from inside an app bundle (`Crayon.app/Contents/
+/// MacOS/crayon`). Finder starts apps with stdin on `/dev/null`, not a terminal,
+/// so a double-click would otherwise be mistaken for a piped script launch.
+fn launched_from_app_bundle() -> bool {
+    std::env::current_exe().is_ok_and(|exe| {
+        exe.components()
+            .any(|part| part.as_os_str().to_string_lossy().ends_with(".app"))
+    })
+}
+
 fn main() {
     let cli = Cli::parse();
 
@@ -482,7 +518,8 @@ fn main() {
     let file = cli.script;
     // The console window is the interactive REPL, and `--console` can force it
     // for script runs or non-TTY launches.
-    let interactive = cli.console || (file.is_none() && std::io::stdin().is_terminal());
+    let interactive = cli.console
+        || (file.is_none() && (std::io::stdin().is_terminal() || launched_from_app_bundle()));
 
     let (tx, rx) = mpsc::channel::<String>();
     if interactive {
@@ -531,6 +568,7 @@ fn main() {
         file,
         paper: cli.paper,
         interactive,
+        console_forced: cli.console,
         proxy,
     };
     event_loop.run_app(&mut app).expect("run");

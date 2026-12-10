@@ -749,7 +749,7 @@ mod tests {
 
     #[test]
     fn bundled_midi_files_pass_validation() {
-        assert!(validate_midi_chunks(include_bytes!("../my song.mid")).is_ok());
+        assert!(validate_midi_chunks(include_bytes!("../assets/my song.mid")).is_ok());
         assert!(validate_midi_chunks(include_bytes!("../examples/my song.mid")).is_ok());
     }
 
