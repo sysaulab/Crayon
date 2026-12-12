@@ -8,15 +8,17 @@ Chaque document vit dans sa propre fenêtre, et chaque fenêtre est une feuille 
 
 - Un script passé sur la ligne de commande s'exécute immédiatement et s'ouvre côté dessin. L'éditeur contient sa source.
 - Sans script, Crayon ouvre une fenêtre sur le verso de l'éditeur avec un petit programme de départ.
-- Nouveau crayon, Nouveau Lua, Ouvrir… et les documents ouverts par Finder/`open` ouvrent chacun une nouvelle fenêtre ; ouvrir un fichier déjà ouvert met plutôt sa fenêtre au premier plan.
-- Seule la fenêtre qui a le focus exécute du Lua, anime, joue de l'audio et fait clignoter son curseur. Les fenêtres sans focus se figent sur leur dernière image et leur audio s'arrête ; elles reprennent quand elles reçoivent le focus. Les menus créés par un script suivent la fenêtre active. L'option **Continuer à rouler sans focus** des Réglages permet plutôt à chaque fenêtre de continuer à rouler tant que Crayon est l'application active (les entrées et les menus restent liés à la fenêtre active).
+- Nouveau Crayon, Nouveau Lua, Ouvrir… et les documents ouverts par Finder/`open` ouvrent chacun une nouvelle fenêtre ; ouvrir un fichier déjà ouvert met plutôt sa fenêtre au premier plan.
+- Seule la fenêtre qui a le focus exécute du Lua, anime, joue de l'audio et fait clignoter son curseur. Les fenêtres sans focus se figent sur leur dernière image et leur audio s'arrête ; elles reprennent quand elles reçoivent le focus. Les menus créés par un script suivent la fenêtre active. L'option **Continuer à fonctionner sans focus** des Réglages permet plutôt à chaque fenêtre de continuer à fonctionner tant que Crayon est l'application active (les entrées et les menus restent liés à la fenêtre active).
 - **Crayon > Réglages…** (Cmd+,) ouvre un panneau natif à enregistrement automatique : texture du papier, manette, sortie audio, taille du texte de l'éditeur, comportement des fenêtres en arrière-plan et volumes maîtres de la musique et des effets sonores. Les changements s'appliquent immédiatement à toutes les fenêtres ouvertes et persistent dans `~/.crayon/preferences.toml`. Le papier par défaut est nommé **Papier** dans les Réglages, mais il est enregistré comme `subtle` ; `--paper` remplace le choix enregistré pour un lancement.
-- Chaque fenêtre a son propre éditeur (numéros de ligne, couleurs syntaxiques, sélection, annuler/rétablir, curseur, bande de sortie), ses réglages, son historique d'annulation et sa transcription. L'éditeur ne modifie qu'un fichier à la fois ; il n'y a pas d'onglets.
+- Chaque fenêtre a son propre éditeur (numéros de ligne, couleurs syntaxiques, sélection, annuler/rétablir, curseur) et ses propres réglages. L'éditeur ne modifie qu'un fichier à la fois ; il n'y a pas d'onglets.
 - Enregistrer/Enregistrer sous visent la fenêtre active. Fermer la fenêtre propose d'enregistrer les modifications de cette fenêtre, puis la ferme. Sur macOS, l'application reste en marche sans fenêtre (Dock/Nouveau/Ouvrir en rouvre une) ; les autres plateformes quittent avec la dernière fenêtre. Quitter demande confirmation pour chaque fenêtre modifiée et annule l'opération sur Annuler.
-- Quand une exécution échoue, cette fenêtre revient à son éditeur, la ligne fautive est teintée et l'explication apparaît en bas. Les erreurs de compilation te gardent dans l'éditeur au lieu de retourner vers un dessin vide.
+- Quand une exécution échoue, cette fenêtre revient à son éditeur, la ligne fautive est teintée et l'explication apparaît dans un panneau pleine taille juste sous cette ligne. Les erreurs sans ligne source apparaissent dans un panneau en bas. Les erreurs de compilation te gardent dans l'éditeur au lieu de retourner vers un dessin vide.
 - ÉCHAP est réservé au retournement et n'est pas transmis au `key("escape")` des scripts.
 
-`print`, les erreurs et les autres sorties de l'API apparaissent dans la bande de sortie de l'éditeur de la fenêtre active. `help` y écrit la référence plate `.crayon` ; les sujets réservés à Lua comme `menu`, `music`, `text.*` et `window` sont omis.
+`print` et la sortie valide de `help` ne sont pas affichées dans l'éditeur ; elles sont imprimées dans le terminal seulement pour les lancements en ligne de commande. Les erreurs avec une ligne source apparaissent sous cette ligne, et toutes les autres dans un panneau en bas. `help` écrit la référence plate `.crayon` ; les sujets réservés à Lua comme `menu`, `music`, `text.*` et `window` sont signalés comme des erreurs.
+
+Le menu **Insertion** de l'éditeur propose un sélecteur de couleur et une palette X11 avec recherche (macOS seulement), ainsi que des extraits de langage et d'API de dessin/texte. Les extraits suivent la langue et la locale du script, remplacent la sélection et s'annulent en une seule étape.
 
 ## Manuel
 
@@ -27,14 +29,14 @@ Sur macOS, **Aide > Manuel Crayon** ouvre un guide Markdown défilant dans sa pr
 Les scripts `.crayon` choisissent une langue avec un commentaire d'en-tête sur la première ligne non vide :
 
 ```crayon
--- locale fr_CA
+-- locale fr
 ```
 
 La langue choisie est stricte : seuls les mots-clés et les noms de commandes plates de cette langue sont acceptés. Les noms canoniques anglais (`pen`, `line`, `if`, `end`, ...) produisent une erreur de compilation qui nomme le mot localisé. Les fichiers sans directive se comportent exactement comme avant (anglais). Les scripts `.lua` restent anglais seulement : il n'y a pas de globales Lua localisées, et l'aide et les erreurs Lua restent en anglais.
 
-Les langues intégrées sont `en`, `fr_CA`, `es`, `it` et `de`. Les scripts localisés produisent toujours du Lua canonique, donc les tables de l'API et le comportement de Lua ne changent pas. Les noms de touches, les boutons/axes de manette, les boutons de souris et les styles de texte sont acceptés dans la langue du script (`touche espace`, `dessinertexte "..." gras`) ; les couleurs et les noms de notes restent en anglais canonique. L'aide plate `.crayon` et les erreurs de l'API suivent la langue du document.
+Les langues intégrées sont `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` et `fi`. Les scripts localisés produisent toujours du Lua canonique, donc les tables de l'API et le comportement de Lua ne changent pas. Les noms de touches, les boutons/axes de manette, les boutons de souris et les styles de texte sont acceptés dans la langue du script (`touche espace`, `dessiner_texte "..." gras`) ; les couleurs et les noms de notes restent en anglais canonique. L'aide plate `.crayon` et les erreurs de l'API suivent la langue du document.
 
-La langue de l'interface suit la langue du système macOS et peut être choisie dans les Réglages (**Langue**) ou remplacée pour un lancement avec `--locale fr_CA`. Les nouveaux documents Crayon utilisent la langue de l'application pour leur directive et leur programme de départ. Les fichiers de langue sont intégrés et peuvent être étendus ou remplacés dans `~/.crayon/locales/*.toml` ; voir [LOCALIZATION.md](LOCALIZATION.md).
+La langue de l'interface suit la langue du système macOS et peut être choisie dans les Réglages (**Langue**) ou remplacée pour un lancement avec `--locale fr`. Les nouveaux documents Crayon utilisent la langue de l'application pour leur directive et leur programme de départ. Les fichiers de langue sont intégrés et peuvent être étendus ou remplacés dans `~/.crayon/locales/*.toml` ; voir [LOCALIZATION.md](LOCALIZATION.md).
 
 ## Erreurs
 
@@ -104,7 +106,7 @@ Table d'options :
 }
 ```
 
-Chaînes de mots-clés de style : `bold`, `italic`, `thin`, `light`, `regular`/`normal`, `medium`, `semibold`, `heavy`, `black` (graisse 900), `condensed`, `expanded`, `underline`. Plusieurs peuvent être combinés dans une seule chaîne, par ex. `"bold italic"`. Comme `black` est un mot-clé de style, écris `#000000` quand tu veux la couleur dans un `drawtext` à deux arguments autrement ambigu.
+Chaînes de mots-clés de style : `bold`, `italic`, `thin`, `light`, `regular`/`normal`, `medium`, `semibold`, `heavy`, `black` (graisse 900), `condensed`, `expanded`, `underline`. Plusieurs peuvent être combinés dans une seule chaîne, par ex. `"bold italic"`. Comme `black` est un mot-clé de style, écris `#000000` quand tu veux la couleur dans un `drawtext` à deux arguments autrement ambigu. L'alias localisé de cette graisse, `noir`, suit la même règle.
 
 Priorité des couleurs : une `color` de table d'options, puis une couleur positionnelle explicite, puis un `text.attributes{ color = ... }` persistant, puis la couleur du crayon actif.
 
@@ -177,7 +179,7 @@ Le fichier de réglages est du TOML modifiable par l'utilisateur. Un fichier mal
 - **Manette** choisit **N'importe quelle manette** (la première manette connectée) ou un modèle précis. Si elle n'est pas disponible, Crayon utilise la première manette connectée.
 - **Sortie audio** choisit le réglage du système ou un périphérique nommé. Un périphérique absent revient au défaut avec un message ; la musique en cours redémarre sur le nouveau périphérique.
 - **Taille du texte** met à l'échelle chaque éditeur (Petite, Moyenne, Grande).
-- **Continuer à rouler sans focus** garde toutes les fenêtres en marche tant que Crayon est l'application active. Quand l'option est désactivée, seule la fenêtre active roule et l'audio des fenêtres sans focus s'arrête.
+- **Continuer à fonctionner sans focus** garde toutes les fenêtres en marche tant que Crayon est l'application active. Quand l'option est désactivée, seule la fenêtre active fonctionne et l'audio des fenêtres sans focus s'arrête.
 - **Musique** et **Effets sonores** sont des volumes maîtres (0–100 %) multipliés par les volumes `music.volume`/`sound` propres à chaque script.
 
 Les changements s'appliquent immédiatement à toutes les fenêtres ouvertes, et les nouvelles fenêtres les héritent.
@@ -281,4 +283,4 @@ Les gâchettes peuvent arriver comme boutons (`lt`/`rt`) ou comme axes selon la 
 
 - `save_png(path)` — enregistre la page courante en PNG. Capture le tampon en cours de dessin ; appelle après avoir composé une page et avant `flip()`.
 - `fps(n)` — règle la fréquence d'images du folioscope.
-- `help(topic)` — affiche l'aide. L'éditeur n'affiche que les sujets plats `.crayon` ; les sujets réservés à Lua (`menu`, `music`, `sound`, `window`, `text`, `reset`) indiquent qu'ils sont réservés à Lua.
+- `help(topic)` — affiche l'aide. N'imprime que les sujets plats `.crayon` ; les lancements en ligne de commande écrivent dans le terminal, tandis que la fenêtre n'affiche pas la sortie normale. Les sujets réservés à Lua (`menu`, `music`, `sound`, `window`, `text`, `reset`) sont signalés comme des erreurs.

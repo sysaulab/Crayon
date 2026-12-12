@@ -37,8 +37,8 @@ pub const MAX_FRAME_LATENCY: u32 = 2;
 /// Internal canvas resolution in **physical pixels** (not logical points).
 /// The window is sized so this resolution is displayed 1:1 on the current
 /// display when it fits, bounded by the window minimum and monitor fraction
-/// above. The canvas is scaled to fit the window and does not resize when the
-/// window does.
+/// above. The drawing front keeps this fixed canvas and is scaled to fit the
+/// window; the editor on the back is sized to the window's physical pixels.
 pub const DEFAULT_CANVAS_WIDTH: u32 = 1600;
 pub const DEFAULT_CANVAS_HEIGHT: u32 = 1200;
 
@@ -252,25 +252,53 @@ pub const MAX_FPS: u32 = 240;
 pub const EDITOR_FONT_SIZE: f32 = 26.0;
 /// Line-height multiplier for code.
 pub const EDITOR_LINE_HEIGHT: f32 = 1.3;
-/// Font size of the header and the output strip.
+/// Font size of the header strip.
 pub const EDITOR_SMALL_FONT_SIZE: f32 = 19.0;
 /// Outer margin of the editor page.
 pub const EDITOR_MARGIN: f32 = 24.0;
 /// Height of the title strip at the top.
 pub const EDITOR_HEADER_HEIGHT: f32 = 56.0;
-/// Height of the output strip at the bottom.
-pub const EDITOR_FOOTER_HEIGHT: f32 = 96.0;
+/// Page inset below the code area (or the bottom error panel).
+pub const EDITOR_BOTTOM_INSET: f32 = 8.0;
+/// Gap between the code area and the bottom error panel.
+pub const EDITOR_PANEL_GAP: f32 = 8.0;
+/// Largest fraction of the editor height the bottom error panel may use.
+pub const EDITOR_GLOBAL_PANEL_MAX_FRACTION: f32 = 0.5;
+/// Inset of the error panel's own scrollbar from its right edge.
+pub const EDITOR_PANEL_SCROLLBAR_INSET: f32 = 4.0;
 /// Caret blink period.
 pub const EDITOR_CARET_BLINK_MS: u64 = 530;
-/// How many transcript lines the output strip shows.
-pub const EDITOR_OUTPUT_LINES: usize = 3;
+/// Vertical padding above and below the error panels.
+pub const EDITOR_ERROR_PANEL_PAD_Y: f32 = 6.0;
+/// Width of the left accent rule on the error panels.
+pub const EDITOR_ERROR_PANEL_ACCENT: f32 = 3.0;
+/// Lines scrolled per wheel notch (line-based wheel devices).
+pub const EDITOR_WHEEL_LINES_PER_NOTCH: f32 = 3.0;
+/// Duration of eased editor scrolling (wheel, pages, caret follow).
+pub const EDITOR_SCROLL_ANIM_MS: u64 = 150;
+/// Frame interval while an eased scroll is running.
+pub const EDITOR_SCROLL_FRAME_MS: u64 = 16;
+/// Distances below this settle immediately instead of animating.
+pub const EDITOR_SCROLL_SNAP_PX: f32 = 0.5;
+/// Jumps larger than this many view heights snap instead of animating.
+pub const EDITOR_SCROLL_INSTANT_VIEWS: f32 = 1.5;
+/// Width of the editor scrollbar thumb/track.
+pub const EDITOR_SCROLLBAR_WIDTH: f32 = 6.0;
+/// Extra click tolerance around the scrollbar.
+pub const EDITOR_SCROLLBAR_HIT_PAD: f32 = 4.0;
+/// Distance from the right edge of the editor to the scrollbar.
+pub const EDITOR_SCROLLBAR_INSET: f32 = 10.0;
+/// Smallest drawn scrollbar thumb, so short files remain grabbable.
+pub const EDITOR_SCROLLBAR_MIN_THUMB: f32 = 24.0;
+/// Width reserved on the right of the code area for the scrollbar.
+pub const EDITOR_SCROLLBAR_LANE: f32 = 12.0;
 /// Duration of the front/back page flip.
 pub const FLIP_DURATION_MS: u64 = 450;
 
-// ── Output transcript ───────────────────────────────────────────────────
+// ── Output error log ────────────────────────────────────────────────────
 
-/// Maximum number of transcript lines retained for the editor's output strip.
-pub const OUTPUT_MAX_LINES: usize = 4000;
+/// Maximum number of recent errors retained for the editor's bottom panel.
+pub const OUTPUT_MAX_ERRORS: usize = 32;
 
 // ─────────────────────────────────────────────────────────────────────────
 // Audio

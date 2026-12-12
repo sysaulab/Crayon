@@ -729,8 +729,8 @@ mod tests {
                 available: true,
             },
             LanguageChoice {
-                code: Some("fr_CA".into()),
-                name: "Français (Canada)".into(),
+                code: Some("fr".into()),
+                name: "Français".into(),
                 available: true,
             },
         ];
@@ -744,7 +744,7 @@ mod tests {
         );
         assert_eq!(
             language_preference_for_index(&choices, 2),
-            LanguagePreference::Code("fr_CA".into())
+            LanguagePreference::Code("fr".into())
         );
     }
 }

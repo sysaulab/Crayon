@@ -30,20 +30,29 @@ result on the front.
   default paper is labelled **Paper** in Settings but is stored as `subtle`;
   `--paper` overrides the saved choice for one launch.
 - Each window has its own editor (line numbers, syntax colours, selection,
-  undo/redo, caret, output strip), settings, undo history, and transcript.
-  The editor authors one file at a time; there are no tabs.
+  undo/redo, caret) and settings. The editor authors one file at a time; there
+  are no tabs.
 - Save/Save As target the focused window. Close Window offers to save that
   window's edits, then closes it. On macOS the app remains running with no
   windows (Dock/New/Open reopens one); other platforms quit with the last
   window. Quit prompts for every modified window and aborts on Cancel.
-- When a run fails, that window flips back to its editor, the offending source
-  line is tinted, and the explanation appears at the bottom. Compile errors
-  keep you on the editor instead of flipping to a blank drawing.
+- When a run fails, that window flips back to its editor and the offending
+  source line is tinted; the explanation appears in a full-size panel directly
+  below that line. Errors without a source line appear in a bottom-docked
+  panel. Compile errors keep you on the editor instead of flipping to a blank
+  drawing.
 - ESC is reserved for the flip and is not delivered to scripts' `key("escape")`.
 
-`print`, errors, and other API output appear in the focused window's editor
-output strip. `help` writes the flat `.crayon` reference there; Lua-only table
-topics such as `menu`, `music`, `text.*` and `window` are omitted.
+`print` and valid `help` output are not shown in the windowed editor; they are
+printed to the terminal only for command-line launches. Errors with a source
+line appear below that line, and all other errors appear in a bottom panel.
+`help` writes the flat `.crayon` reference; Lua-only table topics such as
+`menu`, `music`, `text.*` and `window` are reported as errors.
+
+The editor's **Insert** menu offers a color picker and a searchable X11 color
+palette (both macOS-only), plus language constructs and drawing/text API
+snippets. Snippets follow the document's language and script locale, replace the
+selection, and undo in one step.
 
 ## Manual
 
@@ -58,7 +67,7 @@ can be closed with Cmd+W; the document windows stay open.
 non-empty line:
 
 ```crayon
--- locale fr_CA
+-- locale fr
 ```
 
 The selected locale is strict: only that language's keywords and flat command
@@ -67,14 +76,21 @@ produce a compile error naming the localized word. Files without a directive
 behave exactly as before (English). `.lua` scripts remain English-only: there
 are no localized Lua globals, and Lua help and errors stay English.
 
-Embedded locales are `en`, `fr_CA`, `es`, `it`, and `de`. Localized scripts
-still emit canonical Lua, so the API tables and Lua behavior do not change. Key names, gamepad buttons/axes, mouse buttons, and text styles
-are accepted in the script language (`touche espace`, `dessinertexte "..." gras`);
+Embedded locales are `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`,
+`sv`, `da`, and `fi`. Localized
+scripts still emit canonical Lua, so the API tables and Lua behavior do not
+change. Key names, gamepad buttons/axes, mouse buttons, and text styles are
+accepted in the script language (`touche espace`, `dessiner_texte "..." gras`);
 colors and note names stay canonical English. The flat `.crayon` help and API
 errors follow the document's locale.
 
+`.crayon` variable names may use non-ASCII characters (for example Cyrillic
+`счёт`). The transpiler replaces them with stable internal `_cz_…` names and
+restores the original spelling in error messages; ASCII names and `.lua`
+scripts are unchanged.
+
 The app UI language follows the macOS system language and can be selected in
-Settings (**Language**) or overridden for a launch with `--locale fr_CA`. New
+Settings (**Language**) or overridden for a launch with `--locale fr`. New
 Crayon documents use the app language for their directive and starter. Locale
 files are embedded and may be extended or overridden in
 `~/.crayon/locales/*.toml`; see [LOCALIZATION.md](LOCALIZATION.md).
@@ -186,7 +202,10 @@ Style keyword strings: `bold`, `italic`, `thin`, `light`, `regular`/`normal`,
 `medium`, `semibold`, `heavy`, `black` (weight 900), `condensed`, `expanded`,
 `underline`. Several may be combined in one string, e.g. `"bold italic"`.
 Because `black` is a style keyword, write `#000000` when you mean the color in
-an otherwise ambiguous two-argument `drawtext`.
+an otherwise ambiguous two-argument `drawtext`. The localized aliases for the
+black weight (French `noir`, Spanish `negra`, Italian `nerissimo`, German
+`schwarz`, Russian `чёрный`, Dutch `zwart`, Portuguese `preto`, Norwegian and
+Swedish `svart`, Danish `sort`, Finnish `musta`) follow the same rule.
 
 Color priority: an options-table `color`, then an explicit positional color,
 then a persistent `text.attributes{ color = ... }`, then the active pen color.
@@ -411,6 +430,7 @@ controller and platform; checking both is the portable option.
 
 - `save_png(path)` — save current page as PNG. Captures the buffer being actively drawn to; call after composing a page and before `flip()`.
 - `fps(n)` — set flipbook frame rate.
-- `help(topic)` — show help. The editor shows only flat `.crayon` topics;
-  Lua-only topics (`menu`, `music`, `sound`, `window`, `text`, `reset`) report
-  that they are Lua-only.
+- `help(topic)` — show help. Prints only flat `.crayon` topics; command-line
+  launches print to the terminal, while the window does not display normal
+  output. Lua-only topics (`menu`, `music`, `sound`, `window`, `text`, `reset`)
+  are reported as errors.

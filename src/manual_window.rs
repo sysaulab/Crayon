@@ -132,10 +132,17 @@ impl ManualWindow {
 pub fn manual_text(locale: &crate::i18n::LocaleData) -> &'static str {
     let code = locale.code.to_ascii_lowercase();
     match code.split('_').next().unwrap_or("") {
-        "fr" => include_str!("../assets/manual.fr_CA.md"),
+        "fr" => include_str!("../assets/manual.fr.md"),
         "es" => include_str!("../assets/manual.es.md"),
         "it" => include_str!("../assets/manual.it.md"),
         "de" => include_str!("../assets/manual.de.md"),
+        "ru" => include_str!("../assets/manual.ru.md"),
+        "nl" => include_str!("../assets/manual.nl.md"),
+        "pt" => include_str!("../assets/manual.pt.md"),
+        "nb" => include_str!("../assets/manual.nb.md"),
+        "sv" => include_str!("../assets/manual.sv.md"),
+        "da" => include_str!("../assets/manual.da.md"),
+        "fi" => include_str!("../assets/manual.fi.md"),
         _ => include_str!("../assets/manual.md"),
     }
 }
@@ -144,10 +151,17 @@ pub fn manual_text(locale: &crate::i18n::LocaleData) -> &'static str {
 pub fn reference_text(locale: &crate::i18n::LocaleData) -> &'static str {
     let code = locale.code.to_ascii_lowercase();
     match code.split('_').next().unwrap_or("") {
-        "fr" => include_str!("../docs/API.fr_CA.md"),
+        "fr" => include_str!("../docs/API.fr.md"),
         "es" => include_str!("../docs/API.es.md"),
         "it" => include_str!("../docs/API.it.md"),
         "de" => include_str!("../docs/API.de.md"),
+        "ru" => include_str!("../docs/API.ru.md"),
+        "nl" => include_str!("../docs/API.nl.md"),
+        "pt" => include_str!("../docs/API.pt.md"),
+        "nb" => include_str!("../docs/API.nb.md"),
+        "sv" => include_str!("../docs/API.sv.md"),
+        "da" => include_str!("../docs/API.da.md"),
+        "fi" => include_str!("../docs/API.fi.md"),
         _ => include_str!("../docs/API.md"),
     }
 }
@@ -362,7 +376,9 @@ mod tests {
     #[test]
     fn localized_manuals_have_valid_crayon_blocks() {
         let registry = LocaleRegistry::embedded();
-        for code in ["en", "fr_CA", "es", "it", "de"] {
+        for code in [
+            "en", "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
+        ] {
             let locale = registry.resolve(code).expect("locale");
             let blocks = fences(manual_text(&locale));
             assert!(blocks.len() >= 10, "{code}");
@@ -373,7 +389,7 @@ mod tests {
                         "{code} block {index} is missing its directive"
                     );
                 }
-                crate::crayon_lang::transpile(block, &registry, None).unwrap_or_else(|error| {
+                crate::crayon_lang::transpile(block, registry, None).unwrap_or_else(|error| {
                     panic!("{code} block {index} does not transpile: {}", error.message)
                 });
             }
@@ -385,7 +401,9 @@ mod tests {
         let registry = LocaleRegistry::embedded();
         let english = fences(reference_text(&registry.english()));
         assert!(english.len() >= 7);
-        for code in ["fr_CA", "es", "it", "de"] {
+        for code in [
+            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
+        ] {
             let locale = registry.resolve(code).expect("locale");
             let translated = reference_text(&locale);
             assert_ne!(translated, reference_text(&registry.english()), "{code}");
@@ -419,7 +437,9 @@ mod tests {
         let registry = LocaleRegistry::embedded();
         let english_manual = structure(manual_text(&registry.english()));
         let english_reference = structure(reference_text(&registry.english()));
-        for code in ["fr_CA", "es", "it", "de"] {
+        for code in [
+            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
+        ] {
             let locale = registry.resolve(code).expect("locale");
             assert_eq!(
                 structure(manual_text(&locale)).0,

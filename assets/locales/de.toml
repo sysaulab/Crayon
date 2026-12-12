@@ -10,15 +10,15 @@ continue = "weiter"
 if = "wenn"
 then = "dann"
 else = "sonst"
-elseif = "sonstwenn"
+elseif = "sonst_wenn"
 while = "solange"
-for = "fuer"
+for = "für"
 in = "in"
 do = "mache"
 repeat = "wiederhole"
 until = "bis"
 function = "funktion"
-return = "zurueck"
+return = "zurück"
 local = "lokal"
 true = "wahr"
 false = "falsch"
@@ -37,30 +37,30 @@ circle = "kreis"
 arc = "bogen"
 rect = "rechteck"
 polygon = "vieleck"
-fullrect = "rechteckvoll"
-fullpolygon = "vieleckvoll"
-fullcircle = "kreisvoll"
-fullarc = "bogenvoll"
-flood_fill = "fuellen"
-flip_on = "animation"
+fullrect = "gefülltes_rechteck"
+fullpolygon = "gefülltes_vieleck"
+fullcircle = "gefüllter_kreis"
+fullarc = "gefüllter_bogen"
+flood_fill = "fläche_füllen"
+flip_on = "animation_an"
 flip = "drehen"
-flip_off = "animationaus"
+flip_off = "animation_aus"
 fps = "ips"
 clear = "leeren"
-save_png = "speichernpng"
-drawtext = "schreibtext"
-playmusic = "musikspielen"
-playsound = "tonspielen"
-playnote = "notespielen"
+save_png = "speichern_png"
+drawtext = "text_schreiben"
+playmusic = "musik_spielen"
+playsound = "ton_spielen"
+playnote = "note_spielen"
 gp = "gamepad"
-gpdown = "gamepaddruck"
-gpup = "gamepadlos"
-gpaxis = "gamepadachse"
-gpconnected = "gamepadverbunden"
+gpdown = "gamepad_gedrückt"
+gpup = "gamepad_losgelassen"
+gpaxis = "gamepad_achse"
+gpconnected = "gamepad_verbunden"
 key = "taste"
-keydown = "tastedruck"
-keyup = "tastelos"
-mouse_down = "mausedruck"
+keydown = "taste_gedrückt"
+keyup = "taste_losgelassen"
+mouse_down = "maustaste_gedrückt"
 mouse_click = "mausklick"
 setting = "einstellung"
 help = "hilfe"
@@ -75,7 +75,7 @@ rechts = "right"
 oben = "up"
 unten = "down"
 tab = "tab"
-rueck = "backspace"
+"rücktaste" = "backspace"
 umschalt = "shift"
 strg = "ctrl"
 alt = "alt"
@@ -87,18 +87,18 @@ oben = "up"
 unten = "down"
 start = "start"
 auswahl = "select"
-schulter = "lt"
-schulter2 = "lt2"
-schulter_rechts = "rt"
-schulter_rechts2 = "rt2"
+trigger_links = "lt"
+trigger_links2 = "lt2"
+trigger_rechts = "rt"
+trigger_rechts2 = "rt2"
 stick_links = "lthumb"
 stick_rechts = "rthumb"
 
 [values.axes]
-linksx = "leftx"
-linksy = "lefty"
-rechtsx = "rightx"
-rechtsy = "righty"
+links_x = "leftx"
+links_y = "lefty"
+rechts_x = "rightx"
+rechts_y = "righty"
 
 [values.mouse]
 links = "left"
@@ -109,14 +109,14 @@ mitte = "middle"
 fett = "bold"
 kursiv = "italic"
 unterstrichen = "underline"
-duenn = "thin"
+"dünn" = "thin"
 leicht = "light"
-regulaer = "regular"
+"regulär" = "regular"
 normal = "normal"
 mittel = "medium"
 halbfett = "semibold"
 extrafett = "heavy"
-schwer = "black"
+schwarz = "black"
 schmal = "condensed"
 breit = "expanded"
 
@@ -138,6 +138,18 @@ quit_app = "{app} beenden"
 help = "Hilfe"
 manual = "Crayon-Handbuch"
 reference = "Lua-API-Referenz"
+insert = "Einfügen"
+color_picker = "Farbauswahl…"
+color_by_name = "Farbe nach Name…"
+language = "Sprache"
+api = "API"
+
+[app.picker]
+title = "Farbauswahl"
+color_by_name = "Farbe nach Name"
+search = "Suchen"
+insert = "Einfügen"
+cancel = "Abbrechen"
 
 [app.settings]
 title = "Einstellungen"
@@ -189,11 +201,11 @@ audio_unavailable = "das Audiogerät „{requested}“ ist nicht verfügbar; „
 
 [errors]
 "app.unknown_locale" = "unbekannte Sprache „{code}“; Englisch wird verwendet"
-"preferences.no_home" = "Einstellungen: kein Benutzerverzeichnis; Standardwerte werden verwendet"
-"preferences.read" = "Einstellungen: „{path}“ konnte nicht gelesen werden: {detail}"
-"preferences.nested" = "Einstellungen: „{path}“ ist zu tief verschachtelt"
-"preferences.parse" = "Einstellungen: „{path}“ konnte nicht gelesen werden: {detail}"
-"locale.parse" = "Sprachdatei „{origin}“ konnte nicht gelesen werden: {detail}"
+"preferences.no_home" = "Voreinstellungen: kein Benutzerverzeichnis; Standardwerte werden verwendet"
+"preferences.read" = "Voreinstellungen: „{path}“ konnte nicht gelesen werden: {detail}"
+"preferences.nested" = "Voreinstellungen: „{path}“ ist zu tief verschachtelt"
+"preferences.parse" = "Voreinstellungen: „{path}“ konnte nicht analysiert werden: {detail}"
+"locale.parse" = "Sprachdatei „{origin}“ konnte nicht analysiert werden: {detail}"
 "locale.read" = "Sprache „{origin}“ konnte nicht gelesen werden: {detail}"
 "locale.too_large" = "Sprachdatei „{origin}“ ist zu groß"
 "locale.incomplete" = "der Sprache „{origin}“ fehlt das Wort „{missing}“"
@@ -208,14 +220,14 @@ audio_unavailable = "das Audiogerät „{requested}“ ist nicht verfügbar; „
 "transpile.english_command" = "der englische Befehl „{word}“ ist hier nicht erlaubt; verwende „{suggestion}“"
 "transpile.english_alias" = "der englische Befehl „{word}“ ist in dieser Sprache nicht verfügbar; verwende „{suggestion}“"
 "transpile.reserved_variable" = "„{word}“ ist reserviert und kann kein Variablenname sein"
-"transpile.dotted_word" = "Objekte sind nicht verfügbar („{word}“ ist eine Zeichenkette); schreibe diese Funktion in Lua"
+"transpile.dotted_word" = "Objekte sind nicht verfügbar („{word}“ ist eine Zeichenkette); schreibe diese Funktionalität in Lua"
 "format.syntax" = "Syntaxfehler: {message}"
 "format.bad_argument" = "Argument {pos}"
 "format.bad_argument_named" = "Argument {pos} ({param})"
-"format.expected" = "erwartet: {expected}, erhalten: {got}"
+"format.expected" = "erwartet: {expected}; erhalten: {got}"
 "format.missing" = "fehlt (erwartet: {expected})"
-"format.must_be" = "muss {expected} sein (erhalten: {got})"
-"format.conversion" = "erwartet: {expected}, erhalten: {got}"
+"format.must_be" = "muss vom Typ {expected} sein (erhalten: {got})"
+"format.conversion" = "Typ erwartet: {expected}; Typ erhalten: {got}"
 "help.lua_only" = "„{topic}“ ist nur für Lua; verwende 'hilfe' für die flache .crayon-API."
 "help.missing" = "keine Hilfe für „{topic}“; versuche 'hilfe'."
 "api.option.number" = "die Option „{key}“ muss eine Zahl sein (erhalten: {got})"
@@ -246,15 +258,15 @@ audio_unavailable = "das Audiogerät „{requested}“ ist nicht verfügbar; „
 "setting.cycles" = "Tabellen dürfen keine Zyklen enthalten"
 "setting.array_nil" = "Arrays dürfen kein nil enthalten"
 "setting.keys" = "Tabellenschlüssel müssen Zeichenketten oder eine 1..n-Folge sein (erhalten: {got})"
-"setting.too_many" = "zu viele Argumente (verwende einstellung(), einstellung(schluessel) oder einstellung(schluessel, wert))"
+"setting.too_many" = "zu viele Argumente (verwende einstellung(), einstellung(schlüssel) oder einstellung(schlüssel, wert))"
 "setting.key_utf8" = "Schlüssel muss gültiges UTF-8 sein"
-"setting.key_missing" = "Schlüssel fehlt (verwende einstellung(schluessel) oder einstellung(schluessel, wert))"
+"setting.key_missing" = "Schlüssel fehlt (verwende einstellung(schlüssel) oder einstellung(schlüssel, wert))"
 "setting.key_type" = "Schlüssel muss eine Zeichenkette sein (erhalten: {got})"
 "api.save_png.write" = "„{path}“ konnte nicht geschrieben werden: {detail}"
 "api.save_png.saved" = "gesichert {path}"
 "api.canvas.too_large" = "Breite und Höhe dürfen höchstens {limit} sein (erhalten: {width}x{height})"
-"api.drawtext.missing" = "Text fehlt (verwende schreibtext(text, attribute?, farbe?))"
-"api.drawtext.too_many" = "zu viele Argumente (verwende schreibtext(text, attribute?, farbe?))"
+"api.drawtext.missing" = "Text fehlt (verwende text_schreiben(text, attribute?, farbe?))"
+"api.drawtext.too_many" = "zu viele Argumente (verwende text_schreiben(text, attribute?, farbe?))"
 "api.path.string" = "Pfad muss eine Zeichenkette sein (erhalten: {got})"
 "api.music.loop_bool" = "Argument 1 (enabled) muss ein Wahrheitswert sein (erhalten: {got})"
 "api.sound.value" = "Sound-ID oder Dateipfad erwartet (erhalten: {got})"
@@ -297,11 +309,11 @@ ZEICHNEN
   vieleck(x1,y1, x2,y2, ...)               geschlossener Umriss
   punkt(x,y[,farbe])     ein fester Punkt
   fleck(x,y)             ein schwacher Abdruck
-  rechteckvoll(x,y,w,h)                    gefülltes Rechteck
-  kreisvoll(cx,cy,r[,farbe])               gefüllter Kreis
-  bogenvoll(cx,cy,r,a0,a1[,farbe])         gefüllter Sektor
-  vieleckvoll(x1,y1, x2,y2, ...[,farbe])   gefülltes Vieleck
-  fuellen(x,y)           füllt den Bereich mit der Stiftfarbe
+  gefülltes_rechteck(x,y,w,h)                    gefülltes Rechteck
+  gefüllter_kreis(cx,cy,r[,farbe])               gefüllter Kreis
+  gefüllter_bogen(cx,cy,r,a0,a1[,farbe])         gefüllter Sektor
+  gefülltes_vieleck(x1,y1, x2,y2, ...[,farbe])   gefülltes Vieleck
+  fläche_füllen(x,y)           füllt den Bereich mit der Stiftfarbe
   leeren([farbe])        löscht die Seite, optional getönt
 
 STIFT
@@ -310,27 +322,27 @@ STIFT
   Farben: englische X11-Namen (red, skyblue, ...) oder #f00 / #FF0000
 
 TEXT
-  schreibtext("hallo"[, stil[, farbe]])
-  Stile: fett kursiv unterstrichen duenn leicht regulaer normal mittel
-         halbfett extrafett schwer schmal breit
+  text_schreiben("hallo"[, stil[, farbe]])
+  Stile: fett kursiv unterstrichen dünn leicht regulär normal mittel
+         halbfett extrafett schwarz schmal breit
 
 ANIMATION
-  animation([ips])   drehen()   animationaus()   ips(n)
+  animation_an([ips])   drehen()   animation_aus()   ips(n)
 
 AUDIO
-  musikspielen("lied.mid")   tonspielen("pop.wav")
-  notespielen(C4[, sekunden])
+  musik_spielen("lied.mid")   ton_spielen("pop.wav")
+  note_spielen(C4[, sekunden])
 
 EINGABEN
-  taste(name)   tastedruck(name)   tastelos(name)
-  mausedruck(taste)   mausklick(taste)
-  gamepad(name)   gamepaddruck(name)   gamepadlos(name)
-  gamepadachse(name)   gamepadverbunden()
+  taste(name)   taste_gedrückt(name)   taste_losgelassen(name)
+  maustaste_gedrückt(taste)   mausklick(taste)
+  gamepad(name)   gamepad_gedrückt(name)   gamepad_losgelassen(name)
+  gamepad_achse(name)   gamepad_verbunden()
 
 AUSGABE UND EINSTELLUNGEN
   drucken(wert)          schreibt eine Zeile in die Ausgabe
-  speichernpng("ausgabe.png")
-  einstellung()   einstellung(schluessel)   einstellung(schluessel, wert)
+  speichern_png("ausgabe.png")
+  einstellung()   einstellung(schlüssel)   einstellung(schlüssel, wert)
 
 HILFE
   hilfe                  diese Liste
@@ -374,10 +386,10 @@ stift(farbe[, dicke])
 """
 
 [help.topics.drawtext]
-name = "schreibtext"
+name = "text_schreiben"
 aliases = []
 text = """
-schreibtext(text[, stil[, farbe]])
+text_schreiben(text[, stil[, farbe]])
   Schreibt Text an der Textcursorposition. Stile sind Wörter wie fett,
   kursiv oder unterstrichen.
 """
@@ -386,7 +398,7 @@ schreibtext(text[, stil[, farbe]])
 name = "taste"
 aliases = []
 text = """
-taste(name) / tastedruck(name) / tastelos(name)
+taste(name) / taste_gedrückt(name) / taste_losgelassen(name)
   Prüft, ob eine Taste gedrückt, gerade gedrückt oder gerade losgelassen ist.
   Namen: links, rechts, oben, unten, leertaste, eingabe, esc, ...
 """

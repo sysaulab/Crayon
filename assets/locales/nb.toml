@@ -1,0 +1,413 @@
+code = "nb"
+name = "Norsk bokmål"
+aliases = ["nb", "no", "nb-NO", "no-NO"]
+
+[keywords]
+loop = "løkke"
+end = "slutt"
+break = "stopp"
+continue = "fortsett"
+if = "hvis"
+then = "så"
+else = "ellers"
+elseif = "ellers_hvis"
+while = "mens"
+for = "for"
+in = "i"
+do = "gjør"
+repeat = "gjenta"
+until = "til"
+function = "funksjon"
+return = "returner"
+local = "lokal"
+true = "sann"
+false = "usann"
+nil = "ingenting"
+and = "og"
+or = "eller"
+not = "ikke"
+
+[commands]
+pen = "penn"
+thickness = "tykkelse"
+line = "linje"
+dot = "prikk"
+blot = "flekk"
+circle = "sirkel"
+arc = "bue"
+rect = "rektangel"
+polygon = "polygon"
+fullrect = "rektangel_fylt"
+fullpolygon = "polygon_fylt"
+fullcircle = "sirkel_fylt"
+fullarc = "bue_fylt"
+flood_fill = "fyll"
+flip_on = "animasjon"
+flip = "snu"
+flip_off = "animasjon_av"
+fps = "ips"
+clear = "tøm"
+save_png = "lagre_png"
+drawtext = "skriv_tekst"
+playmusic = "spill_musikk"
+playsound = "spill_lyd"
+playnote = "spill_note"
+gp = "gamepad"
+gpdown = "gamepad_ned"
+gpup = "gamepad_opp"
+gpaxis = "gamepad_akse"
+gpconnected = "gamepad_tilkoblet"
+key = "tast"
+keydown = "tast_ned"
+keyup = "tast_opp"
+mouse_down = "mus_ned"
+mouse_click = "musklikk"
+setting = "innstilling"
+help = "hjelp"
+print = "skriv_ut"
+
+[values.keys]
+mellomrom = "space"
+enter = "enter"
+escape = "escape"
+venstre = "left"
+"høyre" = "right"
+opp = "up"
+ned = "down"
+tab = "tab"
+backspace = "backspace"
+shift = "shift"
+ctrl = "ctrl"
+alt = "alt"
+
+[values.buttons]
+venstre = "left"
+"høyre" = "right"
+opp = "up"
+ned = "down"
+start = "start"
+velg = "select"
+lt = "lt"
+lt2 = "lt2"
+rt = "rt"
+rt2 = "rt2"
+venstre_stikke = "lthumb"
+"høyre_stikke" = "rthumb"
+
+[values.axes]
+venstre_x = "leftx"
+venstre_y = "lefty"
+"høyre_x" = "rightx"
+"høyre_y" = "righty"
+
+[values.mouse]
+venstre = "left"
+"høyre" = "right"
+midten = "middle"
+
+[values.styles]
+fet = "bold"
+kursiv = "italic"
+understreket = "underline"
+tynn = "thin"
+lett = "light"
+vanlig = "regular"
+normal = "normal"
+middels = "medium"
+halvfet = "semibold"
+tung = "heavy"
+svart = "black"
+kondensert = "condensed"
+utvidet = "expanded"
+
+[app.menu]
+file = "Fil"
+new_crayon = "Ny Crayon"
+new_lua = "Ny Lua"
+open = "Åpne…"
+save = "Lagre"
+save_as = "Lagre som…"
+close_window = "Lukk vinduet"
+quit = "Avslutt"
+about = "Om {app}"
+settings = "Innstillinger…"
+hide = "Skjul {app}"
+hide_others = "Skjul andre"
+show_all = "Vis alle"
+quit_app = "Avslutt {app}"
+help = "Hjelp"
+manual = "Crayon-håndboken"
+reference = "Lua-API-referanse"
+insert = "Sett inn"
+color_picker = "Fargevelger…"
+color_by_name = "Farge etter navn…"
+language = "Språk"
+api = "API"
+
+[app.picker]
+title = "Fargevelger"
+color_by_name = "Farge etter navn"
+search = "Søk"
+insert = "Sett inn"
+cancel = "Avbryt"
+
+[app.settings]
+title = "Innstillinger"
+language = "Språk"
+system_default = "Systemstandard"
+paper = "Papir"
+paper_subtle = "Papir"
+paper_parchment = "Pergament"
+paper_none = "Hvitt"
+gamepad = "Spillkontroller"
+any_gamepad = "Enhver spillkontroller"
+unavailable = "utilgjengelig"
+audio_output = "Lydutgang"
+system_audio = "Systemstandard"
+editor_text_size = "Tekststørrelse i editoren"
+text_small = "Liten"
+text_medium = "Middels"
+text_large = "Stor"
+background = "Fortsett å kjøre uten fokus"
+music = "Musikk"
+sound_effects = "Lydeffekter"
+footnote = "Endringer lagres automatisk."
+
+[app.editor]
+untitled = "uten_navn.{ext}"
+header = "Linje {line}, kol {col}      ESC  snu og kjør"
+empty_hint = "Skriv programmet ditt, og trykk deretter ESC for å snu siden og kjøre det."
+saved = "lagret {path}"
+save_failed = "kunne ikke lagre «{path}»: {detail}"
+no_path = "dette skriptet har ingen fil ennå; bruk Lagre som"
+
+[app.dialogs]
+unsaved_title = "Ulagrede endringer"
+unsaved_text = "Lagre endringene i {name}?"
+save_title = "Lagre skriptet"
+filter_crayon = "Crayon-skript"
+filter_lua = "Lua-skript"
+open_title = "Åpne et Crayon-skript"
+open_filter = "Crayon- og Lua-skript"
+audio_title = "Lydutgang"
+audio_missing = "Lydenheten «{name}» er utilgjengelig; systemstandarden brukes."
+
+[app.warnings]
+read_failed = "Kunne ikke lese skriptet «{path}»: {detail}"
+busy = "(tegning pågår – vent eller lukk vinduet)"
+input_cancelled = "(inndata avbrutt)"
+nothing_to_cancel = "(ingenting å avbryte)"
+audio_unavailable = "lydenheten «{requested}» er utilgjengelig; «{actual}» brukes"
+
+[errors]
+"app.unknown_locale" = "ukjent språk «{code}»; engelsk brukes"
+"preferences.no_home" = "innstillinger: ingen hjemmemappe; standardverdier brukes"
+"preferences.read" = "innstillinger: kunne ikke lese «{path}»: {detail}"
+"preferences.nested" = "innstillinger: «{path}» er nestet for dypt"
+"preferences.parse" = "innstillinger: kunne ikke tolke «{path}»: {detail}"
+"locale.parse" = "kunne ikke tolke språkfilen «{origin}»: {detail}"
+"locale.read" = "kunne ikke lese språket «{origin}»: {detail}"
+"locale.too_large" = "språkfilen «{origin}» er for stor"
+"locale.incomplete" = "språket «{origin}» mangler ordet «{missing}»"
+"locale.bad_alias" = "språket «{origin}» inneholder det ugyldige ordet «{word}»"
+"locale.bad_value" = "språket «{origin}» inneholder den ugyldige verdien «{word}»"
+"locale.duplicate" = "språket «{origin}» gjentar ordet «{word}»"
+"locale.collision" = "språket «{origin}» bruker ordet «{word}» på nytt"
+"locale.value_collision" = "språket «{origin}» bruker det reserverte ordet «{word}» som argumentverdi"
+"transpile.unknown_locale" = "ukjent språk «{code}»"
+"transpile.malformed_directive" = "ugyldig språkdirektiv (forventet: -- locale fr)"
+"transpile.english_keyword" = "det engelske nøkkelordet «{word}» er ikke tillatt her; bruk «{suggestion}»"
+"transpile.english_command" = "den engelske kommandoen «{word}» er ikke tillatt her; bruk «{suggestion}»"
+"transpile.english_alias" = "den engelske kommandoen «{word}» er ikke tilgjengelig på dette språket; bruk «{suggestion}»"
+"transpile.reserved_variable" = "«{word}» er reservert og kan ikke være et variabelnavn"
+"transpile.dotted_word" = "objekter er ikke tilgjengelige («{word}» er en streng); skriv denne funksjonen i Lua"
+"format.syntax" = "Syntaksfeil: {message}"
+"format.bad_argument" = "argument {pos}"
+"format.bad_argument_named" = "argument {pos} ({param})"
+"format.expected" = "forventet: {expected}; fikk: {got}"
+"format.missing" = "mangler (forventet: {expected})"
+"format.must_be" = "må være av typen {expected} (fikk: {got})"
+"format.conversion" = "forventet type: {expected}; fikk type: {got}"
+"help.lua_only" = "«{topic}» finnes bare i Lua; bruk «hjelp» for den flate .crayon-API-en."
+"help.missing" = "ingen hjelp for «{topic}»; prøv «hjelp»."
+"api.option.number" = "valget «{key}» må være et tall (fikk: {got})"
+"api.option.bool" = "valget «{key}» må være en boolsk verdi (fikk: {got})"
+"api.option.string" = "valget «{key}» må være en tekststreng (fikk: {got})"
+"api.arg.number_missing" = "argument {pos} ({name}) mangler (forventet: et tall)"
+"api.arg.number" = "argument {pos} ({name}) må være et tall (fikk: {got})"
+"api.arg.whole_missing" = "argument {pos} ({name}) mangler (forventet: et heltall)"
+"api.arg.whole" = "argument {pos} ({name}) må være et heltall (fikk: {got})"
+"api.arg.string" = "argument {pos} ({name}) må være en tekststreng (fikk: {got})"
+"api.arg.finite" = "argumentet ({name}) må være et endelig tall mellom -1e9 og 1e9"
+"api.color.unknown" = "ukjent farge «{name}» (bruk et X11-navn eller #RGB/#RRGGBB)"
+"api.color.hex" = "ugyldig heksfarge «{value}» (bruk #RGB eller #RRGGBB)"
+"api.polygon.pairs" = "forventet x,y-par, men fikk {count} tall"
+"api.polygon.min" = "det trengs minst 3 punkter som x,y-par (6 tall), fikk: {count}"
+"api.text.missing" = "teksten mangler"
+"api.text.type" = "teksten må være en streng, et tall eller en boolsk verdi (fikk: {got})"
+"api.text.too_long" = "teksten er for lang (grense: {limit} tegn per kall)"
+"api.text.style_unknown" = "ukjent tekststil «{value}» (bruk ord som fet, kursiv, understreket)"
+"api.text.attributes" = "attributtene må være en tabell eller en stiltekst"
+"api.color.type" = "fargen må være et X11-navn eller en #RGB/#RRGGBB-streng (fikk: {got})"
+"api.menu.handle" = "håndtaket må være et heltall returnert av menu.add, menu.submenu eller menu.item (fikk: {got})"
+"setting.nested" = "verdien er nestet for dypt"
+"setting.finite" = "tall må være endelige (fikk: {n})"
+"setting.utf8" = "strenger må være gyldig UTF-8"
+"setting.nil" = "nil er bare tillatt som hele verdien (for å fjerne en nøkkel)"
+"setting.values" = "verdier må være boolske, tall, strenger, tabeller eller nil (fikk: {got})"
+"setting.cycles" = "tabeller kan ikke inneholde sykluser"
+"setting.array_nil" = "tabeller kan ikke inneholde nil"
+"setting.keys" = "tabellnøkler må være strenger eller en sekvens 1..n (fikk: {got})"
+"setting.too_many" = "for mange argumenter (bruk innstilling(), innstilling(nøkkel) eller innstilling(nøkkel, verdi))"
+"setting.key_utf8" = "nøkkelen må være gyldig UTF-8"
+"setting.key_missing" = "nøkkelen mangler (bruk innstilling(nøkkel) eller innstilling(nøkkel, verdi))"
+"setting.key_type" = "nøkkelen må være en streng (fikk: {got})"
+"api.save_png.write" = "kunne ikke skrive «{path}»: {detail}"
+"api.save_png.saved" = "lagret {path}"
+"api.canvas.too_large" = "bredden og høyden må være maks {limit} (fikk: {width}x{height})"
+"api.drawtext.missing" = "teksten mangler (bruk skriv_tekst(tekst, attributter?, farge?))"
+"api.drawtext.too_many" = "for mange argumenter (bruk skriv_tekst(tekst, attributter?, farge?))"
+"api.path.string" = "banen må være en streng (fikk: {got})"
+"api.music.loop_bool" = "argument 1 (enabled) må være en boolsk verdi (fikk: {got})"
+"api.sound.value" = "forventet en lyd-ID eller en filbane (fikk: {got})"
+"api.playnote.frequency" = "frekvensen må være større enn 0 (fikk: {n})"
+"api.playnote.missing" = "noten mangler (bruk et navn som «C4» eller en frekvens i Hz)"
+"api.playnote.type" = "noten må være et navn eller en frekvens (fikk: {got})"
+"api.playnote.range" = "noten «{name}» er utenfor området"
+"audio.open" = "kunne ikke åpne {what} «{path}»: {detail}"
+"audio.not_regular" = "kunne ikke åpne {what} «{path}»: det er ikke en vanlig fil"
+"audio.too_large" = "{what} «{path}» er for stor (grense: {limit} byte)"
+"audio.read" = "kunne ikke lese {what} «{path}»: {detail}"
+"audio.decode_panic" = "kunne ikke dekode lyden «{label}»: dekoderen krasjet"
+"audio.decode" = "kunne ikke dekode lyden «{label}»: {detail}"
+"audio.invalid_music_panic" = "ugyldig musikkfil «{path}»: tolkeren krasjet"
+"audio.invalid_music" = "ugyldig musikkfil «{path}»: {detail}"
+"audio.no_soundfont" = "ingen lydbank er lastet inn"
+"audio.no_music" = "ingen musikk er lastet inn; kall music.load(path) først"
+"audio.sink" = "feil på lydenheten: {detail}"
+"audio.cannot_play" = "kan ikke spille denne musikkfilen"
+"audio.unknown_sound" = "ukjent lyd-ID: {id}"
+
+[types]
+number = "tall"
+string = "streng"
+boolean = "boolsk verdi"
+table = "tabell"
+function = "funksjon"
+nil = "nil"
+value = "verdi"
+
+[help]
+flat = """
+Crayon-hjelp – den flate .crayon-API-en
+
+TEGNING
+  linje(x1,y1,x2,y2)     rett linje
+  sirkel(cx,cy,r)        sirkelomriss
+  bue(cx,cy,r,a0,a1)     bue; 0° er til høyre, 90° nedover
+  rektangel(x,y,w,h)     rektangelomriss
+  polygon(x1,y1, x2,y2, ...)               lukket omriss
+  prikk(x,y[,farge])     en fast prikk
+  flekk(x,y)             et svakt merke
+  rektangel_fylt(x,y,w,h)                  fylt rektangel
+  sirkel_fylt(cx,cy,r[,farge])             fylt sirkel
+  bue_fylt(cx,cy,r,a0,a1[,farge])          fylt sektor
+  polygon_fylt(x1,y1, x2,y2, ...[,farge])  fylt polygon
+  fyll(x,y)              fyller området med pennens farge
+  tøm([farge])           tømmer siden, eventuelt med farge
+
+PENN
+  penn(farge[, bredde])   f.eks. penn #e63946 6
+  tykkelse(bredde)        bredde 1..24
+  farger: engelske X11-navn (red, skyblue, ...) eller #f00 / #FF0000
+
+TEKST
+  skriv_tekst("hei"[, stil[, farge]])
+  stiler: fet kursiv understreket tynn lett vanlig normal middels
+          halvfet tung svart kondensert utvidet
+
+ANIMASJON
+  animasjon([ips])   snu()   animasjon_av()   ips(n)
+
+LYD
+  spill_musikk("sang.mid")   spill_lyd("pop.wav")
+  spill_note(C4[, sekunder])
+
+INNDATA
+  tast(navn)   tast_ned(navn)   tast_opp(navn)
+  mus_ned(knapp)   musklikk(knapp)
+  gamepad(navn)   gamepad_ned(navn)   gamepad_opp(navn)
+  gamepad_akse(navn)   gamepad_tilkoblet()
+
+UTDATA OG INNSTILLINGER
+  skriv_ut(verdi)        skriver en linje til utdata
+  lagre_png("utdata.png")
+  innstilling()   innstilling(nøkkel)   innstilling(nøkkel, verdi)
+
+HJELP
+  hjelp                  denne listen
+  hjelp("linje")         detaljer om en kommando
+
+Bare den flate API-en er tilgjengelig her. Tabell-API-ene (text.*, music.*,
+sound.*, canvas.*, menu.*, window.*, screen.*, mouse()) er bare for Lua.
+"""
+
+[help.topics.line]
+name = "linje"
+aliases = ["rett"]
+text = """
+linje(x1, y1, x2, y2)
+  Tegner en rett linje med den gjeldende pennen.
+"""
+
+[help.topics.circle]
+name = "sirkel"
+aliases = []
+text = """
+sirkel(cx, cy, r)
+  Tegner omrisset av en sirkel med sentrum i (cx, cy) og radius r.
+"""
+
+[help.topics.dot]
+name = "prikk"
+aliases = []
+text = """
+prikk(x, y[, farge])
+  Setter en fast prikk på (x, y). Fargen er valgfri.
+"""
+
+[help.topics.pen]
+name = "penn"
+aliases = []
+text = """
+penn(farge[, bredde])
+  Velger fargen og eventuelt bredden på pennen.
+  Eksempel: penn #e63946 8
+"""
+
+[help.topics.drawtext]
+name = "skriv_tekst"
+aliases = []
+text = """
+skriv_tekst(tekst[, stil[, farge]])
+  Skriver tekst ved tekstmarkørens posisjon. Stiler er ord som fet,
+  kursiv eller understreket.
+"""
+
+[help.topics.key]
+name = "tast"
+aliases = []
+text = """
+tast(navn) / tast_ned(navn) / tast_opp(navn)
+  Sjekker om en tast holdes nede, nettopp ble trykket ned eller sluppet.
+  Navn: venstre, høyre, opp, ned, mellomrom, enter, escape, tab, ...
+"""
+
+[starter]
+crayon = """
+-- Det første Crayon-bildet mitt!
+-- Trykk ESC for å snu siden og kjøre det.
+
+penn #e63946 8
+sirkel 800 600 220
+"""

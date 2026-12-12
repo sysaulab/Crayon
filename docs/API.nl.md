@@ -1,0 +1,288 @@
+# Crayon-API-referentie
+
+Lua-globalen die beschikbaar zijn voor scripts die Crayon uitvoert. Scripts kunnen `.lua`-bestanden of `.crayon`-bestanden zijn (zie `CRAYONLANG.md`). Op macOS is deze referentie ook te vinden onder **Help > Lua-API-referentie**.
+
+## De editor en het omdraaien van de pagina
+
+Elk document leeft in zijn eigen venster, en elk venster is een vel papier. De voorkant is de tekening; de achterkant is een editor voor het script van dat venster. ESC draait de pagina om haar verticale midden met een beetje perspectief. De editor verlaten met ESC voert de buffer uit op een verse pagina, zodat je het resultaat aan de voorkant ziet.
+
+- Een script dat op de opdrachtregel wordt meegegeven, wordt onmiddellijk uitgevoerd en begint met de tekenkant boven. De editor bevat de bron.
+- Zonder script opent Crayon één venster op de achterkant van de editor met een klein startprogramma.
+- Nieuw Crayon, Nieuw Lua, Openen… en documenten via Finder/`open` openen elk een nieuw venster; een bestand dat al open is, brengt eerder zijn venster naar voren.
+- Alleen het venster met focus voert Lua uit, animeert, speelt audio en laat zijn cursor knipperen. Vensters zonder focus bevriezen op hun laatste beeld en hun audio stopt; ze hervatten wanneer ze focus krijgen. Door scripts gemaakte menu's volgen het venster met focus. De instelling **Blijf draaien zonder focus** laat elk venster juist draaien zolang Crayon de actieve app is (invoer en menu's blijven op focus gericht).
+- **Crayon > Instellingen…** (Cmd+,) opent een native paneel dat automatisch bewaart: papiertextuur, gamepad, audio-uitvoer, tekstgrootte van de editor, gedrag van achtergrondvensters en de hoofdvolumes voor muziek en geluidseffecten. Wijzigingen gelden meteen voor alle open vensters en blijven bewaard in `~/.crayon/preferences.toml`. Het standaardpapier heet **Papier** in Instellingen, maar wordt opgeslagen als `subtle`; `--paper` overschrijft de bewaarde keuze voor één start.
+- Elk venster heeft zijn eigen editor (regelnummers, syntaxiskleuren, selectie, ongedaan maken/opnieuw, cursor) en instellingen. De editor bewerkt één bestand tegelijk; er zijn geen tabbladen.
+- Bewaren/Bewaren als richten zich op het venster met focus. Venster sluiten biedt aan de wijzigingen van dat venster te bewaren en sluit het daarna. Op macOS blijft de app draaien zonder vensters (Dock/Nieuw/Openen opent er weer een); andere platformen sluiten met het laatste venster. Afsluiten vraagt bevestiging voor elk gewijzigd venster en stopt bij Annuleren.
+- Als een uitvoering mislukt, draait dat venster terug naar zijn editor en wordt de foutieve bronregel getint; de uitleg verschijnt in een paneel op volledige grootte direct onder die regel. Fouten zonder bronregel verschijnen in een paneel onderaan. Compilatiefouten houden je in de editor in plaats van naar een lege tekening te draaien.
+- ESC is gereserveerd voor het omdraaien en wordt niet aan `key("escape")` van scripts gegeven.
+
+`print` en geldige `help`-uitvoer worden niet in de editor getoond; ze worden alleen voor opdrachtregelstarts naar de terminal geschreven. Fouten met een bronregel verschijnen onder die regel, en alle andere fouten in een paneel onderaan. `help` schrijft de platte `.crayon`-referentie; onderwerpen die alleen in Lua bestaan, zoals `menu`, `music`, `text.*` en `window`, worden als fouten gemeld.
+
+Het **Invoegen**-menu van de editor biedt een kleurkiezer en een doorzoekbaar X11-kleurenpalet (beide alleen macOS), plus taalconstructies en fragmenten voor de teken- en tekst-API. Fragmenten volgen de taal en scriptlocale van het document, vervangen de selectie en worden in één stap ongedaan gemaakt.
+
+## Handleiding
+
+Op macOS opent **Help > Crayon-handleiding** een scrollbare Markdown-gids in een eigen venster. Die introduceert programmeren, legt de taal `.crayon` uit met tabellen en voorbeelden, en bouwt een geanimeerde scène met een huis en een gezin. Het handleidingsvenster sluit met Cmd+W; de documentvensters blijven open.
+
+## Lokalisatie
+
+`.crayon`-scripts kiezen een taal met een commentaarregel op de eerste niet-lege regel:
+
+```crayon
+-- locale fr
+```
+
+De gekozen taal is strikt: alleen de sleutelwoorden en platte opdrachtnamen van die taal worden geaccepteerd. Engelse canonieke namen (`pen`, `line`, `if`, `end`, ...) geven een compilatiefout die het gelokaliseerde woord noemt. Bestanden zonder richtlijn gedragen zich precies zoals voorheen (Engels). `.lua`-scripts blijven alleen Engels: er zijn geen gelokaliseerde Lua-globalen, en Lua-hulp en -fouten blijven Engels.
+
+De ingebouwde talen zijn `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` en `fi`. Gelokaliseerde scripts zenden nog steeds canonieke Lua uit, dus de API-tabellen en het gedrag van Lua veranderen niet. Toetsnamen, gamepadknoppen/-assen, muisknoppen en tekststijlen worden in de scripttaal geaccepteerd (`toets spatie`, `tekst_tekenen "..." vet`); kleuren en notennamen blijven canoniek Engels. De platte `.crayon`-hulp en API-fouten volgen de taal van het document.
+
+`.crayon`-variabelenamen mogen niet-ASCII-tekens bevatten (bijvoorbeeld Cyrillisch `счёт`). De transpiler vervangt ze door stabiele interne `_cz_…`-namen en herstelt de oorspronkelijke spelling in foutmeldingen; ASCII-namen en `.lua`-scripts blijven ongewijzigd.
+
+De UI-taal van de app volgt de systeemtaal van macOS en kan in Instellingen worden gekozen (**Taal**) of voor één start worden overschreven met `--locale fr`. Nieuwe Crayon-documenten gebruiken de app-taal voor hun richtlijn en startprogramma. Taalbestanden zijn ingebouwd en kunnen worden uitgebreid of overschreven in `~/.crayon/locales/*.toml`; zie [LOCALIZATION.md](LOCALIZATION.md).
+
+## Fouten
+
+API-fouten worden gemeld met de scriptregel, de functie, het argument en wat werd verwacht:
+
+```text
+game.lua:7: line: argument 3 (x2) must be a number, got string
+game.lua:9: pen: unknown color 'blurple' (use an X11 name or #RGB/#RRGGBB)
+game.lua:11: menu.item: unknown menu handle 4
+game.lua:13: text.attributes: option 'italic' must be a boolean (got number)
+```
+
+Opties zijn strikt: booleans vereisen `true` of `false`, getallen vereisen een getal, en onbekende optienamen of -waarden worden gemeld in plaats van stil genegeerd.
+
+## Tekenen
+
+Tekencoördinaten en stralen moeten eindig en binnen ±1e9 zijn. Segmenten en gevulde vormen worden op het doek bijgesneden, zodat zeer grote waarden de app niet kunnen blokkeren; ze tekenen gewoon hun zichtbare deel.
+
+- `line(x1, y1, x2, y2)` — rechte lijn met de huidige pen.
+- `arc(cx, cy, r, start_deg, end_deg)` — boog. 0° is rechts, 90° is naar beneden.
+- `circle(cx, cy, r)` — omtrek van een cirkel.
+- `rect(x, y, w, h)` — omtrek van een rechthoek.
+- `polygon(x1, y1, x2, y2, x3, y3, ...)` — gesloten polygoonomtrek door de punten; opeenvolgende punten worden verbonden en het laatste sluit weer aan op het eerste. Vereist minstens 3 `(x, y)`-paren en een even aantal argumenten.
+- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — gevulde polygoon volgens de even-onevenregel. Vult solide stukken (zoals `fullrect`) in plaats van de vage crayonkwast, zodat grote vormen dekkend en goedkoop blijven. Vereist minstens 3 `(x, y)`-paren. `color` is optioneel en accepteert elke kleurnaam of hexwaarde; standaard is de kleur van de actieve pen.
+- `fullrect(x, y, w, h)` — solide rechthoek.
+- `fullcircle(cx, cy, r, color?)` — gevulde cirkel. `color` is optioneel en accepteert elke kleurnaam of hexwaarde.
+- `fullarc(cx, cy, r, start_deg, end_deg, color?)` — gevulde sector. `color` is optioneel en accepteert elke kleurnaam of hexwaarde.
+- `dot(x, y, color?)` — één solide stip met de standaard crayonopaciteit (85%), met de huidige penbreedte. `color` is optioneel.
+- `plot(x, y, color?)` — alias voor `dot` (behouden voor compatibiliteit).
+- `blot(x, y)` — één vage kwaststempel met de huidige pen. Herhaal hem om je eigen getextureerde streken op te bouwen; `line`, `circle` en `arc` bestaan uit reeksen van zulke stempels. (Dit was het oude gedrag van `plot`.)
+- `flood_fill(x, y)` — vult het aaneengesloten gebied.
+- `clear([color])` — wist de huidige pagina, optioneel gevuld met een kleur.
+
+## Pen
+
+- `pen(color)` of `pen(color, radius)` — stelt de kleur in (en optioneel de breedte 1..24).
+- `thickness(n)` — stelt de kwaststraal in.
+- Kleuren: overal waar een kleur wordt geaccepteerd — `pen`, `dot`, `fullcircle`, `fullarc`, `fullpolygon` — gebruik je elke X11-kleurnaam, bv. `red`, `skyblue`, `light goldenrod yellow`, `gray42`, of hexnotatie `#f00` / `#FF0000` (3 of 6 cijfers, hoofdletterongevoelig). Het opzoeken is hoofdletterongevoelig en negeert spaties, koppeltekens en underscores. De volledige tabel staat in `assets/x11-colors.txt` (de enige bron van waarheid); stel `CRAYON_COLORS=/path/to/file` in om een alternatieve tabel met dezelfde vorm `R G B name` te gebruiken. Zet in `.crayon`-bestanden namen met meerdere woorden tussen aanhalingstekens: `pen "light goldenrod yellow"`. Onbekende namen en misvormde hex geven een Lua-fout met de scriptlocatie en een korte hint.
+
+## Tekst
+
+Tekst gebruikt het ingebouwde variabele lettertype **Noto Sans Mono**. Coördinaten zijn de linkerbovenhoek van de regelbox (zoals `rect`), en de terminalcursor begint op `(16, 16)`. Eén tekstaanroep accepteert hoogstens 10.000 tekens; langere tekenreeksen geven een fout in plaats van de gebeurtenislus te blokkeren.
+
+- `drawtext(text, attributes?, color?)` — terminalachtig afdrukken: tekent bij de cursor en gaat naar de volgende regel (zoals `println`). Standaard is de kleur van de actieve pen. Met twee argumenten wordt een tabel of een erkend stijlsleutelwoord als attributen behandeld; al het andere wordt als kleur behandeld.
+- `text.print(text, opts?)` — tekent bij de cursor en schuift horizontaal op. Ingebedde nieuwe regels gaan naar de volgende regel.
+- `text.println(text?, opts?)` — drukt af (standaard `""`) en gaat dan naar de volgende regel bij de huidige linkermarge.
+- `text.draw(text, x, y, opts?)` — tekent op expliciete coördinaten zonder de cursor te verplaatsen. Nieuwe regels gaan naar beneden.
+- `text.at(x, y)` — verplaatst de cursor en stelt de linkermarge in voor volgende regels.
+- `text.newline(n?)` — gaat `n` regels naar beneden (standaard `1`) en terug naar de marge.
+- `text.pos()` — retourneert de cursor `x, y`.
+- `text.attributes(opts)` — voegt blijvende standaardwaarden samen, inclusief `color`.
+- `text.reset()` — herstelt standaardattributen/-kleur en zet de cursor terug.
+- `text.measure(text, opts?)` — retourneert `width, height` in pixels.
+
+Optietabel:
+
+```lua
+{
+  size = 18,             -- 6..256 pixels
+  weight = 400,          -- variable 'wght' axis, 100..900
+  width = 100,           -- variable 'wdth' axis, 62.5..100
+  italic = false,        -- synthetic oblique
+  underline = false,
+  line_height = 1.25,    -- 0.5..4.0
+  letter_spacing = 0,    -- -10..50 pixels
+  color = "red",         -- optional persistent/explicit override
+}
+```
+
+Stijlsleutelwoorden: `bold`, `italic`, `thin`, `light`, `regular`/`normal`, `medium`, `semibold`, `heavy`, `black` (gewicht 900), `condensed`, `expanded`, `underline`. Meerdere mogen in één tekenreeks worden gecombineerd, bv. `"bold italic"`. Omdat `black` een stijlsleutelwoord is, schrijf je `#000000` wanneer je de kleur bedoelt in een verder dubbelzinnige `drawtext` met twee argumenten. De gelokaliseerde aliassen voor het zwarte gewicht (Frans `noir`, Spaans `negra`, Italiaans `nerissimo`, Duits `schwarz`, Russisch `чёрный`) volgen dezelfde regel.
+
+Kleurprioriteit: een `color` in de optietabel, dan een expliciete positionele kleur, dan een blijvende `text.attributes{ color = ... }`, dan de kleur van de actieve pen.
+
+`clear()` zet de cursor terug naar de marge maar behoudt tekstattributen; `canvas.reset()` en `text.reset()` herstellen de standaardwaarden.
+
+## Pagina's (flipboek)
+
+- `flip_on(fps)` — schakelt de dubbelgebufferde flipboekmodus in.
+- `flip()` — wisselt de buffers en wacht tot het volgende beeld.
+- `flip_off()` — schakelt de flipboekmodus uit.
+
+## Doek
+
+- `canvas.speed(n)` — tempo 0..10 (0 onmiddellijk, standaard 6).
+- `canvas.reset(w, h)` — wijzigt de grootte van/ wist alle pagina's. Elke afmeting moet `1..4096` zijn; grotere waarden geven een fout in plaats van een onbegrensd doek toe te wijzen.
+- `canvas.w()`, `canvas.h()` — huidige grootte.
+
+## Invoer
+
+- `key(name)` — waar zolang de toets ingedrukt is.
+- `keydown(name)` — waar op de stap waarin de toets werd ingedrukt.
+- `keyup(name)` — waar op de stap waarin de toets werd losgelaten.
+- `mouse()` — retourneert `x, y` in doekcoördinaten.
+- `mouse.window()` — retourneert `x, y` in vensterpixels.
+- `mouse_down(btn)` — waar zolang de knop ingedrukt is (`left`, `right`, `middle`).
+- `mouse_click(btn)` — waar op de stap waarin op de knop werd geklikt.
+
+Toetsnamen: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC is gereserveerd voor het omdraaien van de pagina en wordt niet aan scripts gegeven.
+
+## Venster en scherm
+
+- `window.width()`, `window.height()` — cliëntgebied in **fysieke pixels**.
+- `window.scale()` — DPI-schaalfactor (bijvoorbeeld `2.0` op een Retina-scherm).
+- `window.focused()` — waar zolang het tekenvenster toetsenbordfocus heeft.
+- `screen.width()`, `screen.height()` — grootte van de primaire monitor in **logische punten**.
+- `canvas.w()`, `canvas.h()` — doekresolutie in pixels; die kan verschillen van de venstergrootte omdat het doek wordt geschaald om te passen.
+
+## Instellingen
+
+Elk script krijgt een blijvend TOML-bestand op `~/.crayon/settings/<hash>.toml`, waarbij de hash van het genormaliseerde scriptpad is afgeleid. Het script zonder titel/van de editor gebruikt de context `<console>`. Een script verplaatsen of hernoemen begint een nieuw instellingenbestand.
+
+- `setting()` — retourneert een gesorteerde array van sleutels op het hoogste niveau.
+- `setting(key)` — retourneert de waarde, of `nil` wanneer de sleutel ontbreekt.
+- `setting(key, value)` — bewaart de waarde; `nil` doorgeven verwijdert de sleutel.
+
+Waarden mogen booleans, eindige getallen, tekenreeksen en geneste tabellen zijn (maps of arrays 1..n). Functies, userdata, threads, cyclische tabellen en NaN/oneindig worden met een fout geweigerd.
+
+```lua
+setting("volume", 0.7)
+local volume = setting("volume") or 0.7
+setting("window", { width = 800, height = 600, grid = true })
+local cfg = setting("window")
+setting("volume", nil) -- remove
+```
+
+`setting` is een platte globale functie, dus ze werkt ook in `.crayon`:
+
+```crayon
+setting volume 0.7
+volume = setting("volume")
+```
+
+Het instellingenbestand is door de gebruiker bewerkbare TOML. Een misvormd bestand wordt bij de start gemeld en het script begint met lege instellingen; een instelling schrijven herschrijft het bestand daarna in genormaliseerde TOML-vorm (commentaar blijft niet bewaard).
+
+### App-voorkeuren (macOS)
+
+**Crayon > Instellingen…** (Cmd+,) opent één native paneel dat bij elke wijziging bewaart, zonder knoppen OK/Annuleren. Voorkeuren gelden voor de hele app (niet per script) en staan in `~/.crayon/preferences.toml`:
+
+- **Papier** kiest de standaardtextuur. Intern en op de opdrachtregel blijft de lichte standaard `subtle`; **Perkament** is `parchment` en **Effen wit** is `none`. Een expliciete `--paper`-vlag overschrijft de bewaarde waarde alleen voor die start.
+- **Gamepad** kiest **Elke gamepad** (de eerste aangesloten controller) of een specifiek model. Als die niet beschikbaar is, gebruikt Crayon de eerste aangesloten controller.
+- **Audio-uitvoer** kiest de systeemstandaard of een apparaat op naam. Een ontbrekend apparaat valt terug op de standaard met een melding; muziek die speelt, herstart op het nieuwe apparaat.
+- **Tekstgrootte** schaalt elke editor (Klein, Middel, Groot).
+- **Blijf draaien zonder focus** houdt alle vensters draaiend zolang Crayon de actieve app is. Staat het uit, dan draait alleen het venster met focus en stopt audio van vensters zonder focus.
+- **Muziek** en **Geluidseffecten** zijn hoofdvolumes (0–100%) die worden vermenigvuldigd met de eigen `music.volume`/`sound`-volumes van elk script.
+
+Wijzigingen gelden meteen voor elk open venster, en nieuwe vensters erven ze.
+
+## Menu (alleen Lua)
+
+`menu` bouwt native menu's. Scriptmenu's leven aan de **uitvoer**kant van de pagina: de menubalk van de editor toont Bestand en Help, en bij het omdraaien naar de tekening worden die vervangen door de menu's van het script (het Crayon-appmenu blijft beschikbaar). Terugdraaien naar de editor herstelt Bestand en Help.
+
+Het is opzettelijk **geen** deel van `.crayon`: die taal heeft geen objecten of lidtoegang. Menu's horen bij het draaiende script; op macOS blijft het standaard appmenu (Over/Verberg/Afsluiten, inclusief Cmd+Q) naast scriptmenu's staan. De menubalk wordt pas bij de eerste `menu.add` gemaakt, zodat scripts die de API nooit gebruiken de platformstandaard behouden.
+
+Constructors retourneren gehele **handles**. Geef die handles terug om items te wijzigen of te verwijderen.
+
+- `menu.add(title)` — voegt een menu op het hoogste niveau toe; retourneert een handle.
+- `menu.add(title, items)` — hetzelfde, en voegt daarna elk item uit de array `items` toe.
+- `menu.submenu(parent, title)` / `menu.submenu(parent, title, items)` — voegt een genest menu toe onder een menuhandle.
+- `menu.item(parent, label, opts?)` — voegt een item toe aan een menuhandle.
+- `menu.separator(parent)` — voegt een scheidingslijn toe.
+- `menu.remove(handle)` — verwijdert één item. Een menu verwijderen verwijdert ook zijn afstammelingen en maakt hun Lua-callbacks vrij.
+- `menu.clear()` — verwijdert elk door een script gemaakt menu en item.
+- `menu.set_enabled(handle, enabled)` — schakelt een menu/item in of uit.
+- `menu.set_checked(handle, checked)` — stelt de status van een aanvinkitem in.
+- `menu.set_label(handle, text)` — wijzigt het label van een menu of item.
+
+De tabel `opts` voor `menu.item`:
+
+```lua
+{
+  on_click = function() ... end, -- called between frames
+  enabled = true,                -- default true
+  checked = false,               -- presence makes a check item
+  accelerator = "Ctrl+S",        -- or shortcut = "..."
+}
+```
+
+Een array `items` mag bevatten:
+
+- een tekenreeks: een itemlabel (`"-"` of `"---"` voegt een scheidingslijn toe),
+- een tabel met `label` (of `text`, of `[1]`) plus eventuele `opts`-velden,
+- een tabel met `separator = true`.
+
+Aanvinkitems wisselen native wanneer erop wordt geklikt; de callback kan `menu.set_checked(handle, value)` aanroepen om de status expliciet te bewaren:
+
+```lua
+local tools = menu.add("Tools")
+local grid = false
+local grid_item
+grid_item = menu.item(tools, "Show grid", {
+  checked = grid,
+  on_click = function()
+    grid = not grid
+    menu.set_checked(grid_item, grid)
+  end,
+})
+menu.separator(tools)
+menu.item(tools, "Clear", { on_click = function() clear() end })
+```
+
+Versnellers gebruiken de syntax van `muda`: eerst modifiers, dan één toets, bijvoorbeeld `Ctrl+S`, `Shift+Alt+K`, `CmdOrCtrl+Q` (`CmdOrCtrl` is Command op macOS en Control elders). Ongeldige syntax geeft een Lua-fout. Versnelleractivatie is native op macOS; op Windows hangt ze af van de berichtenlus van de app die versnellers vertaalt, wat winit momenteel niet doet, dus behandel de tekenreeks daar als een getoonde sneltoetshint.
+
+Callbacks draaien vanuit de hoofdlus, buiten het renderen en buiten de native menutracking, dus ze mogen tekenen, het doek wijzigen of menu's toevoegen/verwijderen (inclusief hun eigen item). `canvas.reset(w, h)` roept ook `menu.clear()` aan, omdat het een verse scène start.
+
+Op Linux/BSD bouwt Crayon `muda` zonder GTK; menu-aanroepen worden geaccepteerd maar hebben geen zichtbaar effect.
+
+## Muziek (MIDI via SoundFont)
+
+- `music.load(path)` — laadt een `.mid`-lied.
+- `music.play()` — start de weergave.
+- `music.pause()` — pauzeert de weergave.
+- `music.stop()` — stopt de weergave.
+- `music.loop(enabled)` — schakelt herhalen in of uit.
+- `music.tempo(n)` — stelt de tempovermenigvuldiger in.
+- `music.volume(v)` — stelt het volume in.
+- `music.playing()` — waar zolang er wordt afgespeeld.
+
+## Geluid (samples en stemmen)
+
+- `sound.load(path)` — laadt een geluid; retourneert een id.
+- `sound.play(id, opts?)` — speelt één keer. `opts`: `{ volume, pitch }`.
+- `sound.start(id, opts?)` — start een stem; retourneert een stem-id. `opts`: `{ volume, pitch, loop }`.
+- `sound.pitch(voice_id, pitch)` — past de toonhoogteverhouding van een lopende stem aan.
+- `sound.volume(voice_id, vol)` — past het volume van een lopende stem aan.
+- `sound.stop(voice_id?)` — stopt één stem, of alle stemmen wanneer weggelaten.
+
+## Gemak (kindvriendelijk)
+
+- `playmusic(path)` — laadt en speelt een muziekbestand.
+- `playsound(id or path)` — speelt een geluids-id of laadt en speelt een bestand.
+- `playnote(note, duration?)` — speelt een noot (getal in Hz of naam zoals "C4"); standaardduur 0,3 s.
+
+## Gamepad
+
+- `gp(name)` — waar zolang de knop ingedrukt is. Knoppen: `a`, `b`, `x`, `y`, `start`, `select`, `mode`, `lt`, `lt2`, `rt`, `rt2`, `lthumb`, `rthumb`, `up`, `down`, `left`, `right`.
+- `gpdown(name)` — waar op de stap waarin de knop werd ingedrukt.
+- `gpup(name)` — waar op de stap waarin de knop werd losgelaten.
+- `gpaxis(name)` — aswaarde in -1..1. Assen: `leftx`, `lefty`, `rightx`, `righty`, `lt`, `rt`.
+- `gpconnected()` — waar wanneer een gamepad is aangesloten.
+
+Triggers kunnen als knoppen (`lt`/`rt`) of als assen aankomen, afhankelijk van de controller en het platform; beide controleren is de draagbare keuze.
+
+## Uitvoer
+
+- `save_png(path)` — bewaart de huidige pagina als PNG. Legt de buffer vast waarnaar actief wordt getekend; roep dit aan nadat je een pagina hebt samengesteld en vóór `flip()`.
+- `fps(n)` — stelt de beeldsnelheid van het flipboek in.
+- `help(topic)` — toont hulp. Drukt alleen platte `.crayon`-onderwerpen af; opdrachtregelstarts schrijven naar de terminal, terwijl het venster normale uitvoer niet toont. Onderwerpen die alleen in Lua bestaan (`menu`, `music`, `sound`, `window`, `text`, `reset`) worden als fouten gemeld.

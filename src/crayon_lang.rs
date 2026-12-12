@@ -1,5 +1,8 @@
-use std::collections::HashSet;
+use std::borrow::Cow;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+
+use unicode_normalization::UnicodeNormalization;
 
 use crate::i18n::{english_error, LocaleData, LocaleRegistry};
 use crate::lang_spec;
@@ -8,15 +11,30 @@ fn is_number_literal(tok: &str) -> bool {
     tok.parse::<f64>().is_ok()
 }
 
+/// Start of a `.crayon` word: a Unicode identifier start or `_`.
+pub(crate) fn is_word_start(c: char) -> bool {
+    c == '_' || unicode_ident::is_xid_start(c)
+}
+
+/// Continuation of a `.crayon` word: a Unicode identifier continue or `_`.
+pub(crate) fn is_word_continue(c: char) -> bool {
+    c == '_' || unicode_ident::is_xid_continue(c)
+}
+
+/// True for names Lua can accept after transpilation (Lua itself is ASCII-only;
+/// non-ASCII names are hashed before they reach Lua).
 fn is_identifier(tok: &str) -> bool {
     let mut chars = tok.chars();
-    let Some(first) = chars.next() else {
-        return false;
-    };
-    if !(first.is_ascii_alphabetic() || first == '_') {
-        return false;
+    matches!(chars.next(), Some(first) if is_word_start(first)) && chars.all(is_word_continue)
+}
+
+/// NFC-normalized lookup key for a variable name. ASCII is left untouched.
+fn ident_key(word: &str) -> Cow<'_, str> {
+    if word.is_ascii() {
+        Cow::Borrowed(word)
+    } else {
+        Cow::Owned(word.nfc().collect())
     }
-    chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
 fn escape_lua_string(s: &str) -> String {
@@ -208,12 +226,13 @@ impl ScopeStack {
 
     fn declare_local(&mut self, name: &str) {
         if let Some(top) = self.scopes.last_mut() {
-            top.insert(name.to_string());
+            top.insert(ident_key(name).into_owned());
         }
     }
 
     fn is_local(&self, name: &str) -> bool {
-        self.scopes.iter().rev().any(|s| s.contains(name))
+        let key = ident_key(name);
+        self.scopes.iter().rev().any(|s| s.contains(key.as_ref()))
     }
 
     fn push_loop(&mut self) -> usize {
@@ -234,6 +253,123 @@ impl ScopeStack {
     }
 }
 
+/// Maps native variable names to stable ASCII Lua names and back.
+struct NameMap {
+    by_original: HashMap<String, String>,
+    by_lua: HashMap<String, String>,
+    used: HashSet<String>,
+}
+
+impl NameMap {
+    fn new(used: HashSet<String>) -> Self {
+        Self {
+            by_original: HashMap::new(),
+            by_lua: HashMap::new(),
+            used,
+        }
+    }
+
+    /// The Lua name for a variable. ASCII names are returned unchanged; only
+    /// non-ASCII identifiers are hashed.
+    fn declare(&mut self, word: &str) -> String {
+        if word.is_ascii() || !is_identifier(word) {
+            return word.to_string();
+        }
+        let key = ident_key(word).into_owned();
+        if let Some(name) = self.by_original.get(&key) {
+            return name.clone();
+        }
+        let mut bytes = Vec::with_capacity(b"crayon-var\0".len() + key.len());
+        bytes.extend_from_slice(b"crayon-var\0");
+        bytes.extend_from_slice(key.as_bytes());
+        let base = format!("_cz_{:016x}", crate::hash::fnv1a64(&bytes));
+        let mut name = base.clone();
+        let mut suffix = 0usize;
+        while self.used.contains(&name) {
+            suffix += 1;
+            name = format!("{base}_{suffix}");
+        }
+        self.used.insert(name.clone());
+        self.by_original.insert(key, name.clone());
+        self.by_lua.insert(name.clone(), word.to_string());
+        name
+    }
+
+    fn into_reverse(self) -> HashMap<String, String> {
+        self.by_lua
+    }
+}
+
+/// ASCII names that a generated `_cz_…` identifier must never shadow.
+fn collect_reserved_lua_names(src: &str) -> HashSet<String> {
+    let mut used = HashSet::new();
+    for name in lang_spec::KEYWORDS
+        .iter()
+        .chain(lang_spec::FLAT_COMMANDS)
+        .chain(lang_spec::CRAYON_ENV_TABLES)
+        .chain(lang_spec::CRAYON_ENV_SAFE_LIBS)
+        .chain(lang_spec::CRAYON_ENV_BASE_FUNCTIONS)
+    {
+        used.insert((*name).to_string());
+    }
+    used.insert("_ENV".to_string());
+    used.insert("_VERSION".to_string());
+    for raw_line in src.lines() {
+        for token in tokenize_line(raw_line) {
+            if let Token::Word(word) = token {
+                if word.is_ascii() && is_identifier(&word) {
+                    used.insert(word);
+                }
+            }
+        }
+    }
+    used
+}
+
+/// Rewrites standalone generated names back to the author's native spelling.
+/// Paths, dotted names, and `:`-separated names are deliberately left alone.
+pub(crate) fn restore_variable_names(text: &str, names: &HashMap<String, String>) -> String {
+    if names.is_empty() {
+        return text.to_string();
+    }
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if text[i..].starts_with("_cz_") {
+            let prev_ok = i == 0 || {
+                let b = bytes[i - 1];
+                !(b.is_ascii_alphanumeric()
+                    || b == b'_'
+                    || matches!(b, b'/' | b'\\' | b'.' | b':' | b'-'))
+            };
+            if prev_ok {
+                let mut j = i;
+                while j < bytes.len() && (bytes[j].is_ascii_alphanumeric() || bytes[j] == b'_') {
+                    j += 1;
+                }
+                let next_ok = j == bytes.len() || {
+                    let b = bytes[j];
+                    !(b.is_ascii_alphanumeric()
+                        || b == b'_'
+                        || matches!(b, b'/' | b'\\' | b'.' | b':' | b'-'))
+                };
+                if next_ok {
+                    if let Some(original) = names.get(&text[i..j]) {
+                        out.push_str(original);
+                        i = j;
+                        continue;
+                    }
+                }
+            }
+        }
+        let ch = text[i..].chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TranspileError {
     pub line: usize,
@@ -250,10 +386,35 @@ impl std::fmt::Display for TranspileError {
 pub struct Transpiled {
     pub lua: String,
     pub locale: Arc<LocaleData>,
+    /// Generated Lua name -> the author's original spelling.
+    pub variable_names: HashMap<String, String>,
+}
+
+impl Transpiled {
+    /// Lua source prefixed with a comment map from each native variable name
+    /// to its generated `_cz_…` name. Used by `--crayon-to-lua`; runtime chunks
+    /// use `lua` directly so error lines stay aligned with the `.crayon` file.
+    pub fn lua_with_name_header(&self) -> String {
+        if self.variable_names.is_empty() {
+            return self.lua.clone();
+        }
+        let mut entries: Vec<(&String, &String)> = self.variable_names.iter().collect();
+        entries.sort_by(|a, b| a.1.cmp(b.1));
+        let mut out = String::new();
+        out.push_str("-- Crayon native variable names (original -> generated Lua name).\n");
+        out.push_str("-- Replace each generated name with a unique ASCII identifier if desired.\n");
+        out.push_str("-- Use whole-word search and replace so _1/_2 suffixes stay intact.\n");
+        for (generated, original) in entries {
+            out.push_str(&format!("-- {original} -> {generated}\n"));
+        }
+        out.push('\n');
+        out.push_str(&self.lua);
+        out
+    }
 }
 
 /// Resolve the locale from the first non-empty line, which may be
-/// `-- locale fr_CA`. `forced` is used only when there is no directive (stdin).
+/// `-- locale fr`. `forced` is used only when there is no directive (stdin).
 fn directive_locale(
     src: &str,
     locales: &LocaleRegistry,
@@ -378,6 +539,7 @@ fn reserved_variable(word: &str, locale: &LocaleData, line: usize) -> TranspileE
 fn render_expr(
     tokens: &[Token],
     scopes: &ScopeStack,
+    names: &mut NameMap,
     locale: &LocaleData,
     line: usize,
 ) -> Result<String, TranspileError> {
@@ -408,11 +570,11 @@ fn render_expr(
                     if let Some(error) = english_command_error(locale, w, line) {
                         return Err(error);
                     }
-                    out.push(w.clone());
+                    out.push(names.declare(w));
                     continue;
                 }
                 if scopes.is_local(w) {
-                    out.push(w.clone());
+                    out.push(names.declare(w));
                 } else {
                     // Bare arguments stay strings; the API boundary maps
                     // localized key/button/style values.
@@ -459,6 +621,7 @@ fn split_top_level<'a>(tokens: &'a [Token], op: &str) -> Vec<&'a [Token]> {
 fn render_condition(
     tokens: &[Token],
     scopes: &ScopeStack,
+    names: &mut NameMap,
     locale: &LocaleData,
     line: usize,
 ) -> Result<String, TranspileError> {
@@ -471,7 +634,7 @@ fn render_condition(
     if parts.len() > 1 {
         let mut rendered = Vec::new();
         for part in parts {
-            rendered.push(render_condition(part, scopes, locale, line)?);
+            rendered.push(render_condition(part, scopes, names, locale, line)?);
         }
         return Ok(rendered.join(" or "));
     }
@@ -481,7 +644,7 @@ fn render_condition(
     if parts.len() > 1 {
         let mut rendered = Vec::new();
         for part in parts {
-            rendered.push(render_condition(part, scopes, locale, line)?);
+            rendered.push(render_condition(part, scopes, names, locale, line)?);
         }
         return Ok(rendered.join(" and "));
     }
@@ -490,7 +653,7 @@ fn render_condition(
     if matches!(tokens.first(), Some(Token::Word(w)) if w == not_word) {
         return Ok(format!(
             "not {}",
-            render_condition(&tokens[1..], scopes, locale, line)?
+            render_condition(&tokens[1..], scopes, names, locale, line)?
         ));
     }
     if let Some(Token::Word(word)) = tokens.first() {
@@ -503,7 +666,7 @@ fn render_condition(
         let inner = &tokens[1..tokens.len() - 1];
         return Ok(format!(
             "({})",
-            render_condition(inner, scopes, locale, line)?
+            render_condition(inner, scopes, names, locale, line)?
         ));
     }
 
@@ -518,7 +681,7 @@ fn render_condition(
                     if let Some(error) = english_command_error(locale, cmd, line) {
                         return Err(error);
                     }
-                    cmd.clone()
+                    names.declare(cmd)
                 }
             };
             let rest = &tokens[1..];
@@ -530,13 +693,13 @@ fn render_condition(
             if is_call_like(rest, locale) {
                 let mut args = Vec::new();
                 for slice in split_call_args(rest) {
-                    args.push(render_expr(slice, scopes, locale, line)?);
+                    args.push(render_expr(slice, scopes, names, locale, line)?);
                 }
                 return Ok(format!("{canonical}({})", args.join(", ")));
             }
         }
     }
-    render_expr(tokens, scopes, locale, line)
+    render_expr(tokens, scopes, names, locale, line)
 }
 
 /// True when the whole slice is one balanced `( ... )` group.
@@ -620,6 +783,7 @@ fn command_call(
     command: &str,
     arg_tokens: &[Token],
     scopes: &ScopeStack,
+    names: &mut NameMap,
     locale: &LocaleData,
     line: usize,
     indent: &str,
@@ -630,12 +794,12 @@ fn command_call(
     }
     let mut rendered_args = Vec::new();
     for slice in split_call_args(arg_tokens) {
-        rendered_args.push(render_expr(slice, scopes, locale, line)?);
+        rendered_args.push(render_expr(slice, scopes, names, locale, line)?);
     }
     Ok(format!(
         "{}{}({})",
         indent,
-        command,
+        names.declare(command),
         rendered_args.join(", ")
     ))
 }
@@ -648,6 +812,7 @@ pub fn transpile(
 ) -> Result<Transpiled, TranspileError> {
     let locale = directive_locale(src, locales, forced)?;
     let mut scopes = ScopeStack::new();
+    let mut names = NameMap::new(collect_reserved_lua_names(src));
     let mut block_kinds: Vec<&'static str> = Vec::new();
     let mut output_lines = Vec::new();
 
@@ -662,7 +827,7 @@ pub fn transpile(
         }
 
         let Some(Token::Word(first_word)) = tokens.first() else {
-            output_lines.push(render_expr(&tokens, &scopes, &locale, line)?);
+            output_lines.push(render_expr(&tokens, &scopes, &mut names, &locale, line)?);
             continue;
         };
         let word = first_word.clone();
@@ -698,7 +863,8 @@ pub fn transpile(
                         if matches!(cond_tokens.last(), Some(Token::Word(t)) if t == then_word) {
                             cond_tokens = &cond_tokens[..cond_tokens.len() - 1];
                         }
-                        let cond = render_condition(cond_tokens, &scopes, &locale, line)?;
+                        let cond =
+                            render_condition(cond_tokens, &scopes, &mut names, &locale, line)?;
                         output_lines.push(format!("{}if {} then", indent, cond));
                     }
                     "elseif" => {
@@ -709,7 +875,8 @@ pub fn transpile(
                         if matches!(cond_tokens.last(), Some(Token::Word(t)) if t == then_word) {
                             cond_tokens = &cond_tokens[..cond_tokens.len() - 1];
                         }
-                        let cond = render_condition(cond_tokens, &scopes, &locale, line)?;
+                        let cond =
+                            render_condition(cond_tokens, &scopes, &mut names, &locale, line)?;
                         output_lines.push(format!("{}elseif {} then", indent, cond));
                     }
                     "else" if tokens.len() == 1 => {
@@ -730,7 +897,8 @@ pub fn transpile(
                         None => output_lines.push(format!("{}end", indent)),
                     },
                     _ => {
-                        output_lines.push(render_expr(&tokens, &scopes, &locale, line)?);
+                        output_lines
+                            .push(render_expr(&tokens, &scopes, &mut names, &locale, line)?);
                     }
                 }
             }
@@ -738,9 +906,9 @@ pub fn transpile(
                 if is_assignment {
                     if locale.is_english() && is_identifier(&word) && !lang_spec::is_keyword(&word)
                     {
-                        let rhs = render_expr(&tokens[2..], &scopes, &locale, line)?;
+                        let rhs = render_expr(&tokens[2..], &scopes, &mut names, &locale, line)?;
                         scopes.declare_local(&word);
-                        output_lines.push(format!("{}{} = {}", indent, word, rhs));
+                        output_lines.push(format!("{}{} = {}", indent, names.declare(&word), rhs));
                     } else {
                         return Err(reserved_variable(&word, &locale, line));
                     }
@@ -749,6 +917,7 @@ pub fn transpile(
                         &command,
                         &tokens[1..],
                         &scopes,
+                        &mut names,
                         &locale,
                         line,
                         &indent,
@@ -763,9 +932,9 @@ pub fn transpile(
                     && is_identifier(&other)
                     && takes_identifier(&other, &locale)
                 {
-                    let rhs = render_expr(&tokens[2..], &scopes, &locale, line)?;
+                    let rhs = render_expr(&tokens[2..], &scopes, &mut names, &locale, line)?;
                     scopes.declare_local(&other);
-                    output_lines.push(format!("{}{} = {}", indent, other, rhs));
+                    output_lines.push(format!("{}{} = {}", indent, names.declare(&other), rhs));
                 } else if is_assignment && !locale.is_english() && locale.is_reserved(&other) {
                     return Err(reserved_variable(&other, &locale, line));
                 } else {
@@ -773,6 +942,7 @@ pub fn transpile(
                         &other,
                         &tokens[1..],
                         &scopes,
+                        &mut names,
                         &locale,
                         line,
                         &indent,
@@ -785,6 +955,7 @@ pub fn transpile(
     Ok(Transpiled {
         lua: output_lines.join("\n"),
         locale,
+        variable_names: names.into_reverse(),
     })
 }
 
@@ -999,10 +1170,10 @@ end
 
     #[test]
     fn transpiles_a_strict_french_script() {
-        let src = "-- locale fr_CA\ncrayon #e63946 8\ncercle 800 600 220\nsi vrai\ndessinertexte \"Bonjour\" gras\nfin\n";
+        let src = "-- locale fr\ncrayon #e63946 8\ncercle 800 600 220\nsi vrai\ndessiner_texte \"Bonjour\" gras\nfin\n";
         let transpiled = transpile(src, LocaleRegistry::embedded(), None).expect("french");
         let lua = transpiled.lua;
-        assert_eq!(transpiled.locale.code, "fr_CA");
+        assert_eq!(transpiled.locale.code, "fr");
         assert!(lua.contains("pen(\"#e63946\", 8)"), "{lua}");
         assert!(lua.contains("circle(800, 600, 220)"), "{lua}");
         assert!(lua.contains("if true then"), "{lua}");
@@ -1019,7 +1190,7 @@ end
     #[test]
     fn rejects_english_keywords_and_commands_in_french() {
         let error = transpile(
-            "-- locale fr_CA\nline 0 0 10 10\n",
+            "-- locale fr\nline 0 0 10 10\n",
             LocaleRegistry::embedded(),
             None,
         )
@@ -1028,7 +1199,7 @@ end
         assert!(error.message.contains("ligne"), "{}", error.message);
 
         let error = transpile(
-            "-- locale fr_CA\nsi vrai\nfin\n",
+            "-- locale fr\nsi vrai\nfin\n",
             LocaleRegistry::embedded(),
             None,
         )
@@ -1036,7 +1207,7 @@ end
         assert!(error.lua.contains("if true then"));
 
         let error = transpile(
-            "-- locale fr_CA\nif vrai\nfin\n",
+            "-- locale fr\nif vrai\nfin\n",
             LocaleRegistry::embedded(),
             None,
         )
@@ -1046,7 +1217,7 @@ end
 
     #[test]
     fn french_argument_words_remain_strings() {
-        let src = "-- locale fr_CA\ncrayon red\nsi touche espace alors\n  cercle 1 2 3\nfin\n";
+        let src = "-- locale fr\ncrayon red\nsi touche espace alors\n  cercle 1 2 3\nfin\n";
         let lua = transpile(src, LocaleRegistry::embedded(), None)
             .expect("french")
             .lua;
@@ -1057,10 +1228,10 @@ end
     #[test]
     fn french_blocks_are_complete() {
         let locales = LocaleRegistry::embedded();
-        assert!(!is_complete("-- locale fr_CA\nsi vrai", locales, None));
-        assert!(is_complete("-- locale fr_CA\nsi vrai\nfin", locales, None));
-        assert!(!is_complete("-- locale fr_CA\nboucle", locales, None));
-        assert!(is_complete("-- locale fr_CA\nboucle\nfin", locales, None));
+        assert!(!is_complete("-- locale fr\nsi vrai", locales, None));
+        assert!(is_complete("-- locale fr\nsi vrai\nfin", locales, None));
+        assert!(!is_complete("-- locale fr\nboucle", locales, None));
+        assert!(is_complete("-- locale fr\nboucle\nfin", locales, None));
     }
 
     #[test]
@@ -1071,7 +1242,7 @@ end
         let error = transpile("-- locale\n", locales, None).expect_err("malformed");
         assert_eq!(error.line, 1);
         // A directive that is not on the first non-empty line is just a comment.
-        let lua = transpile("-- note\n-- locale fr_CA\npen red\n", locales, None)
+        let lua = transpile("-- note\n-- locale fr\npen red\n", locales, None)
             .expect("english document")
             .lua;
         assert!(lua.contains("pen(\"red\")"), "{lua}");
@@ -1080,7 +1251,7 @@ end
     #[test]
     fn zero_arg_commands_work_in_conditions() {
         let lua = transpile(
-            "-- locale fr_CA\nsi manetteconnectee alors\n  cercle 1 2 3\nfin\n",
+            "-- locale fr\nsi manette_connectée alors\n  cercle 1 2 3\nfin\n",
             LocaleRegistry::embedded(),
             None,
         )
@@ -1094,7 +1265,7 @@ end
         let cases = [
             (
                 "es",
-                "lapiz red\nsi verdadero entonces\n  circulo 1 2 3\nfin\n",
+                "lápiz red\nsi verdadero entonces\n  círculo 1 2 3\nfin\n",
             ),
             ("it", "penna red\nse vero allora\n  cerchio 1 2 3\nfine\n"),
             ("de", "stift red\nwenn wahr dann\n  kreis 1 2 3\nende\n"),
@@ -1114,7 +1285,12 @@ end
 
     #[test]
     fn every_localized_locale_rejects_english_commands() {
-        let cases = [("es", "lapiz"), ("it", "penna"), ("de", "stift")];
+        let cases = [
+            ("es", "lápiz"),
+            ("it", "penna"),
+            ("de", "stift"),
+            ("ru", "карандаш"),
+        ];
         for (code, suggestion) in cases {
             let source = format!("-- locale {code}\npen red\n");
             let error = transpile(&source, LocaleRegistry::embedded(), None)
@@ -1125,5 +1301,238 @@ end
                 error.message
             );
         }
+    }
+
+    #[test]
+    fn identifiers_accept_unicode_words_and_reject_non_identifiers() {
+        assert!(is_identifier("abc"));
+        assert!(is_identifier("_x"));
+        assert!(is_identifier("счёт"));
+        assert!(is_identifier("центр_x"));
+        assert!(is_identifier("й"));
+        assert!(is_identifier("и\u{0306}"));
+        assert!(!is_identifier("9x"));
+        assert!(!is_identifier("x-1"));
+        assert!(!is_identifier("a.b"));
+        assert!(!is_identifier("🙂"));
+    }
+
+    #[test]
+    fn russian_script_with_native_variables_transpiles_to_valid_lua() {
+        let src = "\
+-- locale ru
+счёт = 1
+центр_x = 800
+центр_y = 600
+линия центр_x центр_y 1000 700
+если счёт > 0 тогда
+  круг центр_x центр_y 100
+конец
+";
+        let transpiled = transpile(src, LocaleRegistry::embedded(), None).expect("russian");
+        let lua = transpiled.lua;
+        assert_eq!(transpiled.locale.code, "ru");
+        assert!(lua.contains("line("), "{lua}");
+        assert!(lua.contains("circle("), "{lua}");
+        assert!(lua.contains("if "), "{lua}");
+        assert!(!lua.contains("счёт"), "{lua}");
+        assert!(!lua.contains("центр_x"), "{lua}");
+        assert!(lua.contains("_cz_"), "{lua}");
+        assert_eq!(
+            transpiled.variable_names.len(),
+            3,
+            "{:?}",
+            transpiled.variable_names
+        );
+        assert!(transpiled.variable_names.values().any(|v| v == "счёт"));
+        assert!(transpiled.variable_names.values().any(|v| v == "центр_x"));
+        assert_eq!(lua.lines().count(), src.lines().count());
+        mlua::Lua::new()
+            .load(&lua)
+            .set_name("russian.lua")
+            .into_function()
+            .unwrap_or_else(|e| panic!("invalid Lua: {e}\n{lua}"));
+    }
+
+    #[test]
+    fn ascii_identifiers_are_not_hashed() {
+        let src = "cx = 400\npen red\nline cx 0 10 10\n";
+        let lua = tr(src);
+        assert!(!lua.contains("_cz_"), "{lua}");
+        assert!(lua.contains("cx = 400"), "{lua}");
+        assert!(lua.contains("line(cx, 0, 10, 10)"), "{lua}");
+    }
+
+    #[test]
+    fn non_ascii_arguments_without_declaration_stay_strings() {
+        let lua = tr("-- locale ru\nкруг привет 1 2\n");
+        assert!(lua.contains("circle(\"привет\", 1, 2)"), "{lua}");
+        assert!(!lua.contains("_cz_"), "{lua}");
+    }
+
+    #[test]
+    fn localized_words_are_not_hashed() {
+        let lua = tr("-- locale ru\nкарандаш red\nкруг 1 2 3\nесли истина тогда\nконец\n");
+        assert!(lua.contains("pen(\"red\")"), "{lua}");
+        assert!(lua.contains("circle(1, 2, 3)"), "{lua}");
+        assert!(lua.contains("if true then"), "{lua}");
+        assert!(lua.contains("end"), "{lua}");
+        assert!(!lua.contains("_cz_"), "{lua}");
+    }
+
+    #[test]
+    fn russian_strings_and_comments_are_left_untouched() {
+        let lua = tr("-- locale ru\n-- счёт привет\nнаписать_текст \"счёт\"\n");
+        assert!(lua.contains("-- счёт привет"), "{lua}");
+        assert!(lua.contains("drawtext(\"счёт\")"), "{lua}");
+        assert!(!lua.contains("_cz_"), "{lua}");
+    }
+
+    #[test]
+    fn native_name_hash_is_stable_across_runs_and_locales() {
+        let english = transpile("-- locale en\nсчёт = 1\n", LocaleRegistry::embedded(), None)
+            .expect("english");
+        let russian = transpile("-- locale ru\nсчёт = 1\n", LocaleRegistry::embedded(), None)
+            .expect("russian");
+        let again = transpile("-- locale ru\nсчёт = 1\n", LocaleRegistry::embedded(), None)
+            .expect("russian");
+        let name = |t: &Transpiled| t.variable_names.keys().next().cloned().unwrap();
+        assert_eq!(name(&english), name(&russian));
+        assert_eq!(name(&russian), name(&again));
+        assert_eq!(russian.variable_names[&name(&russian)], "счёт");
+    }
+
+    #[test]
+    fn nfc_and_nfd_spellings_share_one_variable() {
+        let src = "-- locale ru\n\u{0439} = 1\n\u{0438}\u{0306} = 2\n";
+        let transpiled = transpile(src, LocaleRegistry::embedded(), None).expect("russian");
+        assert_eq!(
+            transpiled.variable_names.len(),
+            1,
+            "{:?}",
+            transpiled.variable_names
+        );
+        let lua = transpiled.lua;
+        let lines: Vec<&str> = lua.lines().collect();
+        assert_eq!(
+            lines[1].split(' ').next(),
+            lines[2].split(' ').next(),
+            "{lua}"
+        );
+    }
+
+    #[test]
+    fn ascii_identifier_equal_to_a_generated_base_is_avoided() {
+        let probe = transpile("-- locale ru\nсчёт = 1\n", LocaleRegistry::embedded(), None)
+            .expect("russian");
+        let base = probe.variable_names.keys().next().cloned().unwrap();
+        let src = format!("-- locale ru\n{base} = 5\nсчёт = 1\n");
+        let transpiled = transpile(&src, LocaleRegistry::embedded(), None).expect("russian");
+        assert!(
+            transpiled.lua.contains(&format!("{}_1 = 1", base)),
+            "{}",
+            transpiled.lua
+        );
+        assert_eq!(transpiled.variable_names[&format!("{base}_1")], "счёт");
+        assert!(!transpiled.variable_names.contains_key(&base));
+        assert!(
+            transpiled
+                .lua_with_name_header()
+                .contains(&format!("-- счёт -> {base}_1")),
+            "{}",
+            transpiled.lua_with_name_header()
+        );
+    }
+
+    #[test]
+    fn non_ascii_call_head_is_hashed_and_reversed() {
+        let transpiled = transpile(
+            "-- locale ru\nнеизвестно()\n",
+            LocaleRegistry::embedded(),
+            None,
+        )
+        .expect("russian");
+        assert!(transpiled.lua.contains("_cz_"), "{}", transpiled.lua);
+        assert!(
+            transpiled
+                .variable_names
+                .values()
+                .any(|v| v == "неизвестно"),
+            "{:?}",
+            transpiled.variable_names
+        );
+        mlua::Lua::new()
+            .load(&transpiled.lua)
+            .set_name("unknown.lua")
+            .into_function()
+            .expect("valid Lua");
+    }
+
+    #[test]
+    fn accented_and_underscored_localized_vocabulary_transpiles() {
+        let cases = [
+            (
+                "fr",
+                "crayon red\népaisseur 4\nboucle\n  arrêter\nfin\n",
+                "thickness(4)",
+            ),
+            (
+                "es",
+                "lápiz red\ncírculo_lleno 1 2 3\n",
+                "fullcircle(1, 2, 3)",
+            ),
+            ("it", "rettangolo_pieno 1 2 3 4\n", "fullrect(1, 2, 3, 4)"),
+            ("de", "gefülltes_rechteck 1 2 3 4\n", "fullrect(1, 2, 3, 4)"),
+            (
+                "ru",
+                "если клик_мыши левая тогда\n  круг 1 2 3\nконец\n",
+                "mouse_click(\"левая\")",
+            ),
+        ];
+        for (code, body, expected) in cases {
+            let source = format!("-- locale {code}\n{body}");
+            let lua = transpile(&source, LocaleRegistry::embedded(), None)
+                .unwrap_or_else(|error| panic!("{code}: {}", error.message))
+                .lua;
+            assert!(lua.contains(expected), "{code}: {lua}");
+            assert_eq!(lua.lines().count(), source.lines().count(), "{code}");
+        }
+    }
+
+    #[test]
+    fn exported_lua_has_a_native_name_header() {
+        let transpiled = transpile(
+            "-- locale ru\nсчёт = 1\nцентр_x = 2\n",
+            LocaleRegistry::embedded(),
+            None,
+        )
+        .expect("russian");
+        let exported = transpiled.lua_with_name_header();
+        assert!(
+            exported.starts_with("-- Crayon native variable names"),
+            "{exported}"
+        );
+        for (generated, original) in &transpiled.variable_names {
+            assert!(
+                exported.contains(&format!("-- {original} -> {generated}")),
+                "{exported}"
+            );
+        }
+        let header = exported.strip_suffix(&transpiled.lua).expect("body");
+        assert!(header.ends_with("\n\n"), "{header:?}");
+        let score = exported.find("-- счёт -> ").expect("score mapping");
+        let centre = exported.find("-- центр_x -> ").expect("centre mapping");
+        assert!(score < centre, "{exported}");
+        mlua::Lua::new()
+            .load(&exported)
+            .set_name("export.lua")
+            .into_function()
+            .expect("valid Lua with header");
+    }
+
+    #[test]
+    fn exported_header_is_omitted_for_ascii_scripts() {
+        let transpiled = transpile("cx = 1\n", LocaleRegistry::embedded(), None).expect("english");
+        assert_eq!(transpiled.lua_with_name_header(), transpiled.lua);
     }
 }

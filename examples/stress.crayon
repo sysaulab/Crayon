@@ -82,6 +82,6 @@ circle 950 800 radius
 
 flood_fill cx cy
 
-save_png stress_output.png
+--save_png stress_output.png
 flip
 flip_off

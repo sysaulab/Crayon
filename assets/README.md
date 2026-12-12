@@ -38,7 +38,7 @@ license and attribution.
 
 ## Locales (`locales/*.toml`)
 
-`en.toml`, `fr_CA.toml`, `es.toml`, `it.toml`, and `de.toml` are embedded in the binary with `include_str!`.
+`en.toml`, `fr.toml`, `es.toml`, `it.toml`, `de.toml`, `ru.toml`, `nl.toml`, `pt.toml`, `nb.toml`, `sv.toml`, `da.toml`, and `fi.toml` are embedded in the binary with `include_str!`.
 They define the `.crayon` keywords/commands/values, app strings, flat help,
 error templates, and starters. `en` is the fallback. Users can override or add
 locales in `~/.crayon/locales/`; see `docs/LOCALIZATION.md`.
@@ -50,4 +50,6 @@ The built-in **Help > Crayon Manual** guide. It uses a small Markdown subset
 (headings, bold/italic, tables, rules, lists, and fenced code blocks) rendered
 in a native scrollable window. **Help > Lua API Reference** renders the
 repository's `docs/API.md` through the same viewer. The UI-language versions
-are `assets/manual.<code>.md` and `docs/API.<code>.md` (English fallback).
+are `assets/manual.<code>.md` and `docs/API.<code>.md` (English fallback), with
+one localized pair per embedded locale (for example `manual.ru.md`, `manual.nl.md`,
+`docs/API.pt.md`).

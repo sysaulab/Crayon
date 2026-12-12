@@ -2,7 +2,7 @@
 
 Globali Lua disponibili agli script eseguiti da Crayon. Gli script possono essere
 file `.lua` o file `.crayon` (vedi `CRAYONLANG.md`). Su macOS questo riferimento è
-disponibile anche in **Aiuto > Riferimento API Lua**.
+disponibile anche in **Aiuto > Riferimento all'API Lua**.
 
 ## L'editor e il giro pagina
 
@@ -33,24 +33,32 @@ pagina nuova, così vedi il risultato sul davanti.
   è etichettata **Carta** nelle Impostazioni ma è memorizzata come `subtle`;
   `--paper` sovrascrive la scelta salvata per un solo avvio.
 - Ogni finestra ha il proprio editor (numeri di riga, colori della sintassi,
-  selezione, annulla/ripeti, cursore, striscia di output), impostazioni, cronologia
-  di annulla e trascrizione. L'editor modifica un file alla volta; non ci sono
-  schede.
+  selezione, annulla/ripeti, cursore) e le proprie impostazioni. L'editor
+  modifica un file alla volta; non ci sono schede.
 - Salva/Salva come agiscono sulla finestra a fuoco. Chiudi finestra propone di
   salvare le modifiche di quella finestra, poi la chiude. Su macOS l'app resta in
   esecuzione senza finestre (Dock/Nuovo/Apri ne riaprono una); sulle altre
   piattaforme si esce con l'ultima finestra. Esci chiede conferma per ogni
   finestra modificata e annulla l'operazione se scegli Annulla.
 - Quando un'esecuzione fallisce, quella finestra torna al suo editor, la riga di
-  codice colpevole viene colorata e la spiegazione appare in fondo. Gli errori di
-  compilazione ti lasciano nell'editor invece di girare verso un disegno vuoto.
+  codice colpevole viene colorata e la spiegazione appare in un pannello a
+  grandezza piena subito sotto quella riga. Gli errori senza riga sorgente
+  appaiono in un pannello in fondo. Gli errori di compilazione ti lasciano
+  nell'editor invece di girare verso un disegno vuoto.
 - ESC è riservato al giro pagina e non viene consegnato a `key("escape")` degli
   script.
 
-`print`, gli errori e gli altri output delle API appaiono nella striscia di
-output dell'editor della finestra a fuoco. `help` scrive lì il riferimento piatto
-di `.crayon`; gli argomenti a tabella riservati a Lua come `menu`, `music`,
-`text.*` e `window` vengono omessi.
+`print` e l'output valido di `help` non vengono mostrati nell'editor della
+finestra; vengono stampati nel terminale solo per gli avvii da riga di comando.
+Gli errori con una riga sorgente appaiono sotto quella riga, tutti gli altri in
+un pannello in fondo. `help` scrive il riferimento piatto di `.crayon`; gli
+argomenti a tabella riservati a Lua come `menu`, `music`, `text.*` e `window`
+vengono segnalati come errori.
+
+Il menu **Inserisci** dell'editor offre un selettore colore e una palette X11
+con ricerca (solo macOS), oltre a frammenti di linguaggio e API di
+disegno/testo. I frammenti seguono la lingua e la locale dello script,
+sostituiscono la selezione e si annullano in un solo passo.
 
 ## Manuale
 
@@ -66,7 +74,7 @@ Gli script `.crayon` scelgono una lingua con un commento di intestazione sulla
 prima riga non vuota:
 
 ```crayon
--- locale fr_CA
+-- locale fr
 ```
 
 Il locale scelto è rigoroso: vengono accettati solo le parole chiave e i nomi
@@ -76,17 +84,17 @@ localizzata. I file senza direttiva si comportano esattamente come prima
 (inglese). Gli script `.lua` restano solo in inglese: non esistono globali Lua
 localizzati, e l'aiuto e gli errori Lua restano in inglese.
 
-Le lingue incorporate sono `en`, `fr_CA`, `es`, `it` e `de`. Gli script
+Le lingue incorporate sono `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` e `fi`. Gli script
 localizzati producono comunque Lua canonico, quindi le tabelle API e il
 comportamento Lua non cambiano. I nomi dei tasti, i pulsanti/gli assi del
 controller, i pulsanti del mouse e gli stili di testo sono accettati nella lingua
-dello script (`touche espace`, `dessinertexte "..." gras`); i colori e i nomi
+dello script (`touche espace`, `dessiner_texte "..." gras`); i colori e i nomi
 delle note restano in inglese canonico. L'aiuto piatto di `.crayon` e gli errori
 API seguono il locale del documento.
 
 La lingua dell'interfaccia dell'app segue la lingua di sistema di macOS e può
 essere selezionata nelle Impostazioni (**Lingua**) o sovrascritta per un avvio con
-`--locale fr_CA`. I nuovi documenti Crayon usano la lingua dell'app per la loro
+`--locale fr`. I nuovi documenti Crayon usano la lingua dell'app per la loro
 direttiva e il loro programma iniziale. I file di lingua sono incorporati e
 possono essere estesi o sovrascritti in `~/.crayon/locales/*.toml`;
 vedi [LOCALIZATION.md](LOCALIZATION.md).
@@ -208,7 +216,7 @@ Parole chiave di stile: `bold`, `italic`, `thin`, `light`, `regular`/`normal`,
 `underline`. Più parole possono essere combinate in un'unica stringa, per
 esempio `"bold italic"`. Poiché `black` è una parola chiave di stile, scrivi
 `#000000` quando intendi il colore in un `drawtext` a due argomenti altrimenti
-ambiguo.
+ambiguo. L'alias localizzato di quel peso, `nerissimo`, segue la stessa regola.
 
 Priorità del colore: prima il `color` della tabella di opzioni, poi un colore
 posizionale esplicito, poi un `text.attributes{ color = ... }` persistente, infine
@@ -451,6 +459,7 @@ controller e della piattaforma; controllare entrambi è l'opzione portabile.
   si sta disegnando attivamente; chiama dopo aver composto una pagina e prima di
   `flip()`.
 - `fps(n)` — imposta la frequenza dei fotogrammi del flipbook.
-- `help(topic)` — mostra l'aiuto. L'editor mostra solo gli argomenti piatti di
-  `.crayon`; gli argomenti riservati a Lua (`menu`, `music`, `sound`, `window`,
-  `text`, `reset`) segnalano che sono solo per Lua.
+- `help(topic)` — mostra l'aiuto. Stampa solo gli argomenti piatti di `.crayon`;
+  gli avvii da riga di comando scrivono nel terminale, mentre la finestra non
+  mostra l'output normale. Gli argomenti riservati a Lua (`menu`, `music`,
+  `sound`, `window`, `text`, `reset`) vengono segnalati come errori.

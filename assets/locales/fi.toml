@@ -1,0 +1,413 @@
+code = "fi"
+name = "Suomi"
+aliases = ["fi", "fi-FI"]
+
+[keywords]
+loop = "silmukka"
+end = "loppu"
+break = "katkaise"
+continue = "jatka"
+if = "jos"
+then = "niin"
+else = "muuten"
+elseif = "muuten_jos"
+while = "kun"
+for = "kierrä"
+in = "sisällä"
+do = "tee"
+repeat = "toista"
+until = "kunnes"
+function = "funktio"
+return = "palauta"
+local = "paikallinen"
+true = "tosi"
+false = "epätosi"
+nil = "tyhjä"
+and = "ja"
+or = "tai"
+not = "ei"
+
+[commands]
+pen = "kynä"
+thickness = "paksuus"
+line = "viiva"
+dot = "piste"
+blot = "tahra"
+circle = "ympyrä"
+arc = "kaari"
+rect = "suorakaide"
+polygon = "monikulmio"
+fullrect = "suorakaide_täytetty"
+fullpolygon = "monikulmio_täytetty"
+fullcircle = "ympyrä_täytetty"
+fullarc = "kaari_täytetty"
+flood_fill = "täytä"
+flip_on = "animaatio"
+flip = "käännä"
+flip_off = "animaatio_pois"
+fps = "ips"
+clear = "tyhjennä"
+save_png = "tallenna_png"
+drawtext = "kirjoita_teksti"
+playmusic = "soita_musiikki"
+playsound = "soita_ääni"
+playnote = "soita_nuotti"
+gp = "ohjain"
+gpdown = "ohjain_painettu"
+gpup = "ohjain_vapautettu"
+gpaxis = "ohjain_akseli"
+gpconnected = "ohjain_yhdistetty"
+key = "näppäin"
+keydown = "näppäin_painettu"
+keyup = "näppäin_vapautettu"
+mouse_down = "hiiri_painettu"
+mouse_click = "hiiren_klikkaus"
+setting = "asetus"
+help = "ohje"
+print = "tulosta"
+
+[values.keys]
+"väli" = "space"
+enter = "enter"
+escape = "escape"
+vasen = "left"
+oikea = "right"
+"ylös" = "up"
+alas = "down"
+tab = "tab"
+askelpalautin = "backspace"
+vaihto = "shift"
+ctrl = "ctrl"
+alt = "alt"
+
+[values.buttons]
+vasen = "left"
+oikea = "right"
+"ylös" = "up"
+alas = "down"
+start = "start"
+valitse = "select"
+lt = "lt"
+lt2 = "lt2"
+rt = "rt"
+rt2 = "rt2"
+vasen_tikku = "lthumb"
+oikea_tikku = "rthumb"
+
+[values.axes]
+vasen_x = "leftx"
+vasen_y = "lefty"
+oikea_x = "rightx"
+oikea_y = "righty"
+
+[values.mouse]
+vasen = "left"
+oikea = "right"
+keski = "middle"
+
+[values.styles]
+lihavoitu = "bold"
+kursiivi = "italic"
+alleviivattu = "underline"
+ohut = "thin"
+kevyt = "light"
+tavallinen = "regular"
+normaali = "normal"
+keskitaso = "medium"
+puolilihavoitu = "semibold"
+raskas = "heavy"
+musta = "black"
+kapea = "condensed"
+"leveä" = "expanded"
+
+[app.menu]
+file = "Tiedosto"
+new_crayon = "Uusi Crayon"
+new_lua = "Uusi Lua"
+open = "Avaa…"
+save = "Tallenna"
+save_as = "Tallenna nimellä…"
+close_window = "Sulje ikkuna"
+quit = "Lopeta"
+about = "Tietoja {app}"
+settings = "Asetukset…"
+hide = "Kätke {app}"
+hide_others = "Kätke muut"
+show_all = "Näytä kaikki"
+quit_app = "Lopeta {app}"
+help = "Ohje"
+manual = "Crayon-käsikirja"
+reference = "Lua-API-viite"
+insert = "Lisää"
+color_picker = "Värinvalitsin…"
+color_by_name = "Väri nimen mukaan…"
+language = "Kieli"
+api = "API"
+
+[app.picker]
+title = "Värinvalitsin"
+color_by_name = "Väri nimen mukaan"
+search = "Hae"
+insert = "Lisää"
+cancel = "Peruuta"
+
+[app.settings]
+title = "Asetukset"
+language = "Kieli"
+system_default = "Järjestelmän asetus"
+paper = "Paperi"
+paper_subtle = "Paperi"
+paper_parchment = "Pergamentti"
+paper_none = "Valkoinen"
+gamepad = "Ohjain"
+any_gamepad = "Mikä tahansa ohjain"
+unavailable = "ei saatavilla"
+audio_output = "Äänilähtö"
+system_audio = "Järjestelmän asetus"
+editor_text_size = "Tekstin koko"
+text_small = "Pieni"
+text_medium = "Keskikoko"
+text_large = "Suuri"
+background = "Jatka käyntiä ilman kohdistusta"
+music = "Musiikki"
+sound_effects = "Äänitehosteet"
+footnote = "Muutokset tallennetaan automaattisesti."
+
+[app.editor]
+untitled = "nimetön.{ext}"
+header = "Rivi {line}, sarake {col}      ESC  käännä ja suorita"
+empty_hint = "Kirjoita ohjelmasi ja paina ESC kääntääksesi sivun ja suorittaaksesi sen."
+saved = "tallennettu {path}"
+save_failed = "tiedostoa »{path}« ei voitu tallentaa: {detail}"
+no_path = "tällä skriptillä ei ole vielä tiedostoa; käytä Tallenna nimellä"
+
+[app.dialogs]
+unsaved_title = "Tallentamattomat muutokset"
+unsaved_text = "Tallennetaanko muutokset tiedostoon {name}?"
+save_title = "Tallenna skripti"
+filter_crayon = "Crayon-skripti"
+filter_lua = "Lua-skripti"
+open_title = "Avaa Crayon-skripti"
+open_filter = "Crayon- ja Lua-skriptit"
+audio_title = "Äänilähtö"
+audio_missing = "Äänilaite »{name}« ei ole saatavilla; käytetään järjestelmän asetusta."
+
+[app.warnings]
+read_failed = "Skriptiä »{path}« ei voitu lukea: {detail}"
+busy = "(piirustus käynnissä — odota tai sulje ikkuna)"
+input_cancelled = "(syöte peruutettu)"
+nothing_to_cancel = "(ei mitään peruutettavaa)"
+audio_unavailable = "äänilaite »{requested}« ei ole saatavilla; käytetään laitetta »{actual}«"
+
+[errors]
+"app.unknown_locale" = "tuntematon kieli »{code}«; käytetään englantia"
+"preferences.no_home" = "asetukset: kotikansiota ei ole; käytetään oletusarvoja"
+"preferences.read" = "asetukset: tiedostoa »{path}« ei voitu lukea: {detail}"
+"preferences.nested" = "asetukset: »{path}« on liian syvästi sisäkkäinen"
+"preferences.parse" = "asetukset: tiedostoa »{path}« ei voitu jäsentää: {detail}"
+"locale.parse" = "kielitiedostoa »{origin}« ei voitu jäsentää: {detail}"
+"locale.read" = "kieltä »{origin}« ei voitu lukea: {detail}"
+"locale.too_large" = "kielitiedosto »{origin}« on liian suuri"
+"locale.incomplete" = "kielestä »{origin}« puuttuu sana »{missing}«"
+"locale.bad_alias" = "kieli »{origin}« sisältää virheellisen sanan »{word}«"
+"locale.bad_value" = "kieli »{origin}« sisältää virheellisen arvon »{word}«"
+"locale.duplicate" = "kieli »{origin}« toistaa sanan »{word}«"
+"locale.collision" = "kieli »{origin}« käyttää sanaa »{word}« uudelleen"
+"locale.value_collision" = "kieli »{origin}« käyttää varattua sanaa »{word}« argumentin arvona"
+"transpile.unknown_locale" = "tuntematon kieli »{code}«"
+"transpile.malformed_directive" = "virheellinen kielidirektiivi (odotettu: -- locale fr)"
+"transpile.english_keyword" = "englanninkielinen avainsana »{word}« ei ole sallittu tässä; käytä sanaa »{suggestion}«"
+"transpile.english_command" = "englanninkielinen komento »{word}« ei ole sallittu tässä; käytä komentoa »{suggestion}«"
+"transpile.english_alias" = "englanninkielinen komento »{word}« ei ole käytettävissä tällä kielellä; käytä komentoa »{suggestion}«"
+"transpile.reserved_variable" = "»{word}« on varattu, eikä sitä voi käyttää muuttujan nimenä"
+"transpile.dotted_word" = "objektit eivät ole käytettävissä (»{word}« on merkkijono); toteuta tämä ominaisuus Lualla"
+"format.syntax" = "Syntaksivirhe: {message}"
+"format.bad_argument" = "argumentti {pos}"
+"format.bad_argument_named" = "argumentti {pos} ({param})"
+"format.expected" = "odotettiin: {expected}; saatiin: {got}"
+"format.missing" = "puuttuu (odotettiin: {expected})"
+"format.must_be" = "täytyy olla tyyppiä {expected} (saatiin: {got})"
+"format.conversion" = "odotettu tyyppi: {expected}; saatu tyyppi: {got}"
+"help.lua_only" = "»{topic}« on vain Luassa; käytä komentoa 'ohje' saadaksesi .crayon-kielen tasaisen API:n."
+"help.missing" = "apua aiheesta »{topic}« ei ole; kokeile 'ohje'."
+"api.option.number" = "asetuksen »{key}« täytyy olla luku (saatiin: {got})"
+"api.option.bool" = "asetuksen »{key}« täytyy olla totuusarvo (saatiin: {got})"
+"api.option.string" = "asetuksen »{key}« täytyy olla merkkijono (saatiin: {got})"
+"api.arg.number_missing" = "argumentti {pos} ({name}) puuttuu (odotettiin: lukua)"
+"api.arg.number" = "argumentin {pos} ({name}) täytyy olla luku (saatiin: {got})"
+"api.arg.whole_missing" = "argumentti {pos} ({name}) puuttuu (odotettiin: kokonaislukua)"
+"api.arg.whole" = "argumentin {pos} ({name}) täytyy olla kokonaisluku (saatiin: {got})"
+"api.arg.string" = "argumentin {pos} ({name}) täytyy olla merkkijono (saatiin: {got})"
+"api.arg.finite" = "argumentin ({name}) täytyy olla äärellinen luku välillä -1e9 ja 1e9"
+"api.color.unknown" = "tuntematon väri »{name}« (käytä X11-nimeä tai muotoa #RGB/#RRGGBB)"
+"api.color.hex" = "virheellinen heksadesimaaliväri »{value}« (käytä muotoa #RGB tai #RRGGBB)"
+"api.polygon.pairs" = "odotettiin x,y-pareja, mutta saatiin {count} lukua"
+"api.polygon.min" = "tarvitaan vähintään 3 pistettä x,y-pareina (6 lukua), saatiin: {count}"
+"api.text.missing" = "teksti puuttuu"
+"api.text.type" = "tekstin täytyy olla merkkijono, luku tai totuusarvo (saatiin: {got})"
+"api.text.too_long" = "teksti on liian pitkä (raja: {limit} merkkiä kutsua kohden)"
+"api.text.style_unknown" = "tuntematon tekstityyli »{value}« (käytä sanoja kuten lihavoitu, kursiivi, alleviivattu)"
+"api.text.attributes" = "attribuuttien täytyy olla taulukko tai tyylimerkkijono"
+"api.color.type" = "värin täytyy olla X11-nimi tai merkkijono muodossa #RGB/#RRGGBB (saatiin: {got})"
+"api.menu.handle" = "kahvan täytyy olla kokonaisluku, jonka menu.add, menu.submenu tai menu.item palauttaa (saatiin: {got})"
+"setting.nested" = "arvo on liian syvästi sisäkkäinen"
+"setting.finite" = "lukujen täytyy olla äärellisiä (saatiin: {n})"
+"setting.utf8" = "merkkijonojen täytyy olla kelvollista UTF-8:aa"
+"setting.nil" = "nil on sallittu vain kokonaisena arvona (avaimen poistamiseen)"
+"setting.values" = "arvojen täytyy olla totuusarvoja, lukuja, merkkijonoja, taulukoita tai nil (saatiin: {got})"
+"setting.cycles" = "taulukot eivät voi sisältää syklejä"
+"setting.array_nil" = "taulukot eivät voi sisältää niliä"
+"setting.keys" = "taulukon avainten täytyy olla merkkijonoja tai sekvenssi 1..n (saatiin: {got})"
+"setting.too_many" = "liikaa argumentteja (käytä asetus(), asetus(avain) tai asetus(avain, arvo))"
+"setting.key_utf8" = "avaimen täytyy olla kelvollista UTF-8:aa"
+"setting.key_missing" = "avain puuttuu (käytä asetus(avain) tai asetus(avain, arvo))"
+"setting.key_type" = "avaimen täytyy olla merkkijono (saatiin: {got})"
+"api.save_png.write" = "tiedostoa »{path}« ei voitu kirjoittaa: {detail}"
+"api.save_png.saved" = "tallennettu {path}"
+"api.canvas.too_large" = "leveys ja korkeus saavat olla enintään {limit} (saatiin: {width}x{height})"
+"api.drawtext.missing" = "teksti puuttuu (käytä kirjoita_teksti(teksti, attribuutit?, väri?))"
+"api.drawtext.too_many" = "liikaa argumentteja (käytä kirjoita_teksti(teksti, attribuutit?, väri?))"
+"api.path.string" = "polun täytyy olla merkkijono (saatiin: {got})"
+"api.music.loop_bool" = "argumentin 1 (enabled) täytyy olla totuusarvo (saatiin: {got})"
+"api.sound.value" = "odotettiin äänen tunnistetta tai tiedostopolkua (saatiin: {got})"
+"api.playnote.frequency" = "taajuuden täytyy olla suurempi kuin 0 (saatiin: {n})"
+"api.playnote.missing" = "nuotti puuttuu (käytä nimeä kuten »C4« tai taajuutta hertseinä)"
+"api.playnote.type" = "nuotin täytyy olla nimi tai taajuus (saatiin: {got})"
+"api.playnote.range" = "nuotti »{name}« on kantaman ulkopuolella"
+"audio.open" = "{what} »{path}« ei voitu avata: {detail}"
+"audio.not_regular" = "{what} »{path}« ei voitu avata: se ei ole tavallinen tiedosto"
+"audio.too_large" = "{what} »{path}« on liian suuri (raja: {limit} tavua)"
+"audio.read" = "{what} »{path}« ei voitu lukea: {detail}"
+"audio.decode_panic" = "ääntä »{label}« ei voitu purkaa: purkaja kaatui"
+"audio.decode" = "ääntä »{label}« ei voitu purkaa: {detail}"
+"audio.invalid_music_panic" = "virheellinen musiikkitiedosto »{path}«: jäsentäjä kaatui"
+"audio.invalid_music" = "virheellinen musiikkitiedosto »{path}«: {detail}"
+"audio.no_soundfont" = "äänipankkia ei ole ladattu"
+"audio.no_music" = "musiikkia ei ole ladattu; kutsu ensin music.load(path)"
+"audio.sink" = "äänilaitteen virhe: {detail}"
+"audio.cannot_play" = "tätä musiikkitiedostoa ei voi toistaa"
+"audio.unknown_sound" = "tuntematon äänen tunniste: {id}"
+
+[types]
+number = "luku"
+string = "merkkijono"
+boolean = "totuusarvo"
+table = "taulukko"
+function = "funktio"
+nil = "nil"
+value = "arvo"
+
+[help]
+flat = """
+Crayon-ohje — .crayon-kielen tasainen API
+
+PIIRTÄMINEN
+  viiva(x1,y1,x2,y2)     suora viiva
+  ympyrä(cx,cy,r)        ympyrän ääriviiva
+  kaari(cx,cy,r,a0,a1)   kaari; 0° on oikealla, 90° alaspäin
+  suorakaide(x,y,w,h)     suorakaiteen ääriviiva
+  monikulmio(x1,y1, x2,y2, ...)              suljettu ääriviiva
+  piste(x,y[,väri])      yksi kiinteä piste
+  tahra(x,y)             vaalea jälki
+  suorakaide_täytetty(x,y,w,h)                  kiinteä suorakaide
+  ympyrä_täytetty(cx,cy,r[,väri])           kiinteä kiekko
+  kaari_täytetty(cx,cy,r,a0,a1[,väri])        kiinteä sektori
+  monikulmio_täytetty(x1,y1, x2,y2, ...[,väri])  kiinteä monikulmio
+  täytä(x,y)             täyttää alueen kynän värillä
+  tyhjennä([väri])       tyhjentää sivun, halutessasi värillä
+
+KYNÄ
+  kynä(väri[, leveys])   esim. kynä #e63946 6
+  paksuus(leveys)            leveys 1..24
+  värit: englanninkieliset X11-nimet (red, skyblue, ...) tai #f00 / #FF0000
+
+TEKSTI
+  kirjoita_teksti("hei"[, tyyli[, väri]])
+  tyylit: lihavoitu kursiivi ohut kevyt tavallinen normaali keskitaso puolilihavoitu
+           raskas musta kapea leveä alleviivattu
+
+ANIMAATIO
+  animaatio([ips])   käännä()   animaatio_pois()   ips(n)
+
+ÄÄNI
+  soita_musiikki("kappale.mid")   soita_ääni("pop.wav")
+  soita_nuotti(C4[, sekuntia])
+
+SYÖTTEET
+  näppäin(nimi)   näppäin_painettu(nimi)   näppäin_vapautettu(nimi)
+  hiiri_painettu(painike)   hiiren_klikkaus(painike)
+  ohjain(nimi)   ohjain_painettu(nimi)   ohjain_vapautettu(nimi)
+  ohjain_akseli(nimi)   ohjain_yhdistetty()
+
+TULOSTEET JA ASETUKSET
+  tulosta(arvo)       kirjoittaa rivin tulosteeseen
+  tallenna_png("tulos.png")
+  asetus()   asetus(avain)   asetus(avain, arvo)
+
+OHJE
+  ohje                    tämä luettelo
+  ohje("viiva")           lisätietoja komennosta
+
+Vain tasainen API on käytettävissä täällä. Taulukko-API:t (text.*, music.*,
+sound.*, canvas.*, menu.*, window.*, screen.*, mouse()) on varattu Lualla.
+"""
+
+[help.topics.line]
+name = "viiva"
+aliases = []
+text = """
+viiva(x1, y1, x2, y2)
+  Piirtää suoran viivan nykyisellä kynällä.
+"""
+
+[help.topics.circle]
+name = "ympyrä"
+aliases = []
+text = """
+ympyrä(cx, cy, r)
+  Piirtää ympyrän ääriviivan, jonka keskipiste on (cx, cy) ja säde r.
+"""
+
+[help.topics.dot]
+name = "piste"
+aliases = []
+text = """
+piste(x, y[, väri])
+  Asettaa kiinteän pisteen kohtaan (x, y). Väri on valinnainen.
+"""
+
+[help.topics.pen]
+name = "kynä"
+aliases = []
+text = """
+kynä(väri[, leveys])
+  Valitsee värin ja halutessasi kynän leveyden.
+  Esimerkki: kynä #e63946 8
+"""
+
+[help.topics.drawtext]
+name = "kirjoita_teksti"
+aliases = []
+text = """
+kirjoita_teksti(teksti[, tyyli[, väri]])
+  Kirjoittaa tekstiä tekstikohdistimen kohtaan. Tyylit ovat sanoja
+  kuten lihavoitu, kursiivi, alleviivattu.
+"""
+
+[help.topics.key]
+name = "näppäin"
+aliases = []
+text = """
+näppäin(nimi) / näppäin_painettu(nimi) / näppäin_vapautettu(nimi)
+  Tarkistaa, onko näppäin painettuna, juuri painettu vai vapautettu.
+  Nimet: vasen, oikea, ylös, alas, väli, enter, escape, tab, ...
+"""
+
+[starter]
+crayon = """
+-- Ensimmäinen Crayon-kuvani!
+-- Paina ESC kääntääksesi sivun ja suorittaaksesi sen.
+
+kynä #e63946 8
+ympyrä 800 600 220
+"""

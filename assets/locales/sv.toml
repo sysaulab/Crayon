@@ -1,0 +1,413 @@
+code = "sv"
+name = "Svenska"
+aliases = ["sv", "sv-SE"]
+
+[keywords]
+loop = "slinga"
+end = "slut"
+break = "bryt"
+continue = "fortsätt"
+if = "om"
+then = "då"
+else = "annars"
+elseif = "annars_om"
+while = "medan"
+for = "för"
+in = "i"
+do = "gör"
+repeat = "upprepa"
+until = "till"
+function = "funktion"
+return = "returnera"
+local = "lokal"
+true = "sant"
+false = "falskt"
+nil = "inget"
+and = "och"
+or = "eller"
+not = "inte"
+
+[commands]
+pen = "penna"
+thickness = "tjocklek"
+line = "linje"
+dot = "prick"
+blot = "fläck"
+circle = "cirkel"
+arc = "båge"
+rect = "rektangel"
+polygon = "polygon"
+fullrect = "rektangel_fylld"
+fullpolygon = "polygon_fylld"
+fullcircle = "cirkel_fylld"
+fullarc = "båge_fylld"
+flood_fill = "fyll"
+flip_on = "animering"
+flip = "vänd"
+flip_off = "animering_av"
+fps = "ips"
+clear = "rensa"
+save_png = "spara_png"
+drawtext = "skriv_text"
+playmusic = "spela_musik"
+playsound = "spela_ljud"
+playnote = "spela_not"
+gp = "gamepad"
+gpdown = "gamepad_ned"
+gpup = "gamepad_upp"
+gpaxis = "gamepad_axel"
+gpconnected = "gamepad_ansluten"
+key = "tangent"
+keydown = "tangent_ned"
+keyup = "tangent_upp"
+mouse_down = "mus_ned"
+mouse_click = "musklick"
+setting = "inställning"
+help = "hjälp"
+print = "skriv_ut"
+
+[values.keys]
+mellanslag = "space"
+enter = "enter"
+escape = "escape"
+"vänster" = "left"
+"höger" = "right"
+upp = "up"
+ned = "down"
+tab = "tab"
+backsteg = "backspace"
+skift = "shift"
+ctrl = "ctrl"
+alt = "alt"
+
+[values.buttons]
+"vänster" = "left"
+"höger" = "right"
+upp = "up"
+ned = "down"
+start = "start"
+"välj" = "select"
+lt = "lt"
+lt2 = "lt2"
+rt = "rt"
+rt2 = "rt2"
+"vänster_spak" = "lthumb"
+"höger_spak" = "rthumb"
+
+[values.axes]
+"vänster_x" = "leftx"
+"vänster_y" = "lefty"
+"höger_x" = "rightx"
+"höger_y" = "righty"
+
+[values.mouse]
+"vänster" = "left"
+"höger" = "right"
+mitten = "middle"
+
+[values.styles]
+fet = "bold"
+kursiv = "italic"
+understruken = "underline"
+tunn = "thin"
+ljus = "light"
+vanlig = "regular"
+normal = "normal"
+medel = "medium"
+halvfet = "semibold"
+tung = "heavy"
+svart = "black"
+kondenserad = "condensed"
+expanderad = "expanded"
+
+[app.menu]
+file = "Arkiv"
+new_crayon = "Ny Crayon"
+new_lua = "Ny Lua"
+open = "Öppna…"
+save = "Spara"
+save_as = "Spara som…"
+close_window = "Stäng fönstret"
+quit = "Avsluta"
+about = "Om {app}"
+settings = "Inställningar…"
+hide = "Dölj {app}"
+hide_others = "Dölj övriga"
+show_all = "Visa alla"
+quit_app = "Avsluta {app}"
+help = "Hjälp"
+manual = "Crayon-handboken"
+reference = "Lua-API-referens"
+insert = "Infoga"
+color_picker = "Färgväljare…"
+color_by_name = "Färg efter namn…"
+language = "Språk"
+api = "API"
+
+[app.picker]
+title = "Färgväljare"
+color_by_name = "Färg efter namn"
+search = "Sök"
+insert = "Infoga"
+cancel = "Avbryt"
+
+[app.settings]
+title = "Inställningar"
+language = "Språk"
+system_default = "Systemstandard"
+paper = "Papper"
+paper_subtle = "Papper"
+paper_parchment = "Pergament"
+paper_none = "Vit"
+gamepad = "Handkontroll"
+any_gamepad = "Valfri handkontroll"
+unavailable = "otillgänglig"
+audio_output = "Ljudutgång"
+system_audio = "Systemstandard"
+editor_text_size = "Textstorlek i redigeraren"
+text_small = "Liten"
+text_medium = "Medel"
+text_large = "Stor"
+background = "Fortsätt köra utan fokus"
+music = "Musik"
+sound_effects = "Ljudeffekter"
+footnote = "Ändringar sparas automatiskt."
+
+[app.editor]
+untitled = "namnlös.{ext}"
+header = "Rad {line}, kol {col}      ESC  vänd och kör"
+empty_hint = "Skriv ditt program och tryck sedan på ESC för att vända sidan och köra det."
+saved = "sparat {path}"
+save_failed = "kunde inte spara ”{path}”: {detail}"
+no_path = "det här skriptet har ingen fil än; använd Spara som"
+
+[app.dialogs]
+unsaved_title = "Osparade ändringar"
+unsaved_text = "Spara ändringarna i {name}?"
+save_title = "Spara skriptet"
+filter_crayon = "Crayon-skript"
+filter_lua = "Lua-skript"
+open_title = "Öppna ett Crayon-skript"
+open_filter = "Crayon- och Lua-skript"
+audio_title = "Ljudutgång"
+audio_missing = "Ljudenheten ”{name}” är otillgänglig; systemstandarden används."
+
+[app.warnings]
+read_failed = "Kunde inte läsa skriptet ”{path}”: {detail}"
+busy = "(teckning pågår – vänta eller stäng fönstret)"
+input_cancelled = "(inmatning avbruten)"
+nothing_to_cancel = "(inget att avbryta)"
+audio_unavailable = "ljudenheten ”{requested}” är otillgänglig; ”{actual}” används"
+
+[errors]
+"app.unknown_locale" = "okänt språk ”{code}”; engelska används"
+"preferences.no_home" = "inställningar: ingen hemkatalog hittades; standardvärden används"
+"preferences.read" = "inställningar: kunde inte läsa ”{path}”: {detail}"
+"preferences.nested" = "inställningar: ”{path}” är nästlad för djupt"
+"preferences.parse" = "inställningar: kunde inte tolka ”{path}”: {detail}"
+"locale.parse" = "kunde inte tolka språkfilen ”{origin}”: {detail}"
+"locale.read" = "kunde inte läsa språket ”{origin}”: {detail}"
+"locale.too_large" = "språkfilen ”{origin}” är för stor"
+"locale.incomplete" = "språket ”{origin}” saknar ordet ”{missing}”"
+"locale.bad_alias" = "språket ”{origin}” innehåller det ogiltiga ordet ”{word}”"
+"locale.bad_value" = "språket ”{origin}” innehåller det ogiltiga värdet ”{word}”"
+"locale.duplicate" = "språket ”{origin}” upprepar ordet ”{word}”"
+"locale.collision" = "språket ”{origin}” återanvänder ordet ”{word}”"
+"locale.value_collision" = "språket ”{origin}” använder det reserverade ordet ”{word}” som argumentvärde"
+"transpile.unknown_locale" = "okänt språk ”{code}”"
+"transpile.malformed_directive" = "ogiltigt språkdirektiv (förväntat: -- locale fr)"
+"transpile.english_keyword" = "det engelska nyckelordet ”{word}” är inte tillåtet här; använd ”{suggestion}”"
+"transpile.english_command" = "det engelska kommandot ”{word}” är inte tillåtet här; använd ”{suggestion}”"
+"transpile.english_alias" = "det engelska kommandot ”{word}” är inte tillgängligt på det här språket; använd ”{suggestion}”"
+"transpile.reserved_variable" = "”{word}” är reserverat och kan inte vara ett variabelnamn"
+"transpile.dotted_word" = "objekt är inte tillgängliga (”{word}” är en sträng); skriv den här funktionen i Lua"
+"format.syntax" = "Syntaxfel: {message}"
+"format.bad_argument" = "argument {pos}"
+"format.bad_argument_named" = "argument {pos} ({param})"
+"format.expected" = "förväntat: {expected}; fick: {got}"
+"format.missing" = "saknas (förväntat: {expected})"
+"format.must_be" = "måste vara av typen {expected} (fick: {got})"
+"format.conversion" = "förväntad typ: {expected}; mottagen typ: {got}"
+"help.lua_only" = "”{topic}” finns bara i Lua; använd ”hjälp” för det platta .crayon-API:et."
+"help.missing" = "ingen hjälp för ”{topic}”; prova ”hjälp”."
+"api.option.number" = "alternativet ”{key}” måste vara ett tal (fick: {got})"
+"api.option.bool" = "alternativet ”{key}” måste vara ett booleskt värde (fick: {got})"
+"api.option.string" = "alternativet ”{key}” måste vara en sträng (fick: {got})"
+"api.arg.number_missing" = "argument {pos} ({name}) saknas (förväntat: ett tal)"
+"api.arg.number" = "argument {pos} ({name}) måste vara ett tal (fick: {got})"
+"api.arg.whole_missing" = "argument {pos} ({name}) saknas (förväntat: ett heltal)"
+"api.arg.whole" = "argument {pos} ({name}) måste vara ett heltal (fick: {got})"
+"api.arg.string" = "argument {pos} ({name}) måste vara en sträng (fick: {got})"
+"api.arg.finite" = "argumentet ({name}) måste vara ett ändligt tal mellan -1e9 och 1e9"
+"api.color.unknown" = "okänd färg ”{name}” (använd ett X11-namn eller #RGB/#RRGGBB)"
+"api.color.hex" = "ogiltig hexfärg ”{value}” (använd #RGB eller #RRGGBB)"
+"api.polygon.pairs" = "förväntade x,y-par, men fick {count} tal"
+"api.polygon.min" = "det behövs minst 3 punkter som x,y-par (6 tal), fick: {count}"
+"api.text.missing" = "texten saknas"
+"api.text.type" = "texten måste vara en sträng, ett tal eller ett booleskt värde (fick: {got})"
+"api.text.too_long" = "texten är för lång (gräns: {limit} tecken per anrop)"
+"api.text.style_unknown" = "okänd textstil ”{value}” (använd ord som fet, kursiv, understruken)"
+"api.text.attributes" = "attributen måste vara en tabell eller en stilsträng"
+"api.color.type" = "färgen måste vara ett X11-namn eller en #RGB/#RRGGBB-sträng (fick: {got})"
+"api.menu.handle" = "handtaget måste vara ett heltal som returnerats av menu.add, menu.submenu eller menu.item (fick: {got})"
+"setting.nested" = "värdet är nästlat för djupt"
+"setting.finite" = "tal måste vara ändliga (fick: {n})"
+"setting.utf8" = "strängar måste vara giltig UTF-8"
+"setting.nil" = "nil är bara tillåtet som hela värdet (för att ta bort en nyckel)"
+"setting.values" = "värden måste vara booleska, tal, strängar, tabeller eller nil (fick: {got})"
+"setting.cycles" = "tabeller får inte innehålla cykler"
+"setting.array_nil" = "tabeller får inte innehålla nil"
+"setting.keys" = "tabellnycklar måste vara strängar eller en sekvens 1..n (fick: {got})"
+"setting.too_many" = "för många argument (använd inställning(), inställning(nyckel) eller inställning(nyckel, värde))"
+"setting.key_utf8" = "nyckeln måste vara giltig UTF-8"
+"setting.key_missing" = "nyckeln saknas (använd inställning(nyckel) eller inställning(nyckel, värde))"
+"setting.key_type" = "nyckeln måste vara en sträng (fick: {got})"
+"api.save_png.write" = "kunde inte skriva ”{path}”: {detail}"
+"api.save_png.saved" = "sparat {path}"
+"api.canvas.too_large" = "bredden och höjden måste vara högst {limit} (fick: {width}x{height})"
+"api.drawtext.missing" = "texten saknas (använd skriv_text(text, attribut?, färg?))"
+"api.drawtext.too_many" = "för många argument (använd skriv_text(text, attribut?, färg?))"
+"api.path.string" = "sökvägen måste vara en sträng (fick: {got})"
+"api.music.loop_bool" = "argument 1 (enabled) måste vara ett booleskt värde (fick: {got})"
+"api.sound.value" = "förväntade ett ljud-ID eller en filsökväg (fick: {got})"
+"api.playnote.frequency" = "frekvensen måste vara större än 0 (fick: {n})"
+"api.playnote.missing" = "noten saknas (använd ett namn som ”C4” eller en frekvens i Hz)"
+"api.playnote.type" = "noten måste vara ett namn eller en frekvens (fick: {got})"
+"api.playnote.range" = "noten ”{name}” ligger utanför omfånget"
+"audio.open" = "kunde inte öppna {what} ”{path}”: {detail}"
+"audio.not_regular" = "kunde inte öppna {what} ”{path}”: det är inte en vanlig fil"
+"audio.too_large" = "{what} ”{path}” är för stor (gräns: {limit} byte)"
+"audio.read" = "kunde inte läsa {what} ”{path}”: {detail}"
+"audio.decode_panic" = "kunde inte avkoda ljudet ”{label}”: avkodaren kraschade"
+"audio.decode" = "kunde inte avkoda ljudet ”{label}”: {detail}"
+"audio.invalid_music_panic" = "ogiltig musikfil ”{path}”: tolken kraschade"
+"audio.invalid_music" = "ogiltig musikfil ”{path}”: {detail}"
+"audio.no_soundfont" = "ingen ljudbank har lästs in"
+"audio.no_music" = "ingen musik har lästs in; anropa music.load(path) först"
+"audio.sink" = "fel på ljudenheten: {detail}"
+"audio.cannot_play" = "kan inte spela den här musikfilen"
+"audio.unknown_sound" = "okänt ljud-ID: {id}"
+
+[types]
+number = "tal"
+string = "sträng"
+boolean = "booleskt värde"
+table = "tabell"
+function = "funktion"
+nil = "nil"
+value = "värde"
+
+[help]
+flat = """
+Crayon-hjälp – det platta .crayon-API:et
+
+TECKNING
+  linje(x1,y1,x2,y2)     rak linje
+  cirkel(cx,cy,r)        cirkelkontur
+  båge(cx,cy,r,a0,a1)    båge; 0° är åt höger, 90° nedåt
+  rektangel(x,y,w,h)     rektangelkontur
+  polygon(x1,y1, x2,y2, ...)               sluten kontur
+  prick(x,y[,färg])      en fast prick
+  fläck(x,y)             ett svagt märke
+  rektangel_fylld(x,y,w,h)                  fylld rektangel
+  cirkel_fylld(cx,cy,r[,färg])              fylld cirkel
+  båge_fylld(cx,cy,r,a0,a1[,färg])          fylld sektor
+  polygon_fylld(x1,y1, x2,y2, ...[,färg])   fylld polygon
+  fyll(x,y)              fyller området med pennans färg
+  rensa([färg])          rensar sidan, eventuellt med färg
+
+PENNA
+  penna(färg[, bredd])    t.ex. penna #e63946 6
+  tjocklek(bredd)         bredd 1..24
+  färger: engelska X11-namn (red, skyblue, ...) eller #f00 / #FF0000
+
+TEXT
+  skriv_text("hej"[, stil[, färg]])
+  stilar: fet kursiv understruken tunn ljus vanlig normal medel
+          halvfet tung svart kondenserad expanderad
+
+ANIMERING
+  animering([ips])   vänd()   animering_av()   ips(n)
+
+LJUD
+  spela_musik("sång.mid")   spela_ljud("pop.wav")
+  spela_not(C4[, sekunder])
+
+INDATA
+  tangent(namn)   tangent_ned(namn)   tangent_upp(namn)
+  mus_ned(knapp)   musklick(knapp)
+  gamepad(namn)   gamepad_ned(namn)   gamepad_upp(namn)
+  gamepad_axel(namn)   gamepad_ansluten()
+
+UTDATA OCH INSTÄLLNINGAR
+  skriv_ut(värde)        skriver en rad till utdata
+  spara_png("utdata.png")
+  inställning()   inställning(nyckel)   inställning(nyckel, värde)
+
+HJÄLP
+  hjälp                  den här listan
+  hjälp("linje")         detaljer om ett kommando
+
+Bara det platta API:et finns här. Tabell-API:erna (text.*, music.*,
+sound.*, canvas.*, menu.*, window.*, screen.*, mouse()) finns bara i Lua.
+"""
+
+[help.topics.line]
+name = "linje"
+aliases = ["rak"]
+text = """
+linje(x1, y1, x2, y2)
+  Ritar en rak linje med den aktuella pennan.
+"""
+
+[help.topics.circle]
+name = "cirkel"
+aliases = []
+text = """
+cirkel(cx, cy, r)
+  Ritar konturen av en cirkel med centrum i (cx, cy) och radien r.
+"""
+
+[help.topics.dot]
+name = "prick"
+aliases = []
+text = """
+prick(x, y[, färg])
+  Sätter en fast prick vid (x, y). Färgen är valfri.
+"""
+
+[help.topics.pen]
+name = "penna"
+aliases = []
+text = """
+penna(färg[, bredd])
+  Väljer färg och eventuellt pennans bredd.
+  Exempel: penna #e63946 8
+"""
+
+[help.topics.drawtext]
+name = "skriv_text"
+aliases = []
+text = """
+skriv_text(text[, stil[, färg]])
+  Skriver text vid textmarkörens position. Stilar är ord som fet,
+  kursiv eller understruken.
+"""
+
+[help.topics.key]
+name = "tangent"
+aliases = []
+text = """
+tangent(namn) / tangent_ned(namn) / tangent_upp(namn)
+  Kontrollerar om en tangent hålls nedtryckt, just tryckts ned eller släppts.
+  Namn: vänster, höger, upp, ned, mellanslag, enter, escape, tab, ...
+"""
+
+[starter]
+crayon = """
+-- Min första Crayon-bild!
+-- Tryck på ESC för att vända sidan och köra den.
+
+penna #e63946 8
+cirkel 800 600 220
+"""

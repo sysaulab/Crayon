@@ -17,11 +17,11 @@ Prueba esto en el editor y luego pulsa ESC:
 ```crayon
 -- locale es
 limpiar skyblue
-lapiz yellow
-circulolleno 800 300 100
+lápiz yellow
+círculo_lleno 800 300 100
 ```
 
-`limpiar` llena la página. `lapiz` elige un color. `circulolleno` dibuja un círculo relleno.
+`limpiar` llena la página. `lápiz` elige un color. `círculo_lleno` dibuja un círculo relleno.
 
 ## 2. Formas
 
@@ -29,13 +29,13 @@ Crayon tiene comandos de dibujo sencillos. Casi todos usan coordenadas en píxel
 
 | Comando | Qué dibuja |
 |---|---|
-| `linea x1 y1 x2 y2` | Una línea recta |
-| `circulo cx cy r` | El contorno de un círculo |
-| `circulolleno cx cy r` | Un círculo relleno |
-| `rectangulo x y w h` | El contorno de un rectángulo |
-| `rectangulolleno x y w h` | Un rectángulo relleno |
-| `poligono x1 y1 x2 y2 ...` | Un contorno cerrado |
-| `poligonolleno x1 y1 x2 y2 ...` | Una forma rellena |
+| `línea x1 y1 x2 y2` | Una línea recta |
+| `círculo cx cy r` | El contorno de un círculo |
+| `círculo_lleno cx cy r` | Un círculo relleno |
+| `rectángulo x y w h` | El contorno de un rectángulo |
+| `rectángulo_lleno x y w h` | Un rectángulo relleno |
+| `polígono x1 y1 x2 y2 ...` | Un contorno cerrado |
+| `polígono_lleno x1 y1 x2 y2 ...` | Una forma rellena |
 | `punto x y` | Un punto sólido |
 | `mancha x y` | Un punto tenue |
 
@@ -43,15 +43,15 @@ Aquí tienes una casa sencilla:
 
 ```crayon
 -- locale es
-lapiz brown
-rectangulolleno 550 600 400 300
-lapiz red
-poligonolleno 520 600 750 420 980 600
-lapiz black
-rectangulolleno 700 760 100 140
-lapiz lightyellow
-rectangulolleno 590 670 80 80
-rectangulolleno 830 670 80 80
+lápiz brown
+rectángulo_lleno 550 600 400 300
+lápiz red
+polígono_lleno 520 600 750 420 980 600
+lápiz black
+rectángulo_lleno 700 760 100 140
+lápiz lightyellow
+rectángulo_lleno 590 670 80 80
+rectángulo_lleno 830 670 80 80
 ```
 
 ## 3. Colores
@@ -60,23 +60,23 @@ Usa nombres de colores X11 como `red`, `skyblue`, `lightyellow` o `light goldenr
 
 ```crayon
 -- locale es
-lapiz "light goldenrod yellow"
-linea 100 100 500 500
-lapiz #2a9d8f
-circulolleno 800 600 120
+lápiz "light goldenrod yellow"
+línea 100 100 500 500
+lápiz #2a9d8f
+círculo_lleno 800 600 120
 ```
 
 ## 4. Variables y matemáticas
 
-Una **variable** guarda un valor para usarlo más tarde. Así las imágenes son más fáciles de cambiar.
+Una **variable** guarda un valor para usarlo más tarde. Así las imágenes son más fáciles de cambiar. Los nombres de variables también pueden ser en español, como `centro_x` o `radio`; Crayon los muestra tal cual en los errores.
 
 ```crayon
 -- locale es
-cx = 800
-cy = 600
-r = 120
-lapiz orange
-circulolleno cx cy r
+centro_x = 800
+centro_y = 600
+radio = 120
+lápiz orange
+círculo_lleno centro_x centro_y radio
 ```
 
 Puedes hacer cálculos con `+`, `-`, `*` y `/`:
@@ -85,8 +85,8 @@ Puedes hacer cálculos con `+`, `-`, `*` y `/`:
 -- locale es
 left = 300
 right = left + 500
-lapiz blue
-linea left 900 right 900
+lápiz blue
+línea left 900 right 900
 ```
 
 ## 5. Tomar decisiones
@@ -97,11 +97,11 @@ linea left 900 right 900
 -- locale es
 score = 7
 si score > 5 entonces
-  lapiz green
-  dibujartexto "¡Bien hecho!"
+  lápiz green
+  dibujar_texto "¡Bien hecho!"
 sino
-  lapiz red
-  dibujartexto "Inténtalo otra vez"
+  lápiz red
+  dibujar_texto "Inténtalo otra vez"
 fin
 ```
 
@@ -111,10 +111,10 @@ Un `bucle` repite las líneas de dentro hasta que algo lo detiene. `romper` sale
 
 ```crayon
 -- locale es
-lapiz blue
+lápiz blue
 x = 100
 bucle
-  circulolleno x 300 20
+  círculo_lleno x 300 20
   x = x + 60
   si x > 1000 entonces
     romper
@@ -124,26 +124,26 @@ fin
 
 ## 7. Animación con girar
 
-Crayon puede mostrar fotogramas como un libro animado. `animacion` inicia la animación. Cada vez que llamas a `girar`, Crayon muestra el dibujo actual y espera al siguiente fotograma. `pararanimacion` la detiene.
+Crayon puede mostrar fotogramas como un libro animado. `animación` inicia la animación. Cada vez que llamas a `girar`, Crayon muestra el dibujo actual y espera al siguiente fotograma. `parar_animación` la detiene.
 
 ```crayon
 -- locale es
-animacion 30
+animación 30
 frame = 0
 bucle
   limpiar skyblue
-  lapiz yellow
-  circulolleno 200 + frame * 8 300 80
+  lápiz yellow
+  círculo_lleno 200 + frame * 8 300 80
   frame = frame + 1
   si frame > 100 entonces
     romper
   fin
   girar
 fin
-pararanimacion
+parar_animación
 ```
 
-El número que sigue a `animacion` es la velocidad: 30 fotogramas por segundo.
+El número que sigue a `animación` es la velocidad: 30 fotogramas por segundo.
 
 ## 8. Una escena completa: casa, sol y familia
 
@@ -151,7 +151,7 @@ Ahora vamos a juntarlo todo. Este programa dibuja una casa, un sol y tres person
 
 ```crayon
 -- locale es
-animacion 30
+animación 30
 frame = 0
 sunx = 250
 
@@ -159,66 +159,66 @@ bucle
   limpiar skyblue
 
   -- sol y rayos
-  lapiz yellow
-  circulolleno sunx 240 90
-  linea sunx - 140 240 sunx - 100 240
-  linea sunx + 100 240 sunx + 140 240
-  linea sunx 100 sunx 140
-  linea sunx 340 sunx 380
-  linea sunx - 100 140 sunx - 70 170
-  linea sunx + 100 140 sunx + 70 170
-  linea sunx - 100 340 sunx - 70 310
-  linea sunx + 100 340 sunx + 70 310
+  lápiz yellow
+  círculo_lleno sunx 240 90
+  línea sunx - 140 240 sunx - 100 240
+  línea sunx + 100 240 sunx + 140 240
+  línea sunx 100 sunx 140
+  línea sunx 340 sunx 380
+  línea sunx - 100 140 sunx - 70 170
+  línea sunx + 100 140 sunx + 70 170
+  línea sunx - 100 340 sunx - 70 310
+  línea sunx + 100 340 sunx + 70 310
 
   -- suelo
-  lapiz green
-  rectangulolleno 0 900 1600 300
+  lápiz green
+  rectángulo_lleno 0 900 1600 300
 
   -- casa
-  lapiz brown
-  rectangulolleno 550 600 400 300
-  lapiz red
-  poligonolleno 520 600 750 420 980 600
-  lapiz black
-  rectangulolleno 700 760 100 140
-  lapiz lightyellow
-  rectangulolleno 590 670 80 80
-  rectangulolleno 830 670 80 80
+  lápiz brown
+  rectángulo_lleno 550 600 400 300
+  lápiz red
+  polígono_lleno 520 600 750 420 980 600
+  lápiz black
+  rectángulo_lleno 700 760 100 140
+  lápiz lightyellow
+  rectángulo_lleno 590 670 80 80
+  rectángulo_lleno 830 670 80 80
 
   -- personas
   wave = frame % 20
 
-  lapiz black
-  circulolleno 1120 760 35
-  linea 1120 795 1120 910
-  linea 1120 910 1090 990
-  linea 1120 910 1150 990
+  lápiz black
+  círculo_lleno 1120 760 35
+  línea 1120 795 1120 910
+  línea 1120 910 1090 990
+  línea 1120 910 1150 990
 
-  circulolleno 1320 740 35
-  linea 1320 775 1320 900
-  linea 1320 900 1290 980
-  linea 1320 900 1350 980
+  círculo_lleno 1320 740 35
+  línea 1320 775 1320 900
+  línea 1320 900 1290 980
+  línea 1320 900 1350 980
 
-  circulolleno 1220 850 25
-  linea 1220 875 1220 960
-  linea 1220 960 1200 1010
-  linea 1220 960 1240 1010
+  círculo_lleno 1220 850 25
+  línea 1220 875 1220 960
+  línea 1220 960 1200 1010
+  línea 1220 960 1240 1010
 
   -- brazos saludando
   si wave < 10 entonces
-    linea 1120 830 1070 780
-    linea 1120 830 1170 830
-    linea 1320 810 1270 760
-    linea 1320 810 1370 810
-    linea 1220 900 1190 860
-    linea 1220 900 1250 870
+    línea 1120 830 1070 780
+    línea 1120 830 1170 830
+    línea 1320 810 1270 760
+    línea 1320 810 1370 810
+    línea 1220 900 1190 860
+    línea 1220 900 1250 870
   sino
-    linea 1120 830 1070 830
-    linea 1120 830 1170 780
-    linea 1320 810 1270 810
-    linea 1320 810 1370 760
-    linea 1220 900 1190 870
-    linea 1220 900 1250 860
+    línea 1120 830 1070 830
+    línea 1120 830 1170 780
+    línea 1320 810 1270 810
+    línea 1320 810 1370 760
+    línea 1220 900 1190 870
+    línea 1220 900 1250 860
   fin
 
   frame = frame + 1
@@ -231,21 +231,21 @@ El sol se mueve porque `sunx` cambia en cada fotograma. Los brazos cambian porqu
 
 ## 9. Texto
 
-`dibujartexto` escribe texto en el cursor y pasa a la línea siguiente:
+`dibujar_texto` escribe texto en el cursor y pasa a la línea siguiente:
 
 ```crayon
 -- locale es
-lapiz black
-dibujartexto "¡Hola!"
-dibujartexto "Crayon también sabe escribir."
+lápiz black
+dibujar_texto "¡Hola!"
+dibujar_texto "Crayon también sabe escribir."
 ```
 
-Los estilos de texto son palabras como `negrita`, `italica`, `subrayado`, `fina`, `extranegrita`, `condensada` y `expandida`.
+Los estilos de texto son palabras como `negrita`, `itálica`, `subrayado`, `fina`, `regular`, `semi_negrita`, `extra_negrita`, `negra`, `condensada` y `expandida`.
 
 ```crayon
 -- locale es
-dibujartexto "Una gran noticia" negrita
-dibujartexto "Una nota tranquila" italica
+dibujar_texto "Una gran noticia" negrita
+dibujar_texto "Una nota tranquila" itálica
 ```
 
 ## 10. Cuando algo sale mal
@@ -256,12 +256,12 @@ Errores comunes:
 
 | Error | Qué hacer |
 |---|---|
-| `lapiz blurple` | Usa un nombre de color X11 real o un color hexadecimal |
-| `linea 10 20` | `linea` necesita cuatro números |
-| `circulo` | `circulo` necesita tres números |
+| `lápiz blurple` | Usa un nombre de color X11 real o un color hexadecimal |
+| `línea 10 20` | `línea` necesita cuatro números |
+| `círculo` | `círculo` necesita tres números |
 | Falta un `fin` | Cierra cada `bucle` y cada `si` |
 
-El comando `ayuda` muestra la lista de comandos. Dentro del editor, `ayuda("circulo")` muestra los detalles de un comando.
+El comando `ayuda` muestra la lista de comandos. Dentro del editor, `ayuda("círculo")` muestra los detalles de un comando.
 
 ## 11. Adónde ir después
 

@@ -1,7 +1,8 @@
 //! Shared output sink for scripts.
 //!
-//! In terminal mode this behaves like `println!`/`eprintln!`. In window mode it
-//! keeps a bounded transcript that the editor's output strip consumes. The sink
+//! In terminal mode this behaves like `println!`/`eprintln!`. In windowed mode
+//! normal output is discarded and only errors are recorded, in a bounded,
+//! sequenced log that the editor consumes for its bottom error panel. The sink
 //! is thread-safe so startup warnings can use it too.
 
 use std::collections::VecDeque;
@@ -15,16 +16,18 @@ pub enum LineKind {
     Error,
 }
 
-#[derive(Clone, Debug)]
-pub struct OutputLine {
-    pub kind: LineKind,
+/// One recorded error, with the whole unsplit message so it can be compared
+/// with the editor's inline error text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OutputError {
+    pub seq: u64,
     pub text: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum OutputMode {
     Terminal,
-    Transcript,
+    Windowed,
 }
 
 #[derive(Clone)]
@@ -34,44 +37,48 @@ pub struct Output {
 }
 
 struct OutputInner {
-    lines: VecDeque<OutputLine>,
-    version: u64,
+    errors: VecDeque<OutputError>,
+    next_error_seq: u64,
 }
 
 impl Output {
     pub fn terminal() -> Self {
         Self {
             inner: Arc::new(Mutex::new(OutputInner {
-                lines: VecDeque::new(),
-                version: 0,
+                errors: VecDeque::new(),
+                next_error_seq: 1,
             })),
             mode: OutputMode::Terminal,
         }
     }
 
-    pub fn transcript() -> Self {
+    /// Windowed output is not displayed; only errors are retained for the
+    /// editor's bottom panel.
+    pub fn windowed() -> Self {
         Self {
             inner: Arc::new(Mutex::new(OutputInner {
-                lines: VecDeque::new(),
-                version: 1,
+                errors: VecDeque::new(),
+                next_error_seq: 1,
             })),
-            mode: OutputMode::Transcript,
+            mode: OutputMode::Windowed,
         }
     }
 
-    /// Append normal output or print it to stdout.
+    /// Print normal output to stdout in terminal mode; discard it in windowed
+    /// mode.
     pub fn line(&self, text: impl Into<String>) {
         self.push(LineKind::Normal, text.into());
     }
 
-    /// Append an error or print it to stderr.
+    /// Print an error to stderr in terminal mode and always record it for the
+    /// editor's bottom panel.
     pub fn error(&self, text: impl Into<String>) {
         self.push(LineKind::Error, text.into());
     }
 
     fn push(&self, kind: LineKind, text: String) {
-        match self.mode {
-            OutputMode::Terminal => match kind {
+        if self.mode == OutputMode::Terminal {
+            match kind {
                 LineKind::Error => {
                     for line in split_lines(&text) {
                         eprintln!("{line}");
@@ -82,29 +89,38 @@ impl Output {
                         println!("{line}");
                     }
                 }
-            },
-            OutputMode::Transcript => {
-                let mut inner = self.inner.lock().unwrap();
-                for line in split_lines(&text) {
-                    inner.lines.push_back(OutputLine {
-                        kind,
-                        text: line.to_string(),
-                    });
-                }
-                while inner.lines.len() > config::OUTPUT_MAX_LINES {
-                    inner.lines.pop_front();
-                }
-                inner.version = inner.version.wrapping_add(1);
             }
+        }
+        if kind == LineKind::Error {
+            self.record_error(text);
         }
     }
 
-    pub fn version(&self) -> u64 {
-        self.inner.lock().unwrap().version
+    fn record_error(&self, text: String) {
+        let mut inner = self.inner.lock().unwrap();
+        let seq = inner.next_error_seq;
+        inner.next_error_seq = inner.next_error_seq.saturating_add(1);
+        inner.errors.push_back(OutputError { seq, text });
+        while inner.errors.len() > config::OUTPUT_MAX_ERRORS {
+            inner.errors.pop_front();
+        }
     }
 
-    pub fn snapshot(&self) -> Vec<OutputLine> {
-        self.inner.lock().unwrap().lines.iter().cloned().collect()
+    /// Errors recorded after `seen` (exclusive sequence cursor).
+    pub fn errors_since(&self, seen: u64) -> Vec<OutputError> {
+        self.inner
+            .lock()
+            .unwrap()
+            .errors
+            .iter()
+            .filter(|error| error.seq > seen)
+            .cloned()
+            .collect()
+    }
+
+    /// Highest error sequence allocated so far (0 when there are none).
+    pub fn error_watermark(&self) -> u64 {
+        self.inner.lock().unwrap().next_error_seq.saturating_sub(1)
     }
 }
 
@@ -124,26 +140,60 @@ mod tests {
     use super::*;
 
     #[test]
-    fn transcript_output_is_bounded_and_versioned() {
-        let out = Output::transcript();
-        let v0 = out.version();
-        for i in 0..(config::OUTPUT_MAX_LINES + 10) {
-            out.line(format!("line {i}"));
-        }
-        let snapshot = out.snapshot();
-        assert_eq!(snapshot.len(), config::OUTPUT_MAX_LINES);
-        assert_eq!(
-            snapshot.last().unwrap().text,
-            format!("line {}", config::OUTPUT_MAX_LINES + 9)
-        );
-        assert!(out.version() > v0);
+    fn windowed_output_discards_normal_lines_and_records_errors() {
+        let out = Output::windowed();
+        out.line("hello");
+        out.line("one\ntwo");
+        assert!(out.errors_since(0).is_empty());
+        out.error("boom");
+        let errors = out.errors_since(0);
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].text, "boom");
+        assert_eq!(out.error_watermark(), 1);
     }
 
     #[test]
-    fn multiline_text_becomes_separate_lines() {
-        let out = Output::transcript();
-        out.line("one\ntwo\n");
-        let texts: Vec<_> = out.snapshot().into_iter().map(|l| l.text).collect();
-        assert_eq!(texts, ["one", "two"]);
+    fn errors_are_sequenced_and_bounded() {
+        let out = Output::windowed();
+        for i in 0..(config::OUTPUT_MAX_ERRORS + 5) {
+            out.error(format!("error {i}"));
+        }
+        let errors = out.errors_since(0);
+        assert_eq!(errors.len(), config::OUTPUT_MAX_ERRORS);
+        assert_eq!(
+            errors.last().unwrap().text,
+            format!("error {}", config::OUTPUT_MAX_ERRORS + 4)
+        );
+        assert!(errors.windows(2).all(|pair| pair[0].seq < pair[1].seq));
+        assert_eq!(out.error_watermark(), errors.last().unwrap().seq);
+    }
+
+    #[test]
+    fn error_messages_are_stored_unsplit() {
+        let out = Output::windowed();
+        out.error("first\nsecond");
+        let errors = out.errors_since(0);
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].text, "first\nsecond");
+    }
+
+    #[test]
+    fn terminal_mode_records_errors() {
+        let out = Output::terminal();
+        out.error("boom");
+        let errors = out.errors_since(0);
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].text, "boom");
+    }
+
+    #[test]
+    fn errors_since_respects_the_cursor() {
+        let out = Output::windowed();
+        out.error("first");
+        let first = out.errors_since(0);
+        out.error("second");
+        let next = out.errors_since(first[0].seq);
+        assert_eq!(next.len(), 1);
+        assert_eq!(next[0].text, "second");
     }
 }

@@ -11,12 +11,14 @@ Jedes Dokument lebt in einem eigenen Fenster, und jedes Fenster ist ein Blatt Pa
 - Neues Crayon, Neues Lua, Öffnen… sowie Dokumente aus dem Finder oder über `open` öffnen jeweils ein neues Fenster; wenn du eine bereits geöffnete Datei öffnest, wird stattdessen ihr Fenster fokussiert.
 - Nur das fokussierte Fenster führt Lua aus, animiert, spielt Audio ab und lässt die Eingabemarke blinken. Nicht fokussierte Fenster bleiben auf ihrem letzten Bild stehen und ihr Audio stoppt; sie laufen weiter, sobald sie fokussiert werden. Von Skripten erstellte Menüs folgen dem fokussierten Fenster. Die Einstellungsoption **Ohne Fokus weiterlaufen** lässt stattdessen jedes Fenster laufen, solange Crayon die aktive App ist (Eingabe und Menüs bleiben weiterhin auf das fokussierte Fenster bezogen).
 - **Crayon > Einstellungen…** (Cmd+,) öffnet einen nativen Bereich, der bei jeder Änderung automatisch sichert: Papiertextur, Gamepad, Audioausgabe, Textgröße des Editors, Verhalten von Fenstern im Hintergrund und Gesamtlautstärken für Musik und Soundeffekte. Änderungen gelten sofort für alle geöffneten Fenster und bleiben in `~/.crayon/preferences.toml` erhalten. Das Standardpapier heißt in den Einstellungen **Papier**, wird intern aber als `subtle` gespeichert; `--paper` überschreibt die gespeicherte Auswahl für einen Start.
-- Jedes Fenster hat seinen eigenen Editor (Zeilennummern, Syntaxfarben, Auswahl, Rückgängig/Wiederholen, Eingabemarke, Ausgabeleiste), seine eigenen Einstellungen, seinen eigenen Rückgängig-Verlauf und sein eigenes Protokoll. Der Editor bearbeitet jeweils eine Datei; es gibt keine Tabs.
+- Jedes Fenster hat seinen eigenen Editor (Zeilennummern, Syntaxfarben, Auswahl, Rückgängig/Wiederholen, Eingabemarke) und seine eigenen Einstellungen. Der Editor bearbeitet jeweils eine Datei; es gibt keine Tabs.
 - Sichern/Sichern unter betreffen das fokussierte Fenster. Fenster schließen bietet an, die Änderungen dieses Fensters zu sichern, und schließt es dann. Unter macOS läuft die App ohne Fenster weiter (Dock/Neu/Öffnen öffnet wieder eines); andere Plattformen beenden sich mit dem letzten Fenster. Beenden fragt für jedes geänderte Fenster nach und bricht bei Abbrechen ab.
-- Wenn eine Ausführung fehlschlägt, dreht sich dieses Fenster zurück zu seinem Editor, die betroffene Quellzeile wird eingefärbt und die Erklärung erscheint unten. Bei Kompilierungsfehlern bleibst du im Editor, statt zu einer leeren Zeichnung umzublättern.
+- Wenn eine Ausführung fehlschlägt, dreht sich dieses Fenster zurück zu seinem Editor, die betroffene Quellzeile wird eingefärbt und die Erklärung erscheint in einem großformatigen Feld direkt unter dieser Zeile. Fehler ohne Quellzeile erscheinen in einer Leiste am unteren Rand. Bei Kompilierungsfehlern bleibst du im Editor, statt zu einer leeren Zeichnung umzublättern.
 - ESC ist für das Umblättern reserviert und wird nicht an `key("escape")` von Skripten übergeben.
 
-`print`, Fehler und andere API-Ausgaben erscheinen in der Ausgabeleiste des Editors des fokussierten Fensters. `help` schreibt die flache `.crayon`-Referenz dorthin; reine Lua-Themen wie `menu`, `music`, `text.*` und `window` werden ausgelassen.
+`print` und gültige `help`-Ausgaben werden im Fenster-Editor nicht angezeigt; sie erscheinen nur bei Kommandozeilenstarts im Terminal. Fehler mit Quellzeile erscheinen unter dieser Zeile, alle anderen in einer Leiste am unteren Rand. `help` schreibt die flache `.crayon`-Referenz; reine Lua-Themen wie `menu`, `music`, `text.*` und `window` werden als Fehler gemeldet.
+
+Das Menü **Einfügen** des Editors bietet eine Farbauswahl und eine durchsuchbare X11-Palette (nur macOS) sowie Sprach- und Zeichnungs-/Text-API-Fragmente. Fragmente folgen der Sprache und Locale des Skripts, ersetzen die Auswahl und werden in einem Schritt rückgängig gemacht.
 
 ## Handbuch
 
@@ -27,14 +29,14 @@ Unter macOS öffnet **Hilfe > Crayon-Handbuch** eine scrollbare Markdown-Anleitu
 `.crayon`-Skripte wählen eine Sprache mit einem Kopfkommentar in der ersten nicht leeren Zeile:
 
 ```crayon
--- locale fr_CA
+-- locale fr
 ```
 
 Die gewählte Sprache ist strikt: Es werden nur die Schlüsselwörter und flachen Befehlsnamen dieser Sprache akzeptiert. Englische kanonische Namen (`pen`, `line`, `if`, `end`, ...) erzeugen einen Kompilierungsfehler, der das lokalisierte Wort nennt. Dateien ohne Anweisung verhalten sich genau wie zuvor (Englisch). `.lua`-Skripte bleiben nur auf Englisch: Es gibt keine lokalisierten Lua-Globals, und Lua-Hilfe und -Fehler bleiben Englisch.
 
-Eingebettete Sprachen sind `en`, `fr_CA`, `es`, `it` und `de`. Lokalisierte Skripte erzeugen weiterhin kanonisches Lua, sodass sich die API-Tabellen und das Lua-Verhalten nicht ändern. Schlüsselnamen, Gamepad-Tasten und -Achsen, Maustasten und Textstile werden in der Skriptsprache akzeptiert (`touche espace`, `dessinertexte "..." gras`); Farben und Notennamen bleiben kanonisches Englisch. Die flache `.crayon`-Hilfe und API-Fehler folgen der Sprache des Dokuments.
+Eingebettete Sprachen sind `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` und `fi`. Lokalisierte Skripte erzeugen weiterhin kanonisches Lua, sodass sich die API-Tabellen und das Lua-Verhalten nicht ändern. Schlüsselnamen, Gamepad-Tasten und -Achsen, Maustasten und Textstile werden in der Skriptsprache akzeptiert (`touche espace`, `dessiner_texte "..." gras`); Farben und Notennamen bleiben kanonisches Englisch. Die flache `.crayon`-Hilfe und API-Fehler folgen der Sprache des Dokuments.
 
-Die UI-Sprache der App folgt der macOS-Systemsprache und kann in den Einstellungen (**Sprache**) ausgewählt oder für einen Start mit `--locale fr_CA` überschrieben werden. Neue Crayon-Dokumente verwenden die App-Sprache für ihre Anweisung und ihr Startprogramm. Sprachdateien sind eingebettet und können in `~/.crayon/locales/*.toml` erweitert oder überschrieben werden; siehe [LOCALIZATION.md](LOCALIZATION.md).
+Die UI-Sprache der App folgt der macOS-Systemsprache und kann in den Einstellungen (**Sprache**) ausgewählt oder für einen Start mit `--locale fr` überschrieben werden. Neue Crayon-Dokumente verwenden die App-Sprache für ihre Anweisung und ihr Startprogramm. Sprachdateien sind eingebettet und können in `~/.crayon/locales/*.toml` erweitert oder überschrieben werden; siehe [LOCALIZATION.md](LOCALIZATION.md).
 
 ## Fehler
 
@@ -104,7 +106,7 @@ Optionstabelle:
 }
 ```
 
-Stilwörter als Zeichenketten: `bold`, `italic`, `thin`, `light`, `regular`/`normal`, `medium`, `semibold`, `heavy`, `black` (Gewicht 900), `condensed`, `expanded`, `underline`. Mehrere können in einer Zeichenkette kombiniert werden, z. B. `"bold italic"`. Da `black` ein Stil-Schlüsselwort ist, schreibe `#000000`, wenn du in einem ansonsten mehrdeutigen `drawtext`-Aufruf mit zwei Argumenten die Farbe meinst.
+Stilwörter als Zeichenketten: `bold`, `italic`, `thin`, `light`, `regular`/`normal`, `medium`, `semibold`, `heavy`, `black` (Gewicht 900), `condensed`, `expanded`, `underline`. Mehrere können in einer Zeichenkette kombiniert werden, z. B. `"bold italic"`. Da `black` ein Stil-Schlüsselwort ist, schreibe `#000000`, wenn du in einem ansonsten mehrdeutigen `drawtext`-Aufruf mit zwei Argumenten die Farbe meinst. Der lokalisierte Alias für diese Schriftschwere, `schwarz`, folgt derselben Regel.
 
 Farbpriorität: zuerst `color` in der Optionstabelle, dann eine ausdrückliche Positionsfarbe, dann ein persistentes `text.attributes{ color = ... }`, dann die aktive Stiftfarbe.
 
@@ -284,4 +286,4 @@ Trigger können je nach Controller und Plattform als Tasten (`lt`/`rt`) oder als
 
 - `save_png(path)` — speichert die aktuelle Seite als PNG. Erfasst den Puffer, in den gerade gezeichnet wird; rufe es nach dem Zusammensetzen einer Seite und vor `flip()` auf.
 - `fps(n)` — setzt die Bildrate des Daumenkinos.
-- `help(topic)` — zeigt Hilfe. Der Editor zeigt nur flache `.crayon`-Themen; reine Lua-Themen (`menu`, `music`, `sound`, `window`, `text`, `reset`) melden, dass sie nur für Lua sind.
+- `help(topic)` — zeigt Hilfe. Gibt nur flache `.crayon`-Themen aus; Kommandozeilenstarts schreiben ins Terminal, während das Fenster normale Ausgaben nicht anzeigt. Reine Lua-Themen (`menu`, `music`, `sound`, `window`, `text`, `reset`) werden als Fehler gemeldet.

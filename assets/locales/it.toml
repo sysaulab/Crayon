@@ -10,13 +10,13 @@ continue = "continua"
 if = "se"
 then = "allora"
 else = "altrimenti"
-elseif = "altrimentise"
+elseif = "altrimenti_se"
 while = "mentre"
 for = "per"
 in = "in"
 do = "fai"
 repeat = "ripeti"
-until = "finoa"
+until = "fino_a"
 function = "funzione"
 return = "ritorna"
 local = "locale"
@@ -37,31 +37,31 @@ circle = "cerchio"
 arc = "arco"
 rect = "rettangolo"
 polygon = "poligono"
-fullrect = "rettangolopieno"
-fullpolygon = "poligonopieno"
-fullcircle = "cerchiopieno"
-fullarc = "arcopieno"
+fullrect = "rettangolo_pieno"
+fullpolygon = "poligono_pieno"
+fullcircle = "cerchio_pieno"
+fullarc = "arco_pieno"
 flood_fill = "riempi"
 flip_on = "animazione"
 flip = "gira"
-flip_off = "fermaanimazione"
+flip_off = "ferma_animazione"
 fps = "ips"
 clear = "pulisci"
-save_png = "salvapng"
-drawtext = "disegnatesto"
-playmusic = "suonamusica"
-playsound = "suonasuono"
-playnote = "suonanota"
+save_png = "salva_png"
+drawtext = "disegna_testo"
+playmusic = "suona_musica"
+playsound = "riproduci_suono"
+playnote = "suona_nota"
 gp = "controller"
-gpdown = "controllerpremuto"
-gpup = "controllerlasciato"
-gpaxis = "controllerasse"
-gpconnected = "controllerconnesso"
+gpdown = "controller_premuto"
+gpup = "controller_lasciato"
+gpaxis = "controller_asse"
+gpconnected = "controller_connesso"
 key = "tasto"
-keydown = "tastopremuto"
-keyup = "tastolasciato"
-mouse_down = "mousepremuto"
-mouse_click = "mouseclic"
+keydown = "tasto_premuto"
+keyup = "tasto_lasciato"
+mouse_down = "mouse_premuto"
+mouse_click = "mouse_clic"
 setting = "impostazione"
 help = "aiuto"
 print = "stampa"
@@ -73,7 +73,7 @@ esc = "escape"
 sinistra = "left"
 destra = "right"
 su = "up"
-giu = "down"
+"giù" = "down"
 tab = "tab"
 cancella = "backspace"
 maiuscole = "shift"
@@ -84,21 +84,21 @@ alt = "alt"
 sinistra = "left"
 destra = "right"
 su = "up"
-giu = "down"
+"giù" = "down"
 avvia = "start"
 seleziona = "select"
-grilletto = "lt"
-grilletto2 = "lt2"
+grilletto_sinistro = "lt"
+grilletto_sinistro2 = "lt2"
 grilletto_destro = "rt"
 grilletto_destro2 = "rt2"
 leva_sinistra = "lthumb"
 leva_destra = "rthumb"
 
 [values.axes]
-assesinistrox = "leftx"
-assesinistroy = "lefty"
-assedestrox = "rightx"
-assedestroy = "righty"
+asse_sinistro_x = "leftx"
+asse_sinistro_y = "lefty"
+asse_destro_x = "rightx"
+asse_destro_y = "righty"
 
 [values.mouse]
 sinistra = "left"
@@ -115,8 +115,8 @@ regolare = "regular"
 normale = "normal"
 medio = "medium"
 semigrassetto = "semibold"
-extragrassetto = "heavy"
-neretto = "black"
+extra_grassetto = "heavy"
+nerissimo = "black"
 condensato = "condensed"
 espanso = "expanded"
 
@@ -137,7 +137,19 @@ show_all = "Mostra tutto"
 quit_app = "Esci da {app}"
 help = "Aiuto"
 manual = "Manuale Crayon"
-reference = "Riferimento API Lua"
+reference = "Riferimento all'API Lua"
+insert = "Inserisci"
+color_picker = "Selettore colore…"
+color_by_name = "Colore per nome…"
+language = "Linguaggio"
+api = "API"
+
+[app.picker]
+title = "Selettore colore"
+color_by_name = "Colore per nome"
+search = "Cerca"
+insert = "Inserisci"
+cancel = "Annulla"
 
 [app.settings]
 title = "Impostazioni"
@@ -166,7 +178,7 @@ untitled = "senza_titolo.{ext}"
 header = "Riga {line}, Col {col}      ESC  gira ed esegui"
 empty_hint = "Scrivi il programma, poi premi ESC per girare la pagina ed eseguirlo."
 saved = "salvato {path}"
-save_failed = "impossibile salvare « {path} » : {detail}"
+save_failed = "impossibile salvare «{path}»: {detail}"
 no_path = "questo script non ha ancora un file; usa Salva come"
 
 [app.dialogs]
@@ -178,63 +190,63 @@ filter_lua = "Script Lua"
 open_title = "Apri uno script Crayon"
 open_filter = "Script Crayon e Lua"
 audio_title = "Uscita audio"
-audio_missing = "Il dispositivo audio « {name} » non è disponibile; verrà usata l'uscita predefinita."
+audio_missing = "Il dispositivo audio «{name}» non è disponibile; verrà usata l'uscita predefinita."
 
 [app.warnings]
-read_failed = "Impossibile leggere lo script « {path} » : {detail}"
+read_failed = "Impossibile leggere lo script «{path}»: {detail}"
 busy = "(disegno in corso — attendi o chiudi la finestra)"
 input_cancelled = "(input annullato)"
 nothing_to_cancel = "(niente da annullare)"
-audio_unavailable = "il dispositivo audio « {requested} » non è disponibile; verrà usato « {actual} »"
+audio_unavailable = "il dispositivo audio «{requested}» non è disponibile; verrà usato «{actual}»"
 
 [errors]
-"app.unknown_locale" = "lingua sconosciuta « {code} »; verrà usato l'inglese"
+"app.unknown_locale" = "lingua sconosciuta «{code}»; verrà usato l'inglese"
 "preferences.no_home" = "preferenze: nessuna cartella personale; verranno usati i valori predefiniti"
-"preferences.read" = "preferenze: impossibile leggere « {path} » : {detail}"
-"preferences.nested" = "preferenze: « {path} » è annidato troppo in profondità"
-"preferences.parse" = "preferenze: impossibile analizzare « {path} » : {detail}"
-"locale.parse" = "impossibile analizzare il file di lingua « {origin} » : {detail}"
-"locale.read" = "impossibile leggere la lingua « {origin} » : {detail}"
-"locale.too_large" = "il file di lingua « {origin} » è troppo grande"
-"locale.incomplete" = "alla lingua « {origin} » manca la parola « {missing} »"
-"locale.bad_alias" = "la lingua « {origin} » contiene la parola non valida « {word} »"
-"locale.bad_value" = "la lingua « {origin} » contiene il valore non valido « {word} »"
-"locale.duplicate" = "la lingua « {origin} » ripete la parola « {word} »"
-"locale.collision" = "la lingua « {origin} » riusa la parola « {word} »"
-"locale.value_collision" = "la lingua « {origin} » usa la parola riservata « {word} » come valore"
-"transpile.unknown_locale" = "lingua sconosciuta « {code} »"
+"preferences.read" = "preferenze: impossibile leggere «{path}»: {detail}"
+"preferences.nested" = "preferenze: «{path}» è annidato troppo in profondità"
+"preferences.parse" = "preferenze: impossibile analizzare «{path}»: {detail}"
+"locale.parse" = "impossibile analizzare il file di lingua «{origin}»: {detail}"
+"locale.read" = "impossibile leggere la lingua «{origin}»: {detail}"
+"locale.too_large" = "il file di lingua «{origin}» è troppo grande"
+"locale.incomplete" = "alla lingua «{origin}» manca la parola «{missing}»"
+"locale.bad_alias" = "la lingua «{origin}» contiene la parola non valida «{word}»"
+"locale.bad_value" = "la lingua «{origin}» contiene il valore non valido «{word}»"
+"locale.duplicate" = "la lingua «{origin}» ripete la parola «{word}»"
+"locale.collision" = "la lingua «{origin}» riusa la parola «{word}»"
+"locale.value_collision" = "la lingua «{origin}» usa la parola riservata «{word}» come valore"
+"transpile.unknown_locale" = "lingua sconosciuta «{code}»"
 "transpile.malformed_directive" = "direttiva di lingua non valida (atteso: -- locale it)"
-"transpile.english_keyword" = "la parola chiave inglese « {word} » non è consentita qui; usa « {suggestion} »"
-"transpile.english_command" = "il comando inglese « {word} » non è consentito qui; usa « {suggestion} »"
-"transpile.english_alias" = "il comando inglese « {word} » non è disponibile in questa lingua; usa « {suggestion} »"
-"transpile.reserved_variable" = "« {word} » è riservato e non può essere un nome di variabile"
-"transpile.dotted_word" = "gli oggetti non sono disponibili (« {word} » è una stringa); scrivi questa funzione in Lua"
+"transpile.english_keyword" = "la parola chiave inglese «{word}» non è consentita qui; usa «{suggestion}»"
+"transpile.english_command" = "il comando inglese «{word}» non è consentito qui; usa «{suggestion}»"
+"transpile.english_alias" = "il comando inglese «{word}» non è disponibile in questa lingua; usa «{suggestion}»"
+"transpile.reserved_variable" = "«{word}» è riservato e non può essere un nome di variabile"
+"transpile.dotted_word" = "gli oggetti non sono disponibili («{word}» è una stringa); scrivi questa funzionalità in Lua"
 "format.syntax" = "Errore di sintassi: {message}"
 "format.bad_argument" = "argomento {pos}"
 "format.bad_argument_named" = "argomento {pos} ({param})"
-"format.expected" = "era atteso un {expected}, ricevuto {got}"
-"format.missing" = "manca (era atteso un {expected})"
-"format.must_be" = "deve essere un {expected} (ricevuto {got})"
-"format.conversion" = "era atteso un {expected}, ricevuto {got}"
-"help.lua_only" = "« {topic} » è solo per Lua; usa 'aiuto' per l'API piatta di .crayon."
-"help.missing" = "nessun aiuto per « {topic} »; prova 'aiuto'."
-"api.option.number" = "l'opzione « {key} » deve essere un numero (ricevuto {got})"
-"api.option.bool" = "l'opzione « {key} » deve essere un booleano (ricevuto {got})"
-"api.option.string" = "l'opzione « {key} » deve essere una stringa (ricevuto {got})"
+"format.expected" = "atteso: {expected}; ricevuto: {got}"
+"format.missing" = "manca (atteso: {expected})"
+"format.must_be" = "deve essere di tipo {expected} (ricevuto: {got})"
+"format.conversion" = "tipo atteso: {expected}; tipo ricevuto: {got}"
+"help.lua_only" = "«{topic}» è solo per Lua; usa 'aiuto' per l'API piatta di .crayon."
+"help.missing" = "nessun aiuto per «{topic}»; prova 'aiuto'."
+"api.option.number" = "l'opzione «{key}» deve essere un numero (ricevuto {got})"
+"api.option.bool" = "l'opzione «{key}» deve essere un booleano (ricevuto {got})"
+"api.option.string" = "l'opzione «{key}» deve essere una stringa (ricevuto {got})"
 "api.arg.number_missing" = "manca l'argomento {pos} ({name}) (era atteso un numero)"
 "api.arg.number" = "l'argomento {pos} ({name}) deve essere un numero (ricevuto {got})"
 "api.arg.whole_missing" = "manca l'argomento {pos} ({name}) (era atteso un intero)"
 "api.arg.whole" = "l'argomento {pos} ({name}) deve essere un intero (ricevuto {got})"
 "api.arg.string" = "l'argomento {pos} ({name}) deve essere una stringa (ricevuto {got})"
 "api.arg.finite" = "l'argomento ({name}) deve essere un numero finito tra -1e9 e 1e9"
-"api.color.unknown" = "colore sconosciuto « {name} » (usa un nome X11 o #RGB/#RRGGBB)"
-"api.color.hex" = "colore esadecimale non valido « {value} » (usa #RGB o #RRGGBB)"
+"api.color.unknown" = "colore sconosciuto «{name}» (usa un nome X11 o #RGB/#RRGGBB)"
+"api.color.hex" = "colore esadecimale non valido «{value}» (usa #RGB o #RRGGBB)"
 "api.polygon.pairs" = "erano attese coppie x,y, ma sono arrivati {count} numeri"
 "api.polygon.min" = "servono almeno 3 punti come coppie x,y (6 numeri), ricevuti {count}"
 "api.text.missing" = "manca il testo"
 "api.text.type" = "il testo deve essere una stringa, un numero o un booleano (ricevuto {got})"
 "api.text.too_long" = "il testo è troppo lungo (limite: {limit} caratteri per chiamata)"
-"api.text.style_unknown" = "stile di testo sconosciuto « {value} » (usa parole come grassetto, corsivo, sottolineato)"
+"api.text.style_unknown" = "stile di testo sconosciuto «{value}» (usa parole come grassetto, corsivo, sottolineato)"
 "api.text.attributes" = "gli attributi devono essere una tabella o una stringa di stili"
 "api.color.type" = "il colore deve essere un nome X11 o una stringa #RGB/#RRGGBB (ricevuto {got})"
 "api.menu.handle" = "l'handle deve essere un intero restituito da menu.add, menu.submenu o menu.item (ricevuto {got})"
@@ -250,26 +262,26 @@ audio_unavailable = "il dispositivo audio « {requested} » non è disponibile; 
 "setting.key_utf8" = "la chiave deve essere UTF-8 valida"
 "setting.key_missing" = "manca la chiave (usa impostazione(chiave) o impostazione(chiave, valore))"
 "setting.key_type" = "la chiave deve essere una stringa (ricevuto {got})"
-"api.save_png.write" = "impossibile scrivere « {path} » : {detail}"
+"api.save_png.write" = "impossibile scrivere «{path}»: {detail}"
 "api.save_png.saved" = "salvato {path}"
 "api.canvas.too_large" = "larghezza e altezza devono essere al massimo {limit} (ricevuto {width}x{height})"
-"api.drawtext.missing" = "manca il testo (usa disegnatesto(testo, attributi?, colore?))"
-"api.drawtext.too_many" = "troppi argomenti (usa disegnatesto(testo, attributi?, colore?))"
+"api.drawtext.missing" = "manca il testo (usa disegna_testo(testo, attributi?, colore?))"
+"api.drawtext.too_many" = "troppi argomenti (usa disegna_testo(testo, attributi?, colore?))"
 "api.path.string" = "il percorso deve essere una stringa (ricevuto {got})"
 "api.music.loop_bool" = "l'argomento 1 (enabled) deve essere un booleano (ricevuto {got})"
 "api.sound.value" = "era atteso un id suono o un percorso (ricevuto {got})"
 "api.playnote.frequency" = "la frequenza deve essere maggiore di 0 (ricevuto {n})"
-"api.playnote.missing" = "manca la nota (usa un nome come « C4 » o una frequenza in Hz)"
+"api.playnote.missing" = "manca la nota (usa un nome come «C4» o una frequenza in Hz)"
 "api.playnote.type" = "la nota deve essere un nome o una frequenza (ricevuto {got})"
-"api.playnote.range" = "la nota « {name} » è fuori intervallo"
-"audio.open" = "impossibile aprire {what} « {path} » : {detail}"
-"audio.not_regular" = "impossibile aprire {what} « {path} » : non è un file regolare"
-"audio.too_large" = "{what} « {path} » è troppo grande (limite: {limit} byte)"
-"audio.read" = "impossibile leggere {what} « {path} » : {detail}"
-"audio.decode_panic" = "impossibile decodificare il suono « {label} » : il decodificatore è fallito"
-"audio.decode" = "impossibile decodificare il suono « {label} » : {detail}"
-"audio.invalid_music_panic" = "file musicale non valido « {path} » : il parser è fallito"
-"audio.invalid_music" = "file musicale non valido « {path} » : {detail}"
+"api.playnote.range" = "la nota «{name}» è fuori intervallo"
+"audio.open" = "impossibile aprire {what} «{path}»: {detail}"
+"audio.not_regular" = "impossibile aprire {what} «{path}»: non è un file regolare"
+"audio.too_large" = "{what} «{path}» è troppo grande (limite: {limit} byte)"
+"audio.read" = "impossibile leggere {what} «{path}»: {detail}"
+"audio.decode_panic" = "impossibile decodificare il suono «{label}»: il decodificatore è fallito"
+"audio.decode" = "impossibile decodificare il suono «{label}»: {detail}"
+"audio.invalid_music_panic" = "file musicale non valido «{path}»: il parser è fallito"
+"audio.invalid_music" = "file musicale non valido «{path}»: {detail}"
 "audio.no_soundfont" = "nessun soundfont caricato"
 "audio.no_music" = "nessuna musica caricata; chiama prima music.load(path)"
 "audio.sink" = "errore del dispositivo audio: {detail}"
@@ -297,10 +309,10 @@ DISEGNO
   poligono(x1,y1, x2,y2, ...)              contorno chiuso
   punto(x,y[,colore])    un punto pieno
   macchia(x,y)           un segno tenue
-  rettangolopieno(x,y,w,h)                 rettangolo pieno
-  cerchiopieno(cx,cy,r[,colore])           cerchio pieno
-  arcopieno(cx,cy,r,a0,a1[,colore])        settore pieno
-  poligonopieno(x1,y1, x2,y2, ...[,colore]) poligono pieno
+  rettangolo_pieno(x,y,w,h)                 rettangolo pieno
+  cerchio_pieno(cx,cy,r[,colore])           cerchio pieno
+  arco_pieno(cx,cy,r,a0,a1[,colore])        settore pieno
+  poligono_pieno(x1,y1, x2,y2, ...[,colore]) poligono pieno
   riempi(x,y)            riempie la zona con il colore della penna
   pulisci([colore])      cancella la pagina, eventualmente colorata
 
@@ -310,26 +322,26 @@ PENNA
   colori: nomi X11 in inglese (red, skyblue, ...) o #f00 / #FF0000
 
 TESTO
-  disegnatesto("ciao"[, stile[, colore]])
+  disegna_testo("ciao"[, stile[, colore]])
   stili: grassetto corsivo sottolineato sottile leggero regolare normale
-         medio semigrassetto extragrassetto neretto condensato espanso
+         medio semigrassetto extra_grassetto nerissimo condensato espanso
 
 ANIMAZIONE
-  animazione([ips])   gira()   fermaanimazione()   ips(n)
+  animazione([ips])   gira()   ferma_animazione()   ips(n)
 
 AUDIO
-  suonamusica("canzone.mid")   suonasuono("pop.wav")
-  suonanota(C4[, secondi])
+  suona_musica("canzone.mid")   riproduci_suono("pop.wav")
+  suona_nota(C4[, secondi])
 
 INGRESSI
-  tasto(nome)   tastopremuto(nome)   tastolasciato(nome)
-  mousepremuto(bottone)   mouseclic(bottone)
-  controller(nome)   controllerpremuto(nome)   controllerlasciato(nome)
-  controllerasse(nome)   controllerconnesso()
+  tasto(nome)   tasto_premuto(nome)   tasto_lasciato(nome)
+  mouse_premuto(bottone)   mouse_clic(bottone)
+  controller(nome)   controller_premuto(nome)   controller_lasciato(nome)
+  controller_asse(nome)   controller_connesso()
 
 USCITA E IMPOSTAZIONI
   stampa(valore)         scrive una riga nell'uscita
-  salvapng("uscita.png")
+  salva_png("uscita.png")
   impostazione()   impostazione(chiave)   impostazione(chiave, valore)
 
 AIUTO
@@ -374,10 +386,10 @@ penna(colore[, spessore])
 """
 
 [help.topics.drawtext]
-name = "disegnatesto"
+name = "disegna_testo"
 aliases = []
 text = """
-disegnatesto(testo[, stile[, colore]])
+disegna_testo(testo[, stile[, colore]])
   Scrive testo nella posizione del cursore. Gli stili sono parole come
   grassetto, corsivo o sottolineato.
 """
@@ -386,15 +398,15 @@ disegnatesto(testo[, stile[, colore]])
 name = "tasto"
 aliases = []
 text = """
-tasto(nome) / tastopremuto(nome) / tastolasciato(nome)
+tasto(nome) / tasto_premuto(nome) / tasto_lasciato(nome)
   Controlla se un tasto è premuto, appena premuto o appena rilasciato.
-  Nomi: sinistra, destra, su, giu, spazio, invio, esc, ...
+  Nomi: sinistra, destra, su, giù, spazio, invio, esc, ...
 """
 
 [starter]
 crayon = """
 -- La mia prima immagine Crayon!
--- Premi ESC per girare la pagina ed eseguirla.
+-- Premi ESC per girare la pagina ed eseguirlo.
 
 penna #e63946 8
 cerchio 800 600 220

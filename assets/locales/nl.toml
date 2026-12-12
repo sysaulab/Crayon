@@ -1,0 +1,413 @@
+code = "nl"
+name = "Nederlands"
+aliases = ["nl", "nl-NL", "nl-BE"]
+
+[keywords]
+loop = "lus"
+end = "einde"
+break = "stop"
+continue = "doorgaan"
+if = "als"
+then = "dan"
+else = "anders"
+elseif = "anders_als"
+while = "zolang"
+for = "voor"
+in = "in"
+do = "doe"
+repeat = "herhaal"
+until = "tot"
+function = "functie"
+return = "terug"
+local = "lokaal"
+true = "waar"
+false = "onwaar"
+nil = "niets"
+and = "en"
+or = "of"
+not = "niet"
+
+[commands]
+pen = "pen"
+thickness = "dikte"
+line = "lijn"
+dot = "stip"
+blot = "vlek"
+circle = "cirkel"
+arc = "boog"
+rect = "rechthoek"
+polygon = "veelhoek"
+fullrect = "rechthoek_gevuld"
+fullpolygon = "veelhoek_gevuld"
+fullcircle = "cirkel_gevuld"
+fullarc = "boog_gevuld"
+flood_fill = "vullen"
+flip_on = "animatie"
+flip = "draaien"
+flip_off = "animatie_uit"
+fps = "ips"
+clear = "wissen"
+save_png = "bewaar_png"
+drawtext = "tekst_tekenen"
+playmusic = "muziek_spelen"
+playsound = "geluid_spelen"
+playnote = "noot_spelen"
+gp = "gamepad"
+gpdown = "gamepad_ingedrukt"
+gpup = "gamepad_losgelaten"
+gpaxis = "gamepad_as"
+gpconnected = "gamepad_verbonden"
+key = "toets"
+keydown = "toets_ingedrukt"
+keyup = "toets_losgelaten"
+mouse_down = "muis_ingedrukt"
+mouse_click = "muisklik"
+setting = "instelling"
+help = "help"
+print = "afdrukken"
+
+[values.keys]
+spatie = "space"
+enter = "enter"
+escape = "escape"
+links = "left"
+rechts = "right"
+omhoog = "up"
+omlaag = "down"
+tab = "tab"
+backspace = "backspace"
+shift = "shift"
+ctrl = "ctrl"
+alt = "alt"
+
+[values.buttons]
+links = "left"
+rechts = "right"
+omhoog = "up"
+omlaag = "down"
+start = "start"
+select = "select"
+lt = "lt"
+lt2 = "lt2"
+rt = "rt"
+rt2 = "rt2"
+linker_stick = "lthumb"
+rechter_stick = "rthumb"
+
+[values.axes]
+links_x = "leftx"
+links_y = "lefty"
+rechts_x = "rightx"
+rechts_y = "righty"
+
+[values.mouse]
+links = "left"
+rechts = "right"
+midden = "middle"
+
+[values.styles]
+vet = "bold"
+cursief = "italic"
+onderstreept = "underline"
+dun = "thin"
+licht = "light"
+regulier = "regular"
+normaal = "normal"
+gemiddeld = "medium"
+halfvet = "semibold"
+zwaar = "heavy"
+zwart = "black"
+smal = "condensed"
+breed = "expanded"
+
+[app.menu]
+file = "Bestand"
+new_crayon = "Nieuw Crayon"
+new_lua = "Nieuw Lua"
+open = "Openen…"
+save = "Bewaren"
+save_as = "Bewaren als…"
+close_window = "Venster sluiten"
+quit = "Afsluiten"
+about = "Over {app}"
+settings = "Instellingen…"
+hide = "Verberg {app}"
+hide_others = "Verberg andere"
+show_all = "Toon alles"
+quit_app = "{app} afsluiten"
+help = "Help"
+manual = "Crayon-handleiding"
+reference = "Lua-API-referentie"
+insert = "Invoegen"
+color_picker = "Kleurkiezer…"
+color_by_name = "Kleur op naam…"
+language = "Taal"
+api = "API"
+
+[app.picker]
+title = "Kleurkiezer"
+color_by_name = "Kleur op naam"
+search = "Zoeken"
+insert = "Invoegen"
+cancel = "Annuleren"
+
+[app.settings]
+title = "Instellingen"
+language = "Taal"
+system_default = "Systeeminstelling"
+paper = "Papier"
+paper_subtle = "Papier"
+paper_parchment = "Perkament"
+paper_none = "Effen wit"
+gamepad = "Gamepad"
+any_gamepad = "Elke gamepad"
+unavailable = "niet beschikbaar"
+audio_output = "Audio-uitvoer"
+system_audio = "Systeeminstelling"
+editor_text_size = "Tekstgrootte"
+text_small = "Klein"
+text_medium = "Middel"
+text_large = "Groot"
+background = "Blijf draaien zonder focus"
+music = "Muziek"
+sound_effects = "Geluidseffecten"
+footnote = "Wijzigingen worden automatisch bewaard."
+
+[app.editor]
+untitled = "zonder_titel.{ext}"
+header = "Regel {line}, Kol {col}      ESC  omdraaien en uitvoeren"
+empty_hint = "Typ je programma en druk op ESC om de pagina om te draaien en het uit te voeren."
+saved = "bewaard {path}"
+save_failed = "kan “{path}” niet bewaren: {detail}"
+no_path = "dit script heeft nog geen bestand; gebruik Bewaren als"
+
+[app.dialogs]
+unsaved_title = "Niet-bewaarde wijzigingen"
+unsaved_text = "Wijzigingen aan {name} bewaren?"
+save_title = "Script bewaren"
+filter_crayon = "Crayon-script"
+filter_lua = "Lua-script"
+open_title = "Een Crayon-script openen"
+open_filter = "Crayon- en Lua-scripts"
+audio_title = "Audio-uitvoer"
+audio_missing = "Het audioapparaat “{name}” is niet beschikbaar; de systeeminstelling wordt gebruikt."
+
+[app.warnings]
+read_failed = "Kan script “{path}” niet lezen: {detail}"
+busy = "(tekening bezig — wacht of sluit het venster)"
+input_cancelled = "(invoer geannuleerd)"
+nothing_to_cancel = "(niets om te annuleren)"
+audio_unavailable = "het audioapparaat “{requested}” is niet beschikbaar; “{actual}” wordt gebruikt"
+
+[errors]
+"app.unknown_locale" = "onbekende taal “{code}”; Engels wordt gebruikt"
+"preferences.no_home" = "voorkeuren: geen thuismap gevonden; de standaardwaarden worden gebruikt"
+"preferences.read" = "voorkeuren: kan “{path}” niet lezen: {detail}"
+"preferences.nested" = "voorkeuren: “{path}” is te diep genest"
+"preferences.parse" = "voorkeuren: kan “{path}” niet verwerken: {detail}"
+"locale.parse" = "kan taalbestand “{origin}” niet verwerken: {detail}"
+"locale.read" = "kan taal “{origin}” niet lezen: {detail}"
+"locale.too_large" = "het taalbestand “{origin}” is te groot"
+"locale.incomplete" = "taal “{origin}” mist het woord “{missing}”"
+"locale.bad_alias" = "taal “{origin}” bevat het ongeldige woord “{word}”"
+"locale.bad_value" = "taal “{origin}” bevat de ongeldige waarde “{word}”"
+"locale.duplicate" = "taal “{origin}” herhaalt het woord “{word}”"
+"locale.collision" = "taal “{origin}” gebruikt het woord “{word}” opnieuw"
+"locale.value_collision" = "taal “{origin}” gebruikt het gereserveerde woord “{word}” als argumentwaarde"
+"transpile.unknown_locale" = "onbekende taal “{code}”"
+"transpile.malformed_directive" = "ongeldige taalinstructie (verwacht: -- locale nl)"
+"transpile.english_keyword" = "het Engelse sleutelwoord “{word}” is hier niet toegestaan; gebruik “{suggestion}”"
+"transpile.english_command" = "de Engelse opdracht “{word}” is hier niet toegestaan; gebruik “{suggestion}”"
+"transpile.english_alias" = "de Engelse opdracht “{word}” is niet beschikbaar in deze taal; gebruik “{suggestion}”"
+"transpile.reserved_variable" = "“{word}” is gereserveerd en kan geen variabelenaam zijn"
+"transpile.dotted_word" = "objecten zijn niet beschikbaar (“{word}” is een tekenreeks); schrijf deze functie in Lua"
+"format.syntax" = "Syntaxisfout: {message}"
+"format.bad_argument" = "argument {pos}"
+"format.bad_argument_named" = "argument {pos} ({param})"
+"format.expected" = "verwacht: {expected}; gekregen: {got}"
+"format.missing" = "ontbreekt (verwacht: {expected})"
+"format.must_be" = "moet van het type {expected} zijn (gekregen: {got})"
+"format.conversion" = "verwacht type: {expected}; gekregen type: {got}"
+"help.lua_only" = "“{topic}” bestaat alleen in Lua; gebruik 'help' voor de platte .crayon-API."
+"help.missing" = "geen hulp voor “{topic}”; probeer 'help'."
+"api.option.number" = "optie “{key}” moet een getal zijn (gekregen: {got})"
+"api.option.bool" = "optie “{key}” moet een booleaanse waarde zijn (gekregen: {got})"
+"api.option.string" = "optie “{key}” moet een tekenreeks zijn (gekregen: {got})"
+"api.arg.number_missing" = "argument {pos} ({name}) ontbreekt (verwacht: een getal)"
+"api.arg.number" = "argument {pos} ({name}) moet een getal zijn (gekregen: {got})"
+"api.arg.whole_missing" = "argument {pos} ({name}) ontbreekt (verwacht: een geheel getal)"
+"api.arg.whole" = "argument {pos} ({name}) moet een geheel getal zijn (gekregen: {got})"
+"api.arg.string" = "argument {pos} ({name}) moet een tekenreeks zijn (gekregen: {got})"
+"api.arg.finite" = "argument ({name}) moet een eindig getal tussen -1e9 en 1e9 zijn"
+"api.color.unknown" = "onbekende kleur “{name}” (gebruik een X11-naam of #RGB/#RRGGBB)"
+"api.color.hex" = "ongeldige hexkleur “{value}” (gebruik #RGB of #RRGGBB)"
+"api.polygon.pairs" = "x,y-paren verwacht, maar {count} getallen gekregen"
+"api.polygon.min" = "minstens 3 punten als x,y-paren (6 getallen) nodig; gekregen: {count}"
+"api.text.missing" = "de tekst ontbreekt"
+"api.text.type" = "tekst moet een tekenreeks, getal of booleaanse waarde zijn (gekregen: {got})"
+"api.text.too_long" = "de tekst is te lang (limiet: {limit} tekens per aanroep)"
+"api.text.style_unknown" = "onbekende tekststijl “{value}” (gebruik woorden zoals vet, cursief, onderstreept)"
+"api.text.attributes" = "attributen moeten een tabel of een stijltekenreeks zijn"
+"api.color.type" = "kleur moet een X11-naam of een tekenreeks #RGB/#RRGGBB zijn (gekregen: {got})"
+"api.menu.handle" = "handle moet een geheel getal zijn dat door menu.add, menu.submenu of menu.item is teruggegeven (gekregen: {got})"
+"setting.nested" = "de waarde is te diep genest"
+"setting.finite" = "getallen moeten eindig zijn (gekregen: {n})"
+"setting.utf8" = "tekenreeksen moeten geldige UTF-8 zijn"
+"setting.nil" = "nil is alleen toegestaan als volledige waarde (om een sleutel te verwijderen)"
+"setting.values" = "waarden moeten booleans, getallen, tekenreeksen, tabellen of nil zijn (gekregen: {got})"
+"setting.cycles" = "tabellen mogen geen cycli bevatten"
+"setting.array_nil" = "tabellen mogen geen nil bevatten"
+"setting.keys" = "tabelsleutels moeten tekenreeksen of een reeks 1..n zijn (gekregen: {got})"
+"setting.too_many" = "te veel argumenten (gebruik instelling(), instelling(sleutel) of instelling(sleutel, waarde))"
+"setting.key_utf8" = "de sleutel moet geldige UTF-8 zijn"
+"setting.key_missing" = "de sleutel ontbreekt (gebruik instelling(sleutel) of instelling(sleutel, waarde))"
+"setting.key_type" = "de sleutel moet een tekenreeks zijn (gekregen: {got})"
+"api.save_png.write" = "kan “{path}” niet schrijven: {detail}"
+"api.save_png.saved" = "bewaard {path}"
+"api.canvas.too_large" = "breedte en hoogte mogen hoogstens {limit} zijn (gekregen: {width}x{height})"
+"api.drawtext.missing" = "de tekst ontbreekt (gebruik tekst_tekenen(tekst, attributen?, kleur?))"
+"api.drawtext.too_many" = "te veel argumenten (gebruik tekst_tekenen(tekst, attributen?, kleur?))"
+"api.path.string" = "het pad moet een tekenreeks zijn (gekregen: {got})"
+"api.music.loop_bool" = "argument 1 (enabled) moet een booleaanse waarde zijn (gekregen: {got})"
+"api.sound.value" = "een geluids-id of bestandspad was verwacht (gekregen: {got})"
+"api.playnote.frequency" = "de frequentie moet groter dan 0 zijn (gekregen: {n})"
+"api.playnote.missing" = "de noot ontbreekt (gebruik een naam zoals “C4” of een frequentie in Hz)"
+"api.playnote.type" = "de noot moet een naam of frequentie zijn (gekregen: {got})"
+"api.playnote.range" = "de noot “{name}” valt buiten bereik"
+"audio.open" = "kan {what} “{path}” niet openen: {detail}"
+"audio.not_regular" = "kan {what} “{path}” niet openen: het is geen gewoon bestand"
+"audio.too_large" = "{what} “{path}” is te groot (limiet: {limit} bytes)"
+"audio.read" = "kan {what} “{path}” niet lezen: {detail}"
+"audio.decode_panic" = "kan geluid “{label}” niet decoderen: de decoder is gecrasht"
+"audio.decode" = "kan geluid “{label}” niet decoderen: {detail}"
+"audio.invalid_music_panic" = "ongeldig muziekbestand “{path}”: de parser is gecrasht"
+"audio.invalid_music" = "ongeldig muziekbestand “{path}”: {detail}"
+"audio.no_soundfont" = "geen soundfont geladen"
+"audio.no_music" = "geen muziek geladen; roep eerst music.load(path) aan"
+"audio.sink" = "fout in het audioapparaat: {detail}"
+"audio.cannot_play" = "kan dit muziekbestand niet afspelen"
+"audio.unknown_sound" = "onbekend geluids-id: {id}"
+
+[types]
+number = "getal"
+string = "tekenreeks"
+boolean = "booleaanse waarde"
+table = "tabel"
+function = "functie"
+nil = "nil"
+value = "waarde"
+
+[help]
+flat = """
+Crayon-hulp — de platte .crayon-API
+
+TEKENEN
+  lijn(x1,y1,x2,y2)     rechte lijn
+  cirkel(cx,cy,r)        omtrek van een cirkel
+  boog(cx,cy,r,a0,a1)     boog; 0° is rechts, 90° naar beneden
+  rechthoek(x,y,w,h)     omtrek van een rechthoek
+  veelhoek(x1,y1, x2,y2, ...)              gesloten omtrek
+  stip(x,y[,kleur])      een solide stip
+  vlek(x,y)              een vage vlek
+  rechthoek_gevuld(x,y,w,h)                  solide rechthoek
+  cirkel_gevuld(cx,cy,r[,kleur])             gevulde cirkel
+  boog_gevuld(cx,cy,r,a0,a1[,kleur])         gevulde sector
+  veelhoek_gevuld(x1,y1, x2,y2, ...[,kleur]) gevulde veelhoek
+  vullen(x,y)            vult het gebied met de kleur van de pen
+  wissen([kleur])        wist de pagina, eventueel getint
+
+PEN
+  pen(kleur[, breedte])   bv. pen #e63946 6
+  dikte(breedte)          breedte 1..24
+  kleuren: Engelse X11-namen (red, skyblue, ...) of #f00 / #FF0000
+
+TEKST
+  tekst_tekenen("hallo"[, stijl[, kleur]])
+  stijlen: vet cursief dun licht regulier normaal gemiddeld halfvet
+           zwaar zwart smal breed onderstreept
+
+ANIMATIE
+  animatie([ips])   draaien()   animatie_uit()   ips(n)
+
+AUDIO
+  muziek_spelen("lied.mid")   geluid_spelen("pop.wav")
+  noot_spelen(C4[, seconden])
+
+INVOER
+  toets(naam)   toets_ingedrukt(naam)   toets_losgelaten(naam)
+  muis_ingedrukt(knop)   muisklik(knop)
+  gamepad(naam)   gamepad_ingedrukt(naam)   gamepad_losgelaten(naam)
+  gamepad_as(naam)   gamepad_verbonden()
+
+UITVOER EN INSTELLINGEN
+  afdrukken(waarde)      schrijft een regel naar de uitvoer
+  bewaar_png("uitvoer.png")
+  instelling()   instelling(sleutel)   instelling(sleutel, waarde)
+
+HULP
+  help                   deze lijst
+  help("lijn")           details over een opdracht
+
+Alleen de platte API is hier beschikbaar. Tabel-API's (text.*, music.*,
+sound.*, canvas.*, menu.*, window.*, screen.*, mouse()) zijn alleen voor Lua.
+"""
+
+[help.topics.line]
+name = "lijn"
+aliases = ["recht"]
+text = """
+lijn(x1, y1, x2, y2)
+  Tekent een rechte lijn met de huidige pen.
+"""
+
+[help.topics.circle]
+name = "cirkel"
+aliases = []
+text = """
+cirkel(cx, cy, r)
+  Tekent de omtrek van een cirkel met middelpunt (cx, cy) en straal r.
+"""
+
+[help.topics.dot]
+name = "stip"
+aliases = []
+text = """
+stip(x, y[, kleur])
+  Zet een solide stip op (x, y). De kleur is optioneel.
+"""
+
+[help.topics.pen]
+name = "pen"
+aliases = []
+text = """
+pen(kleur[, breedte])
+  Kiest de kleur en eventueel de breedte van de pen.
+  Voorbeeld: pen #e63946 8
+"""
+
+[help.topics.drawtext]
+name = "tekst_tekenen"
+aliases = []
+text = """
+tekst_tekenen(tekst[, stijl[, kleur]])
+  Schrijft tekst op de positie van de tekstcursor. Stijlen zijn woorden
+  zoals vet, cursief en onderstreept.
+"""
+
+[help.topics.key]
+name = "toets"
+aliases = []
+text = """
+toets(naam) / toets_ingedrukt(naam) / toets_losgelaten(naam)
+  Controleert of een toets ingedrukt is, net ingedrukt werd of losgelaten werd.
+  Namen: links, rechts, omhoog, omlaag, spatie, enter, escape, tab, ...
+"""
+
+[starter]
+crayon = """
+-- Mijn eerste Crayon-tekening!
+-- Druk op ESC om de pagina om te draaien en het uit te voeren.
+
+pen #e63946 8
+cirkel 800 600 220
+"""

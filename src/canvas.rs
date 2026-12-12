@@ -23,6 +23,21 @@ impl CrayonCanvas {
         self.pixels.fill(255);
     }
 
+    /// Resize the pixel grid, reusing the existing allocation when possible.
+    /// The contents are unspecified; callers clear before drawing.
+    pub fn resize(&mut self, w: u32, h: u32) {
+        if self.width == w && self.height == h {
+            return;
+        }
+        let len = (w as usize)
+            .checked_mul(h as usize)
+            .and_then(|pixels| pixels.checked_mul(4))
+            .expect("canvas dimensions must be validated before allocation");
+        self.width = w;
+        self.height = h;
+        self.pixels.resize(len, 255);
+    }
+
     /// Fill an axis-aligned rectangle, clipping it to the canvas.
     pub fn fill_rect(&mut self, x0: i32, y0: i32, w: i32, h: i32, color: [u8; 3]) {
         if w <= 0 || h <= 0 {
@@ -202,5 +217,16 @@ mod tests {
         assert!(s[1] < 120, "solid dot should be visibly opaque, got {s:?}");
         assert_eq!(px(&solid, 15, 10), [255, 255, 255, 255], "outside the dot");
         assert!(s[3] == 255 && w[3] == 255);
+    }
+
+    #[test]
+    fn resize_updates_dimensions_and_buffer_length() {
+        let mut c = CrayonCanvas::new(10, 5);
+        c.resize(7, 9);
+        assert_eq!((c.width, c.height), (7, 9));
+        assert_eq!(c.pixels.len(), 7 * 9 * 4);
+        let capacity = c.pixels.capacity();
+        c.resize(7, 9);
+        assert_eq!(c.pixels.capacity(), capacity, "same size is a no-op");
     }
 }

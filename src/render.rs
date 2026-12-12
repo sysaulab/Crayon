@@ -23,12 +23,21 @@ use crate::shader::SHADER;
 
 /// Print a Lua error the way a script author expects: one location line and
 /// one plain-language message, without Rust types or C-stack noise.
-fn print_lua_error(output: &Output, e: &mlua::Error, locale: &LocaleData) {
+fn print_lua_error(
+    output: &Output,
+    e: &mlua::Error,
+    locale: &LocaleData,
+    variable_names: &HashMap<String, String>,
+) {
     match e {
         mlua::Error::SyntaxError { message, .. } => {
-            output.error(locale.error("format.syntax", &[("message", message)]));
+            let text = locale.error("format.syntax", &[("message", message)]);
+            output.error(crate::crayon_lang::restore_variable_names(
+                &text,
+                variable_names,
+            ));
         }
-        _ => output.error(format_lua_error_for(e, locale)),
+        _ => output.error(format_lua_error_for(e, locale, variable_names)),
     }
 }
 
@@ -44,18 +53,23 @@ fn is_locale_directive(line: &str) -> bool {
 
 fn format_lua_error(error: &mlua::Error) -> String {
     let locale = crate::i18n::LocaleRegistry::embedded().english();
-    format_lua_error_for(error, &locale)
+    format_lua_error_for(error, &locale, &HashMap::new())
 }
 
-fn format_lua_error_for(error: &mlua::Error, locale: &LocaleData) -> String {
+fn format_lua_error_for(
+    error: &mlua::Error,
+    locale: &LocaleData,
+    variable_names: &HashMap<String, String>,
+) -> String {
     let (root, traceback) = root_error(error);
     let function = traceback.and_then(api_function);
     let location = traceback.and_then(script_location);
     let message = friendly_error(root, function.as_deref(), locale);
-    match location {
+    let text = match location {
         Some(location) => format!("{location}: {message}"),
         None => message,
-    }
+    };
+    crate::crayon_lang::restore_variable_names(&text, variable_names)
 }
 
 /// The source line a Lua error refers to, when it can be recovered.
@@ -557,8 +571,12 @@ pub struct State {
     pub config: wgpu::SurfaceConfiguration,
     pub pipeline: Rc<PaperPipeline>,
     pub bind_group: wgpu::BindGroup,
+    /// Bind group for the back face, whose ink texture matches the window.
+    pub editor_bind_group: wgpu::BindGroup,
     pub paper_texture: wgpu::Texture,
     pub crayon_texture: wgpu::Texture,
+    /// Editor ink texture, sized to the window's physical pixels.
+    pub editor_texture: wgpu::Texture,
     /// Editor on the back of the page.
     pub editor: Editor,
     /// 0 = front, PI = back; animates between the two.
@@ -588,11 +606,14 @@ pub struct State {
     pub ui_locale: Arc<LocaleData>,
     /// Locale of the currently running script (English for `.lua`).
     pub script_locale: Arc<LocaleData>,
+    /// Generated Lua names -> native `.crayon` spellings for error messages.
+    pub variable_names: HashMap<String, String>,
     /// A directive line remembered for interactive stdin.
     pub stdin_directive: Option<String>,
     /// Interactive `.crayon` input collected while a `loop`/`if` block is open.
     pub pending: String,
-    /// Transcript/terminal output sink shown in the editor footer or the terminal.
+    /// Output sink: terminal runs print; windowed runs record errors for the
+    /// editor's bottom panel and discard normal output.
     pub output: Output,
     /// True while the running chunk came from the editor buffer, so errors can
     /// be highlighted there.
@@ -684,6 +705,9 @@ impl State {
         if let Some(language) = new_language {
             editor.new_document(language);
         }
+        // The editor is the back of the sheet and fills the window instead of
+        // sharing the drawing canvas resolution.
+        editor.resize(config.width.max(1), config.height.max(1));
 
         let start_angle = if start_back {
             std::f32::consts::PI
@@ -722,6 +746,12 @@ impl State {
             let c = pm.displayed_ref().expect("initial canvas");
             create_texture(&device, &queue, canvas_w, canvas_h, &c.pixels, "crayon")
         };
+        let editor_texture = create_uninit_texture(
+            &device,
+            config.width.max(1),
+            config.height.max(1),
+            "editor ink",
+        );
 
         let pipeline = gpu.pipeline(&device, format);
         let bind_group = build_bind_group(
@@ -732,9 +762,19 @@ impl State {
             &gpu.sampler,
             &uniform_buffer,
         );
+        let editor_bind_group = build_bind_group(
+            &device,
+            &pipeline.bind_group_layout,
+            &paper_texture,
+            &editor_texture,
+            &gpu.sampler,
+            &uniform_buffer,
+        );
 
         let menu = Rc::new(RefCell::new(MenuManager::new(Some(&window), key)));
         menu.borrow_mut().set_locale(ui_locale.clone());
+        menu.borrow_mut()
+            .set_insert_context(editor.language(), editor.script_locale());
         if let Err(error) = menu.borrow_mut().prepare() {
             output.error(error);
         }
@@ -770,8 +810,10 @@ impl State {
             config,
             pipeline,
             bind_group,
+            editor_bind_group,
             paper_texture,
             crayon_texture,
+            editor_texture,
             menu,
             lua,
             crayon_env,
@@ -784,6 +826,7 @@ impl State {
             pending_reset,
             paper_style,
             script_locale: locales.english(),
+            variable_names: HashMap::new(),
             locales,
             ui_locale,
             stdin_directive: None,
@@ -849,6 +892,7 @@ impl State {
         match std::fs::read_to_string(path) {
             Ok(src) => {
                 self.editor.load(Some(path.to_string()), &src);
+                self.sync_insert_context();
                 if self.run_editor() {
                     self.show_front_now();
                 } else {
@@ -929,6 +973,14 @@ impl State {
             &self.gpu.sampler,
             &self.uniform_buffer,
         );
+        self.editor_bind_group = build_bind_group(
+            &self.device,
+            &self.pipeline.bind_group_layout,
+            &self.paper_texture,
+            &self.editor_texture,
+            &self.gpu.sampler,
+            &self.uniform_buffer,
+        );
         self.window.request_redraw();
     }
 
@@ -971,12 +1023,18 @@ impl State {
         }
         let name = path.unwrap_or_else(|| self.editor.untitled_name());
         let chunk_name = format!("@{name}");
+        self.variable_names.clear();
         let result = if self.editor.language().is_crayon() {
             match crate::crayon_lang::transpile(&source, &self.locales, None) {
-                Ok(transpiled) => {
-                    self.script_locale = transpiled.locale.clone();
-                    let _guard = enter_script(transpiled.locale, ScriptKind::Crayon);
-                    self.start_chunk(&transpiled.lua, &chunk_name, true)
+                Ok(crate::crayon_lang::Transpiled {
+                    lua,
+                    locale,
+                    variable_names,
+                }) => {
+                    self.script_locale = locale.clone();
+                    self.variable_names = variable_names;
+                    let _guard = enter_script(locale, ScriptKind::Crayon);
+                    self.start_chunk(&lua, &chunk_name, true)
                 }
                 Err(error) => {
                     self.report_transpile_error(&name, &error);
@@ -1017,7 +1075,7 @@ impl State {
     /// page to the editor. Scripts started elsewhere (piped stdin) only report
     /// to their output sink.
     pub fn report_script_error(&mut self, error: &mlua::Error) {
-        let message = format_lua_error_for(error, &self.script_locale);
+        let message = format_lua_error_for(error, &self.script_locale, &self.variable_names);
         let line = lua_error_line(error);
         self.output.error(message.clone());
         if !self.running_from_editor {
@@ -1086,6 +1144,7 @@ impl State {
         if self.back_visible {
             if self.run_editor() {
                 self.back_visible = false;
+                self.editor.release_pointer();
                 self.window.set_ime_allowed(false);
                 self.window.set_cursor(CursorIcon::Default);
                 self.texture_side = None;
@@ -1110,6 +1169,7 @@ impl State {
     fn show_front_now(&mut self) {
         self.menu.borrow_mut().set_mode(MenuMode::Runner);
         self.back_visible = false;
+        self.editor.release_pointer();
         self.angle = 0.0;
         self.flip = None;
         self.texture_side = None;
@@ -1161,7 +1221,7 @@ impl State {
         }
     }
 
-    /// Blink the caret and pick up transcript changes while the back is up.
+    /// Blink the caret and pick up new errors while the back is up.
     pub fn tick_editor(&mut self) -> bool {
         if !self.back_visible {
             return false;
@@ -1170,7 +1230,11 @@ impl State {
     }
 
     pub fn editor_event(&mut self, event: &winit::event::WindowEvent) -> bool {
-        self.editor.handle_event(event)
+        let changed = self.editor.handle_event(event);
+        if changed {
+            self.sync_insert_context();
+        }
+        changed
     }
 
     pub fn editor_is_composing(&self) -> bool {
@@ -1178,49 +1242,38 @@ impl State {
     }
 
     pub fn editor_mouse_move(&mut self, x: f32, y: f32) -> bool {
-        match self.canvas_point(x, y) {
-            Some((cx, cy)) => self.editor.mouse_moved(cx, cy),
-            None => false,
-        }
+        // The editor fills the window, so window physical coordinates are
+        // already editor coordinates.
+        self.editor.mouse_moved(x, y)
     }
 
     pub fn editor_mouse_press(&mut self, x: f32, y: f32) -> bool {
-        match self.canvas_point(x, y) {
-            Some((cx, cy)) => self.editor.mouse_pressed(cx, cy),
-            None => false,
-        }
+        self.editor.mouse_pressed(x, y)
     }
 
     pub fn editor_mouse_release(&mut self) -> bool {
         self.editor.mouse_released()
     }
 
-    pub fn editor_wheel(&mut self, lines: f32) -> bool {
-        self.editor.wheel(lines)
+    pub fn editor_wheel_lines(&mut self, lines: f32, pointer_y: f32) -> bool {
+        self.editor.wheel_lines_at(lines, pointer_y)
     }
 
-    /// Map a window position to canvas pixels, accounting for letterboxing.
-    pub fn canvas_point(&self, x: f32, y: f32) -> Option<(f32, f32)> {
-        let (cw, ch) = {
-            let pm = self.pages.borrow();
-            let c = pm.displayed_ref()?;
-            (c.width as f32, c.height as f32)
-        };
-        let tw = self.config.width as f32;
-        let th = self.config.height as f32;
-        let canvas_aspect = cw / ch;
-        let target_aspect = tw / th;
-        let (vw, vh) = if target_aspect > canvas_aspect {
-            (th * canvas_aspect, th)
-        } else {
-            (tw, tw / canvas_aspect)
-        };
-        let vx = (tw - vw) * 0.5;
-        let vy = (th - vh) * 0.5;
-        if x < vx || y < vy || x > vx + vw || y > vy + vh {
-            return None;
+    pub fn editor_wheel_pixels(&mut self, dy: f32, pointer_y: f32) -> bool {
+        self.editor.wheel_pixels_at(dy, pointer_y)
+    }
+
+    /// Apply a window resize to the surface and the editor page.
+    pub fn resize_surface(&mut self, w: u32, h: u32) {
+        if w == 0 || h == 0 {
+            return;
         }
-        Some(((x - vx) / vw * cw, (y - vy) / vh * ch))
+        self.config.width = w;
+        self.config.height = h;
+        self.surface.configure(&self.device, &self.config);
+        self.input.window_size.set((w, h));
+        self.editor.resize(w, h);
+        self.window.request_redraw();
     }
 
     /// Ask to save unsaved edits. Returns false when the action should abort.
@@ -1256,11 +1309,14 @@ impl State {
             self.save_dialog();
         }
         self.sync_window_title();
+        // A save failure may have produced a global error panel.
+        self.window.request_redraw();
     }
 
     pub fn save_as_from_menu(&mut self) {
         self.save_dialog();
         self.sync_window_title();
+        self.window.request_redraw();
     }
 
     fn save_dialog(&mut self) -> bool {
@@ -1274,7 +1330,11 @@ impl State {
             .add_filter(self.ui_locale.app_text("dialogs.filter_lua"), &["lua"])
             .save_file();
         if let Some(path) = picked.and_then(|p| p.to_str().map(str::to_string)) {
-            return self.editor.save_as(path);
+            let saved = self.editor.save_as(path);
+            if saved {
+                self.sync_insert_context();
+            }
+            return saved;
         }
         false
     }
@@ -1341,7 +1401,10 @@ impl State {
     /// The menu borrow is released before each call so a callback may add,
     /// remove, or clear menus (including its own entry).
     pub fn pump_menu_events(&mut self) -> (bool, Vec<AppAction>) {
-        let handles = self.menu.borrow_mut().drain_events();
+        let (handles, inserts) = {
+            let mut menu = self.menu.borrow_mut();
+            (menu.drain_events(), menu.drain_insert_commands())
+        };
         let mut ran = false;
         for handle in handles {
             let callback = self.menu.borrow().callback(&self.lua, handle);
@@ -1358,8 +1421,65 @@ impl State {
                 ran = true;
             }
         }
+        if !inserts.is_empty() {
+            let language = self.editor.language();
+            let locale = self.editor.script_locale();
+            let mut inserted = false;
+            for command in inserts {
+                let snippet = match command {
+                    crate::insert::InsertCommand::Language(item) => {
+                        crate::insert::language_snippet(item, language, &locale)
+                    }
+                    crate::insert::InsertCommand::Api(item) => {
+                        crate::insert::api_snippet(item, language, &locale)
+                    }
+                };
+                if self.editor.insert_snippet(&snippet) {
+                    inserted = true;
+                }
+            }
+            if inserted {
+                ran = true;
+                self.sync_insert_context();
+                self.sync_window_title();
+                self.window.request_redraw();
+            }
+        }
         let actions = self.menu.borrow_mut().drain_app_actions();
         (ran, actions)
+    }
+
+    /// Refresh the Language/API menu items for the current document context.
+    pub fn sync_insert_context(&mut self) {
+        let language = self.editor.language();
+        let locale = self.editor.script_locale();
+        self.menu.borrow_mut().set_insert_context(language, locale);
+    }
+
+    /// Insert an `#RRGGBB` color chosen in the native picker.
+    pub fn insert_color_from_picker(&mut self, rgb: [u8; 3]) -> bool {
+        let language = self.editor.language();
+        let snippet = crate::editor::Snippet::new(crate::insert::hex_literal(language, rgb));
+        let inserted = self.editor.insert_snippet(&snippet);
+        if inserted {
+            self.sync_insert_context();
+            self.sync_window_title();
+            self.window.request_redraw();
+        }
+        inserted
+    }
+
+    /// Insert a named X11 color chosen in the searchable palette.
+    pub fn insert_color_name(&mut self, name: &str) -> bool {
+        let language = self.editor.language();
+        let snippet = crate::editor::Snippet::new(crate::insert::color_literal(language, name));
+        let inserted = self.editor.insert_snippet(&snippet);
+        if inserted {
+            self.sync_insert_context();
+            self.sync_window_title();
+            self.window.request_redraw();
+        }
+        inserted
     }
 
     pub fn handle_line(&mut self, line: String) {
@@ -1420,7 +1540,12 @@ impl State {
         }
 
         let src = std::mem::take(&mut self.pending);
-        let transpiled = match crate::crayon_lang::transpile(&src, &self.locales, None) {
+        self.variable_names.clear();
+        let crate::crayon_lang::Transpiled {
+            lua,
+            locale,
+            variable_names,
+        } = match crate::crayon_lang::transpile(&src, &self.locales, None) {
             Ok(transpiled) => transpiled,
             Err(error) => {
                 self.output
@@ -1428,11 +1553,17 @@ impl State {
                 return;
             }
         };
-        self.script_locale = transpiled.locale.clone();
-        let _guard = enter_script(transpiled.locale, ScriptKind::Crayon);
+        self.script_locale = locale.clone();
+        self.variable_names = variable_names;
+        let _guard = enter_script(locale, ScriptKind::Crayon);
         self.running_from_editor = false;
-        if let Err(error) = self.start_chunk(&transpiled.lua, "=stdin", true) {
-            print_lua_error(&self.output, &error, &self.script_locale);
+        if let Err(error) = self.start_chunk(&lua, "=stdin", true) {
+            print_lua_error(
+                &self.output,
+                &error,
+                &self.script_locale,
+                &self.variable_names,
+            );
         }
     }
 
@@ -1461,7 +1592,37 @@ impl State {
             &self.gpu.sampler,
             &self.uniform_buffer,
         );
+        // The back face shares the paper texture, so its bind group must be
+        // rebuilt too.
+        self.editor_bind_group = build_bind_group(
+            &self.device,
+            &self.pipeline.bind_group_layout,
+            &self.paper_texture,
+            &self.editor_texture,
+            &self.gpu.sampler,
+            &self.uniform_buffer,
+        );
         // New textures start blank; the next render uploads the active side.
+        self.texture_side = None;
+    }
+
+    /// Keep the back face's ink texture at the editor canvas (window) size.
+    fn ensure_editor_texture(&mut self) {
+        let w = self.editor.canvas().width.max(1);
+        let h = self.editor.canvas().height.max(1);
+        if self.editor_texture.width() == w && self.editor_texture.height() == h {
+            return;
+        }
+        self.editor_texture = create_uninit_texture(&self.device, w, h, "editor ink");
+        self.editor_bind_group = build_bind_group(
+            &self.device,
+            &self.pipeline.bind_group_layout,
+            &self.paper_texture,
+            &self.editor_texture,
+            &self.gpu.sampler,
+            &self.uniform_buffer,
+        );
+        // The new texture is blank until the next upload.
         self.texture_side = None;
     }
 
@@ -1505,26 +1666,21 @@ impl State {
 
     pub fn render(&mut self) {
         self.ensure_textures();
+        self.editor
+            .resize(self.config.width.max(1), self.config.height.max(1));
 
-        let (canvas_w, canvas_h) = {
-            let pm = self.pages.borrow();
-            match pm.displayed_ref() {
-                Some(c) => (c.width, c.height),
-                None => (1, 1),
-            }
-        };
-        self.editor.resize(canvas_w, canvas_h);
-
-        // Whichever face is toward the viewer owns the ink texture.
+        // Whichever face is toward the viewer owns its ink texture. The editor
+        // fills the window, so its texture matches the window surface.
         let back = self.angle > FRAC_PI_2;
         if back {
+            self.ensure_editor_texture();
             let redrew = self.editor.render_if_dirty();
             if redrew || self.texture_side != Some(Side::Back) {
                 {
                     let editor = self.editor.canvas();
                     self.queue.write_texture(
                         wgpu::ImageCopyTexture {
-                            texture: &self.crayon_texture,
+                            texture: &self.editor_texture,
                             mip_level: 0,
                             origin: wgpu::Origin3d::ZERO,
                             aspect: wgpu::TextureAspect::All,
@@ -1580,15 +1736,16 @@ impl State {
         };
         let target_w = self.config.width as f32;
         let target_h = self.config.height as f32;
-        let canvas_aspect = canvas_w / canvas_h;
-        let target_aspect = target_w / target_h;
-        let (vp_w, vp_h) = if target_aspect > canvas_aspect {
-            (target_h * canvas_aspect, target_h)
+        let (vp_x, vp_y, vp_w, vp_h) = if back {
+            (0.0, 0.0, target_w.max(1.0), target_h.max(1.0))
         } else {
-            (target_w, target_w / canvas_aspect)
+            page_viewport(target_w, target_h, canvas_w, canvas_h)
         };
-        let vp_x = (target_w - vp_w) * 0.5;
-        let vp_y = (target_h - vp_h) * 0.5;
+        let ink_group = if back {
+            &self.editor_bind_group
+        } else {
+            &self.bind_group
+        };
 
         let letterbox = wgpu::Color {
             r: cfg::LETTERBOX_COLOR[0],
@@ -1612,7 +1769,7 @@ impl State {
                 occlusion_query_set: None,
             });
             pass.set_pipeline(&self.pipeline.pipeline);
-            pass.set_bind_group(0, &self.bind_group, &[]);
+            pass.set_bind_group(0, ink_group, &[]);
             pass.set_vertex_buffer(0, self.quad_buffer.slice(..));
             pass.set_viewport(vp_x, vp_y, vp_w.max(1.0), vp_h.max(1.0), 0.0, 1.0);
             pass.draw(0..QUAD_VERTICES.len() as u32, 0..1);
@@ -1635,15 +1792,27 @@ pub fn tex_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
     }
 }
 
-pub fn create_texture(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    w: u32,
-    h: u32,
-    data: &[u8],
-    label: &str,
-) -> wgpu::Texture {
-    let tex = device.create_texture(&wgpu::TextureDescriptor {
+/// Aspect-fit, centered viewport for the drawing page inside the surface.
+fn page_viewport(
+    target_w: f32,
+    target_h: f32,
+    canvas_w: f32,
+    canvas_h: f32,
+) -> (f32, f32, f32, f32) {
+    let w = target_w.max(1.0);
+    let h = target_h.max(1.0);
+    let canvas_aspect = (canvas_w / canvas_h.max(0.001)).max(0.001);
+    let target_aspect = w / h;
+    let (vp_w, vp_h) = if target_aspect > canvas_aspect {
+        (h * canvas_aspect, h)
+    } else {
+        (w, w / canvas_aspect)
+    };
+    ((w - vp_w) * 0.5, (h - vp_h) * 0.5, vp_w, vp_h)
+}
+
+pub fn create_uninit_texture(device: &wgpu::Device, w: u32, h: u32, label: &str) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
             width: w,
@@ -1656,7 +1825,18 @@ pub fn create_texture(
         format: wgpu::TextureFormat::Rgba8UnormSrgb,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
-    });
+    })
+}
+
+pub fn create_texture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    w: u32,
+    h: u32,
+    data: &[u8],
+    label: &str,
+) -> wgpu::Texture {
+    let tex = create_uninit_texture(device, w, h, label);
     queue.write_texture(
         wgpu::ImageCopyTexture {
             texture: &tex,
@@ -1716,8 +1896,9 @@ pub fn build_bind_group(
 #[cfg(test)]
 #[allow(clippy::arc_with_non_send_sync)] // mlua's error type stores Arc internally
 mod tests {
-    use super::format_lua_error;
+    use super::{format_lua_error, format_lua_error_for, page_viewport};
     use mlua::Error;
+    use std::collections::HashMap;
     use std::sync::Arc;
 
     fn conversion(from: &'static str, to: &str) -> Error {
@@ -1783,5 +1964,79 @@ mod tests {
             format_lua_error(&error),
             "/tmp/example.lua:4 (draw): attempt to call a nil value (global 'nope')"
         );
+    }
+
+    fn names() -> HashMap<String, String> {
+        let mut names = HashMap::new();
+        names.insert("_cz_1".to_string(), "счёт".to_string());
+        names.insert("_cz_2".to_string(), "центр_x".to_string());
+        names
+    }
+
+    #[test]
+    fn generated_names_are_restored_in_runtime_errors() {
+        let english = crate::i18n::LocaleRegistry::embedded().english();
+        let error = lua_callback(Error::RuntimeError(
+            "attempt to call a nil value (global '_cz_1')".into(),
+        ));
+        assert_eq!(
+            format_lua_error_for(&error, &english, &names()),
+            "/tmp/example.lua:4 (draw): attempt to call a nil value (global 'счёт')"
+        );
+    }
+
+    #[test]
+    fn generated_names_are_restored_in_location_function_names() {
+        let english = crate::i18n::LocaleRegistry::embedded().english();
+        let error = Error::CallbackError {
+            traceback: "stack traceback:\n\t/tmp/example.lua:4: in local '_cz_2'\n".into(),
+            cause: Arc::new(Error::RuntimeError("boom".into())),
+        };
+        assert_eq!(
+            format_lua_error_for(&error, &english, &names()),
+            "/tmp/example.lua:4 (центр_x): boom"
+        );
+    }
+
+    #[test]
+    fn hashes_in_paths_are_not_rewritten() {
+        let english = crate::i18n::LocaleRegistry::embedded().english();
+        let error = lua_callback(Error::RuntimeError(
+            "cannot open /tmp/_cz_1.lua or _cz_2.lua".into(),
+        ));
+        assert_eq!(
+            format_lua_error_for(&error, &english, &names()),
+            "/tmp/example.lua:4 (draw): cannot open /tmp/_cz_1.lua or _cz_2.lua"
+        );
+    }
+
+    #[test]
+    fn empty_name_map_preserves_lua_error_text() {
+        let english = crate::i18n::LocaleRegistry::embedded().english();
+        let error = lua_callback(Error::RuntimeError(
+            "attempt to call a nil value (global '_cz_1')".into(),
+        ));
+        assert_eq!(
+            format_lua_error_for(&error, &english, &HashMap::new()),
+            "/tmp/example.lua:4 (draw): attempt to call a nil value (global '_cz_1')"
+        );
+    }
+
+    #[test]
+    fn front_viewport_is_letterboxed_to_the_canvas() {
+        let (x, y, w, h) = page_viewport(1000.0, 800.0, 1600.0, 1200.0);
+        assert!(x.abs() < 0.01);
+        assert!((y - 25.0).abs() < 0.01);
+        assert!((w - 1000.0).abs() < 0.01);
+        assert!((h - 750.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn tall_surface_letterboxes_vertically() {
+        let (x, y, w, h) = page_viewport(800.0, 1000.0, 1600.0, 1200.0);
+        assert!(x.abs() < 0.01);
+        assert!((y - 200.0).abs() < 0.01);
+        assert!((w - 800.0).abs() < 0.01);
+        assert!((h - 600.0).abs() < 0.01);
     }
 }

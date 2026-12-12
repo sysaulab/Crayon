@@ -28,10 +28,16 @@ Created by **Sylvain Saucier**.
 - **Native menus** — Lua scripts can build top-level menus, submenus, check
   items, separators, and shortcut hints with `menu.*` (Lua-only; `.crayon`
   deliberately has no object syntax).
+- **Insert menu** — the editor's Insert menu offers a color picker and a
+  searchable X11 color palette (macOS), plus language constructs and
+  drawing/text API snippets. Snippets follow the document language and script
+  locale, replace the selection, and are a single undo step.
 - **Two-sided page** — the drawing is the front of a sheet of paper; the back
   is a full editor with line numbers, syntax colours, selection, undo/redo,
-  clipboard, and mouse editing. ESC flips between them with a 3D page turn,
-  and leaving the editor runs the script.
+  clipboard, and mouse editing. The editor fills the window at native
+  resolution (the drawing keeps its fixed canvas), with pixel-smooth scrolling,
+  momentum, and a draggable scrollbar. ESC flips between them with a 3D page
+  turn, and leaving the editor runs the script.
 - **Per-script settings** — `setting()` persists values in
   `~/.crayon/settings/<hash>.toml`, keyed by the script path (or `<console>`
   for the untitled editor script).
@@ -60,12 +66,20 @@ cargo run -- my_drawing.crayon # run the kid-friendly language
 cargo run -- --crayon-to-lua my_drawing.crayon my_drawing.lua  # transpile only
 cargo run -- --paper parchment my_drawing.lua  # warm, visibly textured paper
 cargo run -- --paper none my_drawing.lua       # plain white, no texture
-cargo run -- --locale fr_CA                    # French app UI for this launch
+cargo run -- --locale fr                    # French app UI for this launch
 cargo run -- --locale es                       # Spanish app UI
+cargo run -- --locale ru                       # Russian app UI
+cargo run -- --locale nl                       # Dutch app UI
+cargo run -- --locale pt                       # Portuguese app UI
 ```
 
 `--crayon-to-lua SOURCE DESTINATION` converts a `.crayon` file to Lua and
 exits without opening a window.
+
+For a script with non-ASCII variables, the exported Lua starts with a comment
+map from each original name to its `_cz_…` name, so you can search and replace
+the generated identifiers with readable ASCII names. The header is export-only;
+app runs keep source-aligned error lines.
 
 To build the app bundle and install it:
 
@@ -103,8 +117,8 @@ runs the buffer on a fresh page, so the drawing appears on the front.
   focused window. Settings can keep every window running while Crayon is the
   active app.
 - **Editor and runner menus differ.** On the editor side the menu bar shows
-  File and Help. While the drawing is running those are hidden so the script's
-  own menus have the space; pressing ESC returns them.
+  File, Insert, and Help. While the drawing is running those are hidden so the
+  script's own menus have the space; pressing ESC returns them.
 - **Help > Crayon Manual** opens a scrollable guide that introduces programming,
   explains the language with tables and examples, and walks through an animated
   house-and-family scene. **Help > Lua API Reference** opens the complete Lua
@@ -116,10 +130,18 @@ runs the buffer on a fresh page, so the drawing appears on the front.
   editor text size, whether unfocused windows keep running, and master music
   and sound-effect volumes.
 - Each window has its own editor (line numbers, syntax colours, selection,
-  undo/redo, clipboard), output strip, and settings. Cmd/Ctrl+S saves that
+  undo/redo, clipboard) and settings. Cmd/Ctrl+S saves that
   window's file, Cmd/Ctrl+Z undoes (Shift adds redo), and Cmd/Ctrl+C/V/X/A
   handle the clipboard. The mouse can place the caret, drag a selection, and
   scroll.
+- **Insert** on the editor side provides:
+  - **Color Picker…** (macOS) — choose a color and insert its `#RRGGBB`.
+  - **Color by Name…** (macOS) — a searchable palette of the X11 colors, one
+    entry per unique color with a hex label; selecting inserts the color name.
+  - **Language** and **API** — runnable snippets for the current file. `.crayon`
+    uses the script locale's localized keywords and commands; `.lua` uses Lua
+    constructs and calls. Block templates place the caret inside.
+  Insertions replace any selection and undo in one step.
 - **Save** and **Save As…** target the focused window. **Close Window**
   (Cmd/Ctrl+W) offers to save that window if it has unsaved edits, then closes
   it. On macOS the app stays running with no windows (the Dock icon, New, or
@@ -127,7 +149,8 @@ runs the buffer on a fresh page, so the drawing appears on the front.
   **Quit** (Cmd+Q) asks about every modified window in turn and aborts on
   Cancel.
 - If a run fails, that window flips back to its editor, the offending line is
-  tinted red, and the explanation appears at the bottom.
+  tinted red, and the explanation appears in a full-size panel below that line.
+  Errors without a source line appear in a bottom panel.
 - ESC is reserved for the flip and is not delivered to scripts.
 
 Piped stdin still runs commands quietly without opening an editor. On macOS,
@@ -224,25 +247,37 @@ A `.crayon` script chooses its language with a comment on the first non-empty
 line:
 
 ```crayon
--- locale fr_CA
+-- locale fr
 crayon #e63946 8
 cercle 800 600 220
 ```
 
-`fr_CA`, `es`, `it`, and `de` are embedded. Each uses its own keywords and command names. The language is **strict**:
-English names such as `pen`, `line`, `if`, or `end` are rejected with a
-compile-style error that names the French word to use. Files without a
-directive keep using English exactly as before.
+```crayon
+-- locale ru
+карандаш #e63946 8
+круг 800 600 220
+```
 
-- New Crayon documents created while the app is in French, Spanish, Italian, or
-  German start with the matching `-- locale` line and a localized starter.
+`fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da`, and `fi` are
+embedded. Each uses its own keywords and command names. The language is
+**strict**: English names such as `pen`,
+`line`, `if`, or `end` are rejected with a compile-style error that names the
+localized word to use. Files without a directive keep using English exactly as
+before.
+
+- New Crayon documents created while the app is in French, Spanish, Italian,
+  German, Russian, Dutch, Portuguese, Norwegian, Swedish, Danish, or Finnish
+  start with the matching `-- locale` line and a localized starter.
 - Lua (`.lua`) stays English-only: no localized globals, help, or syntax.
 - Key names, gamepad buttons/axes, mouse buttons, and text styles are accepted
-  in the script language too (`touche espace`, `dessinertexte "..." gras`);
+  in the script language too (`touche espace`, `dessiner_texte "..." gras`);
   colors and note names stay canonical English.
+- Variable names may use Unicode. Cyrillic `счёт`, `центр_x`, and similar names
+  are converted to stable internal names and shown back in errors; ASCII names
+  and `.lua` scripts are unchanged.
 - The app UI language follows the macOS system language and can be changed in
-  Settings (**Language**) or with `--locale fr_CA` (or `es`, `it`, `de`). It
-  is independent of a script's directive.
+  Settings (**Language**) or with `--locale fr` (or `es`, `it`, `de`, `ru`,
+  `nl`, `pt`, `nb`, `sv`, `da`, `fi`). It is independent of a script's directive.
 - Additional languages and wording overrides can be placed in
   `~/.crayon/locales/*.toml`. They are read at startup; see
   [docs/LOCALIZATION.md](docs/LOCALIZATION.md).
@@ -262,6 +297,16 @@ game.lua:7: line: argument 3 (x2) must be a number, got string
 game.lua:9: pen: unknown color 'blurple' (use an X11 name or #RGB/#RRGGBB)
 game.lua:11: menu.item: unknown menu handle 4
 ```
+
+In the windowed editor, an error with a source line appears in a full-size
+panel directly below that line. The message wraps to the code width and the
+following lines shift down. Errors without a source line, and other errors such
+as save failures or warnings, appear in a bottom-docked panel styled the same
+way; the newest one is shown. That panel never takes more than half the editor
+height, and longer messages scroll inside it with the wheel, trackpad, or its
+own scrollbar. Errors already shown inline are not repeated below, and normal
+`print`/`help` output is not displayed in the window (it is printed to the
+terminal for command-line launches).
 
 Ordinary Lua errors keep their script location:
 

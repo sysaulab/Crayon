@@ -18,10 +18,10 @@ Probiere das im Editor aus und drücke dann ESC:
 -- locale de
 leeren skyblue
 stift yellow
-kreisvoll 800 300 100
+gefüllter_kreis 800 300 100
 ```
 
-`leeren` füllt die Seite. `stift` wählt eine Farbe. `kreisvoll` zeichnet einen gefüllten Kreis.
+`leeren` füllt die Seite. `stift` wählt eine Farbe. `gefüllter_kreis` zeichnet einen gefüllten Kreis.
 
 ## 2. Formen
 
@@ -31,11 +31,11 @@ Crayon hat einfache Zeichenbefehle. Die meisten erwarten Koordinaten in Pixeln. 
 |---|---|
 | `linie x1 y1 x2 y2` | Eine gerade Linie |
 | `kreis cx cy r` | Einen Kreisumriss |
-| `kreisvoll cx cy r` | Einen gefüllten Kreis |
+| `gefüllter_kreis cx cy r` | Einen gefüllten Kreis |
 | `rechteck x y b h` | Einen Rechteckumriss |
-| `rechteckvoll x y b h` | Ein gefülltes Rechteck |
+| `gefülltes_rechteck x y b h` | Ein gefülltes Rechteck |
 | `vieleck x1 y1 x2 y2 ...` | Einen geschlossenen Umriss |
-| `vieleckvoll x1 y1 x2 y2 ...` | Eine gefüllte Form |
+| `gefülltes_vieleck x1 y1 x2 y2 ...` | Eine gefüllte Form |
 | `punkt x y` | Einen festen Punkt |
 | `fleck x y` | Einen schwachen Farbfleck |
 
@@ -44,14 +44,14 @@ Hier ist ein einfaches Haus:
 ```crayon
 -- locale de
 stift brown
-rechteckvoll 550 600 400 300
+gefülltes_rechteck 550 600 400 300
 stift red
-vieleckvoll 520 600 750 420 980 600
+gefülltes_vieleck 520 600 750 420 980 600
 stift black
-rechteckvoll 700 760 100 140
+gefülltes_rechteck 700 760 100 140
 stift lightyellow
-rechteckvoll 590 670 80 80
-rechteckvoll 830 670 80 80
+gefülltes_rechteck 590 670 80 80
+gefülltes_rechteck 830 670 80 80
 ```
 
 ## 3. Farben
@@ -63,12 +63,12 @@ Verwende X11-Farbnamen wie `red`, `skyblue`, `lightyellow` oder `light goldenrod
 stift "light goldenrod yellow"
 linie 100 100 500 500
 stift #2a9d8f
-kreisvoll 800 600 120
+gefüllter_kreis 800 600 120
 ```
 
 ## 4. Variablen und Mathematik
 
-Eine **Variable** speichert einen Wert, damit du ihn später verwenden kannst. Das macht Bilder leichter änderbar.
+Eine **Variable** speichert einen Wert, damit du ihn später verwenden kannst. Das macht Bilder leichter änderbar. Variablennamen dürfen auch deutsch sein, wie `mitte_x` oder `radius`; Crayon zeigt sie in Fehlern unverändert.
 
 ```crayon
 -- locale de
@@ -76,7 +76,7 @@ mitte_x = 800
 mitte_y = 600
 radius = 120
 stift orange
-kreisvoll mitte_x mitte_y radius
+gefüllter_kreis mitte_x mitte_y radius
 ```
 
 Du kannst mit `+`, `-`, `*` und `/` rechnen:
@@ -98,10 +98,10 @@ linie anfang 900 schluss 900
 punkte = 7
 wenn punkte > 5 dann
   stift green
-  schreibtext "Gut gemacht!"
+  text_schreiben "Gut gemacht!"
 sonst
   stift red
-  schreibtext "Versuch es noch einmal"
+  text_schreiben "Versuch es noch einmal"
 ende
 ```
 
@@ -114,7 +114,7 @@ Eine `schleife` wiederholt die Zeilen in ihrem Inneren, bis etwas sie stoppt. `a
 stift blue
 x = 100
 schleife
-  kreisvoll x 300 20
+  gefüllter_kreis x 300 20
   x = x + 60
   wenn x > 1000 dann
     abbrechen
@@ -124,23 +124,23 @@ ende
 
 ## 7. Animation mit Drehen
 
-Crayon kann Bilder wie in einem Daumenkino zeigen. `animation` startet das Daumenkino. Jedes Mal, wenn du `drehen` aufrufst, zeigt Crayon die aktuelle Zeichnung und wartet auf das nächste Bild. `animationaus` stoppt.
+Crayon kann Bilder wie in einem Daumenkino zeigen. `animation` startet das Daumenkino. Jedes Mal, wenn du `drehen` aufrufst, zeigt Crayon die aktuelle Zeichnung und wartet auf das nächste Bild. `animation_aus` stoppt.
 
 ```crayon
 -- locale de
-animation 30
+animation_an 30
 bild = 0
 schleife
   leeren skyblue
   stift yellow
-  kreisvoll 200 + bild * 8 300 80
+  gefüllter_kreis 200 + bild * 8 300 80
   bild = bild + 1
   wenn bild > 100 dann
     abbrechen
   ende
   drehen
 ende
-animationaus
+animation_aus
 ```
 
 Die Zahl nach `animation` ist die Bildrate: 30 Bilder pro Sekunde.
@@ -151,7 +151,7 @@ Jetzt setzen wir alles zusammen. Dieses Programm zeichnet ein Haus, eine Sonne u
 
 ```crayon
 -- locale de
-animation 30
+animation_an 30
 bild = 0
 sonne_x = 250
 
@@ -160,7 +160,7 @@ schleife
 
   -- Sonne und Strahlen
   stift yellow
-  kreisvoll sonne_x 240 90
+  gefüllter_kreis sonne_x 240 90
   linie sonne_x - 140 240 sonne_x - 100 240
   linie sonne_x + 100 240 sonne_x + 140 240
   linie sonne_x 100 sonne_x 140
@@ -172,34 +172,34 @@ schleife
 
   -- Boden
   stift green
-  rechteckvoll 0 900 1600 300
+  gefülltes_rechteck 0 900 1600 300
 
   -- Haus
   stift brown
-  rechteckvoll 550 600 400 300
+  gefülltes_rechteck 550 600 400 300
   stift red
-  vieleckvoll 520 600 750 420 980 600
+  gefülltes_vieleck 520 600 750 420 980 600
   stift black
-  rechteckvoll 700 760 100 140
+  gefülltes_rechteck 700 760 100 140
   stift lightyellow
-  rechteckvoll 590 670 80 80
-  rechteckvoll 830 670 80 80
+  gefülltes_rechteck 590 670 80 80
+  gefülltes_rechteck 830 670 80 80
 
   -- Menschen
   welle = bild % 20
 
   stift black
-  kreisvoll 1120 760 35
+  gefüllter_kreis 1120 760 35
   linie 1120 795 1120 910
   linie 1120 910 1090 990
   linie 1120 910 1150 990
 
-  kreisvoll 1320 740 35
+  gefüllter_kreis 1320 740 35
   linie 1320 775 1320 900
   linie 1320 900 1290 980
   linie 1320 900 1350 980
 
-  kreisvoll 1220 850 25
+  gefüllter_kreis 1220 850 25
   linie 1220 875 1220 960
   linie 1220 960 1200 1010
   linie 1220 960 1240 1010
@@ -231,21 +231,21 @@ Die Sonne bewegt sich, weil sich `sonne_x` in jedem Bild ändert. Die Arme ände
 
 ## 9. Text
 
-`schreibtext` schreibt Text an der Cursorposition und rückt in die nächste Zeile vor:
+`text_schreiben` schreibt Text an der Cursorposition und rückt in die nächste Zeile vor:
 
 ```crayon
 -- locale de
 stift black
-schreibtext "Hallo!"
-schreibtext "Crayon kann auch schreiben."
+text_schreiben "Hallo!"
+text_schreiben "Crayon kann auch schreiben."
 ```
 
-Textstile sind Wörter wie `fett`, `kursiv`, `unterstrichen`, `duenn`, `extrafett`, `schmal` und `breit`.
+Textstile sind Wörter wie `fett`, `kursiv`, `unterstrichen`, `dünn`, `regulär`, `extrafett`, `schwarz`, `schmal` und `breit`.
 
 ```crayon
 -- locale de
-schreibtext "Tolle Neuigkeit" fett
-schreibtext "Eine leise Notiz" kursiv
+text_schreiben "Tolle Neuigkeit" fett
+text_schreiben "Eine leise Notiz" kursiv
 ```
 
 ## 10. Wenn etwas schiefgeht

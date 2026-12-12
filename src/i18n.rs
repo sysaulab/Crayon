@@ -333,7 +333,7 @@ impl Diagnostic {
     }
 }
 
-/// A validated locale registry: embedded English + `fr_CA` plus optional user
+/// A validated locale registry: embedded English + `fr` plus optional user
 /// files from `~/.crayon/locales`.
 pub struct LocaleRegistry {
     locales: Vec<Arc<LocaleData>>,
@@ -359,10 +359,17 @@ impl LocaleRegistry {
 
         const EMBEDDED: &[(&str, &str)] = &[
             ("en", include_str!("../assets/locales/en.toml")),
-            ("fr_CA", include_str!("../assets/locales/fr_CA.toml")),
+            ("fr", include_str!("../assets/locales/fr.toml")),
             ("es", include_str!("../assets/locales/es.toml")),
             ("it", include_str!("../assets/locales/it.toml")),
             ("de", include_str!("../assets/locales/de.toml")),
+            ("ru", include_str!("../assets/locales/ru.toml")),
+            ("nl", include_str!("../assets/locales/nl.toml")),
+            ("pt", include_str!("../assets/locales/pt.toml")),
+            ("nb", include_str!("../assets/locales/nb.toml")),
+            ("sv", include_str!("../assets/locales/sv.toml")),
+            ("da", include_str!("../assets/locales/da.toml")),
+            ("fi", include_str!("../assets/locales/fi.toml")),
         ];
         for (code, source) in EMBEDDED {
             let origin = format!("embedded {code}");
@@ -469,7 +476,7 @@ impl LocaleRegistry {
         if let Some(&index) = self.by_alias.get(&norm) {
             return Some(self.locales[index].clone());
         }
-        // Language-prefix fallback: fr-FR -> fr_CA when that is the only fr.
+        // Language-prefix fallback: fr-FR -> fr when that is the only fr.
         let prefix = norm.split('_').next().unwrap_or(&norm);
         let mut found: Option<Arc<LocaleData>> = None;
         for locale in &self.locales {
@@ -550,7 +557,7 @@ pub fn normalize_code(tag: &str) -> Option<String> {
     if tag.is_empty() {
         return None;
     }
-    // Strip encoding/posix modifiers: fr_CA.UTF-8, sr_RS@latin.
+    // Strip encoding/posix modifiers: fr.UTF-8, sr_RS@latin.
     if let Some((before, _)) = tag.split_once('@') {
         tag = before;
     }
@@ -1095,6 +1102,16 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "menu.help" => "Help",
         "menu.manual" => "Crayon Manual",
         "menu.reference" => "Lua API Reference",
+        "menu.insert" => "Insert",
+        "menu.color_picker" => "Color Picker…",
+        "menu.color_by_name" => "Color by Name…",
+        "menu.language" => "Language",
+        "menu.api" => "API",
+        "picker.title" => "Color Picker",
+        "picker.color_by_name" => "Color by Name",
+        "picker.search" => "Search",
+        "picker.insert" => "Insert",
+        "picker.cancel" => "Cancel",
         "settings.title" => "Settings",
         "settings.language" => "Language",
         "settings.system_default" => "System Default",
@@ -1162,7 +1179,7 @@ pub fn english_error(key: &str) -> Option<&'static str> {
             "locale '{origin}' uses reserved word '{word}' as an argument value"
         }
         "transpile.unknown_locale" => "unknown locale '{code}'",
-        "transpile.malformed_directive" => "invalid language directive (expected: -- locale fr_CA)",
+        "transpile.malformed_directive" => "invalid language directive (expected: -- locale fr)",
         "transpile.english_keyword" => {
             "English keyword '{word}' is not allowed here; use '{suggestion}'"
         }
@@ -1261,8 +1278,8 @@ mod tests {
     #[test]
     fn normalizes_language_tags() {
         assert_eq!(normalize_code("fr-CA").as_deref(), Some("fr_ca"));
-        assert_eq!(normalize_code("fr_CA.UTF-8").as_deref(), Some("fr_ca"));
-        assert_eq!(normalize_code("fr_CA@latin").as_deref(), Some("fr_ca"));
+        assert_eq!(normalize_code("de_DE.UTF-8").as_deref(), Some("de_de"));
+        assert_eq!(normalize_code("sr_RS@latin").as_deref(), Some("sr_rs"));
         assert_eq!(normalize_code(""), None);
     }
 
@@ -1272,7 +1289,7 @@ mod tests {
         let english = registry.resolve("en").expect("english");
         assert!(english.is_english());
         let french = registry.resolve("fr-CA").expect("french");
-        assert_eq!(french.code, "fr_CA");
+        assert_eq!(french.code, "fr");
         assert_eq!(french.localized_keyword("if"), "si");
         assert_eq!(french.localized_command("pen"), "crayon");
         assert_eq!(french.canonical_command("crayon"), Some("pen"));
@@ -1281,7 +1298,7 @@ mod tests {
     #[test]
     fn language_prefix_falls_back() {
         let registry = LocaleRegistry::embedded();
-        assert_eq!(registry.resolve("fr-FR").unwrap().code, "fr_CA");
+        assert_eq!(registry.resolve("fr-FR").unwrap().code, "fr");
     }
 
     #[test]
@@ -1322,17 +1339,17 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
         std::fs::create_dir_all(&dir).expect("temp dir");
         std::fs::write(
-            dir.join("fr_CA.toml"),
+            dir.join("fr.toml"),
             r#"
-code = "fr_CA"
-name = "Français (Canada)"
+code = "fr"
+name = "Français"
 [app.menu]
 file = "Dossier"
 "#,
         )
         .expect("write");
         let registry = LocaleRegistry::load(Some(&dir));
-        let french = registry.resolve("fr_CA").expect("french");
+        let french = registry.resolve("fr").expect("french");
         assert_eq!(french.app_text("menu.file"), "Dossier");
         assert_eq!(french.localized_keyword("if"), "si");
         assert_eq!(french.localized_command("pen"), "crayon");
@@ -1365,9 +1382,9 @@ file = "Dossier"
         let dir = std::env::temp_dir().join(format!("crayon-locale-stem-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         std::fs::create_dir_all(&dir).expect("temp dir");
-        std::fs::write(dir.join("fr_CA.toml"), "[app.menu]\nfile = \"Dossier\"\n").expect("write");
+        std::fs::write(dir.join("fr.toml"), "[app.menu]\nfile = \"Dossier\"\n").expect("write");
         let registry = LocaleRegistry::load(Some(&dir));
-        let french = registry.resolve("fr_CA").expect("french");
+        let french = registry.resolve("fr").expect("french");
         assert_eq!(french.app_text("menu.file"), "Dossier");
         assert_eq!(french.localized_keyword("if"), "si");
         std::fs::remove_dir_all(&dir).ok();
@@ -1377,7 +1394,7 @@ file = "Dossier"
     fn all_embedded_locales_are_complete() {
         let registry = LocaleRegistry::embedded();
         assert!(registry.warnings.is_empty(), "{:?}", registry.warnings);
-        for code in ["es", "it", "de"] {
+        for code in ["es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi"] {
             let locale = registry.resolve(code).unwrap_or_else(|| panic!("{code}"));
             assert!(locale.help_flat.is_some(), "{code}");
             assert!(locale.starter.is_some(), "{code}");
@@ -1389,8 +1406,8 @@ file = "Dossier"
     #[test]
     fn new_locales_cover_the_same_catalog_keys_as_french() {
         let registry = LocaleRegistry::embedded();
-        let french = registry.resolve("fr_CA").expect("french");
-        for code in ["es", "it", "de"] {
+        let french = registry.resolve("fr").expect("french");
+        for code in ["es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi"] {
             let locale = registry.resolve(code).expect("locale");
             for key in french.app.keys() {
                 assert!(locale.app.contains_key(key), "{code} missing app key {key}");
@@ -1417,12 +1434,228 @@ file = "Dossier"
             ("es", "espacio", "izquierda", "negrita"),
             ("it", "spazio", "sinistra", "grassetto"),
             ("de", "leertaste", "links", "fett"),
+            ("ru", "пробел", "влево", "жирный"),
+            ("nl", "spatie", "links", "vet"),
+            ("pt", "espaço", "esquerda", "negrito"),
+            ("nb", "mellomrom", "venstre", "fet"),
+            ("sv", "mellanslag", "vänster", "fet"),
+            ("da", "mellemrum", "venstre", "fed"),
+            ("fi", "väli", "vasen", "lihavoitu"),
         ];
         for (code, space, left, bold) in cases {
             let locale = registry.resolve(code).expect("locale");
             assert_eq!(locale.key_name(space), "space", "{code}");
             assert_eq!(locale.button_name(left), "left", "{code}");
             assert_eq!(locale.style_name(bold), "bold", "{code}");
+        }
+    }
+
+    #[test]
+    fn embedded_russian_vocabulary() {
+        let registry = LocaleRegistry::embedded();
+        let russian = registry.resolve("ru").expect("russian");
+        assert_eq!(russian.code, "ru");
+        assert_eq!(russian.name, "Русский");
+        assert_eq!(russian.localized_keyword("if"), "если");
+        assert_eq!(russian.localized_keyword("elseif"), "иначе_если");
+        assert_eq!(russian.canonical_command("круг"), Some("circle"));
+        assert_eq!(
+            russian.localized_command("fullrect"),
+            "залить_прямоугольник"
+        );
+        assert_eq!(russian.localized_command("drawtext"), "написать_текст");
+        assert_eq!(russian.app_text("settings.title"), "Настройки");
+        assert_eq!(russian.app_text("menu.insert"), "Вставка");
+        assert_eq!(russian.canonical_topic("линия"), Some("line"));
+        assert_eq!(russian.canonical_topic("прямая"), Some("line"));
+        assert!(russian
+            .help_flat
+            .as_deref()
+            .is_some_and(|text| text.contains("написать_текст")));
+        assert!(russian.starter.is_some());
+    }
+
+    #[test]
+    fn new_locales_are_in_language_choices_and_resolve_aliases() {
+        let registry = LocaleRegistry::embedded();
+        let choices = registry.choices(&LanguagePreference::System);
+        let cases = [
+            ("nl", "nl-BE"),
+            ("pt", "pt-BR"),
+            ("nb", "no"),
+            ("sv", "sv-SE"),
+            ("da", "da-DK"),
+            ("fi", "fi-FI"),
+        ];
+        for (code, alias) in cases {
+            assert!(
+                choices
+                    .iter()
+                    .any(|choice| choice.code.as_deref() == Some(code)),
+                "{code} missing from language choices"
+            );
+            assert_eq!(
+                registry.resolve(alias).map(|locale| locale.code.clone()),
+                Some(code.to_string()),
+                "{alias} should resolve to {code}"
+            );
+        }
+    }
+
+    #[test]
+    fn russian_is_in_language_choices() {
+        let registry = LocaleRegistry::embedded();
+        let choices = registry.choices(&LanguagePreference::System);
+        assert!(choices
+            .iter()
+            .any(|choice| choice.code.as_deref() == Some("ru") && choice.name == "Русский"));
+    }
+
+    fn placeholders(text: &str) -> std::collections::BTreeSet<String> {
+        let mut out = std::collections::BTreeSet::new();
+        let mut rest = text;
+        while let Some(start) = rest.find('{') {
+            let after = &rest[start + 1..];
+            let Some(end) = after.find('}') else {
+                break;
+            };
+            out.insert(after[..end].to_string());
+            rest = &after[end + 1..];
+        }
+        out
+    }
+
+    #[test]
+    fn localized_help_topics_resolve_by_command_name() {
+        let registry = LocaleRegistry::embedded();
+        for code in [
+            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
+        ] {
+            let locale = registry.resolve(code).expect("locale");
+            for topic in ["line", "circle", "dot", "pen", "drawtext", "key"] {
+                let word = locale.localized_command(topic);
+                assert_eq!(
+                    locale.canonical_topic(word),
+                    Some(topic),
+                    "{code}: topic {topic} does not resolve from {word}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn localized_starters_transpile() {
+        let registry = LocaleRegistry::embedded();
+        for code in [
+            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
+        ] {
+            let locale = registry.resolve(code).expect("locale");
+            let body = locale.starter.as_ref().unwrap_or_else(|| panic!("{code}"));
+            let source = format!("-- locale {code}\n{}", body.trim_start_matches('\n'));
+            crate::crayon_lang::transpile(&source, registry, None).unwrap_or_else(|error| {
+                panic!("{code} starter does not transpile: {}", error.message)
+            });
+        }
+    }
+
+    #[test]
+    fn localized_error_and_app_templates_preserve_french_placeholders() {
+        let registry = LocaleRegistry::embedded();
+        let french = registry.resolve("fr").expect("french");
+        for code in ["es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi"] {
+            let locale = registry.resolve(code).expect("locale");
+            for (key, french_text) in &french.errors {
+                let text = locale
+                    .errors
+                    .get(key)
+                    .unwrap_or_else(|| panic!("{code} {key}"));
+                assert_eq!(
+                    placeholders(text),
+                    placeholders(french_text),
+                    "{code} {key}"
+                );
+            }
+            for (key, french_text) in &french.app {
+                let text = locale
+                    .app
+                    .get(key)
+                    .unwrap_or_else(|| panic!("{code} {key}"));
+                assert_eq!(
+                    placeholders(text),
+                    placeholders(french_text),
+                    "{code} {key}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn localized_code_words_are_nfc_and_lowercase() {
+        use unicode_normalization::UnicodeNormalization;
+
+        let registry = LocaleRegistry::embedded();
+        for code in [
+            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
+        ] {
+            let locale = registry.resolve(code).expect("locale");
+            let words = locale
+                .keyword_local
+                .values()
+                .chain(locale.command_local.values());
+            for word in words {
+                let nfc: String = word.nfc().collect();
+                assert_eq!(&nfc, word, "{code}: not NFC");
+                assert_eq!(word, &word.to_lowercase(), "{code}: not lowercase");
+            }
+            for word in locale
+                .keys
+                .keys()
+                .chain(locale.buttons.keys())
+                .chain(locale.axes.keys())
+                .chain(locale.mouse.keys())
+                .chain(locale.styles.keys())
+                .chain(locale.topic_lookup.keys())
+            {
+                let nfc: String = word.nfc().collect();
+                assert_eq!(&nfc, word, "{code}: not NFC");
+            }
+        }
+    }
+
+    #[test]
+    fn localized_value_keys_are_lowercase_in_raw_toml() {
+        const FILES: &[(&str, &str)] = &[
+            ("fr", include_str!("../assets/locales/fr.toml")),
+            ("es", include_str!("../assets/locales/es.toml")),
+            ("it", include_str!("../assets/locales/it.toml")),
+            ("de", include_str!("../assets/locales/de.toml")),
+            ("ru", include_str!("../assets/locales/ru.toml")),
+            ("nl", include_str!("../assets/locales/nl.toml")),
+            ("pt", include_str!("../assets/locales/pt.toml")),
+            ("nb", include_str!("../assets/locales/nb.toml")),
+            ("sv", include_str!("../assets/locales/sv.toml")),
+            ("da", include_str!("../assets/locales/da.toml")),
+            ("fi", include_str!("../assets/locales/fi.toml")),
+        ];
+        for (code, source) in FILES {
+            let mut in_values = false;
+            for line in source.lines() {
+                let line = line.trim();
+                if line.starts_with('[') {
+                    in_values = line.starts_with("[values.");
+                    continue;
+                }
+                if !in_values || !line.contains('=') {
+                    continue;
+                }
+                let key = line
+                    .split('=')
+                    .next()
+                    .unwrap_or("")
+                    .trim()
+                    .trim_matches('"');
+                assert_eq!(key, key.to_lowercase(), "{code}: {key}");
+            }
         }
     }
 }

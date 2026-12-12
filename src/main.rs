@@ -1,13 +1,19 @@
 mod audio;
 mod brush;
 mod canvas;
+#[cfg(target_os = "macos")]
+mod color_palette;
+#[cfg(target_os = "macos")]
+mod color_picker;
 mod colors;
 mod config;
 mod crayon_lang;
 mod editor;
+mod hash;
 mod help;
 mod i18n;
 mod input;
+mod insert;
 mod lang_spec;
 mod lua_api;
 #[cfg(target_os = "macos")]
@@ -68,7 +74,7 @@ struct Cli {
     /// saved preference (default subtle).
     #[arg(long, value_enum)]
     paper: Option<PaperStyle>,
-    /// UI language for this launch (for example fr_CA). Scripts use their own
+    /// UI language for this launch (for example fr). Scripts use their own
     /// `-- locale` header.
     #[arg(long, value_name = "CODE")]
     locale: Option<String>,
@@ -91,7 +97,7 @@ fn crayon_to_lua(source: &str, destination: &str) -> Result<(), String> {
     let locales = LocaleRegistry::load(user_locales.as_deref());
     let mut lua = crate::crayon_lang::transpile(&src, &locales, None)
         .map_err(|error| format!("{source}:{}: {}", error.line, error.message))?
-        .lua;
+        .lua_with_name_header();
     if !lua.ends_with('\n') {
         lua.push('\n');
     }
@@ -240,6 +246,12 @@ struct App {
     manual_window: Option<manual_window::ManualWindow>,
     #[cfg(target_os = "macos")]
     reference_window: Option<manual_window::ManualWindow>,
+    #[cfg(target_os = "macos")]
+    color_picker: Option<color_picker::ColorPickerWindow>,
+    #[cfg(target_os = "macos")]
+    color_palette: Option<color_palette::ColorPaletteWindow>,
+    #[cfg(target_os = "macos")]
+    color_target: Option<u64>,
     pending_stdin: Vec<String>,
     quitting: bool,
 }
@@ -319,7 +331,7 @@ impl App {
         let key = self.next_key;
         self.next_key += 1;
         let output = if self.interactive {
-            Output::transcript()
+            Output::windowed()
         } else {
             Output::terminal()
         };
@@ -566,6 +578,28 @@ impl App {
             AppAction::CloseWindow => {
                 #[cfg(target_os = "macos")]
                 if self
+                    .color_picker
+                    .as_ref()
+                    .is_some_and(|window| window.is_key())
+                {
+                    if let Some(window) = self.color_picker.as_ref() {
+                        window.cancel();
+                    }
+                    return;
+                }
+                #[cfg(target_os = "macos")]
+                if self
+                    .color_palette
+                    .as_ref()
+                    .is_some_and(|window| window.is_key())
+                {
+                    if let Some(window) = self.color_palette.as_ref() {
+                        window.cancel();
+                    }
+                    return;
+                }
+                #[cfg(target_os = "macos")]
+                if self
                     .reference_window
                     .as_ref()
                     .is_some_and(|window| window.is_key())
@@ -625,6 +659,12 @@ impl App {
                 #[cfg(target_os = "macos")]
                 self.show_reference();
             }
+            #[cfg(target_os = "macos")]
+            AppAction::InsertColorPicker => self.show_color_picker(owner),
+            #[cfg(target_os = "macos")]
+            AppAction::InsertColorByName => self.show_color_palette(owner),
+            #[cfg(not(target_os = "macos"))]
+            AppAction::InsertColorPicker | AppAction::InsertColorByName => {}
         }
     }
 
@@ -743,6 +783,12 @@ impl App {
                         window.set_title(&self.ui_locale.app_text("menu.reference"));
                         window.set_content(manual_window::reference_text(&self.ui_locale), marker);
                     }
+                    if let Some(window) = self.color_picker.as_ref() {
+                        window.set_locale(&self.ui_locale);
+                    }
+                    if let Some(window) = self.color_palette.as_ref() {
+                        window.set_locale(&self.ui_locale);
+                    }
                 }
                 self.schedule_preferences_save(true);
                 self.show_settings();
@@ -850,6 +896,78 @@ impl App {
             let window = manual_window::ManualWindow::new(marker, &title, content);
             window.show();
             self.reference_window = Some(window);
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn show_color_picker(&mut self, owner: Option<WindowId>) {
+        let Some(id) = owner.or(self.focused) else {
+            return;
+        };
+        let Some(state) = self.windows.get(&id) else {
+            return;
+        };
+        let key = state.key;
+        let Some(marker) = objc2::MainThreadMarker::new() else {
+            eprintln!("color picker: not on the main thread");
+            return;
+        };
+        if let Some(palette) = self.color_palette.take() {
+            palette.shutdown();
+        }
+        let locale = self.ui_locale.clone();
+        if self.color_picker.is_none() {
+            self.color_picker = Some(color_picker::ColorPickerWindow::new(
+                marker,
+                self.proxy.clone(),
+                &locale,
+            ));
+        }
+        if let Some(picker) = self.color_picker.as_ref() {
+            picker.show(&locale, key);
+        }
+        self.color_target = Some(key);
+    }
+
+    #[cfg(target_os = "macos")]
+    fn show_color_palette(&mut self, owner: Option<WindowId>) {
+        let Some(id) = owner.or(self.focused) else {
+            return;
+        };
+        let Some(state) = self.windows.get(&id) else {
+            return;
+        };
+        let key = state.key;
+        let Some(marker) = objc2::MainThreadMarker::new() else {
+            eprintln!("color palette: not on the main thread");
+            return;
+        };
+        if let Some(picker) = self.color_picker.take() {
+            picker.shutdown();
+        }
+        let locale = self.ui_locale.clone();
+        if self.color_palette.is_none() {
+            self.color_palette = Some(color_palette::ColorPaletteWindow::new(
+                marker,
+                self.proxy.clone(),
+                &locale,
+            ));
+        }
+        if let Some(palette) = self.color_palette.as_ref() {
+            palette.show(&locale, key);
+        }
+        self.color_target = Some(key);
+    }
+
+    #[cfg(target_os = "macos")]
+    fn on_color_window_closed(&mut self) {
+        let target = self.color_target.take();
+        if let Some(id) = target
+            .and_then(|key| self.window_by_key(key))
+            .or(self.last_focused)
+            .or_else(|| self.order.last().copied())
+        {
+            self.focus_window(id);
         }
     }
 
@@ -1049,6 +1167,14 @@ impl App {
         if let Some(window) = self.reference_window.take() {
             window.shutdown();
         }
+        #[cfg(target_os = "macos")]
+        if let Some(window) = self.color_picker.take() {
+            window.shutdown();
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(window) = self.color_palette.take() {
+            window.shutdown();
+        }
         self.audio.stop_all();
         for (_, mut state) in self.windows.drain() {
             state.shutdown();
@@ -1185,26 +1311,27 @@ impl ApplicationHandler<UserEvent> for App {
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 if state.editor_visible() {
-                    let lines = match delta {
-                        MouseScrollDelta::LineDelta(_, y) => *y * 3.0,
-                        MouseScrollDelta::PixelDelta(pos) => pos.y as f32 / 30.0,
+                    let pointer_y = state.pointer.1;
+                    let changed = match delta {
+                        MouseScrollDelta::LineDelta(_, y) => {
+                            state.editor_wheel_lines(*y, pointer_y)
+                        }
+                        MouseScrollDelta::PixelDelta(pos) => {
+                            state.editor_wheel_pixels(pos.y as f32, pointer_y)
+                        }
                     };
-                    if state.editor_wheel(lines) {
+                    if changed {
                         state.window.request_redraw();
                     }
                 }
             }
             WindowEvent::Resized(size) => {
-                if size.width > 0 && size.height > 0 {
-                    state.config.width = size.width;
-                    state.config.height = size.height;
-                    state.surface.configure(&state.device, &state.config);
-                    state.input.window_size.set((size.width, size.height));
-                    state.window.request_redraw();
-                }
+                state.resize_surface(size.width, size.height);
             }
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                 state.input.scale_factor.set(*scale_factor);
+                let size = state.window.inner_size();
+                state.resize_surface(size.width, size.height);
             }
             WindowEvent::RedrawRequested => state.render(),
             _ => {}
@@ -1251,6 +1378,35 @@ impl ApplicationHandler<UserEvent> for App {
             UserEvent::Stdin(line) => self.route_stdin(line),
             UserEvent::PreferencesChanged(change) => self.apply_preference(change),
             UserEvent::SettingsClosed => self.on_settings_closed(),
+            #[cfg(target_os = "macos")]
+            UserEvent::ColorPicked { window_key, rgb } => {
+                if let Some(id) = self.window_by_key(window_key) {
+                    if let Some(state) = self.windows.get_mut(&id) {
+                        state.insert_color_from_picker(rgb);
+                    }
+                    self.focus_window(id);
+                }
+                self.color_target = None;
+            }
+            #[cfg(target_os = "macos")]
+            UserEvent::ColorNamePicked { window_key, name } => {
+                if let Some(id) = self.window_by_key(window_key) {
+                    if let Some(state) = self.windows.get_mut(&id) {
+                        state.insert_color_name(&name);
+                    }
+                    self.focus_window(id);
+                }
+                self.color_target = None;
+            }
+            #[cfg(target_os = "macos")]
+            UserEvent::ColorPickerClosed => self.on_color_window_closed(),
+            #[cfg(target_os = "macos")]
+            UserEvent::ColorPaletteClosed => self.on_color_window_closed(),
+            #[cfg(not(target_os = "macos"))]
+            UserEvent::ColorPicked { .. }
+            | UserEvent::ColorNamePicked { .. }
+            | UserEvent::ColorPickerClosed
+            | UserEvent::ColorPaletteClosed => {}
         }
     }
 
@@ -1453,6 +1609,12 @@ fn main() {
         manual_window: None,
         #[cfg(target_os = "macos")]
         reference_window: None,
+        #[cfg(target_os = "macos")]
+        color_picker: None,
+        #[cfg(target_os = "macos")]
+        color_palette: None,
+        #[cfg(target_os = "macos")]
+        color_target: None,
         pending_stdin: Vec::new(),
         quitting: false,
     };

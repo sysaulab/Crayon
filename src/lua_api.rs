@@ -2895,7 +2895,7 @@ mod tests {
         let audio = Rc::new(AudioEngine::new_with_output(None));
         let menu = Rc::new(RefCell::new(MenuManager::new(None, 0)));
         let settings = Rc::new(RefCell::new(crate::settings::SettingsStore::memory()));
-        let output = crate::output::Output::transcript();
+        let output = crate::output::Output::windowed();
         install_lua_api(
             &lua,
             pages.clone(),
@@ -3160,7 +3160,7 @@ mod tests {
     fn french_api_errors_and_values_are_localized() {
         let (lua, _pages) = lua_with_text(20, 20);
         let french = crate::i18n::LocaleRegistry::embedded()
-            .resolve("fr_CA")
+            .resolve("fr")
             .expect("french");
         let _guard = crate::i18n::enter_script(french, crate::i18n::ScriptKind::Crayon);
         let error = lua
@@ -3177,7 +3177,7 @@ mod tests {
     fn french_key_names_and_text_styles_are_accepted() {
         let (lua, _pages, input) = lua_with_input(20, 20);
         let french = crate::i18n::LocaleRegistry::embedded()
-            .resolve("fr_CA")
+            .resolve("fr")
             .expect("french");
         let _guard = crate::i18n::enter_script(french, crate::i18n::ScriptKind::Crayon);
         input.press_key("left");
@@ -3191,7 +3191,7 @@ mod tests {
     #[test]
     fn french_flat_help_resolves_localized_topics() {
         let french = crate::i18n::LocaleRegistry::embedded()
-            .resolve("fr_CA")
+            .resolve("fr")
             .expect("french");
         let text = crate::help::crayon_help_topic_text_for(&french, "cercle")
             .expect("localized circle topic");
@@ -3205,7 +3205,7 @@ mod tests {
         let source = include_str!("../examples/bonjour.crayon");
         let lua_src = transpile_crayon(source);
         let french = crate::i18n::LocaleRegistry::embedded()
-            .resolve("fr_CA")
+            .resolve("fr")
             .expect("french");
         let _guard = crate::i18n::enter_script(french, crate::i18n::ScriptKind::Crayon);
         let env = install_crayon_sandbox(&lua).expect("sandbox");

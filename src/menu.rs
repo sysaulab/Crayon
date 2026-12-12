@@ -20,7 +20,9 @@ use muda::{
 };
 use winit::window::Window;
 
+use crate::editor::Language;
 use crate::i18n::{fill, LocaleData};
+use crate::insert::{self, InsertCommand};
 use crate::preferences::PreferencesChange;
 
 /// An event sent to the winit loop so a native menu click wakes it from
@@ -36,6 +38,24 @@ pub enum UserEvent {
     PreferencesChanged(PreferencesChange),
     /// The native Settings window was closed.
     SettingsClosed,
+    /// The macOS color picker committed an RGB color.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    ColorPicked {
+        window_key: u64,
+        rgb: [u8; 3],
+    },
+    /// The macOS color-name palette committed a named color.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    ColorNamePicked {
+        window_key: u64,
+        name: String,
+    },
+    /// The macOS color picker closed without inserting.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    ColorPickerClosed,
+    /// The macOS color-name palette closed without inserting.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    ColorPaletteClosed,
 }
 
 /// Application-level File menu commands, handled by `App` rather than Lua.
@@ -52,6 +72,10 @@ pub enum AppAction {
     Settings,
     Manual,
     Reference,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    InsertColorPicker,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    InsertColorByName,
 }
 
 /// Which built-in menu root is active. The editor shows File/Help; the
@@ -116,6 +140,11 @@ enum MenuSlot {
     Help,
     Manual,
     Reference,
+    Insert,
+    ColorPicker,
+    ColorByName,
+    Language,
+    Api,
 }
 
 enum BuiltinHandle {
@@ -153,7 +182,19 @@ fn builtin_label(slot: MenuSlot, locale: &LocaleData) -> String {
         MenuSlot::Help => locale.app_text("menu.help"),
         MenuSlot::Manual => locale.app_text("menu.manual"),
         MenuSlot::Reference => locale.app_text("menu.reference"),
+        MenuSlot::Insert => locale.app_text("menu.insert"),
+        MenuSlot::ColorPicker => locale.app_text("menu.color_picker"),
+        MenuSlot::ColorByName => locale.app_text("menu.color_by_name"),
+        MenuSlot::Language => locale.app_text("menu.language"),
+        MenuSlot::Api => locale.app_text("menu.api"),
     }
+}
+
+/// Handles to the rebuildable parts of the editor's Insert menu.
+#[derive(Clone)]
+struct InsertMenus {
+    language: Submenu,
+    api: Submenu,
 }
 
 /// Owns one menu tree: the app File menu plus the script-created entries below
@@ -174,6 +215,12 @@ pub struct MenuManager {
     /// Application File-menu items, mapped to their built-in action.
     app_by_id: HashMap<MenuId, AppAction>,
     app_pending: VecDeque<AppAction>,
+    /// Insert-menu items, mapped to the text they insert.
+    insert_by_id: HashMap<MenuId, InsertCommand>,
+    insert_pending: VecDeque<InsertCommand>,
+    insert_menus: Option<InsertMenus>,
+    insert_language: Language,
+    insert_locale: Arc<LocaleData>,
     locale: Arc<LocaleData>,
     editor_builtin: Vec<(MenuSlot, BuiltinHandle)>,
     runner_builtin: Vec<(MenuSlot, BuiltinHandle)>,
@@ -202,6 +249,11 @@ impl MenuManager {
             callbacks_by_id: HashMap::new(),
             app_by_id: HashMap::new(),
             app_pending: VecDeque::new(),
+            insert_by_id: HashMap::new(),
+            insert_pending: VecDeque::new(),
+            insert_menus: None,
+            insert_language: Language::Crayon,
+            insert_locale: Arc::new(LocaleData::english()),
             locale: Arc::new(LocaleData::english()),
             editor_builtin: Vec::new(),
             runner_builtin: Vec::new(),
@@ -328,6 +380,11 @@ impl MenuManager {
         )
         .map_err(|e| format!("could not create the File menu: {e}"))?;
 
+        if self.key != 0 {
+            self.build_insert_menu(&root)
+                .map_err(|e| format!("could not create the Insert menu: {e}"))?;
+        }
+
         #[cfg(target_os = "macos")]
         add_help_menu(
             &root,
@@ -340,6 +397,115 @@ impl MenuManager {
 
         self.editor_root = Some(root);
         Ok(())
+    }
+
+    /// Build the editor-only Insert menu (Color Picker/Color by Name on macOS,
+    /// then Language and API snippets).
+    fn build_insert_menu(&mut self, root: &Menu) -> muda::Result<()> {
+        let insert = Submenu::new(self.locale.app_text("menu.insert"), true);
+        self.editor_builtin
+            .push((MenuSlot::Insert, BuiltinHandle::Submenu(insert.clone())));
+
+        #[cfg(target_os = "macos")]
+        {
+            let picker_id = MenuId::new(format!("crayon.w{}.insert.picker", self.key));
+            let picker = MenuItem::with_id(
+                picker_id.clone(),
+                self.locale.app_text("menu.color_picker"),
+                true,
+                None,
+            );
+            insert.append(&picker)?;
+            self.editor_builtin
+                .push((MenuSlot::ColorPicker, BuiltinHandle::Item(picker)));
+            self.app_by_id
+                .insert(picker_id, AppAction::InsertColorPicker);
+
+            let name_id = MenuId::new(format!("crayon.w{}.insert.color_name", self.key));
+            let name = MenuItem::with_id(
+                name_id.clone(),
+                self.locale.app_text("menu.color_by_name"),
+                true,
+                None,
+            );
+            insert.append(&name)?;
+            self.editor_builtin
+                .push((MenuSlot::ColorByName, BuiltinHandle::Item(name)));
+            self.app_by_id.insert(name_id, AppAction::InsertColorByName);
+
+            insert.append(&PredefinedMenuItem::separator())?;
+        }
+
+        let language = Submenu::new(self.locale.app_text("menu.language"), true);
+        self.editor_builtin
+            .push((MenuSlot::Language, BuiltinHandle::Submenu(language.clone())));
+        let api = Submenu::new(self.locale.app_text("menu.api"), true);
+        self.editor_builtin
+            .push((MenuSlot::Api, BuiltinHandle::Submenu(api.clone())));
+        self.populate_insert_items(&language, &api)?;
+        insert.append(&language)?;
+        insert.append(&api)?;
+        root.append(&insert)?;
+        self.insert_menus = Some(InsertMenus { language, api });
+        Ok(())
+    }
+
+    /// Fill the Language and API submenus from the current document context.
+    fn populate_insert_items(
+        &mut self,
+        language_menu: &Submenu,
+        api_menu: &Submenu,
+    ) -> muda::Result<()> {
+        let language = self.insert_language;
+        let locale = self.insert_locale.clone();
+        for item in insert::language_items(language) {
+            let id = MenuId::new(format!("crayon.w{}.insert.lang.{}", self.key, item.slug()));
+            let label = insert::language_label(*item, language, &locale);
+            let menu_item = MenuItem::with_id(id.clone(), label, true, None);
+            language_menu.append(&menu_item)?;
+            self.insert_by_id.insert(id, InsertCommand::Language(*item));
+        }
+
+        let mut text_separator = false;
+        for item in insert::api_items(language) {
+            if language == Language::Lua && *item == insert::ApiItem::TextPrintln && !text_separator
+            {
+                api_menu.append(&PredefinedMenuItem::separator())?;
+                text_separator = true;
+            }
+            let id = MenuId::new(format!("crayon.w{}.insert.api.{}", self.key, item.slug()));
+            let label = insert::api_label(*item, language, &locale);
+            let menu_item = MenuItem::with_id(id.clone(), label, true, None);
+            api_menu.append(&menu_item)?;
+            self.insert_by_id.insert(id, InsertCommand::Api(*item));
+        }
+        Ok(())
+    }
+
+    /// Update the Language/API menu items when the document language or its
+    /// script locale directive changes. The color items (on macOS) are
+    /// unaffected. Returns true when the submenus were rebuilt.
+    pub fn set_insert_context(&mut self, language: Language, locale: Arc<LocaleData>) -> bool {
+        if self.insert_language == language && self.insert_locale.code == locale.code {
+            return false;
+        }
+        self.insert_language = language;
+        self.insert_locale = locale;
+        let Some(menus) = self.insert_menus.clone() else {
+            return false;
+        };
+        for submenu in [&menus.language, &menus.api] {
+            let count = submenu.items().len();
+            for _ in 0..count {
+                let _ = submenu.remove_at(0);
+            }
+        }
+        self.insert_by_id
+            .retain(|id, _| !id.0.contains(".insert.lang.") && !id.0.contains(".insert.api."));
+        if let Err(error) = self.populate_insert_items(&menus.language, &menus.api) {
+            eprintln!("insert menu: {error}");
+        }
+        true
     }
 
     fn ensure_runner_root(&mut self) -> Result<(), String> {
@@ -588,10 +754,13 @@ impl MenuManager {
         self.detach();
         self.editor_root = None;
         self.runner_root = None;
+        self.insert_menus = None;
+        self.insert_by_id.clear();
+        self.insert_pending.clear();
     }
 
     pub fn has_pending(&self) -> bool {
-        !self.pending.is_empty() || !self.app_pending.is_empty()
+        !self.pending.is_empty() || !self.app_pending.is_empty() || !self.insert_pending.is_empty()
     }
 
     /// Remove every script-created menu and item.
@@ -687,6 +856,8 @@ impl MenuManager {
     pub fn queue_event(&mut self, event: &MenuEvent) {
         if let Some(action) = self.app_by_id.get(&event.id).copied() {
             self.app_pending.push_back(action);
+        } else if let Some(command) = self.insert_by_id.get(&event.id) {
+            self.insert_pending.push_back(command.clone());
         } else {
             self.pending.push_back(event.id.clone());
         }
@@ -695,6 +866,11 @@ impl MenuManager {
     /// Take queued File-menu commands.
     pub fn drain_app_actions(&mut self) -> Vec<AppAction> {
         self.app_pending.drain(..).collect()
+    }
+
+    /// Take queued Insert-menu text commands.
+    pub fn drain_insert_commands(&mut self) -> Vec<InsertCommand> {
+        self.insert_pending.drain(..).collect()
     }
 
     /// Translate queued menu ids into Lua handles, dropping stale clicks.
@@ -929,5 +1105,50 @@ mod tests {
             None
         );
         assert_eq!(MenuManager::parse_owner(&MenuId::new("other")), None);
+        assert_eq!(
+            MenuManager::parse_owner(&MenuId::new("crayon.w9.insert.lang.loop")),
+            Some(9)
+        );
+    }
+
+    #[test]
+    fn russian_builtin_labels() {
+        let ru = crate::i18n::LocaleRegistry::embedded()
+            .resolve("ru")
+            .expect("russian");
+        assert_eq!(builtin_label(MenuSlot::File, &ru), "Файл");
+        assert_eq!(builtin_label(MenuSlot::Insert, &ru), "Вставка");
+        assert_eq!(builtin_label(MenuSlot::Language, &ru), "Язык");
+    }
+
+    #[test]
+    fn insert_events_route_to_text_commands() {
+        let mut manager = MenuManager::new(None, 5);
+        let app_id = MenuId::new("crayon.w5.insert.picker");
+        let insert_id = MenuId::new("crayon.w5.insert.api.circle");
+        manager
+            .app_by_id
+            .insert(app_id.clone(), AppAction::InsertColorPicker);
+        manager.insert_by_id.insert(
+            insert_id.clone(),
+            InsertCommand::Api(crate::insert::ApiItem::Circle),
+        );
+
+        manager.queue_event(&MenuEvent { id: app_id });
+        assert_eq!(
+            manager.drain_app_actions(),
+            vec![AppAction::InsertColorPicker]
+        );
+
+        manager.queue_event(&MenuEvent {
+            id: insert_id.clone(),
+        });
+        assert!(manager.has_pending());
+        let commands = manager.drain_insert_commands();
+        assert_eq!(
+            commands,
+            vec![InsertCommand::Api(crate::insert::ApiItem::Circle)]
+        );
+        assert!(!manager.has_pending());
     }
 }

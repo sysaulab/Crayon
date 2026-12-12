@@ -1,4 +1,4 @@
--- locale fr_CA
+-- locale fr
 -- Bonjour ! Un petit soleil et ses rayons.
 
 crayon #f4a261 10
@@ -13,9 +13,9 @@ boucle
   ligne 800 500 800 (500 - rayon)
   rayon = rayon + 40
   si rayon > 420 alors
-    arreter
+    arrêter
   fin
 fin
 
 crayon #2a9d8f 6
-dessinertexte "Bonjour !" gras
+dessiner_texte "Bonjour !" gras

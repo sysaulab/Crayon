@@ -1,0 +1,413 @@
+code = "da"
+name = "Dansk"
+aliases = ["da", "da-DK"]
+
+[keywords]
+loop = "løkke"
+end = "slut"
+break = "bryd"
+continue = "fortsæt"
+if = "hvis"
+then = "så"
+else = "ellers"
+elseif = "ellers_hvis"
+while = "mens"
+for = "for"
+in = "i"
+do = "gør"
+repeat = "gentag"
+until = "indtil"
+function = "funktion"
+return = "returner"
+local = "lokal"
+true = "sand"
+false = "falsk"
+nil = "intet"
+and = "og"
+or = "eller"
+not = "ikke"
+
+[commands]
+pen = "pen"
+thickness = "tykkelse"
+line = "linje"
+dot = "prik"
+blot = "plet"
+circle = "cirkel"
+arc = "bue"
+rect = "rektangel"
+polygon = "polygon"
+fullrect = "rektangel_fyldt"
+fullpolygon = "polygon_fyldt"
+fullcircle = "cirkel_fyldt"
+fullarc = "bue_fyldt"
+flood_fill = "fyld"
+flip_on = "animation"
+flip = "drej"
+flip_off = "animation_fra"
+fps = "ips"
+clear = "ryd"
+save_png = "gem_png"
+drawtext = "skriv_tekst"
+playmusic = "spil_musik"
+playsound = "spil_lyd"
+playnote = "spil_node"
+gp = "gamepad"
+gpdown = "gamepad_ned"
+gpup = "gamepad_op"
+gpaxis = "gamepad_akse"
+gpconnected = "gamepad_forbundet"
+key = "tast"
+keydown = "tast_ned"
+keyup = "tast_op"
+mouse_down = "mus_ned"
+mouse_click = "musklik"
+setting = "indstilling"
+help = "hjælp"
+print = "udskriv"
+
+[values.keys]
+mellemrum = "space"
+enter = "enter"
+escape = "escape"
+venstre = "left"
+"højre" = "right"
+op = "up"
+ned = "down"
+tab = "tab"
+backspace = "backspace"
+shift = "shift"
+ctrl = "ctrl"
+alt = "alt"
+
+[values.buttons]
+venstre = "left"
+"højre" = "right"
+op = "up"
+ned = "down"
+start = "start"
+"vælg" = "select"
+lt = "lt"
+lt2 = "lt2"
+rt = "rt"
+rt2 = "rt2"
+venstre_stik = "lthumb"
+"højre_stik" = "rthumb"
+
+[values.axes]
+venstre_x = "leftx"
+venstre_y = "lefty"
+"højre_x" = "rightx"
+"højre_y" = "righty"
+
+[values.mouse]
+venstre = "left"
+"højre" = "right"
+midten = "middle"
+
+[values.styles]
+fed = "bold"
+kursiv = "italic"
+understreget = "underline"
+tynd = "thin"
+let = "light"
+almindelig = "regular"
+normal = "normal"
+mellem = "medium"
+halvfed = "semibold"
+tung = "heavy"
+sort = "black"
+kondenseret = "condensed"
+udvidet = "expanded"
+
+[app.menu]
+file = "Filer"
+new_crayon = "Ny Crayon"
+new_lua = "Ny Lua"
+open = "Åbn…"
+save = "Gem"
+save_as = "Gem som…"
+close_window = "Luk vindue"
+quit = "Afslut"
+about = "Om {app}"
+settings = "Indstillinger…"
+hide = "Skjul {app}"
+hide_others = "Skjul andre"
+show_all = "Vis alle"
+quit_app = "Afslut {app}"
+help = "Hjælp"
+manual = "Crayon-manual"
+reference = "Lua-API-reference"
+insert = "Indsæt"
+color_picker = "Farvevælger…"
+color_by_name = "Farve efter navn…"
+language = "Sprog"
+api = "API"
+
+[app.picker]
+title = "Farvevælger"
+color_by_name = "Farve efter navn"
+search = "Søg"
+insert = "Indsæt"
+cancel = "Annuller"
+
+[app.settings]
+title = "Indstillinger"
+language = "Sprog"
+system_default = "Systemindstilling"
+paper = "Papir"
+paper_subtle = "Papir"
+paper_parchment = "Pergament"
+paper_none = "Hvidt"
+gamepad = "Gamepad"
+any_gamepad = "Enhver gamepad"
+unavailable = "utilgængelig"
+audio_output = "Lydudgang"
+system_audio = "Systemindstilling"
+editor_text_size = "Tekststørrelse"
+text_small = "Lille"
+text_medium = "Mellem"
+text_large = "Stor"
+background = "Kør videre uden fokus"
+music = "Musik"
+sound_effects = "Lydeffekter"
+footnote = "Ændringer gemmes automatisk."
+
+[app.editor]
+untitled = "unavngivet.{ext}"
+header = "Linje {line}, kolonne {col}      ESC  vend og kør"
+empty_hint = "Skriv dit program, og tryk på ESC for at vende siden og køre det."
+saved = "gemt {path}"
+save_failed = "kunne ikke gemme »{path}«: {detail}"
+no_path = "dette script har endnu ingen fil; brug Gem som"
+
+[app.dialogs]
+unsaved_title = "Ikke gemte ændringer"
+unsaved_text = "Gem ændringerne i {name}?"
+save_title = "Gem script"
+filter_crayon = "Crayon-script"
+filter_lua = "Lua-script"
+open_title = "Åbn et Crayon-script"
+open_filter = "Crayon- og Lua-scripts"
+audio_title = "Lydudgang"
+audio_missing = "Lydenheden »{name}« er utilgængelig; systemindstillingen bruges."
+
+[app.warnings]
+read_failed = "Kunne ikke læse scriptet »{path}«: {detail}"
+busy = "(tegning i gang — vent eller luk vinduet)"
+input_cancelled = "(input annulleret)"
+nothing_to_cancel = "(intet at annullere)"
+audio_unavailable = "lydenheden »{requested}« er utilgængelig; »{actual}« bruges"
+
+[errors]
+"app.unknown_locale" = "ukendt sprog »{code}«; engelsk bruges"
+"preferences.no_home" = "indstillinger: ingen hjemmemappe; standardværdier bruges"
+"preferences.read" = "indstillinger: kunne ikke læse »{path}«: {detail}"
+"preferences.nested" = "indstillinger: »{path}« er indlejret for dybt"
+"preferences.parse" = "indstillinger: kunne ikke fortolke »{path}«: {detail}"
+"locale.parse" = "kunne ikke fortolke sprogfilen »{origin}«: {detail}"
+"locale.read" = "kunne ikke læse sproget »{origin}«: {detail}"
+"locale.too_large" = "sprogfilen »{origin}« er for stor"
+"locale.incomplete" = "sproget »{origin}« mangler ordet »{missing}«"
+"locale.bad_alias" = "sproget »{origin}« indeholder det ugyldige ord »{word}«"
+"locale.bad_value" = "sproget »{origin}« indeholder den ugyldige værdi »{word}«"
+"locale.duplicate" = "sproget »{origin}« gentager ordet »{word}«"
+"locale.collision" = "sproget »{origin}« bruger ordet »{word}« igen"
+"locale.value_collision" = "sproget »{origin}« bruger det reserverede ord »{word}« som argumentværdi"
+"transpile.unknown_locale" = "ukendt sprog »{code}«"
+"transpile.malformed_directive" = "ugyldig sprogdirektiv (forventet: -- locale fr)"
+"transpile.english_keyword" = "det engelske nøgleord »{word}« er ikke tilladt her; brug »{suggestion}«"
+"transpile.english_command" = "den engelske kommando »{word}« er ikke tilladt her; brug »{suggestion}«"
+"transpile.english_alias" = "den engelske kommando »{word}« findes ikke på dette sprog; brug »{suggestion}«"
+"transpile.reserved_variable" = "»{word}« er reserveret og kan ikke være et variabelnavn"
+"transpile.dotted_word" = "objekter er ikke tilgængelige (»{word}« er en streng); skriv funktionen i Lua"
+"format.syntax" = "Syntaksfejl: {message}"
+"format.bad_argument" = "argument {pos}"
+"format.bad_argument_named" = "argument {pos} ({param})"
+"format.expected" = "forventet: {expected}; modtaget: {got}"
+"format.missing" = "mangler (forventet: {expected})"
+"format.must_be" = "skal være af typen {expected} (modtaget: {got})"
+"format.conversion" = "forventet type: {expected}; modtaget type: {got}"
+"help.lua_only" = "»{topic}« findes kun i Lua; brug 'hjælp' til den flade .crayon-API."
+"help.missing" = "ingen hjælp til »{topic}«; prøv 'hjælp'."
+"api.option.number" = "indstillingen »{key}« skal være et tal (modtaget: {got})"
+"api.option.bool" = "indstillingen »{key}« skal være en boolsk værdi (modtaget: {got})"
+"api.option.string" = "indstillingen »{key}« skal være en streng (modtaget: {got})"
+"api.arg.number_missing" = "argument {pos} ({name}) mangler (forventet: et tal)"
+"api.arg.number" = "argument {pos} ({name}) skal være et tal (modtaget: {got})"
+"api.arg.whole_missing" = "argument {pos} ({name}) mangler (forventet: et helt tal)"
+"api.arg.whole" = "argument {pos} ({name}) skal være et helt tal (modtaget: {got})"
+"api.arg.string" = "argument {pos} ({name}) skal være en streng (modtaget: {got})"
+"api.arg.finite" = "argumentet ({name}) skal være et endeligt tal mellem -1e9 og 1e9"
+"api.color.unknown" = "ukendt farve »{name}« (brug et X11-navn eller #RGB/#RRGGBB)"
+"api.color.hex" = "ugyldig hexadecimal farve »{value}« (brug #RGB eller #RRGGBB)"
+"api.polygon.pairs" = "forventede x,y-par, men modtog {count} tal"
+"api.polygon.min" = "mindst 3 punkter som x,y-par (6 tal) kræves, modtog: {count}"
+"api.text.missing" = "teksten mangler"
+"api.text.type" = "teksten skal være en streng, et tal eller en boolsk værdi (modtaget: {got})"
+"api.text.too_long" = "teksten er for lang (grænse: {limit} tegn pr. kald)"
+"api.text.style_unknown" = "ukendt tekststil »{value}« (brug ord som fed, kursiv, understreget)"
+"api.text.attributes" = "attributterne skal være en tabel eller en stiltekst"
+"api.color.type" = "farven skal være et X11-navn eller en #RGB/#RRGGBB-streng (modtaget: {got})"
+"api.menu.handle" = "håndtaget skal være et heltal returneret af menu.add, menu.submenu eller menu.item (modtaget: {got})"
+"setting.nested" = "værdien er indlejret for dybt"
+"setting.finite" = "tal skal være endelige (modtaget: {n})"
+"setting.utf8" = "strenge skal være gyldig UTF-8"
+"setting.nil" = "nil er kun tilladt som hel værdi (for at fjerne en nøgle)"
+"setting.values" = "værdier skal være boolske, tal, strenge, tabeller eller nil (modtaget: {got})"
+"setting.cycles" = "tabeller kan ikke indeholde cyklusser"
+"setting.array_nil" = "tabeller må ikke indeholde nil"
+"setting.keys" = "tabelnøgler skal være strenge eller en sekvens 1..n (modtaget: {got})"
+"setting.too_many" = "for mange argumenter (brug indstilling(), indstilling(nøgle) eller indstilling(nøgle, værdi))"
+"setting.key_utf8" = "nøglen skal være gyldig UTF-8"
+"setting.key_missing" = "nøglen mangler (brug indstilling(nøgle) eller indstilling(nøgle, værdi))"
+"setting.key_type" = "nøglen skal være en streng (modtaget: {got})"
+"api.save_png.write" = "kunne ikke skrive »{path}«: {detail}"
+"api.save_png.saved" = "gemt {path}"
+"api.canvas.too_large" = "bredden og højden må højst være {limit} (modtaget: {width}x{height})"
+"api.drawtext.missing" = "teksten mangler (brug skriv_tekst(tekst, attributter?, farve?))"
+"api.drawtext.too_many" = "for mange argumenter (brug skriv_tekst(tekst, attributter?, farve?))"
+"api.path.string" = "stien skal være en streng (modtaget: {got})"
+"api.music.loop_bool" = "argument 1 (enabled) skal være en boolsk værdi (modtaget: {got})"
+"api.sound.value" = "der blev forventet et lyd-id eller en filsti (modtaget: {got})"
+"api.playnote.frequency" = "frekvensen skal være større end 0 (modtaget: {n})"
+"api.playnote.missing" = "noden mangler (brug et navn som »C4« eller en frekvens i Hz)"
+"api.playnote.type" = "noden skal være et navn eller en frekvens (modtaget: {got})"
+"api.playnote.range" = "noden »{name}« er uden for området"
+"audio.open" = "kunne ikke åbne {what} »{path}«: {detail}"
+"audio.not_regular" = "kunne ikke åbne {what} »{path}«: det er ikke en almindelig fil"
+"audio.too_large" = "{what} »{path}« er for stor (grænse: {limit} byte)"
+"audio.read" = "kunne ikke læse {what} »{path}«: {detail}"
+"audio.decode_panic" = "kunne ikke afkode lyden »{label}«: dekoderen gik ned"
+"audio.decode" = "kunne ikke afkode lyden »{label}«: {detail}"
+"audio.invalid_music_panic" = "ugyldig musikfil »{path}«: parseren gik ned"
+"audio.invalid_music" = "ugyldig musikfil »{path}«: {detail}"
+"audio.no_soundfont" = "ingen lydbank indlæst"
+"audio.no_music" = "ingen musik indlæst; kald music.load(path) først"
+"audio.sink" = "fejl på lydenheden: {detail}"
+"audio.cannot_play" = "kunne ikke afspille denne musikfil"
+"audio.unknown_sound" = "ukendt lyd-id: {id}"
+
+[types]
+number = "tal"
+string = "streng"
+boolean = "boolsk"
+table = "tabel"
+function = "funktion"
+nil = "nil"
+value = "værdi"
+
+[help]
+flat = """
+Crayon-hjælp — den flade .crayon-API
+
+TEGNING
+  linje(x1,y1,x2,y2)     lige linje
+  cirkel(cx,cy,r)        cirkelkontur
+  bue(cx,cy,r,a0,a1)     bue; 0° er til højre, 90° nedad
+  rektangel(x,y,w,h)     rektangelkontur
+  polygon(x1,y1, x2,y2, ...)              lukket kontur
+  prik(x,y[,farve])      en fast prik
+  plet(x,y)              et svagt mærke
+  rektangel_fyldt(x,y,w,h)                  fast rektangel
+  cirkel_fyldt(cx,cy,r[,farve])           fast skive
+  bue_fyldt(cx,cy,r,a0,a1[,farve])        fast udsnit
+  polygon_fyldt(x1,y1, x2,y2, ...[,farve])  fast polygon
+  fyld(x,y)              fylder området med pennens farve
+  ryd([farve])           rydder siden, eventuelt med en farvetone
+
+PEN
+  pen(farve[, bredde])   f.eks. pen #e63946 6
+  tykkelse(bredde)            bredde 1..24
+  farver: X11-navne på engelsk (red, skyblue, ...) eller #f00 / #FF0000
+
+TEKST
+  skriv_tekst("hej"[, stil[, farve]])
+  stilarter: fed kursiv tynd let almindelig normal mellem halvfed
+           tung sort kondenseret udvidet understreget
+
+ANIMATION
+  animation([ips])   drej()   animation_fra()   ips(n)
+
+LYD
+  spil_musik("sang.mid")   spil_lyd("pop.wav")
+  spil_node(C4[, sekunder])
+
+INPUT
+  tast(navn)   tast_ned(navn)   tast_op(navn)
+  mus_ned(knap)   musklik(knap)
+  gamepad(navn)   gamepad_ned(navn)   gamepad_op(navn)
+  gamepad_akse(navn)   gamepad_forbundet()
+
+OUTPUT OG INDSTILLINGER
+  udskriv(værdi)       skriver en linje til output
+  gem_png("output.png")
+  indstilling()   indstilling(nøgle)   indstilling(nøgle, værdi)
+
+HJÆLP
+  hjælp                    denne liste
+  hjælp("linje")           detaljer om en kommando
+
+Kun den flade API er tilgængelig her. Tabel-API'erne (text.*, music.*,
+sound.*, canvas.*, menu.*, window.*, screen.*, mouse()) er forbeholdt Lua.
+"""
+
+[help.topics.line]
+name = "linje"
+aliases = []
+text = """
+linje(x1, y1, x2, y2)
+  Tegner en lige linje med den aktuelle pen.
+"""
+
+[help.topics.circle]
+name = "cirkel"
+aliases = []
+text = """
+cirkel(cx, cy, r)
+  Tegner konturen af en cirkel med centrum i (cx, cy) og radius r.
+"""
+
+[help.topics.dot]
+name = "prik"
+aliases = []
+text = """
+prik(x, y[, farve])
+  Sætter en fast prik ved (x, y). Farven er valgfri.
+"""
+
+[help.topics.pen]
+name = "pen"
+aliases = []
+text = """
+pen(farve[, bredde])
+  Vælger farven og eventuelt pennens bredde.
+  Eksempel: pen #e63946 8
+"""
+
+[help.topics.drawtext]
+name = "skriv_tekst"
+aliases = []
+text = """
+skriv_tekst(tekst[, stil[, farve]])
+  Skriver tekst ved tekstmarkørens position. Stilarter er ord som
+  fed, kursiv, understreget.
+"""
+
+[help.topics.key]
+name = "tast"
+aliases = []
+text = """
+tast(navn) / tast_ned(navn) / tast_op(navn)
+  Tjekker om en tast holdes nede, lige er trykket ned eller er sluppet.
+  Navne: venstre, højre, op, ned, mellemrum, enter, escape, tab, ...
+"""
+
+[starter]
+crayon = """
+-- Mit første Crayon-billede!
+-- Tryk på ESC for at vende siden og køre det.
+
+pen #e63946 8
+cirkel 800 600 220
+"""

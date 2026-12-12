@@ -18,10 +18,10 @@ Prova questo nell'editor, poi premi ESC:
 -- locale it
 pulisci skyblue
 penna yellow
-cerchiopieno 800 300 100
+cerchio_pieno 800 300 100
 ```
 
-`pulisci` riempie la pagina. `penna` sceglie un colore. `cerchiopieno` disegna un cerchio pieno.
+`pulisci` riempie la pagina. `penna` sceglie un colore. `cerchio_pieno` disegna un cerchio pieno.
 
 ## 2. Le forme
 
@@ -31,11 +31,11 @@ Crayon ha comandi di disegno semplici. Molti usano coordinate in pixel. La tela 
 |---|---|
 | `linea x1 y1 x2 y2` | Una linea retta |
 | `cerchio cx cy r` | Il contorno di un cerchio |
-| `cerchiopieno cx cy r` | Un cerchio pieno |
+| `cerchio_pieno cx cy r` | Un cerchio pieno |
 | `rettangolo x y w h` | Il contorno di un rettangolo |
-| `rettangolopieno x y w h` | Un rettangolo pieno |
+| `rettangolo_pieno x y w h` | Un rettangolo pieno |
 | `poligono x1 y1 x2 y2 ...` | Un contorno chiuso |
-| `poligonopieno x1 y1 x2 y2 ...` | Una forma piena |
+| `poligono_pieno x1 y1 x2 y2 ...` | Una forma piena |
 | `punto x y` | Un punto solido |
 | `macchia x y` | Un punto tenue |
 
@@ -44,14 +44,14 @@ Ecco una casa semplice:
 ```crayon
 -- locale it
 penna brown
-rettangolopieno 550 600 400 300
+rettangolo_pieno 550 600 400 300
 penna red
-poligonopieno 520 600 750 420 980 600
+poligono_pieno 520 600 750 420 980 600
 penna black
-rettangolopieno 700 760 100 140
+rettangolo_pieno 700 760 100 140
 penna lightyellow
-rettangolopieno 590 670 80 80
-rettangolopieno 830 670 80 80
+rettangolo_pieno 590 670 80 80
+rettangolo_pieno 830 670 80 80
 ```
 
 ## 3. I colori
@@ -63,20 +63,20 @@ Usa nomi di colore X11 come `red`, `skyblue`, `lightyellow` o `light goldenrod y
 penna "light goldenrod yellow"
 linea 100 100 500 500
 penna #2a9d8f
-cerchiopieno 800 600 120
+cerchio_pieno 800 600 120
 ```
 
 ## 4. Variabili e matematica
 
-Una **variabile** memorizza un valore così puoi usarlo più tardi. Questo rende i disegni più facili da modificare.
+Una **variabile** memorizza un valore così puoi usarlo più tardi. Questo rende i disegni più facili da modificare. Anche i nomi delle variabili possono essere in italiano, come `centro_x` o `raggio`; Crayon li mostra così come sono negli errori.
 
 ```crayon
 -- locale it
-cx = 800
-cy = 600
-r = 120
+centro_x = 800
+centro_y = 600
+raggio = 120
 penna orange
-cerchiopieno cx cy r
+cerchio_pieno centro_x centro_y raggio
 ```
 
 Puoi fare i calcoli con `+`, `-`, `*` e `/`:
@@ -98,10 +98,10 @@ linea left 900 right 900
 score = 7
 se score > 5 allora
   penna green
-  disegnatesto "Ben fatto!"
+  disegna_testo "Ben fatto!"
 altrimenti
   penna red
-  disegnatesto "Riprova"
+  disegna_testo "Riprova"
 fine
 ```
 
@@ -114,7 +114,7 @@ Un `ciclo` ripete le righe al suo interno finché qualcosa non lo ferma. `interr
 penna blue
 x = 100
 ciclo
-  cerchiopieno x 300 20
+  cerchio_pieno x 300 20
   x = x + 60
   se x > 1000 allora
     interrompi
@@ -124,7 +124,7 @@ fine
 
 ## 7. L'animazione con gira
 
-Crayon può mostrare i fotogrammi come un flipbook. `animazione` avvia il flipbook. Ogni volta che chiami `gira`, Crayon mostra il disegno corrente e aspetta il fotogramma successivo. `fermaanimazione` ferma tutto.
+Crayon può mostrare i fotogrammi come un flipbook. `animazione` avvia il flipbook. Ogni volta che chiami `gira`, Crayon mostra il disegno corrente e aspetta il fotogramma successivo. `ferma_animazione` ferma tutto.
 
 ```crayon
 -- locale it
@@ -133,14 +133,14 @@ frame = 0
 ciclo
   pulisci skyblue
   penna yellow
-  cerchiopieno 200 + frame * 8 300 80
+  cerchio_pieno 200 + frame * 8 300 80
   frame = frame + 1
   se frame > 100 allora
     interrompi
   fine
   gira
 fine
-fermaanimazione
+ferma_animazione
 ```
 
 Il numero dopo `animazione` è la frequenza dei fotogrammi: 30 fotogrammi al secondo.
@@ -160,7 +160,7 @@ ciclo
 
   -- sole e raggi
   penna yellow
-  cerchiopieno sunx 240 90
+  cerchio_pieno sunx 240 90
   linea sunx - 140 240 sunx - 100 240
   linea sunx + 100 240 sunx + 140 240
   linea sunx 100 sunx 140
@@ -172,34 +172,34 @@ ciclo
 
   -- terreno
   penna green
-  rettangolopieno 0 900 1600 300
+  rettangolo_pieno 0 900 1600 300
 
   -- casa
   penna brown
-  rettangolopieno 550 600 400 300
+  rettangolo_pieno 550 600 400 300
   penna red
-  poligonopieno 520 600 750 420 980 600
+  poligono_pieno 520 600 750 420 980 600
   penna black
-  rettangolopieno 700 760 100 140
+  rettangolo_pieno 700 760 100 140
   penna lightyellow
-  rettangolopieno 590 670 80 80
-  rettangolopieno 830 670 80 80
+  rettangolo_pieno 590 670 80 80
+  rettangolo_pieno 830 670 80 80
 
   -- persone
   wave = frame % 20
 
   penna black
-  cerchiopieno 1120 760 35
+  cerchio_pieno 1120 760 35
   linea 1120 795 1120 910
   linea 1120 910 1090 990
   linea 1120 910 1150 990
 
-  cerchiopieno 1320 740 35
+  cerchio_pieno 1320 740 35
   linea 1320 775 1320 900
   linea 1320 900 1290 980
   linea 1320 900 1350 980
 
-  cerchiopieno 1220 850 25
+  cerchio_pieno 1220 850 25
   linea 1220 875 1220 960
   linea 1220 960 1200 1010
   linea 1220 960 1240 1010
@@ -231,21 +231,21 @@ Il sole si muove perché `sunx` cambia a ogni fotogramma. Le braccia cambiano pe
 
 ## 9. Il testo
 
-`disegnatesto` scrive il testo nella posizione del cursore e passa alla riga successiva:
+`disegna_testo` scrive il testo nella posizione del cursore e passa alla riga successiva:
 
 ```crayon
 -- locale it
 penna black
-disegnatesto "Ciao!"
-disegnatesto "Anche Crayon sa scrivere."
+disegna_testo "Ciao!"
+disegna_testo "Anche Crayon sa scrivere."
 ```
 
-Gli stili di testo sono parole come `grassetto`, `corsivo`, `sottolineato`, `sottile`, `extragrassetto`, `condensato` ed `espanso`.
+Gli stili di testo sono parole come `grassetto`, `corsivo`, `sottolineato`, `sottile`, `regolare`, `extra_grassetto`, `nerissimo`, `condensato` ed `espanso`.
 
 ```crayon
 -- locale it
-disegnatesto "Grandi notizie" grassetto
-disegnatesto "Una nota silenziosa" corsivo
+disegna_testo "Grandi notizie" grassetto
+disegna_testo "Una nota silenziosa" corsivo
 ```
 
 ## 10. Quando qualcosa va storto

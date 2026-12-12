@@ -1,0 +1,288 @@
+# Crayon API-referanse
+
+Lua-globaler som er tilgjengelige for skript som kjøres av Crayon. Skript kan være `.lua`-filer eller `.crayon`-filer (se `CRAYONLANG.md`). På macOS finnes denne referansen også under **Hjelp > Lua-API-referanse**.
+
+## Editor og sidesnuingen
+
+Ethvert dokument bor i sitt eget vindu, og hvert vindu er ett ark papir. Forsiden er tegningen; baksiden er en editor for skriptet i det vinduet. ESC snur siden rundt sin loddrette midtlinje med et lite perspektiv. Når du forlater editoren med ESC, kjøres bufferen på en fersk side, slik at du ser resultatet på forsiden.
+
+- Et skript som gis på kommandolinjen, kjøres med en gang og starter med tegnesiden opp. Editoren inneholder kildekoden.
+- Uten noe skript starter Crayon ett vindu på baksiden av editoren med et lite startprogram.
+- Ny Crayon, Ny Lua, Åpne… og dokumenter fra Finder/`open` åpner hvert sitt nye vindu; hvis du åpner en fil som allerede er åpen, fokuseres vinduet i stedet.
+- Bare det fokuserte vinduet kjører Lua, animerer, spiller lyd og blinker tekstmarkøren. Vinduer uten fokus fryser på siste bilde og lyden stopper; de fortsetter når de får fokus. Skriptopprettede menyer følger det fokuserte vinduet. Innstillingen **Fortsett å kjøre uten fokus** lar i stedet hvert vindu kjøre så lenge Crayon er den aktive appen (inndata og menyer holder seg til det fokuserte vinduet).
+- **Crayon > Innstillinger…** (Cmd+,) åpner et nativt panel som lagres automatisk: papirtekstur, spillkontroller, lydutgang, tekststørrelse i editoren, oppførsel for vinduer i bakgrunnen og hovedvolum for musikk og lydeffekter. Endringer gjelder umiddelbart i alle åpne vinduer og lagres i `~/.crayon/preferences.toml`. Standardpapiret heter **Papir** i Innstillinger, men lagres som `subtle`; `--paper` overstyrer det lagrede valget for én kjøring.
+- Hvert vindu har sin egen editor (linjenumre, syntaksfarger, utvalg, angre/gjenta, tekstmarkør) og egne innstillinger. Editoren skriver én fil om gangen; det finnes ingen faner.
+- Lagre/Lagre som gjelder det fokuserte vinduet. Lukk vinduet tilbyr å lagre endringene i det vinduet og lukker det deretter. På macOS fortsetter appen uten vinduer (Dock/Ny/Åpne åpner et nytt); andre plattformer avsluttes med det siste vinduet. Avslutt spør for hvert endrede vindu og avbryter ved Avbryt.
+- Når en kjøring mislykkes, snur det vinduet tilbake til editoren sin, og den aktuelle kildelinjen farges; forklaringen vises i et fullstørrelsespanel rett under linjen. Feil uten kildelinje vises i et panel nederst. Kompileringsfeil holder deg i editoren i stedet for å snu til en tom tegning.
+- ESC er reservert for sidesnuingen og sendes ikke til skriptenes `key("escape")`.
+
+`print` og gyldig `help`-utdata vises ikke i vinduets editor; de skrives bare til terminalen ved oppstart fra kommandolinjen. Feil med en kildelinje vises under den linjen, og alle andre feil vises i et panel nederst. `help` skriver den flate `.crayon`-referansen; tabelltemaer som bare finnes i Lua, som `menu`, `music`, `text.*` og `window`, rapporteres som feil.
+
+Editorens **Sett inn**-meny tilbyr en fargevelger og en søkbar X11-fargepalett (begge bare på macOS), i tillegg til språkstrukturer og API-utdrag for tegning/tekst. Utdragene følger dokumentets språk og skriptspråk, erstatter utvalget og kan angres i ett steg.
+
+## Håndboken
+
+På macOS åpner **Hjelp > Crayon-håndboken** en rullbar Markdown-veiledning i sitt eget vindu. Den introduserer programmering, forklarer `.crayon`-språket med tabeller og eksempler og bygger en animert scene med hus og familie. Håndbokvinduet kan lukkes med Cmd+W; dokumentvinduene blir åpne.
+
+## Lokalisering
+
+`.crayon`-skript velger språk med en kommentar på den første ikke tomme linjen:
+
+```crayon
+-- locale fr
+```
+
+Det valgte språket er strengt: bare nøkkelordene og de flate kommandonavnene i det språket godtas. Engelske kanoniske navn (`pen`, `line`, `if`, `end`, ...) gir en kompileringsfeil som nevner det lokaliserte ordet. Filer uten et direktiv oppfører seg nøyaktig som før (engelsk). `.lua`-skript forblir engelske: det finnes ingen lokaliserte Lua-globaler, og Lua-hjelp og -feil forblir engelske.
+
+Innebygde språk er `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` og `fi`. Lokaliserte skript sender fortsatt ut kanonisk Lua, så API-tabellene og Lua-oppførselen endres ikke. Nøkkelnavn, spillkontrollerknapper/-akser, museknapper og tekststiler godtas på skriptspråket (`tast mellomrom`, `skriv_tekst "..." fet`); farger og notenavn forblir kanonisk engelsk. Den flate `.crayon`-hjelpen og API-feilene følger dokumentets språk.
+
+`.crayon`-variabelnavn kan bruke ikke-ASCII-tegn (for eksempel kyrillisk `счёт`). Transpilatoren erstatter dem med stabile interne `_cz_…`-navn og gjenoppretter den opprinnelige skrivemåten i feilmeldinger; ASCII-navn og `.lua`-skript er uendret.
+
+Appens UI-språk følger macOS-systemets språk og kan velges i Innstillinger (**Språk**) eller overstyres for én kjøring med `--locale fr`. Nye Crayon-dokumenter bruker appspråket for direktivet og startprogrammet sitt. Språkfiler er innebygde og kan utvides eller overstyres i `~/.crayon/locales/*.toml`; se [LOCALIZATION.md](LOCALIZATION.md).
+
+## Feil
+
+API-feil rapporteres med skriptlinjen, funksjonen, argumentet og hva som ble forventet:
+
+```text
+game.lua:7: line: argument 3 (x2) must be a number, got string
+game.lua:9: pen: unknown color 'blurple' (use an X11 name or #RGB/#RRGGBB)
+game.lua:11: menu.item: unknown menu handle 4
+game.lua:13: text.attributes: option 'italic' must be a boolean (got number)
+```
+
+Alternativer er strenge: boolske verdier krever `true` eller `false`, tall krever et tall, og ukjente alternativnavn eller -verdier rapporteres i stedet for å ignoreres stille.
+
+## Tegning
+
+Tegnekoordinater og radier må være endelige og innenfor ±1e9. Segmenter og fylte former klippes til lerretet, så svært store verdier ikke kan blokkere appen; de tegner bare den synlige delen.
+
+- `line(x1, y1, x2, y2)` — rett linje med gjeldende penn.
+- `arc(cx, cy, r, start_deg, end_deg)` — bue. 0° er høyre, 90° er ned.
+- `circle(cx, cy, r)` — sirkelkontur.
+- `rect(x, y, w, h)` — rektangelkontur.
+- `polygon(x1, y1, x2, y2, x3, y3, ...)` — lukket polygonkontur gjennom punktene; påfølgende punkter forbindes og det siste kobles tilbake til det første. Krever minst 3 `(x, y)`-par og et jevnt antall argumenter.
+- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — fylt polygon etter like-odde-regelen. Fyller solide spenn (som `fullrect`) i stedet for den svake Crayon-penselen, så store former forblir dekkende og billige. Trenger minst 3 `(x, y)`-par. `color` er valgfri og godtar ethvert fargenavn eller heksverdi; den bruker den aktive pennfargen som standard.
+- `fullrect(x, y, w, h)` — solid rektangel.
+- `fullcircle(cx, cy, r, color?)` — fylt sirkel. `color` er valgfri og godtar ethvert fargenavn eller heksverdi.
+- `fullarc(cx, cy, r, start_deg, end_deg, color?)` — fylt sektor. `color` er valgfri og godtar ethvert fargenavn eller heksverdi.
+- `dot(x, y, color?)` — én solid prikk med standard Crayon-dekning (85 %), med gjeldende pennbredde. `color` er valgfri.
+- `plot(x, y, color?)` — alias for `dot` (beholdt for kompatibilitet).
+- `blot(x, y)` — ett svakt penselavtrykk med gjeldende penn. Gjenta det for å bygge egne teksturerte strøk; `line`, `circle` og `arc` er bygget av sekvenser av disse. (Dette var `plot`s gamle oppførsel.)
+- `flood_fill(x, y)` — fyll sammenhengende område.
+- `clear([color])` — tøm gjeldende side, eventuelt fylt med en farge.
+
+## Penn
+
+- `pen(color)` eller `pen(color, radius)` — angi farge (og valgfri bredde 1..24).
+- `thickness(n)` — angi penselradius.
+- Farger: overalt der en farge godtas — `pen`, `dot`, `fullcircle`, `fullarc`, `fullpolygon` — bruk et X11-fargenavn, f.eks. `red`, `skyblue`, `light goldenrod yellow`, `gray42`, eller heksnotasjon `#f00` / `#FF0000` (3 eller 6 sifre, uten hensyn til store/små bokstaver). Oppslaget skiller ikke mellom store og små bokstaver og ignorerer mellomrom, bindestreker og understreker. Den komplette tabellen ligger i `assets/x11-colors.txt` (eneste kilde); sett `CRAYON_COLORS=/path/to/file` for å bruke en alternativ tabell med samme `R G B name`-form. I `.crayon`-filer må flerordsnavn stå i anførselstegn: `pen "light goldenrod yellow"`. Ukjente navn og ugyldig heks gir en Lua-feil med skriptplasseringen og et kort hint.
+
+## Tekst
+
+Tekst bruker den innebygde variable fonten **Noto Sans Mono**. Koordinater er øverste venstre hjørne av linjeboksen (som `rect`), og terminalmarkøren starter på `(16, 16)`. Ett tekstkall godtar maks 10 000 tegn; lengre strenger gir en feil i stedet for å blokkere hendelsesløkken.
+
+- `drawtext(text, attributes?, color?)` — terminalutskrift: tegner ved markøren og går til neste linje (som `println`). Bruker den aktive pennfargen som standard. Med to argumenter behandles en tabell eller et gjenkjent stilnøkkelord som attributter; alt annet behandles som en farge.
+- `text.print(text, opts?)` — tegner ved markøren og går videre horisontalt. Innebygde linjeskift går til neste linje.
+- `text.println(text?, opts?)` — skriv ut (standard `""`), og gå deretter til neste linje ved gjeldende venstremarg.
+- `text.draw(text, x, y, opts?)` — tegn ved eksplisitte koordinater uten å flytte markøren. Linjeskift går nedover.
+- `text.at(x, y)` — flytt markøren og angi venstremargen for følgende linjer.
+- `text.newline(n?)` — flytt ned `n` linjer (standard `1`) og tilbake til margen.
+- `text.pos()` — returnerer markørens `x, y`.
+- `text.attributes(opts)` — slå sammen varige standardverdier, inkludert `color`.
+- `text.reset()` — gjenopprett standardattributter/farge og nullstill markøren.
+- `text.measure(text, opts?)` — returnerer `width, height` i piksler.
+
+Alternativtabell:
+
+```lua
+{
+  size = 18,             -- 6..256 pixels
+  weight = 400,          -- variable 'wght' axis, 100..900
+  width = 100,           -- variable 'wdth' axis, 62.5..100
+  italic = false,        -- synthetic oblique
+  underline = false,
+  line_height = 1.25,    -- 0.5..4.0
+  letter_spacing = 0,    -- -10..50 pixels
+  color = "red",         -- optional persistent/explicit override
+}
+```
+
+Stilnøkkelstrenger: `bold`, `italic`, `thin`, `light`, `regular`/`normal`, `medium`, `semibold`, `heavy`, `black` (vekt 900), `condensed`, `expanded`, `underline`. Flere kan kombineres i én streng, f.eks. `"bold italic"`. Siden `black` er et stilnøkkelord, skriv `#000000` når du mener fargen i en ellers tvetydig `drawtext` med to argumenter. De lokaliserte aliasene for svart vekt (norsk `svart`, svensk `svart`, fransk `noir`, spansk `negra`, italiensk `nerissimo`, tysk `schwarz`, russisk `чёрный`) følger samme regel.
+
+Fargeprioritet: en `color` i alternativtabellen, deretter en eksplisitt posisjonsfarge, deretter en varig `text.attributes{ color = ... }`, deretter den aktive pennfargen.
+
+`clear()` nullstiller markøren til margen, men beholder tekstattributtene; `canvas.reset()` og `text.reset()` gjenoppretter standardverdiene.
+
+## Sider (flipbok)
+
+- `flip_on(fps)` — aktiver dobbeltbufret flipbokmodus.
+- `flip()` — bytt buffere og vent til neste bilde.
+- `flip_off()` — deaktiver flipbokmodus.
+
+## Lerret
+
+- `canvas.speed(n)` — tempo 0..10 (0 umiddelbart, standard 6).
+- `canvas.reset(w, h)` — endre størrelse/tøm alle sider. Hver dimensjon må være `1..4096`; større verdier gir en feil i stedet for å tildele et ubegrenset lerret.
+- `canvas.w()`, `canvas.h()` — gjeldende størrelse.
+
+## Inndata
+
+- `key(name)` — sann mens den holdes nede.
+- `keydown(name)` — sann i trinnet der den trykkes ned.
+- `keyup(name)` — sann i trinnet der den slippes.
+- `mouse()` — returnerer `x, y` i lerretkoordinater.
+- `mouse.window()` — returnerer `x, y` i vinduspiksler.
+- `mouse_down(btn)` — sann mens den holdes nede (`left`, `right`, `middle`).
+- `mouse_click(btn)` — sann i trinnet det klikkes.
+
+Tastenavn: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC er reservert for sidesnuingen og sendes ikke til skript.
+
+## Vindu og skjerm
+
+- `window.width()`, `window.height()` — klientområde i **fysiske piksler**.
+- `window.scale()` — DPI-skaleringsfaktor (for eksempel `2.0` på en Retina-skjerm).
+- `window.focused()` — sann mens tegnevinduet har tastaturfokus.
+- `screen.width()`, `screen.height()` — primærskjermens størrelse i **logiske punkter**.
+- `canvas.w()`, `canvas.h()` — lerretsoppløsning i piksler; denne kan avvike fra vindusstørrelsen fordi lerretet skaleres for å passe.
+
+## Innstillinger
+
+Hvert skript får en varig TOML-fil på `~/.crayon/settings/<hash>.toml`, der hashen er utledet fra den normaliserte skriptbanen. Det uten navn/editor-skriptet bruker konteksten `<console>`. Hvis du flytter eller gir nytt navn til et skript, starter en ny innstillingsfil.
+
+- `setting()` — returnerer en sortert matrise med nøkler på øverste nivå.
+- `setting(key)` — returnerer verdien, eller `nil` når nøkkelen mangler.
+- `setting(key, value)` — lagrer verdien; å sende `nil` fjerner nøkkelen.
+
+Verdier kan være boolske, endelige tall, strenger og nestede tabeller (maps eller 1..n-matriser). Funksjoner, userdata, tråder, sykliske tabeller og NaN/Infinity avvises med en feil.
+
+```lua
+setting("volume", 0.7)
+local volume = setting("volume") or 0.7
+setting("window", { width = 800, height = 600, grid = true })
+local cfg = setting("window")
+setting("volume", nil) -- remove
+```
+
+`setting` er en flat global funksjon, så den fungerer også i `.crayon`:
+
+```crayon
+setting volume 0.7
+volume = setting("volume")
+```
+
+Innstillingsfilen er brukerredigerbar TOML. En ugyldig fil rapporteres ved oppstart, og skriptet begynner med tomme innstillinger; når en innstilling deretter skrives, skrives filen på nytt i normalisert TOML-form (kommentarer bevares ikke).
+
+### App-innstillinger (macOS)
+
+**Crayon > Innstillinger…** (Cmd+,) åpner ett nativt panel som lagres ved hver endring, uten OK/Avbryt-knapper. Innstillingene gjelder for hele appen (ikke per skript) og ligger i `~/.crayon/preferences.toml`:
+
+- **Papir** velger standardteksturen. Internt og på kommandolinjen forblir den lyse standarden `subtle`; **Pergament** er `parchment` og **Hvitt** er `none`. Et eksplisitt `--paper`-flagg overstyrer den lagrede verdien bare for den kjøringen.
+- **Spillkontroller** velger **Enhver spillkontroller** (den første tilkoblede kontrolleren) eller en bestemt modell. Hvis den er utilgjengelig, bruker Crayon den første tilkoblede kontrolleren.
+- **Lydutgang** velger systemstandarden eller en navngitt enhet. En manglende enhet faller tilbake til standarden med en melding; musikk som spilles, starter på nytt på den nye enheten.
+- **Tekststørrelse i editoren** skalerer alle editorer (Liten, Middels, Stor).
+- **Fortsett å kjøre uten fokus** lar alle vinduer kjøre så lenge Crayon er den aktive appen. Når den er av, kjører bare det fokuserte vinduet, og lyd i vinduer uten fokus stopper.
+- **Musikk** og **Lydeffekter** er hovedvolumer (0–100 %) som multipliseres med hvert skripts egne `music.volume`/`sound`-volumer.
+
+Endringer gjelder umiddelbart for alle åpne vinduer, og nye vinduer arver dem.
+
+## Meny (bare Lua)
+
+`menu` bygger native menyer. Skriptmenyer lever på **runner**-siden av arket: editormenyen viser Fil og Hjelp, og når du snur til tegningen, erstattes de av skriptets menyer (Crayon-appmenyen er fortsatt tilgjengelig). Når du snur tilbake til editoren, gjenopprettes Fil og Hjelp.
+
+Den er med vilje **ikke** en del av `.crayon`: det språket har ingen objekter eller medlemstilgang. Menyer tilhører det kjørende skriptet; på macOS beholdes standard appmeny (Om/Skjul/Avslutt, inkludert Cmd+Q) sammen med skriptmenyene. Menylinjen opprettes først ved den første `menu.add`, så skript som aldri bruker API-en, beholder plattformstandarden.
+
+Konstruktører returnerer heltalls-**håndtak**. Send håndtakene tilbake for å endre eller fjerne oppføringer.
+
+- `menu.add(title)` — legg til en toppnivåmeny; returnerer et håndtak.
+- `menu.add(title, items)` — samme, og legg deretter til hver oppføring i `items`-matrisen.
+- `menu.submenu(parent, title)` / `menu.submenu(parent, title, items)` — legg til en nestet meny under et menyhåndtak.
+- `menu.item(parent, label, opts?)` — legg til et element i et menyhåndtak.
+- `menu.separator(parent)` — legg til en skillelinje.
+- `menu.remove(handle)` — fjern én oppføring. Hvis du fjerner en meny, fjernes også underliggende elementer og Lua-tilbakekallene deres.
+- `menu.clear()` — fjern alle skriptopprettede menyer og elementer.
+- `menu.set_enabled(handle, enabled)` — aktiver eller deaktiver en meny/element.
+- `menu.set_checked(handle, checked)` — angi tilstanden til et avkrysningselement.
+- `menu.set_label(handle, text)` — endre etikett for en meny eller et element.
+
+`opts`-tabellen for `menu.item`:
+
+```lua
+{
+  on_click = function() ... end, -- called between frames
+  enabled = true,                -- default true
+  checked = false,               -- presence makes a check item
+  accelerator = "Ctrl+S",        -- or shortcut = "..."
+}
+```
+
+En `items`-matrise kan inneholde:
+
+- en streng: en elementetikett (`"-"` eller `"---"` legger til en skillelinje),
+- en tabell med `label` (eller `text`, eller `[1]`) pluss eventuelle `opts`-felt,
+- en tabell med `separator = true`.
+
+Avkrysningselementer veksler nativt når de klikkes; tilbakekallet kan kalle `menu.set_checked(handle, value)` for å lagre tilstanden eksplisitt:
+
+```lua
+local tools = menu.add("Tools")
+local grid = false
+local grid_item
+grid_item = menu.item(tools, "Show grid", {
+  checked = grid,
+  on_click = function()
+    grid = not grid
+    menu.set_checked(grid_item, grid)
+  end,
+})
+menu.separator(tools)
+menu.item(tools, "Clear", { on_click = function() clear() end })
+```
+
+Akseleratorer bruker `muda`-syntaks: modifikatorer først, deretter én tast, for eksempel `Ctrl+S`, `Shift+Alt+K`, `CmdOrCtrl+Q` (`CmdOrCtrl` er Command på macOS og Control andre steder). Ugyldig syntaks gir en Lua-feil. Aktivering av akseleratorer er nativ på macOS; på Windows avhenger det av at applikasjonens meldingsløkke oversetter akseleratorene, noe winit ikke gjør nå, så behandle strengen der som et vist hurtigtast-hint.
+
+Tilbakekall kjøres fra hovedløkken, utenfor rendering og utenfor nativ menysporing, så de kan tegne, endre lerretet eller legge til/fjerne menyer (også sin egen oppføring). `canvas.reset(w, h)` kaller også `menu.clear()`, siden det starter en fersk scene.
+
+På Linux/BSD bygger Crayon `muda` uten GTK; menykall godtas, men har ingen synlig effekt.
+
+## Musikk (MIDI via SoundFont)
+
+- `music.load(path)` — last en `.mid`-sang.
+- `music.play()` — start avspilling.
+- `music.pause()` — sett avspillingen på pause.
+- `music.stop()` — stopp avspillingen.
+- `music.loop(enabled)` — slå looping av/på.
+- `music.tempo(n)` — angi tempomultiplikator.
+- `music.volume(v)` — angi volum.
+- `music.playing()` — sann mens den spiller.
+
+## Lyd (sampler og stemmer)
+
+- `sound.load(path)` — last en lyd; returnerer en id.
+- `sound.play(id, opts?)` — spill én gang. `opts`: `{ volume, pitch }`.
+- `sound.start(id, opts?)` — start en stemme; returnerer stemme-id. `opts`: `{ volume, pitch, loop }`.
+- `sound.pitch(voice_id, pitch)` — juster tonehøyden til en kjørende stemme.
+- `sound.volume(voice_id, vol)` — juster volumet til en kjørende stemme.
+- `sound.stop(voice_id?)` — stopp én stemme, eller alle stemmer hvis den utelates.
+
+## Bekvemmelighet (barnevennlig)
+
+- `playmusic(path)` — last og spill en musikkfil.
+- `playsound(id or path)` — spill en lyd-id eller last+spill en fil.
+- `playnote(note, duration?)` — spill en note (tall i Hz eller navn som "C4"); standard varighet 0,3 s.
+
+## Spillkontroller
+
+- `gp(name)` — sann mens den holdes nede. Knapper: `a`, `b`, `x`, `y`, `start`, `select`, `mode`, `lt`, `lt2`, `rt`, `rt2`, `lthumb`, `rthumb`, `up`, `down`, `left`, `right`.
+- `gpdown(name)` — sann i trinnet der den trykkes ned.
+- `gpup(name)` — sann i trinnet der den slippes.
+- `gpaxis(name)` — akseverdi i -1..1. Akser: `leftx`, `lefty`, `rightx`, `righty`, `lt`, `rt`.
+- `gpconnected()` — sann når en spillkontroller er tilkoblet.
+
+Utløsere kan komme som knapper (`lt`/`rt`) eller som akser avhengig av kontroller og plattform; å sjekke begge er det portable valget.
+
+## Utdata
+
+- `save_png(path)` — lagre gjeldende side som PNG. Tar bilde av bufferen som aktivt tegnes; kall etter at en side er ferdig og før `flip()`.
+- `fps(n)` — angi bildefrekvens for flipboken.
+- `help(topic)` — vis hjelp. Skriver bare flate `.crayon`-temaer; kommandolinjekjøringer skriver til terminalen, mens vinduet ikke viser vanlig utdata. Temaer som bare finnes i Lua (`menu`, `music`, `sound`, `window`, `text`, `reset`) rapporteres som feil.

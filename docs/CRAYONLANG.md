@@ -44,6 +44,17 @@ r = (y - x) * 2
 
 Supported operators: `+ - * / % ^ .. == ~= < > <= >=`.
 
+Variable names may use Unicode (for example Cyrillic `счёт` or `центр_x`).
+ASCII names are left exactly as written; non-ASCII names are replaced by stable
+internal `_cz_…` names when the script is converted to Lua, and Crayon restores
+the original spelling in error messages. See
+[LOCALIZATION.md](LOCALIZATION.md#native-identifiers). `--crayon-to-lua` output
+contains the internal names because it is the Lua that actually runs; the
+exported file starts with a `-- original -> _cz_…` comment map so you can
+search for a generated name and replace it with a readable ASCII identifier.
+The header shifts line numbers in the exported file only; scripts run by the app
+compile the bare Lua, so their error lines still match the `.crayon` source.
+
 ## Control Flow
 
 ```crayon
@@ -171,64 +182,114 @@ end
 A `.crayon` file can choose a language on its first non-empty line:
 
 ```crayon
--- locale fr_CA
-pen #e63946 8
+-- locale fr
+crayon #e63946 8
 ```
 
-With `fr_CA`, use the French vocabulary below. The language is strict: English
+With `fr`, use the French vocabulary below. The language is strict: English
 keywords and command names are rejected with an error that names the French
-word. Files without a directive use English. Localized words are reserved and
-cannot be variables.
+word. Files without a directive use English. Localized keywords and command
+names are reserved and cannot be variables; value words are not reserved and
+may also be used as variable names.
 
-| English | `fr_CA` | English | `fr_CA` |
+| English | `fr` | English | `fr` |
 |---|---|---|---|
 | loop | boucle | end | fin |
 | if | si | then | alors |
-| else | sinon | elseif | sinonsi |
-| while | tantque | for | pour |
+| else | sinon | elseif | sinon_si |
+| while | tant_que | for | pour |
 | in | dans | do | faire |
-| repeat | repeter | until | jusqua |
+| repeat | répéter | until | jusqu_à |
 | function | fonction | return | retourner |
 | local | local | true | vrai |
 | false | faux | nil | nul |
 | and | et | or | ou |
-| not | non | break | arreter |
+| not | non | break | arrêter |
 | continue | continuer | | |
 
-| English | `fr_CA` | English | `fr_CA` |
+| English | `fr` | English | `fr` |
 |---|---|---|---|
-| pen | crayon | thickness | epaisseur |
+| pen | crayon | thickness | épaisseur |
 | line | ligne | dot | point |
 | blot | tache | circle | cercle |
 | arc | arc | rect | rectangle |
-| polygon | polygone | fullrect | rectangleplein |
-| fullpolygon | polygoneplein | fullcircle | cercleplein |
-| fullarc | arcplein | flood_fill | remplir |
+| polygon | polygone | fullrect | rectangle_plein |
+| fullpolygon | polygone_plein | fullcircle | cercle_plein |
+| fullarc | arc_plein | flood_fill | remplir |
 | flip_on | animation | flip | tourner |
-| flip_off | arretanimation | fps | ips |
-| clear | effacer | save_png | sauverpng |
-| drawtext | dessinertexte | playmusic | jouermusique |
-| playsound | jouerson | playnote | jouernote |
-| gp | manette | gpdown | manetteenfonce |
-| gpup | manettelache | gpaxis | manetteaxe |
-| gpconnected | manetteconnectee | key | touche |
-| keydown | toucheenfoncee | keyup | touchelachee |
-| mouse_down | sourisbouton | mouse_click | sourisclic |
-| setting | reglage | help | aide |
+| flip_off | arrêt_animation | fps | ips |
+| clear | effacer | save_png | enregistrer_png |
+| drawtext | dessiner_texte | playmusic | jouer_musique |
+| playsound | jouer_son | playnote | jouer_note |
+| gp | manette | gpdown | bouton_manette_enfoncé |
+| gpup | bouton_manette_lâché | gpaxis | manette_axe |
+| gpconnected | manette_connectée | key | touche |
+| keydown | touche_enfoncée | keyup | touche_lâchée |
+| mouse_down | souris_bouton_enfoncé | mouse_click | souris_clic |
+| setting | réglage | help | aide |
 | print | afficher | | |
 
 Fixed argument words are accepted in French too: `touche espace`, `touche
-gauche`, `manetteaxe gauchex`, and text styles such as `dessinertexte "Bonjour"
+gauche`, `manette_axe gauche_x`, and text styles such as `dessiner_texte "Bonjour"
 gras`. Colors and note names remain canonical English (`red`, `#e63946`,
 `C4`); the French starter uses a hex color.
 
-Spanish (`es`), Italian (`it`), and German (`de`) are also embedded. Use the
-matching directive, for example:
+Russian (`ru`) uses this vocabulary:
+
+| English | `ru` | English | `ru` |
+|---|---|---|---|
+| loop | цикл | end | конец |
+| if | если | then | тогда |
+| else | иначе | elseif | иначе_если |
+| while | пока | for | для |
+| in | в | do | делать |
+| repeat | повторять | until | пока_не |
+| function | функция | return | вернуть |
+| local | локальный | true | истина |
+| false | ложь | nil | ничто |
+| and | и | or | или |
+| not | не | break | прервать |
+| continue | продолжить | | |
+
+| English | `ru` | English | `ru` |
+|---|---|---|---|
+| pen | карандаш | thickness | толщина |
+| line | линия | dot | точка |
+| blot | пятно | circle | круг |
+| arc | дуга | rect | прямоугольник |
+| polygon | многоугольник | fullrect | залить_прямоугольник |
+| fullpolygon | залить_многоугольник | fullcircle | залить_круг |
+| fullarc | залить_сектор | flood_fill | заливка |
+| flip_on | анимация | flip | перевернуть |
+| flip_off | стоп_анимация | fps | кадры |
+| clear | очистить | save_png | сохранить_png |
+| drawtext | написать_текст | playmusic | играть_музыку |
+| playsound | играть_звук | playnote | играть_ноту |
+| gp | геймпад | gpdown | кнопка_геймпада_нажата |
+| gpup | кнопка_геймпада_отпущена | gpaxis | ось_геймпада |
+| gpconnected | геймпад_подключён | key | клавиша |
+| keydown | клавиша_нажата | keyup | клавиша_отпущена |
+| mouse_down | кнопка_мыши_нажата | mouse_click | клик_мыши |
+| setting | настройка | help | помощь |
+| print | напечатать | | |
+
+```crayon
+-- locale ru
+карандаш #e63946 8
+круг 800 600 220
+```
+
+Variable names can also be Russian: `счёт = 7` is a normal variable, and an
+error mentioning it shows `счёт`, not the internal name.
+
+Spanish (`es`), Italian (`it`), German (`de`), Russian (`ru`), Dutch (`nl`),
+Portuguese (`pt`), Norwegian Bokmål (`nb`), Swedish (`sv`), Danish (`da`), and
+Finnish (`fi`) are also embedded. Use the matching directive, for example:
 
 ```crayon
 -- locale es
-lapiz #e63946 8
-circulo 800 600 220
+lápiz #e63946 8
+círculo 800 600 220
 
 -- locale it
 penna #e63946 8
@@ -237,14 +298,39 @@ cerchio 800 600 220
 -- locale de
 stift #e63946 8
 kreis 800 600 220
+
+-- locale nl
+pen #e63946 8
+cirkel 800 600 220
+
+-- locale pt
+caneta #e63946 8
+círculo 800 600 220
+
+-- locale nb
+penn #e63946 8
+sirkel 800 600 220
+
+-- locale sv
+penna #e63946 8
+cirkel 800 600 220
+
+-- locale da
+pen #e63946 8
+cirkel 800 600 220
+
+-- locale fi
+kynä #e63946 8
+ympyrä 800 600 220
 ```
 
 Each locale's full keyword and command vocabulary is in
-`assets/locales/<code>.toml`; the localized `ayuda`/`aiuto`/`hilfe` command
-shows it in the app. The app UI language (menus, Settings, dialogs, editor) is
-separate. It follows the macOS system language, can be changed in Settings, or
-can be overridden with `--locale fr_CA` (or `es`, `it`, `de`). See
-`docs/LOCALIZATION.md` for locale files and user overrides.
+`assets/locales/<code>.toml`; the localized `ayuda`/`aiuto`/`hilfe`/`помощь`/
+`help`/`ajuda`/`hjelp`/`hjälp`/`hjælp`/`ohje`
+command shows it in the app. The app UI language (menus, Settings, dialogs,
+editor) is separate. It follows the macOS system language, can be changed in
+Settings, or can be overridden with `--locale fr` (or `es`, `it`, `de`, `ru`, `nl`,
+`pt`, `nb`, `sv`, `da`, `fi`). See `docs/LOCALIZATION.md` for locale files and user overrides.
 
 ## Notes
 

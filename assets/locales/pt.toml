@@ -1,0 +1,413 @@
+code = "pt"
+name = "Português"
+aliases = ["pt", "pt-PT", "pt-BR"]
+
+[keywords]
+loop = "ciclo"
+end = "fim"
+break = "parar"
+continue = "continuar"
+if = "se"
+then = "então"
+else = "senão"
+elseif = "senão_se"
+while = "enquanto"
+for = "para"
+in = "em"
+do = "fazer"
+repeat = "repetir"
+until = "até"
+function = "função"
+return = "retornar"
+local = "local"
+true = "verdadeiro"
+false = "falso"
+nil = "nulo"
+and = "e"
+or = "ou"
+not = "não"
+
+[commands]
+pen = "caneta"
+thickness = "espessura"
+line = "linha"
+dot = "ponto"
+blot = "mancha"
+circle = "círculo"
+arc = "arco"
+rect = "retângulo"
+polygon = "polígono"
+fullrect = "retângulo_preenchido"
+fullpolygon = "polígono_preenchido"
+fullcircle = "círculo_preenchido"
+fullarc = "arco_preenchido"
+flood_fill = "preencher"
+flip_on = "animação"
+flip = "girar"
+flip_off = "parar_animação"
+fps = "ips"
+clear = "limpar"
+save_png = "salvar_png"
+drawtext = "desenhar_texto"
+playmusic = "tocar_música"
+playsound = "tocar_som"
+playnote = "tocar_nota"
+gp = "gamepad"
+gpdown = "gamepad_pressionado"
+gpup = "gamepad_solto"
+gpaxis = "gamepad_eixo"
+gpconnected = "gamepad_conectado"
+key = "tecla"
+keydown = "tecla_pressionada"
+keyup = "tecla_solta"
+mouse_down = "mouse_pressionado"
+mouse_click = "clique_mouse"
+setting = "configuração"
+help = "ajuda"
+print = "imprimir"
+
+[values.keys]
+"espaço" = "space"
+enter = "enter"
+escape = "escape"
+esquerda = "left"
+direita = "right"
+cima = "up"
+baixo = "down"
+tab = "tab"
+backspace = "backspace"
+shift = "shift"
+ctrl = "ctrl"
+alt = "alt"
+
+[values.buttons]
+esquerda = "left"
+direita = "right"
+cima = "up"
+baixo = "down"
+"início" = "start"
+selecionar = "select"
+lt = "lt"
+lt2 = "lt2"
+rt = "rt"
+rt2 = "rt2"
+stick_esquerdo = "lthumb"
+stick_direito = "rthumb"
+
+[values.axes]
+esquerda_x = "leftx"
+esquerda_y = "lefty"
+direita_x = "rightx"
+direita_y = "righty"
+
+[values.mouse]
+esquerdo = "left"
+direito = "right"
+meio = "middle"
+
+[values.styles]
+negrito = "bold"
+"itálico" = "italic"
+sublinhado = "underline"
+fino = "thin"
+leve = "light"
+regular = "regular"
+normal = "normal"
+"médio" = "medium"
+seminegrito = "semibold"
+pesado = "heavy"
+preto = "black"
+condensado = "condensed"
+expandido = "expanded"
+
+[app.menu]
+file = "Arquivo"
+new_crayon = "Novo Crayon"
+new_lua = "Novo Lua"
+open = "Abrir…"
+save = "Salvar"
+save_as = "Salvar como…"
+close_window = "Fechar janela"
+quit = "Sair"
+about = "Sobre {app}"
+settings = "Configurações…"
+hide = "Ocultar {app}"
+hide_others = "Ocultar outros"
+show_all = "Mostrar tudo"
+quit_app = "Sair do {app}"
+help = "Ajuda"
+manual = "Manual do Crayon"
+reference = "Referência da API Lua"
+insert = "Inserir"
+color_picker = "Seletor de cor…"
+color_by_name = "Cor por nome…"
+language = "Idioma"
+api = "API"
+
+[app.picker]
+title = "Seletor de cor"
+color_by_name = "Cor por nome"
+search = "Pesquisar"
+insert = "Inserir"
+cancel = "Cancelar"
+
+[app.settings]
+title = "Configurações"
+language = "Idioma"
+system_default = "Padrão do sistema"
+paper = "Papel"
+paper_subtle = "Papel"
+paper_parchment = "Pergaminho"
+paper_none = "Branco liso"
+gamepad = "Gamepad"
+any_gamepad = "Qualquer gamepad"
+unavailable = "indisponível"
+audio_output = "Saída de áudio"
+system_audio = "Padrão do sistema"
+editor_text_size = "Tamanho do texto"
+text_small = "Pequeno"
+text_medium = "Médio"
+text_large = "Grande"
+background = "Continuar em execução sem foco"
+music = "Música"
+sound_effects = "Efeitos sonoros"
+footnote = "As alterações são salvas automaticamente."
+
+[app.editor]
+untitled = "sem_título.{ext}"
+header = "Linha {line}, Col {col}      ESC  virar e executar"
+empty_hint = "Digite seu programa e pressione ESC para virar a página e executá-lo."
+saved = "salvo {path}"
+save_failed = "não foi possível salvar “{path}”: {detail}"
+no_path = "este script ainda não tem arquivo; use Salvar como"
+
+[app.dialogs]
+unsaved_title = "Alterações não salvas"
+unsaved_text = "Salvar as alterações em {name}?"
+save_title = "Salvar script"
+filter_crayon = "Script Crayon"
+filter_lua = "Script Lua"
+open_title = "Abrir um script Crayon"
+open_filter = "Scripts Crayon e Lua"
+audio_title = "Saída de áudio"
+audio_missing = "O dispositivo de áudio “{name}” não está disponível; o padrão do sistema será usado."
+
+[app.warnings]
+read_failed = "Não foi possível ler o script “{path}”: {detail}"
+busy = "(desenho em andamento — aguarde ou feche a janela)"
+input_cancelled = "(entrada cancelada)"
+nothing_to_cancel = "(nada para cancelar)"
+audio_unavailable = "o dispositivo de áudio “{requested}” não está disponível; “{actual}” será usado"
+
+[errors]
+"app.unknown_locale" = "idioma desconhecido “{code}”; o inglês será usado"
+"preferences.no_home" = "preferências: nenhuma pasta pessoal; os valores padrão serão usados"
+"preferences.read" = "preferências: não foi possível ler “{path}”: {detail}"
+"preferences.nested" = "preferências: “{path}” está aninhado demais"
+"preferences.parse" = "preferências: não foi possível analisar “{path}”: {detail}"
+"locale.parse" = "não foi possível analisar o arquivo de idioma “{origin}”: {detail}"
+"locale.read" = "não foi possível ler o idioma “{origin}”: {detail}"
+"locale.too_large" = "o arquivo de idioma “{origin}” é grande demais"
+"locale.incomplete" = "o idioma “{origin}” não tem a palavra “{missing}”"
+"locale.bad_alias" = "o idioma “{origin}” contém a palavra inválida “{word}”"
+"locale.bad_value" = "o idioma “{origin}” contém o valor inválido “{word}”"
+"locale.duplicate" = "o idioma “{origin}” repete a palavra “{word}”"
+"locale.collision" = "o idioma “{origin}” reutiliza a palavra “{word}”"
+"locale.value_collision" = "o idioma “{origin}” usa a palavra reservada “{word}” como valor de argumento"
+"transpile.unknown_locale" = "idioma desconhecido “{code}”"
+"transpile.malformed_directive" = "diretiva de idioma inválida (esperado: -- locale pt)"
+"transpile.english_keyword" = "a palavra-chave inglesa “{word}” não é permitida aqui; use “{suggestion}”"
+"transpile.english_command" = "o comando inglês “{word}” não é permitido aqui; use “{suggestion}”"
+"transpile.english_alias" = "o comando inglês “{word}” não está disponível neste idioma; use “{suggestion}”"
+"transpile.reserved_variable" = "“{word}” é reservado e não pode ser um nome de variável"
+"transpile.dotted_word" = "objetos não estão disponíveis (“{word}” é uma string); escreva este recurso em Lua"
+"format.syntax" = "Erro de sintaxe: {message}"
+"format.bad_argument" = "argumento {pos}"
+"format.bad_argument_named" = "argumento {pos} ({param})"
+"format.expected" = "esperado: {expected}; recebido: {got}"
+"format.missing" = "está faltando (esperado: {expected})"
+"format.must_be" = "deve ser do tipo {expected} (recebido: {got})"
+"format.conversion" = "tipo esperado: {expected}; tipo recebido: {got}"
+"help.lua_only" = "“{topic}” existe apenas em Lua; use 'ajuda' para a API plana .crayon."
+"help.missing" = "sem ajuda para “{topic}”; tente 'ajuda'."
+"api.option.number" = "a opção “{key}” deve ser um número (recebido: {got})"
+"api.option.bool" = "a opção “{key}” deve ser um booleano (recebido: {got})"
+"api.option.string" = "a opção “{key}” deve ser uma string (recebido: {got})"
+"api.arg.number_missing" = "o argumento {pos} ({name}) está faltando (esperado: um número)"
+"api.arg.number" = "o argumento {pos} ({name}) deve ser um número (recebido: {got})"
+"api.arg.whole_missing" = "o argumento {pos} ({name}) está faltando (esperado: um número inteiro)"
+"api.arg.whole" = "o argumento {pos} ({name}) deve ser um número inteiro (recebido: {got})"
+"api.arg.string" = "o argumento {pos} ({name}) deve ser uma string (recebido: {got})"
+"api.arg.finite" = "o argumento ({name}) deve ser um número finito entre -1e9 e 1e9"
+"api.color.unknown" = "cor desconhecida “{name}” (use um nome X11 ou #RGB/#RRGGBB)"
+"api.color.hex" = "cor hexadecimal inválida “{value}” (use #RGB ou #RRGGBB)"
+"api.polygon.pairs" = "pares x,y esperados, mas {count} números recebidos"
+"api.polygon.min" = "são necessários pelo menos 3 pontos em pares x,y (6 números), recebido: {count}"
+"api.text.missing" = "o texto está faltando"
+"api.text.type" = "o texto deve ser uma string, um número ou um booleano (recebido: {got})"
+"api.text.too_long" = "o texto é longo demais (limite: {limit} caracteres por chamada)"
+"api.text.style_unknown" = "estilo de texto desconhecido “{value}” (use palavras como negrito, itálico, sublinhado)"
+"api.text.attributes" = "os atributos devem ser uma tabela ou uma string de estilos"
+"api.color.type" = "a cor deve ser um nome X11 ou uma string #RGB/#RRGGBB (recebido: {got})"
+"api.menu.handle" = "o handle deve ser um inteiro retornado por menu.add, menu.submenu ou menu.item (recebido: {got})"
+"setting.nested" = "o valor está aninhado demais"
+"setting.finite" = "os números devem ser finitos (recebido: {n})"
+"setting.utf8" = "as strings devem ser UTF-8 válido"
+"setting.nil" = "nil só é permitido como o valor completo (para remover uma chave)"
+"setting.values" = "os valores devem ser booleanos, números, strings, tabelas ou nil (recebido: {got})"
+"setting.cycles" = "as tabelas não podem conter ciclos"
+"setting.array_nil" = "as tabelas não podem conter nil"
+"setting.keys" = "as chaves de tabela devem ser strings ou uma sequência 1..n (recebido: {got})"
+"setting.too_many" = "argumentos demais (use configuração(), configuração(chave) ou configuração(chave, valor))"
+"setting.key_utf8" = "a chave deve ser UTF-8 válido"
+"setting.key_missing" = "a chave está faltando (use configuração(chave) ou configuração(chave, valor))"
+"setting.key_type" = "a chave deve ser uma string (recebido: {got})"
+"api.save_png.write" = "não foi possível escrever “{path}”: {detail}"
+"api.save_png.saved" = "salvo {path}"
+"api.canvas.too_large" = "a largura e a altura devem ser no máximo {limit} (recebido: {width}x{height})"
+"api.drawtext.missing" = "o texto está faltando (use desenhar_texto(texto, atributos?, cor?))"
+"api.drawtext.too_many" = "argumentos demais (use desenhar_texto(texto, atributos?, cor?))"
+"api.path.string" = "o caminho deve ser uma string (recebido: {got})"
+"api.music.loop_bool" = "o argumento 1 (enabled) deve ser um booleano (recebido: {got})"
+"api.sound.value" = "era esperado um id de som ou um caminho de arquivo (recebido: {got})"
+"api.playnote.frequency" = "a frequência deve ser maior que 0 (recebido: {n})"
+"api.playnote.missing" = "a nota está faltando (use um nome como “C4” ou uma frequência em Hz)"
+"api.playnote.type" = "a nota deve ser um nome ou uma frequência (recebido: {got})"
+"api.playnote.range" = "a nota “{name}” está fora do intervalo"
+"audio.open" = "não foi possível abrir {what} “{path}”: {detail}"
+"audio.not_regular" = "não foi possível abrir {what} “{path}”: não é um arquivo comum"
+"audio.too_large" = "{what} “{path}” é grande demais (limite: {limit} bytes)"
+"audio.read" = "não foi possível ler {what} “{path}”: {detail}"
+"audio.decode_panic" = "não foi possível decodificar o som “{label}”: o decodificador travou"
+"audio.decode" = "não foi possível decodificar o som “{label}”: {detail}"
+"audio.invalid_music_panic" = "arquivo de música inválido “{path}”: o analisador travou"
+"audio.invalid_music" = "arquivo de música inválido “{path}”: {detail}"
+"audio.no_soundfont" = "nenhuma soundfont carregada"
+"audio.no_music" = "nenhuma música carregada; chame music.load(path) primeiro"
+"audio.sink" = "erro no dispositivo de áudio: {detail}"
+"audio.cannot_play" = "não foi possível reproduzir este arquivo de música"
+"audio.unknown_sound" = "id de som desconhecido: {id}"
+
+[types]
+number = "número"
+string = "string"
+boolean = "booleano"
+table = "tabela"
+function = "função"
+nil = "nil"
+value = "valor"
+
+[help]
+flat = """
+Ajuda do Crayon — a API plana .crayon
+
+DESENHO
+  linha(x1,y1,x2,y2)     linha reta
+  círculo(cx,cy,r)        contorno de círculo
+  arco(cx,cy,r,a0,a1)     arco; 0° fica à direita, 90° para baixo
+  retângulo(x,y,w,h)      contorno de retângulo
+  polígono(x1,y1, x2,y2, ...)              contorno fechado
+  ponto(x,y[,cor])       um ponto sólido
+  mancha(x,y)             uma marca clara
+  retângulo_preenchido(x,y,w,h)                  retângulo sólido
+  círculo_preenchido(cx,cy,r[,cor])              disco preenchido
+  arco_preenchido(cx,cy,r,a0,a1[,cor])           setor preenchido
+  polígono_preenchido(x1,y1, x2,y2, ...[,cor])   polígono sólido
+  preencher(x,y)           preenche a área com a cor da caneta
+  limpar([cor])            limpa a página, opcionalmente tingida
+
+CANETA
+  caneta(cor[, largura])   ex. caneta #e63946 6
+  espessura(largura)       largura 1..24
+  cores: nomes X11 em inglês (red, skyblue, ...) ou #f00 / #FF0000
+
+TEXTO
+  desenhar_texto("olá"[, estilo[, cor]])
+  estilos: negrito itálico fino leve regular normal médio seminegrito
+           pesado preto condensado expandido sublinhado
+
+ANIMAÇÃO
+  animação([ips])   girar()   parar_animação()   ips(n)
+
+ÁUDIO
+  tocar_música("canção.mid")   tocar_som("pop.wav")
+  tocar_nota(C4[, segundos])
+
+ENTRADAS
+  tecla(nome)   tecla_pressionada(nome)   tecla_solta(nome)
+  mouse_pressionado(botão)   clique_mouse(botão)
+  gamepad(nome)   gamepad_pressionado(nome)   gamepad_solto(nome)
+  gamepad_eixo(nome)   gamepad_conectado()
+
+SAÍDA E CONFIGURAÇÕES
+  imprimir(valor)        escreve uma linha na saída
+  salvar_png("saída.png")
+  configuração()   configuração(chave)   configuração(chave, valor)
+
+AJUDA
+  ajuda                  esta lista
+  ajuda("linha")         detalhes sobre um comando
+
+Apenas a API plana está disponível aqui. As APIs de tabelas (text.*, music.*,
+sound.*, canvas.*, menu.*, window.*, screen.*, mouse()) são exclusivas de Lua.
+"""
+
+[help.topics.line]
+name = "linha"
+aliases = ["reta"]
+text = """
+linha(x1, y1, x2, y2)
+  Desenha uma linha reta com a caneta atual.
+"""
+
+[help.topics.circle]
+name = "círculo"
+aliases = []
+text = """
+círculo(cx, cy, r)
+  Desenha o contorno de um círculo centrado em (cx, cy) com o raio r.
+"""
+
+[help.topics.dot]
+name = "ponto"
+aliases = []
+text = """
+ponto(x, y[, cor])
+  Coloca um ponto sólido em (x, y). A cor é opcional.
+"""
+
+[help.topics.pen]
+name = "caneta"
+aliases = []
+text = """
+caneta(cor[, largura])
+  Escolhe a cor e, opcionalmente, a largura da caneta.
+  Exemplo: caneta #e63946 8
+"""
+
+[help.topics.drawtext]
+name = "desenhar_texto"
+aliases = []
+text = """
+desenhar_texto(texto[, estilo[, cor]])
+  Escreve texto na posição do cursor de texto. Os estilos são palavras
+  como negrito, itálico e sublinhado.
+"""
+
+[help.topics.key]
+name = "tecla"
+aliases = []
+text = """
+tecla(nome) / tecla_pressionada(nome) / tecla_solta(nome)
+  Verifica se uma tecla está pressionada, acabou de ser pressionada ou solta.
+  Nomes: esquerda, direita, cima, baixo, espaço, enter, escape, tab, ...
+"""
+
+[starter]
+crayon = """
+-- Meu primeiro desenho em Crayon!
+-- Pressione ESC para virar a página e executá-lo.
+
+caneta #e63946 8
+círculo 800 600 220
+"""

@@ -11,12 +11,14 @@ Cada documento vive en su propia ventana, y cada ventana es una hoja de papel. E
 - Nuevo Crayon, Nuevo Lua, Abrir… y los documentos de Finder/`open` abren cada uno una ventana nueva; abrir un archivo que ya está abierto enfoca su ventana.
 - Solo la ventana enfocada ejecuta Lua, anima, reproduce audio y hace parpadear el cursor. Las ventanas sin foco se congelan en su último fotograma y su audio se detiene; se reanudan al recibir el foco. Los menús creados por scripts siguen a la ventana enfocada. En su lugar, la opción de Ajustes **Seguir ejecutando sin foco** permite que todas las ventanas se ejecuten mientras Crayon es la aplicación activa (la entrada y los menús siguen enfocados).
 - **Crayon > Ajustes…** (Cmd+,) abre un panel nativo que se guarda automáticamente: textura del papel, mando, salida de audio, tamaño del texto del editor, comportamiento de las ventanas en segundo plano y volúmenes generales de música y efectos de sonido. Los cambios se aplican de inmediato a todas las ventanas abiertas y se guardan en `~/.crayon/preferences.toml`. El papel predeterminado se llama **Papel** en Ajustes, pero se guarda como `subtle`; `--paper` anula la elección guardada durante un inicio.
-- Cada ventana tiene su propio editor (números de línea, colores de sintaxis, selección, deshacer/rehacer, cursor, franja de salida), ajustes, historial de deshacer y transcripción. El editor trabaja con un archivo a la vez; no hay pestañas.
+- Cada ventana tiene su propio editor (números de línea, colores de sintaxis, selección, deshacer/rehacer, cursor) y sus propios ajustes. El editor trabaja con un archivo a la vez; no hay pestañas.
 - Guardar/Guardar como afectan a la ventana enfocada. Cerrar ventana ofrece guardar las ediciones de esa ventana y luego la cierra. En macOS la aplicación sigue en ejecución sin ventanas (Dock/Nuevo/Abrir vuelve a abrir una); otras plataformas se cierran con la última ventana. Salir pregunta por cada ventana modificada y se cancela si eliges Cancelar.
-- Cuando una ejecución falla, esa ventana vuelve a su editor, la línea de código culpable se resalta y la explicación aparece abajo. Los errores de compilación te dejan en el editor en vez de girar a un dibujo en blanco.
+- Cuando una ejecución falla, esa ventana vuelve a su editor, la línea de código culpable se resalta y la explicación aparece en un panel de tamaño completo justo debajo de esa línea. Los errores sin línea de origen aparecen en un panel en la parte inferior. Los errores de compilación te dejan en el editor en vez de girar a un dibujo en blanco.
 - ESC está reservado para el giro y no se entrega a `key("escape")` de los scripts.
 
-`print`, los errores y demás salida de la API aparecen en la franja de salida del editor de la ventana enfocada. `help` escribe allí la referencia plana de `.crayon`; los temas de tabla exclusivos de Lua como `menu`, `music`, `text.*` y `window` se omiten.
+`print` y la salida válida de `help` no se muestran en el editor de la ventana; solo se imprimen en la terminal en lanzamientos desde la línea de comandos. Los errores con línea de origen aparecen debajo de esa línea y todos los demás en un panel inferior. `help` escribe la referencia plana de `.crayon`; los temas de tabla exclusivos de Lua como `menu`, `music`, `text.*` y `window` se informan como errores.
+
+El menú **Insertar** del editor ofrece un selector de color y una paleta X11 con búsqueda (solo macOS), además de fragmentos de lenguaje y de API de dibujo/texto. Los fragmentos siguen el idioma y la configuración regional del script, sustituyen la selección y se deshacen en un solo paso.
 
 ## Manual
 
@@ -27,14 +29,14 @@ En macOS, **Ayuda > Manual de Crayon** abre una guía Markdown desplazable en su
 Los scripts `.crayon` eligen un idioma con un comentario de encabezado en la primera línea no vacía:
 
 ```crayon
--- locale fr_CA
+-- locale fr
 ```
 
 El idioma elegido es estricto: solo se aceptan las palabras clave y los nombres de comando planos de ese idioma. Los nombres canónicos en inglés (`pen`, `line`, `if`, `end`, ...) producen un error de compilación que indica la palabra localizada. Los archivos sin directiva se comportan exactamente como antes (inglés). Los scripts `.lua` siguen siendo solo en inglés: no hay globales de Lua localizadas, y la ayuda y los errores de Lua siguen en inglés.
 
-Los idiomas integrados son `en`, `fr_CA`, `es`, `it` y `de`. Los scripts localizados siguen generando Lua canónico, así que las tablas de la API y el comportamiento de Lua no cambian. Los nombres de teclas, botones/ejes del mando, botones del ratón y estilos de texto se aceptan en el idioma del script (`touche espace`, `dessinertexte "..." gras`); los colores y los nombres de notas siguen en inglés canónico. La ayuda plana de `.crayon` y los errores de la API siguen el idioma del documento.
+Los idiomas integrados son `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` y `fi`. Los scripts localizados siguen generando Lua canónico, así que las tablas de la API y el comportamiento de Lua no cambian. Los nombres de teclas, botones/ejes del mando, botones del ratón y estilos de texto se aceptan en el idioma del script (`touche espace`, `dessiner_texte "..." gras`); los colores y los nombres de notas siguen en inglés canónico. La ayuda plana de `.crayon` y los errores de la API siguen el idioma del documento.
 
-El idioma de la interfaz de la aplicación sigue el idioma del sistema macOS y se puede seleccionar en Ajustes (**Idioma**) o anular para un inicio con `--locale fr_CA`. Los documentos nuevos de Crayon usan el idioma de la aplicación para su directiva y su programa de inicio. Los archivos de idioma están integrados y se pueden ampliar o reemplazar en `~/.crayon/locales/*.toml`; consulta [LOCALIZATION.md](LOCALIZATION.md).
+El idioma de la interfaz de la aplicación sigue el idioma del sistema macOS y se puede seleccionar en Ajustes (**Idioma**) o anular para un inicio con `--locale fr`. Los documentos nuevos de Crayon usan el idioma de la aplicación para su directiva y su programa de inicio. Los archivos de idioma están integrados y se pueden ampliar o reemplazar en `~/.crayon/locales/*.toml`; consulta [LOCALIZATION.md](LOCALIZATION.md).
 
 ## Errores
 
@@ -104,7 +106,7 @@ Tabla de opciones:
 }
 ```
 
-Cadenas de palabras clave de estilo: `bold`, `italic`, `thin`, `light`, `regular`/`normal`, `medium`, `semibold`, `heavy`, `black` (peso 900), `condensed`, `expanded`, `underline`. Varias se pueden combinar en una sola cadena, por ejemplo `"bold italic"`. Como `black` es una palabra clave de estilo, escribe `#000000` cuando quieras decir el color en un `drawtext` de dos argumentos que de otro modo sería ambiguo.
+Cadenas de palabras clave de estilo: `bold`, `italic`, `thin`, `light`, `regular`/`normal`, `medium`, `semibold`, `heavy`, `black` (peso 900), `condensed`, `expanded`, `underline`. Varias se pueden combinar en una sola cadena, por ejemplo `"bold italic"`. Como `black` es una palabra clave de estilo, escribe `#000000` cuando quieras decir el color en un `drawtext` de dos argumentos que de otro modo sería ambiguo. El alias localizado de ese peso, `negra`, sigue la misma regla.
 
 Prioridad de color: un `color` de la tabla de opciones, luego un color posicional explícito, luego un `text.attributes{ color = ... }` persistente y, por último, el color del lápiz activo.
 
@@ -176,7 +178,7 @@ El archivo de ajustes es TOML editable por el usuario. Un archivo mal formado se
 - **Papel** selecciona la textura predeterminada. Internamente y en la línea de comandos, el valor claro predeterminado sigue siendo `subtle`; **Pergamino** es `parchment` y **Blanco liso** es `none`. Un flag `--paper` explícito anula el valor guardado solo para ese inicio.
 - **Mando** elige **Cualquier mando** (el primer mando conectado) o un modelo concreto. Si no está disponible, Crayon usa el primer mando conectado.
 - **Salida de audio** elige el dispositivo predeterminado del sistema o uno con nombre. Un dispositivo ausente recurre al predeterminado con un mensaje; la música en reproducción se reinicia en el nuevo dispositivo.
-- **Tamaño del texto** escala todos los editores (Pequeña, Mediana, Grande).
+- **Tamaño del texto** escala todos los editores (Pequeño, Mediano, Grande).
 - **Seguir ejecutando sin foco** mantiene todas las ventanas en ejecución mientras Crayon es la aplicación activa. Desactivada, solo se ejecuta la ventana enfocada y el audio sin foco se detiene.
 - **Música** y **Efectos de sonido** son volúmenes generales (0–100 %) multiplicados por los volúmenes `music.volume`/`sound` de cada script.
 
@@ -281,4 +283,4 @@ Los gatillos pueden llegar como botones (`lt`/`rt`) o como ejes según el contro
 
 - `save_png(path)` — guarda la página actual como PNG. Captura el búfer que se está dibujando activamente; llama después de componer una página y antes de `flip()`.
 - `fps(n)` — fija la velocidad de fotogramas del libro animado.
-- `help(topic)` — muestra la ayuda. El editor solo muestra temas planos de `.crayon`; los temas exclusivos de Lua (`menu`, `music`, `sound`, `window`, `text`, `reset`) informan de que son solo para Lua.
+- `help(topic)` — muestra la ayuda. Solo imprime temas planos de `.crayon`; los lanzamientos desde la línea de comandos escriben en la terminal, mientras que la ventana no muestra la salida normal. Los temas exclusivos de Lua (`menu`, `music`, `sound`, `window`, `text`, `reset`) se informan como errores.

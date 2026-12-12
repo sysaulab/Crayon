@@ -12,6 +12,25 @@ const EMBEDDED: &str = include_str!("../assets/x11-colors.txt");
 
 pub struct ColorTable {
     map: HashMap<String, [u8; 3]>,
+    /// First name encountered for each RGB value, in file order.
+    first_names: HashMap<[u8; 3], String>,
+}
+
+/// One X11 color with its familiar first name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NamedColor {
+    pub name: String,
+    pub rgb: [u8; 3],
+}
+
+impl NamedColor {
+    pub fn hex(&self) -> String {
+        format_hex(self.rgb)
+    }
+
+    pub fn label(&self) -> String {
+        format!("{}  {}", self.name, self.hex())
+    }
 }
 
 impl ColorTable {
@@ -39,6 +58,7 @@ impl ColorTable {
     /// Parse `R G B name` lines. Blank lines and `#` comments are skipped.
     pub fn parse(src: &str) -> Result<Self, String> {
         let mut map = HashMap::new();
+        let mut first_names = HashMap::new();
         for (i, raw) in src.lines().enumerate() {
             let line = raw.trim();
             if line.is_empty() || line.starts_with('#') {
@@ -67,11 +87,32 @@ impl ColorTable {
                     ));
                 }
             }
+            first_names.entry([r, g, b]).or_insert_with(|| name.clone());
         }
         if map.is_empty() {
             return Err("color table is empty".into());
         }
-        Ok(Self { map })
+        Ok(Self { map, first_names })
+    }
+
+    /// One entry per unique RGB value, using the first (familiar) name in the
+    /// file, sorted case-insensitively by name.
+    pub fn unique_named_colors(&self) -> Vec<NamedColor> {
+        let mut colors: Vec<NamedColor> = self
+            .first_names
+            .iter()
+            .map(|(rgb, name)| NamedColor {
+                name: name.clone(),
+                rgb: *rgb,
+            })
+            .collect();
+        colors.sort_by(|a, b| {
+            a.name
+                .to_ascii_lowercase()
+                .cmp(&b.name.to_ascii_lowercase())
+                .then_with(|| a.name.cmp(&b.name))
+        });
+        colors
     }
 
     pub fn lookup(&self, name: &str) -> Option<[u8; 3]> {
@@ -84,9 +125,26 @@ impl ColorTable {
     }
 }
 
+/// Format an RGB triple as `#RRGGBB` (uppercase).
+pub fn format_hex(rgb: [u8; 3]) -> String {
+    format!("#{:02X}{:02X}{:02X}", rgb[0], rgb[1], rgb[2])
+}
+
+/// Convert unit-range color components (0.0..=1.0) to 0..=255, clamping
+/// non-finite values to zero.
+pub fn rgb_from_unit(r: f64, g: f64, b: f64) -> [u8; 3] {
+    fn unit(v: f64) -> u8 {
+        if !v.is_finite() {
+            return 0;
+        }
+        (v.clamp(0.0, 1.0) * 255.0).round() as u8
+    }
+    [unit(r), unit(g), unit(b)]
+}
+
 /// Parse `#RGB` or `#RRGGBB` (case-insensitive). The engine has no alpha,
 /// so 4- and 8-digit forms are intentionally not accepted.
-fn parse_hex(s: &str) -> Option<[u8; 3]> {
+pub fn parse_hex(s: &str) -> Option<[u8; 3]> {
     let hex = s.trim().strip_prefix('#')?;
     let bytes = hex.as_bytes();
     let digit = |b: u8| (b as char).to_digit(16).map(|d| d as u8);
@@ -219,5 +277,72 @@ mod tests {
             table.lookup("Light Goldenrod Yellow"),
             Some([250, 250, 210])
         );
+    }
+
+    #[test]
+    fn unique_colors_use_the_familiar_first_name() {
+        let table = ColorTable::parse("255 0 0 red\n255 0 0 red1\n0 0 0 black\n").unwrap();
+        let colors = table.unique_named_colors();
+        assert_eq!(colors.len(), 2);
+        let red = colors.iter().find(|c| c.rgb == [255, 0, 0]).unwrap();
+        assert_eq!(red.name, "red", "the first definition wins");
+    }
+
+    #[test]
+    fn embedded_unique_palette_has_familiar_names() {
+        use std::collections::HashSet;
+        let table = ColorTable::parse(EMBEDDED).unwrap();
+        let colors = table.unique_named_colors();
+        assert_eq!(colors.len(), 512, "one name per unique RGB");
+        let name_of = |rgb: [u8; 3]| {
+            colors
+                .iter()
+                .find(|color| color.rgb == rgb)
+                .map(|color| color.name.as_str())
+                .unwrap()
+        };
+        assert_eq!(name_of([0, 0, 0]), "black");
+        assert_eq!(name_of([255, 255, 255]), "white");
+        assert_eq!(name_of([255, 0, 0]), "red");
+        assert_eq!(name_of([0, 255, 0]), "green");
+        assert_eq!(name_of([0, 0, 255]), "blue");
+        assert_eq!(name_of([190, 190, 190]), "gray");
+        let mut seen = HashSet::new();
+        assert!(colors.iter().all(|color| seen.insert(color.rgb)));
+        assert!(colors.windows(2).all(|pair| {
+            pair[0].name.to_ascii_lowercase() <= pair[1].name.to_ascii_lowercase()
+        }));
+        assert!(colors[0].label().contains("  #"));
+    }
+
+    #[test]
+    fn named_color_hex_and_label() {
+        let color = NamedColor {
+            name: "black".into(),
+            rgb: [0, 0, 0],
+        };
+        assert_eq!(color.hex(), "#000000");
+        assert_eq!(color.label(), "black  #000000");
+        assert_eq!(
+            NamedColor {
+                name: "coral".into(),
+                rgb: [255, 127, 80]
+            }
+            .label(),
+            "coral  #FF7F50"
+        );
+    }
+
+    #[test]
+    fn hex_round_trips_and_unit_components_clamp() {
+        for rgb in [[0, 0, 0], [255, 127, 80], [10, 11, 12]] {
+            assert_eq!(parse_hex(&format_hex(rgb)), Some(rgb));
+        }
+        assert_eq!(
+            parse_hex(&format_hex([255, 127, 80]).to_ascii_lowercase()),
+            Some([255, 127, 80])
+        );
+        assert_eq!(rgb_from_unit(0.5, 1.0, -1.0), [128, 255, 0]);
+        assert_eq!(rgb_from_unit(f64::NAN, f64::INFINITY, 0.25), [0, 0, 64]);
     }
 }

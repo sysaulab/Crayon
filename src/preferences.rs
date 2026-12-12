@@ -411,7 +411,7 @@ mod tests {
             ),
             audio_output: Some("Studio Display Speakers".into()),
             editor_text_size: EditorTextSize::Large,
-            language: LanguagePreference::Code("fr_CA".into()),
+            language: LanguagePreference::Code("fr".into()),
             background_windows: true,
             music_volume: 0.55,
             sfx_volume: 0.25,
