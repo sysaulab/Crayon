@@ -20,8 +20,10 @@ pub const FLAT_COMMANDS: &[&str] = &[
     "blot",
     "circle",
     "arc",
+    "rectangle",
     "rect",
     "polygon",
+    "fullrectangle",
     "fullrect",
     "fullpolygon",
     "fullcircle",
@@ -52,8 +54,9 @@ pub const FLAT_COMMANDS: &[&str] = &[
     "print",
 ];
 
-/// Commands that can have a localized name. `plot` is a legacy English alias
-/// of `dot` and is deliberately not localized; non-English locales reject it.
+/// Commands that can have a localized name. Legacy English aliases (see
+/// [`LEGACY_ALIASES`]) are deliberately not localized; non-English locales
+/// reject them.
 pub const PRIMARY_COMMANDS: &[&str] = &[
     "pen",
     "thickness",
@@ -62,9 +65,9 @@ pub const PRIMARY_COMMANDS: &[&str] = &[
     "blot",
     "circle",
     "arc",
-    "rect",
+    "rectangle",
     "polygon",
-    "fullrect",
+    "fullrectangle",
     "fullpolygon",
     "fullcircle",
     "fullarc",
@@ -92,6 +95,15 @@ pub const PRIMARY_COMMANDS: &[&str] = &[
     "setting",
     "help",
     "print",
+];
+
+/// Legacy English-only command aliases, as `(alias, canonical)`. Each alias is
+/// valid in English `.crayon`/`.lua` and must also appear in [`FLAT_COMMANDS`],
+/// but is excluded from [`PRIMARY_COMMANDS`] so it is never localized.
+pub const LEGACY_ALIASES: &[(&str, &str)] = &[
+    ("plot", "dot"),
+    ("rect", "rectangle"),
+    ("fullrect", "fullrectangle"),
 ];
 
 /// Namespace tables exposed to `.crayon`.

@@ -64,8 +64,8 @@ while true do
         line(cx, cy, ( cx + 40 ), ( cy + offset ))
     else
         pen("dark orange", 8)
-        rect(( cx - 50 ), ( cy - 50 ), 100, 100)
-        fullrect(( cx - 20 ), ( cy - 20 ), 40, 40)
+        rectangle(( cx - 50 ), ( cy - 50 ), 100, 100)
+        fullrectangle(( cx - 20 ), ( cy - 20 ), 40, 40)
     end
 
     flip()

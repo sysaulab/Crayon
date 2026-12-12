@@ -1186,6 +1186,7 @@ pub fn english_error(key: &str) -> Option<&'static str> {
         "transpile.english_command" => {
             "English command '{word}' is not allowed here; use '{suggestion}'"
         }
+        "transpile.unknown_word" => "unknown word '{word}'; did you mean '{suggestion}'?",
         "transpile.english_alias" => {
             "English command '{word}' is not available in this language; use '{suggestion}'"
         }
@@ -1460,7 +1461,7 @@ file = "Dossier"
         assert_eq!(russian.localized_keyword("elseif"), "иначе_если");
         assert_eq!(russian.canonical_command("круг"), Some("circle"));
         assert_eq!(
-            russian.localized_command("fullrect"),
+            russian.localized_command("fullrectangle"),
             "залить_прямоугольник"
         );
         assert_eq!(russian.localized_command("drawtext"), "написать_текст");

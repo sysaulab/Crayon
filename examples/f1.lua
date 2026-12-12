@@ -69,7 +69,7 @@ end
 local function label(x, y, str, px, fg, bg)
   local w = text_w(str, px)
   pen(bg, 1)
-  fullrect(x - math.floor(px * 1.5), y - math.floor(px * 1.5), w + px * 3, 7 * px + px * 3)
+  fullrectangle(x - math.floor(px * 1.5), y - math.floor(px * 1.5), w + px * 3, 7 * px + px * 3)
   draw_text(x, y, str, px, fg)
 end
 
@@ -77,7 +77,7 @@ end
 local function banner(y, str, px, fg)
   local w = text_w(str, px)
   pen("black", 1)
-  fullrect(math.floor(W * 0.5 - w * 0.5 - px * 3), y - px * 3,
+  fullrectangle(math.floor(W * 0.5 - w * 0.5 - px * 3), y - px * 3,
            w + px * 6, 7 * px + px * 6)
   text_centered(y, str, px, fg)
 end
@@ -173,7 +173,7 @@ local function solid_disc(cx, cy, r, color, step)
   local yy = -r
   while yy < r do
     local hw = math.sqrt(math.max(0, r * r - yy * yy))
-    if hw > 0.5 then fullrect(cx - hw, cy + yy, hw * 2, step) end
+    if hw > 0.5 then fullrectangle(cx - hw, cy + yy, hw * 2, step) end
     yy = yy + step
   end
 end
@@ -191,7 +191,7 @@ local function solid_capsule(cx, top, h, r, color, step)
     elseif y > cy1 then d = y - cy1
     else d = 0 end
     local hw = math.sqrt(math.max(0, r * r - d * d))
-    if hw > 0.5 then fullrect(cx - hw, y, hw * 2, step) end
+    if hw > 0.5 then fullrectangle(cx - hw, y, hw * 2, step) end
     y = y + step
   end
 end
@@ -208,7 +208,7 @@ local function paint_car(cx, base, s, paint, detail, lean, flame)
 
   local function box(x, y, w, h, color)
     pen(color, 1)
-    fullrect(X(x, y + h * 0.5) - w * s * 0.5, Y(y + h), w * s + 1, h * s + 1)
+    fullrectangle(X(x, y + h * 0.5) - w * s * 0.5, Y(y + h), w * s + 1, h * s + 1)
   end
   local function disc(x, y, r, color)
     pen(color, 1)
@@ -477,11 +477,11 @@ end
 local function sky()
   local b = HORIZON
   pen("skyblue", 1)
-  fullrect(0, 0, W, math.floor(b * 0.56))
+  fullrectangle(0, 0, W, math.floor(b * 0.56))
   pen("lightblue", 1)
-  fullrect(0, math.floor(b * 0.56), W, math.floor(b * 0.30))
+  fullrectangle(0, math.floor(b * 0.56), W, math.floor(b * 0.30))
   pen("white", 1)
-  fullrect(0, math.floor(b * 0.86), W, b - math.floor(b * 0.86) + 2)
+  fullrectangle(0, math.floor(b * 0.86), W, b - math.floor(b * 0.86) + 2)
 
   -- sun
   local sx, sy, sr = W * 0.76, b * 0.44, H * 0.052
@@ -547,7 +547,7 @@ local function road()
     -- mown grass stripes
     local grass = (math.floor(world / 38) % 2 == 0) and "limegreen" or "forestgreen"
     pen(grass, 1)
-    fullrect(0, y, W, row)
+    fullrectangle(0, y, W, row)
 
     -- asphalt, with distance haze toward the horizon
     local asphalt
@@ -555,27 +555,27 @@ local function road()
     elseif t < 0.09 then asphalt = "silver"
     else asphalt = "dimgray" end
     pen(asphalt, 1)
-    fullrect(left, y, right - left, row)
+    fullrectangle(left, y, right - left, row)
 
     -- solid white track edges
     local ew = math.max(1, 5 * t)
     pen("white", 1)
-    fullrect(left, y, ew, row)
-    fullrect(right - ew, y, ew, row)
+    fullrectangle(left, y, ew, row)
+    fullrectangle(right - ew, y, ew, row)
 
     -- dashed lane divisions (3 lanes)
     if t > 0.075 and (math.floor(world / 20) % 2 == 0) then
       local lw = math.max(1, 6 * t)
-      fullrect(cx - half / 3 - lw * 0.5, y, lw, row)
-      fullrect(cx + half / 3 - lw * 0.5, y, lw, row)
+      fullrectangle(cx - half / 3 - lw * 0.5, y, lw, row)
+      fullrectangle(cx + half / 3 - lw * 0.5, y, lw, row)
     end
 
     -- red/white kerbs
     local cw = math.max(1, 12 * t)
     local curb = (math.floor(world / 12) % 2 == 0) and "red" or "white"
     pen(curb, 1)
-    fullrect(left - cw, y, cw, row)
-    fullrect(right, y, cw, row)
+    fullrectangle(left - cw, y, cw, row)
+    fullrectangle(right, y, cw, row)
   end
 end
 
@@ -601,11 +601,11 @@ local function trackside()
         for _, sd in ipairs({ -1, 1 }) do
           local x = cx + sd * (half + 20 * s)
           pen("gray23", 1)
-          fullrect(x - 2.6 * s, y - ph, 5.2 * s, ph)
+          fullrectangle(x - 2.6 * s, y - ph, 5.2 * s, ph)
           pen(warm and "red" or "white", 1)
-          fullrect(x - 3.8 * s, y - ph - 6 * s, 7.6 * s, 6 * s)
+          fullrectangle(x - 3.8 * s, y - ph - 6 * s, 7.6 * s, 6 * s)
           pen("white", 1)
-          fullrect(x - 3.8 * s, y - ph * 0.62, 7.6 * s, 3 * s)
+          fullrectangle(x - 3.8 * s, y - ph * 0.62, 7.6 * s, 3 * s)
         end
 
         -- billboards every so often
@@ -614,13 +614,13 @@ local function trackside()
           local bx = cx + side * 2.15 * half
           local bw, bh = 96 * s, 58 * s
           pen("gray23", 1)
-          fullrect(bx - 3 * s, y - bh * 0.55, 6 * s, bh * 0.55)
+          fullrectangle(bx - 3 * s, y - bh * 0.55, 6 * s, bh * 0.55)
           pen(adColors[(math.floor(n / 7)) % 3 + 1], 1)
-          fullrect(bx - bw * 0.5, y - bh, bw, bh * 0.52)
+          fullrectangle(bx - bw * 0.5, y - bh, bw, bh * 0.52)
           pen("white", 1)
-          fullrect(bx - bw * 0.5, y - bh * 0.82, bw, bh * 0.08)
+          fullrectangle(bx - bw * 0.5, y - bh * 0.82, bw, bh * 0.08)
           pen("black", 1)
-          fullrect(bx - bw * 0.3, y - bh * 0.66, bw * 0.6, bh * 0.07)
+          fullrectangle(bx - bw * 0.3, y - bh * 0.66, bw * 0.6, bh * 0.07)
         end
       end
     end
@@ -647,7 +647,7 @@ local function trees()
         local wid = 60 * t
 
         pen("saddlebrown", 1)
-        fullrect(x - 2.4 * t, y - hgt * 0.32, 4.8 * t, hgt * 0.32)
+        fullrectangle(x - 2.4 * t, y - hgt * 0.32, 4.8 * t, hgt * 0.32)
         pen("darkgreen", 1)
         fullpolygon(x, y - hgt,
                     x - wid * 0.50, y - hgt * 0.30,
@@ -764,8 +764,8 @@ local function overlays()
     local a = clamp(crashFlash / 18, 0, 1)
     pen("red", 1)
     local bar = math.floor(H * 0.012 * a + 1)
-    fullrect(0, 0, W, bar)
-    fullrect(0, H - bar, W, bar)
+    fullrectangle(0, 0, W, bar)
+    fullrectangle(0, H - bar, W, bar)
   end
 
   if lapFlash > 0 and state == "race" then
@@ -797,11 +797,11 @@ local function title_screen()
   local bh = math.floor(H * 0.40)
 
   pen("black", 1)
-  fullrect(bx, by, bw, bh)
+  fullrectangle(bx, by, bw, bh)
   pen("yellow", math.max(2, math.floor(H / 300)))
-  rect(bx + 8, by + 8, bw - 16, bh - 16)
+  rectangle(bx + 8, by + 8, bw - 16, bh - 16)
   pen("red", math.max(1, math.floor(H / 600)))
-  rect(bx + 18, by + 18, bw - 36, bh - 36)
+  rectangle(bx + 18, by + 18, bw - 36, bh - 36)
 
   local tx = math.floor(TITLE_PX * 1.5)
   text_centered(by + math.floor(bh * 0.10), "CRAYON GP", tx, "yellow")

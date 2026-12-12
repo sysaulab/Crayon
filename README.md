@@ -12,7 +12,7 @@ Created by **Sylvain Saucier**.
 - **Crayon rendering** — waxy brushes, paper grain, soft feathering, and
   translucent accumulation on a generated paper texture.
 - **Lua 5.4 scripting** — a compact drawing API (`line`, `dot`, `blot`,
-  `circle`, `fullrect`, …) plus keyboard, mouse, gamepad, music, and sound.
+  `circle`, `fullrectangle`, …) plus keyboard, mouse, gamepad, music, and sound.
 - **`.crayon`** — a punctuation-light language for kids, transpiled to Lua and
   run in a restricted environment (`io`, `os`, `load`, `dofile`, `require`, and
   friends are unavailable); `.lua` scripts keep the full standard library.

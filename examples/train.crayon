@@ -29,7 +29,7 @@ loop
 
     -- ── Grass ──
     pen limegreen
-    fullrect 0 900 1600 300
+    fullrectangle 0 900 1600 300
 
     -- ── Railway ──
     pen saddlebrown 6
@@ -47,10 +47,10 @@ loop
 
     -- ── Engine (cab at the back, boiler and chimney in front) ──
     pen red
-    fullrect x 850 110 170
-    fullrect x 900 240 120
+    fullrectangle x 850 110 170
+    fullrectangle x 900 240 120
     pen black
-    fullrect (x + 190) 840 44 60
+    fullrectangle (x + 190) 840 44 60
 
     -- Puffs of smoke trailing behind
     pen white
@@ -83,8 +83,8 @@ loop
         else
             pen gold
         end
-        fullrect wx 910 240 110
-        fullrect (wx + 15) 880 210 30
+        fullrectangle wx 910 240 110
+        fullrectangle (wx + 15) 880 210 30
 
         pen black
         fullcircle (wx + 60) 1030 30

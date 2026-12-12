@@ -60,10 +60,10 @@ Piirtokoordinaattien ja säteiden täytyy olla äärellisiä ja välillä ±1e9.
 - `line(x1, y1, x2, y2)` — suora viiva nykyisellä kynällä.
 - `arc(cx, cy, r, start_deg, end_deg)` — kaari. 0° on oikealla, 90° alaspäin.
 - `circle(cx, cy, r)` — ympyrän ääriviiva.
-- `rect(x, y, w, h)` — suorakaiteen ääriviiva.
+- `rectangle(x, y, w, h)` — suorakaiteen ääriviiva.
 - `polygon(x1, y1, x2, y2, x3, y3, ...)` — suljettu monikulmion ääriviiva pisteiden kautta; peräkkäiset pisteet yhdistetään ja viimeinen yhdistetään takaisin ensimmäiseen. Tarvitaan vähintään 3 `(x, y)`-paria ja parillinen määrä argumentteja.
-- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — täytetty monikulmio even-odd-säännöllä. Täyttää kiinteät alueet (kuten `fullrect`) eikä vaaleaa kynänjälkeä, joten suuret muodot pysyvät peittävinä ja edullisina. Tarvitaan vähintään 3 `(x, y)`-paria. `color` on valinnainen ja hyväksyy minkä tahansa värinimen tai heksa-arvon; se käyttää oletuksena aktiivisen kynän väriä.
-- `fullrect(x, y, w, h)` — kiinteä suorakaide.
+- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — täytetty monikulmio even-odd-säännöllä. Täyttää kiinteät alueet (kuten `fullrectangle`) eikä vaaleaa kynänjälkeä, joten suuret muodot pysyvät peittävinä ja edullisina. Tarvitaan vähintään 3 `(x, y)`-paria. `color` on valinnainen ja hyväksyy minkä tahansa värinimen tai heksa-arvon; se käyttää oletuksena aktiivisen kynän väriä.
+- `fullrectangle(x, y, w, h)` — kiinteä suorakaide.
 - `fullcircle(cx, cy, r, color?)` — täytetty ympyrä. `color` on valinnainen ja hyväksyy minkä tahansa värinimen tai heksa-arvon.
 - `fullarc(cx, cy, r, start_deg, end_deg, color?)` — täytetty sektori. `color` on valinnainen ja hyväksyy minkä tahansa värinimen tai heksa-arvon.
 - `dot(x, y, color?)` — yksi kiinteä piste tavallisella väriliidun peittävyydellä (85 %) nykyistä kynän leveyttä käyttäen. `color` on valinnainen.
@@ -80,7 +80,7 @@ Piirtokoordinaattien ja säteiden täytyy olla äärellisiä ja välillä ±1e9.
 
 ## Teksti
 
-Teksti käyttää sisäänrakennettua **Noto Sans Mono** -muuttujafonttia. Koordinaatit ovat rivilaatikon vasen yläkulma (kuten `rect`), ja päätteen kohdistin alkaa kohdasta `(16, 16)`. Yksi tekstikutsu hyväksyy enintään 10 000 merkkiä; pidemmät merkkijonot nostavat virheen sen sijaan, että ne estäisivät tapahtumasilmukan.
+Teksti käyttää sisäänrakennettua **Noto Sans Mono** -muuttujafonttia. Koordinaatit ovat rivilaatikon vasen yläkulma (kuten `rectangle`), ja päätteen kohdistin alkaa kohdasta `(16, 16)`. Yksi tekstikutsu hyväksyy enintään 10 000 merkkiä; pidemmät merkkijonot nostavat virheen sen sijaan, että ne estäisivät tapahtumasilmukan.
 
 - `drawtext(text, attributes?, color?)` — päätetyylinen tulostus: piirtää kohdistimeen ja siirtyy seuraavalle riville (kuten `println`). Oletuksena käytetään aktiivisen kynän väriä. Kahdella argumentilla taulukko tai tunnistettu tyyliavainsana tulkitaan attribuuteiksi; kaikki muu tulkitaan väriksi.
 - `text.print(text, opts?)` — piirrä kohdistimeen ja siirry vaakasuunnassa. Sisäiset rivinvaihdot siirtyvät seuraavalle riville.

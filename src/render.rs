@@ -327,7 +327,7 @@ fn api_param(function: &str, pos: usize) -> Option<&'static str> {
         "blot" => &["x", "y"],
         "circle" => &["cx", "cy", "r"],
         "arc" => &["cx", "cy", "r", "start", "end"],
-        "rect" | "fullrect" => &["x", "y", "w", "h"],
+        "rectangle" | "rect" | "fullrectangle" | "fullrect" => &["x", "y", "w", "h"],
         "fullcircle" => &["cx", "cy", "r", "color"],
         "fullarc" => &["cx", "cy", "r", "start", "end", "color"],
         "flood_fill" => &["x", "y"],

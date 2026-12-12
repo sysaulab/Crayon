@@ -58,10 +58,10 @@ Les coordonnées et les rayons de dessin doivent être finis et dans ±1e9. Les 
 - `line(x1, y1, x2, y2)` — ligne droite avec le crayon courant.
 - `arc(cx, cy, r, start_deg, end_deg)` — arc. 0° est à droite, 90° vers le bas.
 - `circle(cx, cy, r)` — contour de cercle.
-- `rect(x, y, w, h)` — contour de rectangle.
+- `rectangle(x, y, w, h)` — contour de rectangle.
 - `polygon(x1, y1, x2, y2, x3, y3, ...)` — contour de polygone fermé passant par les points ; les points consécutifs sont reliés et le dernier se raccorde au premier. Exige au moins 3 paires `(x, y)` et un nombre pair d'arguments.
-- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — polygone plein selon la règle pair-impair. Remplit des étendues solides (comme `fullrect`) plutôt que le crayon pâle, donc les grandes formes restent opaques et peu coûteuses. Nécessite au moins 3 paires `(x, y)`. `color` est optionnel et accepte tout nom de couleur ou valeur hexadécimale ; sa valeur par défaut est la couleur du crayon actif.
-- `fullrect(x, y, w, h)` — rectangle solide.
+- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — polygone plein selon la règle pair-impair. Remplit des étendues solides (comme `fullrectangle`) plutôt que le crayon pâle, donc les grandes formes restent opaques et peu coûteuses. Nécessite au moins 3 paires `(x, y)`. `color` est optionnel et accepte tout nom de couleur ou valeur hexadécimale ; sa valeur par défaut est la couleur du crayon actif.
+- `fullrectangle(x, y, w, h)` — rectangle solide.
 - `fullcircle(cx, cy, r, color?)` — cercle plein. `color` est optionnel et accepte tout nom de couleur ou valeur hexadécimale.
 - `fullarc(cx, cy, r, start_deg, end_deg, color?)` — secteur plein. `color` est optionnel et accepte tout nom de couleur ou valeur hexadécimale.
 - `dot(x, y, color?)` — un point solide à l'opacité standard du crayon (85 %), en utilisant la largeur du crayon courant. `color` est optionnel.
@@ -78,7 +78,7 @@ Les coordonnées et les rayons de dessin doivent être finis et dans ±1e9. Les 
 
 ## Texte
 
-Le texte utilise la police variable intégrée **Noto Sans Mono**. Les coordonnées sont le coin supérieur gauche de la boîte de ligne (comme `rect`), et le curseur du terminal commence à `(16, 16)`. Un seul appel de texte accepte au plus 10 000 caractères ; les chaînes plus longues lèvent une erreur plutôt que de bloquer la boucle d'événements.
+Le texte utilise la police variable intégrée **Noto Sans Mono**. Les coordonnées sont le coin supérieur gauche de la boîte de ligne (comme `rectangle`), et le curseur du terminal commence à `(16, 16)`. Un seul appel de texte accepte au plus 10 000 caractères ; les chaînes plus longues lèvent une erreur plutôt que de bloquer la boucle d'événements.
 
 - `drawtext(text, attributes?, color?)` — impression de style terminal : dessine au curseur et passe à la ligne suivante (comme `println`). Utilise par défaut la couleur du crayon actif. Avec deux arguments, une table ou un mot-clé de style reconnu est traité comme des attributs ; tout le reste est traité comme une couleur.
 - `text.print(text, opts?)` — dessine au curseur et avance horizontalement. Les sauts de ligne intégrés passent à la ligne suivante.

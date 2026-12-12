@@ -60,10 +60,10 @@ Tekencoördinaten en stralen moeten eindig en binnen ±1e9 zijn. Segmenten en ge
 - `line(x1, y1, x2, y2)` — rechte lijn met de huidige pen.
 - `arc(cx, cy, r, start_deg, end_deg)` — boog. 0° is rechts, 90° is naar beneden.
 - `circle(cx, cy, r)` — omtrek van een cirkel.
-- `rect(x, y, w, h)` — omtrek van een rechthoek.
+- `rectangle(x, y, w, h)` — omtrek van een rechthoek.
 - `polygon(x1, y1, x2, y2, x3, y3, ...)` — gesloten polygoonomtrek door de punten; opeenvolgende punten worden verbonden en het laatste sluit weer aan op het eerste. Vereist minstens 3 `(x, y)`-paren en een even aantal argumenten.
-- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — gevulde polygoon volgens de even-onevenregel. Vult solide stukken (zoals `fullrect`) in plaats van de vage crayonkwast, zodat grote vormen dekkend en goedkoop blijven. Vereist minstens 3 `(x, y)`-paren. `color` is optioneel en accepteert elke kleurnaam of hexwaarde; standaard is de kleur van de actieve pen.
-- `fullrect(x, y, w, h)` — solide rechthoek.
+- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — gevulde polygoon volgens de even-onevenregel. Vult solide stukken (zoals `fullrectangle`) in plaats van de vage crayonkwast, zodat grote vormen dekkend en goedkoop blijven. Vereist minstens 3 `(x, y)`-paren. `color` is optioneel en accepteert elke kleurnaam of hexwaarde; standaard is de kleur van de actieve pen.
+- `fullrectangle(x, y, w, h)` — solide rechthoek.
 - `fullcircle(cx, cy, r, color?)` — gevulde cirkel. `color` is optioneel en accepteert elke kleurnaam of hexwaarde.
 - `fullarc(cx, cy, r, start_deg, end_deg, color?)` — gevulde sector. `color` is optioneel en accepteert elke kleurnaam of hexwaarde.
 - `dot(x, y, color?)` — één solide stip met de standaard crayonopaciteit (85%), met de huidige penbreedte. `color` is optioneel.
@@ -80,7 +80,7 @@ Tekencoördinaten en stralen moeten eindig en binnen ±1e9 zijn. Segmenten en ge
 
 ## Tekst
 
-Tekst gebruikt het ingebouwde variabele lettertype **Noto Sans Mono**. Coördinaten zijn de linkerbovenhoek van de regelbox (zoals `rect`), en de terminalcursor begint op `(16, 16)`. Eén tekstaanroep accepteert hoogstens 10.000 tekens; langere tekenreeksen geven een fout in plaats van de gebeurtenislus te blokkeren.
+Tekst gebruikt het ingebouwde variabele lettertype **Noto Sans Mono**. Coördinaten zijn de linkerbovenhoek van de regelbox (zoals `rectangle`), en de terminalcursor begint op `(16, 16)`. Eén tekstaanroep accepteert hoogstens 10.000 tekens; langere tekenreeksen geven een fout in plaats van de gebeurtenislus te blokkeren.
 
 - `drawtext(text, attributes?, color?)` — terminalachtig afdrukken: tekent bij de cursor en gaat naar de volgende regel (zoals `println`). Standaard is de kleur van de actieve pen. Met twee argumenten wordt een tabel of een erkend stijlsleutelwoord als attributen behandeld; al het andere wordt als kleur behandeld.
 - `text.print(text, opts?)` — tekent bij de cursor en schuift horizontaal op. Ingebedde nieuwe regels gaan naar de volgende regel.

@@ -1003,20 +1003,19 @@ fn install_body(
     let pg = pages.clone();
     let pc = pen.clone();
     let pa = pacing.clone();
-    globals.set(
-        "rect",
-        lua.create_function(move |lua, (x, y, w, h): (f64, f64, f64, f64)| {
-            let x = draw_number("rect", "x", x)?;
-            let y = draw_number("rect", "y", y)?;
-            let w = draw_number("rect", "w", w)?;
-            let h = draw_number("rect", "h", h)?;
-            draw_line_paced(lua, &pg, &pa, &pc, x, y, x + w, y)?;
-            draw_line_paced(lua, &pg, &pa, &pc, x + w, y, x + w, y + h)?;
-            draw_line_paced(lua, &pg, &pa, &pc, x + w, y + h, x, y + h)?;
-            draw_line_paced(lua, &pg, &pa, &pc, x, y + h, x, y)?;
-            Ok(())
-        })?,
-    )?;
+    let rect_fn = lua.create_function(move |lua, (x, y, w, h): (f64, f64, f64, f64)| {
+        let x = draw_number("rectangle", "x", x)?;
+        let y = draw_number("rectangle", "y", y)?;
+        let w = draw_number("rectangle", "w", w)?;
+        let h = draw_number("rectangle", "h", h)?;
+        draw_line_paced(lua, &pg, &pa, &pc, x, y, x + w, y)?;
+        draw_line_paced(lua, &pg, &pa, &pc, x + w, y, x + w, y + h)?;
+        draw_line_paced(lua, &pg, &pa, &pc, x + w, y + h, x, y + h)?;
+        draw_line_paced(lua, &pg, &pa, &pc, x, y + h, x, y)?;
+        Ok(())
+    })?;
+    globals.set("rectangle", rect_fn.clone())?;
+    globals.set("rect", rect_fn)?;
 
     // ── Polygon ──
     // Closed outline through the given vertices: every consecutive pair is
@@ -1041,7 +1040,7 @@ fn install_body(
 
     // ── Filled polygon ──
     // Even-odd scanline fill through the vertices, clipped to the canvas.
-    // Spans are filled solid (like fullrect) rather than stamped with the
+    // Spans are filled solid (like fullrectangle) rather than stamped with the
     // brush: large polygons are common scenery, and the crayon brush would
     // both wash out at narrow widths and cost area×brush-work per frame.
     // Like fullcircle/fullarc it accepts an optional trailing color.
@@ -1118,21 +1117,20 @@ fn install_body(
     let pg = pages.clone();
     let pc = pen.clone();
     let pa = pacing.clone();
-    globals.set(
-        "fullrect",
-        lua.create_function(move |_lua, (x, y, w, h): (f64, f64, f64, f64)| {
-            let x = draw_number("fullrect", "x", x)?;
-            let y = draw_number("fullrect", "y", y)?;
-            let w = draw_number("fullrect", "w", w)?;
-            let h = draw_number("fullrect", "h", h)?;
-            let color = pc.borrow().color;
-            let mut pm = pg.borrow_mut();
-            let c = pm.current_mut();
-            c.fill_rect(x as i32, y as i32, w as i32, h as i32, color);
-            pa.tick();
-            Ok(())
-        })?,
-    )?;
+    let fullrect_fn = lua.create_function(move |_lua, (x, y, w, h): (f64, f64, f64, f64)| {
+        let x = draw_number("fullrectangle", "x", x)?;
+        let y = draw_number("fullrectangle", "y", y)?;
+        let w = draw_number("fullrectangle", "w", w)?;
+        let h = draw_number("fullrectangle", "h", h)?;
+        let color = pc.borrow().color;
+        let mut pm = pg.borrow_mut();
+        let c = pm.current_mut();
+        c.fill_rect(x as i32, y as i32, w as i32, h as i32, color);
+        pa.tick();
+        Ok(())
+    })?;
+    globals.set("fullrectangle", fullrect_fn.clone())?;
+    globals.set("fullrect", fullrect_fn)?;
 
     // ── Filled circle / arc ──
     let pg = pages.clone();

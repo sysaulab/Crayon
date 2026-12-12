@@ -58,10 +58,10 @@ Las coordenadas de dibujo y los radios deben ser finitos y estar dentro de ±1e9
 - `line(x1, y1, x2, y2)` — línea recta con el lápiz actual.
 - `arc(cx, cy, r, start_deg, end_deg)` — arco. 0° está a la derecha, 90° hacia abajo.
 - `circle(cx, cy, r)` — contorno de círculo.
-- `rect(x, y, w, h)` — contorno de rectángulo.
+- `rectangle(x, y, w, h)` — contorno de rectángulo.
 - `polygon(x1, y1, x2, y2, x3, y3, ...)` — contorno de polígono cerrado que pasa por los puntos; los puntos consecutivos se unen y el último conecta de nuevo con el primero. Requiere al menos 3 pares `(x, y)` y un número par de argumentos.
-- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — polígono relleno con la regla par-impar. Rellena tramos sólidos (como `fullrect`) en lugar de la tenue brocha de cera, así que las formas grandes quedan opacas y baratas. Necesita al menos 3 pares `(x, y)`. `color` es opcional y acepta cualquier nombre de color o valor hexadecimal; por defecto usa el color del lápiz activo.
-- `fullrect(x, y, w, h)` — rectángulo sólido.
+- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — polígono relleno con la regla par-impar. Rellena tramos sólidos (como `fullrectangle`) en lugar de la tenue brocha de cera, así que las formas grandes quedan opacas y baratas. Necesita al menos 3 pares `(x, y)`. `color` es opcional y acepta cualquier nombre de color o valor hexadecimal; por defecto usa el color del lápiz activo.
+- `fullrectangle(x, y, w, h)` — rectángulo sólido.
 - `fullcircle(cx, cy, r, color?)` — círculo relleno. `color` es opcional y acepta cualquier nombre de color o valor hexadecimal.
 - `fullarc(cx, cy, r, start_deg, end_deg, color?)` — sector relleno. `color` es opcional y acepta cualquier nombre de color o valor hexadecimal.
 - `dot(x, y, color?)` — un punto sólido con la opacidad estándar de Crayon (85 %), usando el ancho del lápiz actual. `color` es opcional.
@@ -78,7 +78,7 @@ Las coordenadas de dibujo y los radios deben ser finitos y estar dentro de ±1e9
 
 ## Texto
 
-El texto usa la fuente variable integrada **Noto Sans Mono**. Las coordenadas son la esquina superior izquierda de la caja de línea (como `rect`), y el cursor de terminal empieza en `(16, 16)`. Una sola llamada de texto acepta como máximo 10 000 caracteres; las cadenas más largas lanzan un error en vez de bloquear el bucle de eventos.
+El texto usa la fuente variable integrada **Noto Sans Mono**. Las coordenadas son la esquina superior izquierda de la caja de línea (como `rectangle`), y el cursor de terminal empieza en `(16, 16)`. Una sola llamada de texto acepta como máximo 10 000 caracteres; las cadenas más largas lanzan un error en vez de bloquear el bucle de eventos.
 
 - `drawtext(text, attributes?, color?)` — impresión estilo terminal: dibuja en el cursor y pasa a la línea siguiente (como `println`). Por defecto usa el color del lápiz activo. Con dos argumentos, una tabla o una palabra clave de estilo reconocida se trata como atributos; cualquier otra cosa se trata como un color.
 - `text.print(text, opts?)` — dibuja en el cursor y avanza horizontalmente. Los saltos de línea incrustados avanzan a la línea siguiente.

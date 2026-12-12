@@ -45,15 +45,15 @@ pen "coral"                -- Pick your drawing color
 
 ### Draw Outlines vs. Filled Shapes
 
-* **Outlines:** `circle`, `rect`, `line`, `arc`, `polygon`
-* **Filled-in Shapes:** `fullcircle`, `fullrect`, `fullarc`, `fullpolygon`, `blot`
+* **Outlines:** `circle`, `rectangle`, `line`, `arc`, `polygon`
+* **Filled-in Shapes:** `fullcircle`, `fullrectangle`, `fullarc`, `fullpolygon`, `blot`
 
 ```crayon
 -- Draw a smiling robot face!
 clear "alice blue"
 
 pen "slate gray"
-fullrect 250 150 300 300   -- Head (x, y, width, height)
+fullrectangle 250 150 300 300   -- Head (x, y, width, height)
 
 pen "gold"
 fullcircle 330 240 25      -- Left eye (x, y, radius)
@@ -196,7 +196,7 @@ keys = setting
 | Wipe the screen | `clear "navy"` |
 | Change crayon color | `pen "hot pink"` |
 | Draw a filled circle | `fullcircle 400 300 50` |
-| Draw a filled box | `fullrect 100 100 200 150` |
+| Draw a filled box | `fullrectangle 100 100 200 150` |
 | Draw a straight line | `line 50 50 300 300` |
 | Write text on screen | `drawtext "Hi!" 200 200 40` |
 | Save a score or name | `setting "highscore" 500` |

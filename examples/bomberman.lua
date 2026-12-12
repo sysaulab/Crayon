@@ -110,7 +110,7 @@ local function text(x, y, str, px, color)
       local bits = glyph[row]
       for col = 1, 5 do
         if bits & (1 << (5 - col)) ~= 0 then
-          fullrect(x + (col - 1) * px, y + (row - 1) * px, px, px)
+          fullrectangle(x + (col - 1) * px, y + (row - 1) * px, px, px)
         end
       end
     end
@@ -174,7 +174,7 @@ local function filled_disc(cx, cy, r, color)
     local dy = y + sh * 0.5 - cy
     local half = math.sqrt(math.max(0, r * r - dy * dy))
     if half > 0.5 then
-      fullrect(math.floor(cx - half), math.floor(y), math.ceil(half * 2), math.ceil(sh) + 1)
+      fullrectangle(math.floor(cx - half), math.floor(y), math.ceil(half * 2), math.ceil(sh) + 1)
     end
   end
 end
@@ -189,7 +189,7 @@ local function filled_top_half(cx, cy, r, color)
     local dy = y + sh * 0.5 - cy
     local half = math.sqrt(math.max(0, r * r - dy * dy))
     if half > 0.5 then
-      fullrect(math.floor(cx - half), math.floor(y), math.ceil(half * 2), math.ceil(sh) + 1)
+      fullrectangle(math.floor(cx - half), math.floor(y), math.ceil(half * 2), math.ceil(sh) + 1)
     end
   end
 end
@@ -656,8 +656,8 @@ local function draw_bomber(px, py, s, face_x, face_y)
   filled_disc(px, py + s * 0.92, s * 0.82, "gainsboro")
 
   pen("navy", 1)
-  fullrect(math.floor(px - s * 0.55), math.floor(py + s * 0.55), math.ceil(s * 0.42), math.ceil(s * 0.32))
-  fullrect(math.floor(px + s * 0.13), math.floor(py + s * 0.55), math.ceil(s * 0.42), math.ceil(s * 0.32))
+  fullrectangle(math.floor(px - s * 0.55), math.floor(py + s * 0.55), math.ceil(s * 0.42), math.ceil(s * 0.32))
+  fullrectangle(math.floor(px + s * 0.13), math.floor(py + s * 0.55), math.ceil(s * 0.42), math.ceil(s * 0.32))
 
   filled_disc(px, py, s * 1.06, "gray35")
   filled_disc(px, py, s * 0.94, "white")
@@ -665,7 +665,7 @@ local function draw_bomber(px, py, s, face_x, face_y)
   -- Helmet: top half plus a brim.
   filled_top_half(px, py, s * 0.96, "dodgerblue")
   pen("royalblue", 1)
-  fullrect(math.floor(px - s * 0.98), math.floor(py - s * 0.06),
+  fullrectangle(math.floor(px - s * 0.98), math.floor(py - s * 0.06),
            math.ceil(s * 1.96), math.max(1, math.floor(s * 0.16)))
   filled_disc(px - s * 0.34, py - s * 0.48, s * 0.16, "lightskyblue")
 
@@ -674,7 +674,7 @@ local function draw_bomber(px, py, s, face_x, face_y)
   filled_disc(px - s * 0.30 + ex, py + s * 0.22 + ey, s * 0.11, "black")
   filled_disc(px + s * 0.30 + ex, py + s * 0.22 + ey, s * 0.11, "black")
   pen("black", 1)
-  fullrect(math.floor(px - s * 0.16 + ex), math.floor(py + s * 0.52 + ey),
+  fullrectangle(math.floor(px - s * 0.16 + ex), math.floor(py + s * 0.52 + ey),
            math.max(2, math.floor(s * 0.32)), math.max(1, math.floor(s * 0.06)))
 end
 
@@ -688,8 +688,8 @@ local function draw_foe_sprite(px, py, s, color, seed, look_x, look_y)
   -- Antennae.
   pen("gray20", 1)
   local ah = math.max(2, math.floor(s * 0.45))
-  fullrect(math.floor(px - s * 0.55), math.floor(py - s * 1.05 + wob), 2, ah)
-  fullrect(math.floor(px + s * 0.5), math.floor(py - s * 1.05 + wob), 2, ah)
+  fullrectangle(math.floor(px - s * 0.55), math.floor(py - s * 1.05 + wob), 2, ah)
+  fullrectangle(math.floor(px + s * 0.5), math.floor(py - s * 1.05 + wob), 2, ah)
   filled_disc(px - s * 0.52, py - s * 1.08 + wob, s * 0.12, "gold")
   filled_disc(px + s * 0.53, py - s * 1.08 + wob, s * 0.12, "gold")
 
@@ -701,7 +701,7 @@ local function draw_foe_sprite(px, py, s, color, seed, look_x, look_y)
   filled_disc(px - s * 0.28 + lx * 1.4, py - s * 0.02 + ly * 1.4 + wob, s * 0.10, "black")
   filled_disc(px + s * 0.28 + lx * 1.4, py - s * 0.02 + ly * 1.4 + wob, s * 0.10, "black")
   pen("black", 1)
-  fullrect(math.floor(px - s * 0.22), math.floor(py + s * 0.45 + wob),
+  fullrectangle(math.floor(px - s * 0.22), math.floor(py + s * 0.45 + wob),
            math.max(2, math.floor(s * 0.44)), math.max(1, math.floor(s * 0.07)))
 end
 
@@ -722,8 +722,8 @@ local function draw_bomb_sprite(px, py, s, pulse, urgent)
   pen("gray30", 1)
   local fx = px + r * 0.25
   local fy = py - r * 1.02
-  fullrect(math.floor(fx), math.floor(fy), math.max(2, math.floor(s * 0.10)), math.max(3, math.floor(s * 0.30)))
-  fullrect(math.floor(fx + s * 0.08), math.floor(fy - s * 0.16), math.max(2, math.floor(s * 0.22)), math.max(2, math.floor(s * 0.08)))
+  fullrectangle(math.floor(fx), math.floor(fy), math.max(2, math.floor(s * 0.10)), math.max(3, math.floor(s * 0.30)))
+  fullrectangle(math.floor(fx + s * 0.08), math.floor(fy - s * 0.16), math.max(2, math.floor(s * 0.22)), math.max(2, math.floor(s * 0.08)))
 
   local sparkle = 0.10 + 0.04 * math.abs(math.sin(clock * 18 + pulse))
   filled_disc(fx + s * 0.18, fy - s * 0.18, s * sparkle, "orange")
@@ -757,9 +757,9 @@ local function draw_pickup(p)
     filled_disc(px, py, s * 0.68, "black")
     filled_disc(px - s * 0.20, py - s * 0.22, s * 0.15, "gray55")
     pen("white", 1)
-    fullrect(math.floor(px - s * 0.08), math.floor(py + s * 0.18),
+    fullrectangle(math.floor(px - s * 0.08), math.floor(py + s * 0.18),
              math.max(2, math.floor(s * 0.16)), math.max(2, math.floor(s * 0.34)))
-    fullrect(math.floor(px - s * 0.25), math.floor(py + s * 0.30),
+    fullrectangle(math.floor(px - s * 0.25), math.floor(py + s * 0.30),
              math.max(2, math.floor(s * 0.50)), math.max(2, math.floor(s * 0.10)))
   end
 end
@@ -767,49 +767,49 @@ end
 -- ─── Board Rendering ────────────────────────────────────────────────────
 local function draw_floor(px, py, x, y)
   pen(((x + y) % 2 == 0) and "floralwhite" or "linen", 1)
-  fullrect(px, py, TILE, TILE)
+  fullrectangle(px, py, TILE, TILE)
 end
 
 local function draw_wall(px, py)
   pen("darkslateblue", 1)
-  fullrect(px, py, TILE, TILE)
+  fullrectangle(px, py, TILE, TILE)
   pen("slateblue", 1)
-  fullrect(px + 2, py + 2, TILE - 4, TILE - 4)
+  fullrectangle(px + 2, py + 2, TILE - 4, TILE - 4)
   local lip = math.max(2, math.floor(TILE * 0.10))
   pen("mediumslateblue", 1)
-  fullrect(px + 2, py + 2, TILE - 4, lip)
-  fullrect(px + 2, py + 2, lip, TILE - 4)
+  fullrectangle(px + 2, py + 2, TILE - 4, lip)
+  fullrectangle(px + 2, py + 2, lip, TILE - 4)
   pen("navy", 1)
-  fullrect(px + 2, py + TILE - 2 - lip, TILE - 4, lip)
-  fullrect(px + TILE - 2 - lip, py + 2, lip, TILE - 4)
+  fullrectangle(px + 2, py + TILE - 2 - lip, TILE - 4, lip)
+  fullrectangle(px + TILE - 2 - lip, py + 2, lip, TILE - 4)
   filled_disc(px + TILE * 0.5, py + TILE * 0.5, TILE * 0.11, "lightslateblue")
   filled_disc(px + TILE * 0.5, py + TILE * 0.5, TILE * 0.07, "navy")
 end
 
 local function draw_brick(px, py)
   pen("saddlebrown", 1)
-  fullrect(px + 1, py + 1, TILE - 2, TILE - 2)
+  fullrectangle(px + 1, py + 1, TILE - 2, TILE - 2)
   pen("chocolate", 1)
-  fullrect(px + 2, py + 2, TILE - 4, TILE - 4)
+  fullrectangle(px + 2, py + 2, TILE - 4, TILE - 4)
 
   local rows = 3
   local rh = math.max(3, math.floor((TILE - 4) / rows))
   for r = 0, rows - 1 do
     local yy = py + 2 + r * rh
     pen("peru", 1)
-    fullrect(px + 2, yy, TILE - 4, math.max(1, math.floor(rh * 0.18)))
+    fullrectangle(px + 2, yy, TILE - 4, math.max(1, math.floor(rh * 0.18)))
     pen("saddlebrown", 1)
-    fullrect(px + 2, yy + rh - 1, TILE - 4, 1)
+    fullrectangle(px + 2, yy + rh - 1, TILE - 4, 1)
     local joint = math.floor((TILE - 4) * ((r % 2 == 0) and 0.50 or 0.28))
-    fullrect(px + 2 + joint, yy, 1, math.max(1, rh - 1))
+    fullrectangle(px + 2 + joint, yy, 1, math.max(1, rh - 1))
   end
 end
 
 local function draw_board()
   pen("saddlebrown", 1)
-  fullrect(OX - 5, OY - 5, BOARD_W + 10, BOARD_H + 10)
+  fullrectangle(OX - 5, OY - 5, BOARD_W + 10, BOARD_H + 10)
   pen("black", 1)
-  fullrect(OX - 2, OY - 2, BOARD_W + 4, BOARD_H + 4)
+  fullrectangle(OX - 2, OY - 2, BOARD_W + 4, BOARD_H + 4)
 
   for y = 1, ROWS do
     for x = 1, COLS do
@@ -856,16 +856,16 @@ local function draw_entities()
     local a = p.life / p.max_life
     local s = math.max(1, math.floor(p.size * a))
     pen(p.color, 1)
-    fullrect(math.floor(p.x - s * 0.5), math.floor(p.y - s * 0.5), s, s)
+    fullrectangle(math.floor(p.x - s * 0.5), math.floor(p.y - s * 0.5), s, s)
   end
 end
 
 -- ─── HUD & Overlays ─────────────────────────────────────────────────────
 local function draw_hud()
   pen("floralwhite", 1)
-  fullrect(0, 0, W, HUD_H)
+  fullrectangle(0, 0, W, HUD_H)
   pen("tan", 1)
-  fullrect(0, HUD_H - 3, W, 3)
+  fullrectangle(0, HUD_H - 3, W, 3)
 
   local hp = math.max(2, math.floor(HUD_H / 18))
   local row1 = math.floor(HUD_H * 0.10)
@@ -884,13 +884,13 @@ end
 
 local function draw_panel(x, y, w, h)
   pen("gray20", 1)
-  fullrect(x - 6, y - 6, w + 12, h + 12)
+  fullrectangle(x - 6, y - 6, w + 12, h + 12)
   pen("floralwhite", 1)
-  fullrect(x, y, w, h)
+  fullrectangle(x, y, w, h)
   pen("orange", 1)
-  fullrect(x, y, w, 6)
+  fullrectangle(x, y, w, 6)
   pen("tan", 1)
-  fullrect(x, y + h - 6, w, 6)
+  fullrectangle(x, y + h - 6, w, 6)
 end
 
 local function draw_overlay(title, subtitle, accent)
@@ -914,7 +914,7 @@ local function draw_decor_strip()
       local py = strip_y + r * TILE
       if py < H then
         pen(((i + r) % 2 == 0) and "floralwhite" or "linen", 1)
-        fullrect(px, py, TILE, math.min(TILE, H - py))
+        fullrectangle(px, py, TILE, math.min(TILE, H - py))
       end
     end
   end

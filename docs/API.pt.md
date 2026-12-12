@@ -60,10 +60,10 @@ Coordenadas e raios de desenho devem ser finitos e dentro de ±1e9. Segmentos e 
 - `line(x1, y1, x2, y2)` — linha reta com a caneta atual.
 - `arc(cx, cy, r, start_deg, end_deg)` — arco. 0° fica à direita, 90° para baixo.
 - `circle(cx, cy, r)` — contorno de círculo.
-- `rect(x, y, w, h)` — contorno de retângulo.
+- `rectangle(x, y, w, h)` — contorno de retângulo.
 - `polygon(x1, y1, x2, y2, x3, y3, ...)` — contorno de polígono fechado passando pelos pontos; pontos consecutivos são unidos e o último se liga de volta ao primeiro. Exige pelo menos 3 pares `(x, y)` e um número par de argumentos.
-- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — polígono preenchido usando a regra par-ímpar. Preenche faixas sólidas (como `fullrect`) em vez do pincel de giz de cera claro, então formas grandes permanecem opacas e baratas. Precisa de pelo menos 3 pares `(x, y)`. `color` é opcional e aceita qualquer nome de cor ou valor hexadecimal; o padrão é a cor da caneta ativa.
-- `fullrect(x, y, w, h)` — retângulo sólido.
+- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — polígono preenchido usando a regra par-ímpar. Preenche faixas sólidas (como `fullrectangle`) em vez do pincel de giz de cera claro, então formas grandes permanecem opacas e baratas. Precisa de pelo menos 3 pares `(x, y)`. `color` é opcional e aceita qualquer nome de cor ou valor hexadecimal; o padrão é a cor da caneta ativa.
+- `fullrectangle(x, y, w, h)` — retângulo sólido.
 - `fullcircle(cx, cy, r, color?)` — círculo preenchido. `color` é opcional e aceita qualquer nome de cor ou valor hexadecimal.
 - `fullarc(cx, cy, r, start_deg, end_deg, color?)` — setor preenchido. `color` é opcional e aceita qualquer nome de cor ou valor hexadecimal.
 - `dot(x, y, color?)` — um ponto sólido na opacidade padrão do giz de cera (85%), usando a largura atual da caneta. `color` é opcional.
@@ -80,7 +80,7 @@ Coordenadas e raios de desenho devem ser finitos e dentro de ±1e9. Segmentos e 
 
 ## Texto
 
-O texto usa a fonte variável embutida **Noto Sans Mono**. As coordenadas são o canto superior esquerdo da caixa da linha (como em `rect`), e o cursor do terminal começa em `(16, 16)`. Uma única chamada de texto aceita no máximo 10.000 caracteres; strings mais longas geram um erro em vez de bloquear o laço de eventos.
+O texto usa a fonte variável embutida **Noto Sans Mono**. As coordenadas são o canto superior esquerdo da caixa da linha (como em `rectangle`), e o cursor do terminal começa em `(16, 16)`. Uma única chamada de texto aceita no máximo 10.000 caracteres; strings mais longas geram um erro em vez de bloquear o laço de eventos.
 
 - `drawtext(text, attributes?, color?)` — impressão no estilo terminal: desenha no cursor e passa para a linha seguinte (como `println`). Usa por padrão a cor da caneta ativa. Com dois argumentos, uma tabela ou uma palavra-chave de estilo reconhecida é tratada como atributos; qualquer outra coisa é tratada como cor.
 - `text.print(text, opts?)` — desenha no cursor e avança horizontalmente. Quebras de linha embutidas avançam para a linha seguinte.

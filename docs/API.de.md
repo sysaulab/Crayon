@@ -58,10 +58,10 @@ Zeichenkoordinaten und Radien müssen endlich und innerhalb von ±1e9 liegen. Se
 - `line(x1, y1, x2, y2)` — gerade Linie mit dem aktuellen Stift.
 - `arc(cx, cy, r, start_deg, end_deg)` — Bogen. 0° ist rechts, 90° ist unten.
 - `circle(cx, cy, r)` — Kreisumriss.
-- `rect(x, y, w, h)` — Rechteckumriss.
+- `rectangle(x, y, w, h)` — Rechteckumriss.
 - `polygon(x1, y1, x2, y2, x3, y3, ...)` — geschlossener Vieleckumriss durch die Punkte; aufeinanderfolgende Punkte werden verbunden und der letzte wird wieder mit dem ersten verbunden. Erfordert mindestens 3 `(x, y)`-Paare und eine gerade Anzahl von Argumenten.
-- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — gefülltes Vieleck nach der Gerade-ungerade-Regel. Füllt feste Spannen (wie `fullrect`) statt des schwachen Crayon-Pinsels, damit große Formen deckend und kostengünstig bleiben. Benötigt mindestens 3 `(x, y)`-Paare. `color` ist optional und akzeptiert jeden Farbnamen oder Hex-Wert; standardmäßig wird die aktive Stiftfarbe verwendet.
-- `fullrect(x, y, w, h)` — gefülltes Rechteck.
+- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — gefülltes Vieleck nach der Gerade-ungerade-Regel. Füllt feste Spannen (wie `fullrectangle`) statt des schwachen Crayon-Pinsels, damit große Formen deckend und kostengünstig bleiben. Benötigt mindestens 3 `(x, y)`-Paare. `color` ist optional und akzeptiert jeden Farbnamen oder Hex-Wert; standardmäßig wird die aktive Stiftfarbe verwendet.
+- `fullrectangle(x, y, w, h)` — gefülltes Rechteck.
 - `fullcircle(cx, cy, r, color?)` — gefüllter Kreis. `color` ist optional und akzeptiert jeden Farbnamen oder Hex-Wert.
 - `fullarc(cx, cy, r, start_deg, end_deg, color?)` — gefüllter Sektor. `color` ist optional und akzeptiert jeden Farbnamen oder Hex-Wert.
 - `dot(x, y, color?)` — ein fester Punkt mit der Standard-Crayon-Deckkraft (85 %), unter Verwendung der aktuellen Stiftbreite. `color` ist optional.
@@ -78,7 +78,7 @@ Zeichenkoordinaten und Radien müssen endlich und innerhalb von ±1e9 liegen. Se
 
 ## Text
 
-Text verwendet die eingebettete variable Schriftart **Noto Sans Mono**. Koordinaten sind die obere linke Ecke des Zeilenkastens (wie bei `rect`), und der Terminal-Cursor beginnt bei `(16, 16)`. Ein einzelner Textaufruf akzeptiert höchstens 10.000 Zeichen; längere Zeichenketten lösen einen Fehler aus, statt die Ereignisschleife zu blockieren.
+Text verwendet die eingebettete variable Schriftart **Noto Sans Mono**. Koordinaten sind die obere linke Ecke des Zeilenkastens (wie bei `rectangle`), und der Terminal-Cursor beginnt bei `(16, 16)`. Ein einzelner Textaufruf akzeptiert höchstens 10.000 Zeichen; längere Zeichenketten lösen einen Fehler aus, statt die Ereignisschleife zu blockieren.
 
 - `drawtext(text, attributes?, color?)` — Ausgabe im Terminalstil: zeichnet am Cursor und rückt in die nächste Zeile vor (wie `println`). Standardmäßig wird die aktive Stiftfarbe verwendet. Bei zwei Argumenten wird eine Tabelle oder ein erkanntes Stil-Schlüsselwort als Attribute behandelt; alles andere wird als Farbe behandelt.
 - `text.print(text, opts?)` — zeichnet am Cursor und rückt horizontal vor. Eingebettete Zeilenumbrüche rücken in die nächste Zeile vor.

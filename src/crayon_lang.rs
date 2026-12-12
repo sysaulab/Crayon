@@ -489,12 +489,131 @@ fn english_command_error(locale: &LocaleData, word: &str, line: usize) -> Option
         })
 }
 
-fn english_alias_error(locale: &LocaleData, word: &str, line: usize) -> TranspileError {
-    let suggestion = locale.localized_command("dot");
+fn english_alias_error(
+    locale: &LocaleData,
+    word: &str,
+    canonical: &str,
+    line: usize,
+) -> TranspileError {
+    let suggestion = locale.localized_command(canonical);
     TranspileError {
         line,
         message: locale.error(
             "transpile.english_alias",
+            &[("word", word), ("suggestion", suggestion)],
+        ),
+    }
+}
+
+/// The canonical command for a legacy English-only alias, if `word` is one.
+fn legacy_alias(word: &str) -> Option<&'static str> {
+    lang_spec::LEGACY_ALIASES
+        .iter()
+        .find(|(alias, _)| *alias == word)
+        .map(|(_, canonical)| *canonical)
+}
+
+/// Optimal string alignment distance (restricted Damerau–Levenshtein) over
+/// Unicode scalar values, so adjacent transpositions count as one edit and
+/// accented localized spellings (e.g. `épaisseur`, `arrêter`) compare correctly.
+fn levenshtein(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let n = a.len();
+    let m = b.len();
+    let mut d = vec![vec![0usize; m + 1]; n + 1];
+    for (i, row) in d.iter_mut().enumerate() {
+        row[0] = i;
+    }
+    for (j, cell) in d[0].iter_mut().enumerate() {
+        *cell = j;
+    }
+    for i in 1..=n {
+        for j in 1..=m {
+            let cost = if a[i - 1] == b[j - 1] { 0 } else { 1 };
+            let mut v = (d[i - 1][j] + 1)
+                .min(d[i][j - 1] + 1)
+                .min(d[i - 1][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                v = v.min(d[i - 2][j - 2] + 1);
+            }
+            d[i][j] = v;
+        }
+    }
+    d[n][m]
+}
+
+/// Every word of the `.crayon` language in the author's locale: the localized
+/// keywords and command spellings plus the canonical table/library names.
+///
+/// Keywords shorter than four characters (`if`, `in`, `do`, `or`, `and`, `not`,
+/// `for`, `end`, `nil`, …) are excluded: too many common identifiers sit within
+/// one edit of them, so suggesting them produces false positives (e.g. `foo`
+/// → `for`).
+fn known_vocabulary(locale: &LocaleData) -> Vec<String> {
+    let mut words: Vec<String> = lang_spec::KEYWORDS
+        .iter()
+        .map(|canonical| locale.localized_keyword(canonical).to_string())
+        .filter(|spelling| spelling.chars().count() >= 4)
+        .chain(
+            lang_spec::PRIMARY_COMMANDS
+                .iter()
+                .map(|canonical| locale.localized_command(canonical).to_string()),
+        )
+        .collect();
+    if locale.is_english() {
+        words.extend(
+            lang_spec::LEGACY_ALIASES
+                .iter()
+                .map(|(alias, _)| (*alias).to_string()),
+        );
+    }
+    words.extend(
+        lang_spec::CRAYON_ENV_TABLES
+            .iter()
+            .map(|w| (*w).to_string()),
+    );
+    words.extend(
+        lang_spec::CRAYON_ENV_SAFE_LIBS
+            .iter()
+            .map(|w| (*w).to_string()),
+    );
+    words.extend(
+        lang_spec::CRAYON_ENV_BASE_FUNCTIONS
+            .iter()
+            .map(|w| (*w).to_string()),
+    );
+    words.sort();
+    words.dedup();
+    words
+}
+
+/// The closest known global to `word`, when it is close enough to be a likely
+/// typo. Short words require an exact-ish match (distance 1); longer words
+/// allow distance 2.
+fn closest_known_word(word: &str, locale: &LocaleData) -> Option<String> {
+    let len = word.chars().count();
+    let threshold = if len <= 4 { 1 } else { 2 };
+    let mut best: Option<(usize, String)> = None;
+    for candidate in known_vocabulary(locale) {
+        let distance = levenshtein(word, &candidate);
+        if distance <= threshold && best.as_ref().is_none_or(|(d, _)| distance < *d) {
+            best = Some((distance, candidate));
+        }
+    }
+    best.map(|(_, candidate)| candidate)
+}
+
+fn unknown_word_error(
+    locale: &LocaleData,
+    word: &str,
+    suggestion: &str,
+    line: usize,
+) -> TranspileError {
+    TranspileError {
+        line,
+        message: locale.error(
+            "transpile.unknown_word",
             &[("word", word), ("suggestion", suggestion)],
         ),
     }
@@ -510,8 +629,8 @@ fn classify_head(word: &str, locale: &LocaleData, line: usize) -> Result<Head, T
     if let Some(error) = english_keyword_error(locale, word, line) {
         return Err(error);
     }
-    if word == "plot" {
-        return Err(english_alias_error(locale, word, line));
+    if let Some(canonical) = legacy_alias(word) {
+        return Err(english_alias_error(locale, word, canonical, line));
     }
     if let Some(error) = english_command_error(locale, word, line) {
         return Err(error);
@@ -564,11 +683,16 @@ fn render_expr(
                         out.push(command.to_string());
                         continue;
                     }
-                    if w == "plot" {
-                        return Err(english_alias_error(locale, w, line));
+                    if let Some(canonical) = legacy_alias(w) {
+                        return Err(english_alias_error(locale, w, canonical, line));
                     }
                     if let Some(error) = english_command_error(locale, w, line) {
                         return Err(error);
+                    }
+                    if !scopes.is_local(w) {
+                        if let Some(suggestion) = closest_known_word(w, locale) {
+                            return Err(unknown_word_error(locale, w, &suggestion, line));
+                        }
                     }
                     out.push(names.declare(w));
                     continue;
@@ -675,8 +799,8 @@ fn render_condition(
             let canonical = match locale.canonical_command(cmd) {
                 Some(command) => command.to_string(),
                 None => {
-                    if cmd == "plot" {
-                        return Err(english_alias_error(locale, cmd, line));
+                    if let Some(canonical) = legacy_alias(cmd) {
+                        return Err(english_alias_error(locale, cmd, canonical, line));
                     }
                     if let Some(error) = english_command_error(locale, cmd, line) {
                         return Err(error);
@@ -938,6 +1062,11 @@ pub fn transpile(
                 } else if is_assignment && !locale.is_english() && locale.is_reserved(&other) {
                     return Err(reserved_variable(&other, &locale, line));
                 } else {
+                    if is_identifier(&other) && !scopes.is_local(&other) {
+                        if let Some(suggestion) = closest_known_word(&other, &locale) {
+                            return Err(unknown_word_error(&locale, &other, &suggestion, line));
+                        }
+                    }
                     output_lines.push(command_call(
                         &other,
                         &tokens[1..],
@@ -998,6 +1127,10 @@ mod tests {
             .lua
     }
 
+    fn tr_err(src: &str) -> TranspileError {
+        transpile(src, LocaleRegistry::embedded(), None).expect_err("transpile should fail")
+    }
+
     fn complete(src: &str) -> bool {
         is_complete(src, LocaleRegistry::embedded(), None)
     }
@@ -1032,6 +1165,56 @@ mod tests {
     }
 
     #[test]
+    fn suggests_command_for_typo() {
+        let error = tr_err("cirkle 100 100 100\n");
+        assert_eq!(error.line, 1);
+        assert!(error.message.contains("did you mean"), "{}", error.message);
+        assert!(error.message.contains("circle"), "{}", error.message);
+    }
+
+    #[test]
+    fn suggests_localized_command_for_typo() {
+        let error = tr_err("-- locale fr\ncerlce 100 100 100\n");
+        assert_eq!(error.line, 2);
+        assert!(error.message.contains("cercle"), "{}", error.message);
+    }
+
+    #[test]
+    fn suggests_in_expression_call_position() {
+        let error = tr_err("x = cirkle(100)\n");
+        assert_eq!(error.line, 1);
+        assert!(error.message.contains("circle"), "{}", error.message);
+    }
+
+    #[test]
+    fn suggests_keyword_for_typo() {
+        let error = tr_err("whiel true\n");
+        assert_eq!(error.line, 1);
+        assert!(error.message.contains("did you mean"), "{}", error.message);
+        assert!(error.message.contains("while"), "{}", error.message);
+    }
+
+    #[test]
+    fn suggests_transposed_command_for_typo() {
+        let error = tr_err("plto 1 2\n");
+        assert_eq!(error.line, 1);
+        assert!(error.message.contains("plot"), "{}", error.message);
+    }
+
+    #[test]
+    fn leaves_unrelated_words_alone() {
+        let lua = tr("foo 1 2\n");
+        assert!(lua.contains("foo(1, 2)"), "{lua}");
+    }
+
+    #[test]
+    fn skips_declared_locals() {
+        let lua = tr("linn = 3\nlinn(1, 2)\n");
+        assert!(lua.contains("linn = 3"), "{lua}");
+        assert!(lua.contains("linn(1, 2)"), "{lua}");
+    }
+
+    #[test]
     fn transpiles_embedded_calls_and_grouped_arguments() {
         let src = "\
 cx = 4
@@ -1047,7 +1230,7 @@ loop
         pen red
     end
     line cx cy (cx + 40) (cy + offset)
-    rect (cx - 50) (cy - 50) 100 100
+    rectangle (cx - 50) (cy - 50) 100 100
     playsound pop.wav
     playsound clip.xyz
     pen music.play
@@ -1069,7 +1252,7 @@ end
             "{lua}"
         );
         assert!(
-            lua.contains("rect(( cx - 50 ), ( cy - 50 ), 100, 100)"),
+            lua.contains("rectangle(( cx - 50 ), ( cy - 50 ), 100, 100)"),
             "{lua}"
         );
         assert!(lua.contains("playsound(\"pop.wav\")"), "{lua}");
@@ -1213,6 +1396,28 @@ end
         )
         .expect_err("english if must fail");
         assert!(error.message.contains("si"), "{}", error.message);
+    }
+
+    #[test]
+    fn english_rectangle_and_legacy_rect_alias_transpile() {
+        let lua = tr("rectangle 100 100 300 200\nrect 100 100 300 200\n\
+             fullrectangle 100 100 300 200\nfullrect 100 100 300 200\n");
+        assert!(lua.contains("rectangle(100, 100, 300, 200)"), "{lua}");
+        assert!(lua.contains("rect(100, 100, 300, 200)"), "{lua}");
+        assert!(lua.contains("fullrectangle(100, 100, 300, 200)"), "{lua}");
+        assert!(lua.contains("fullrect(100, 100, 300, 200)"), "{lua}");
+    }
+
+    #[test]
+    fn localized_legacy_rect_alias_is_rejected() {
+        let error = transpile(
+            "-- locale fr\nrect 100 100 300 200\n",
+            LocaleRegistry::embedded(),
+            None,
+        )
+        .expect_err("legacy alias must fail in French");
+        assert_eq!(error.line, 2);
+        assert!(error.message.contains("rectangle"), "{}", error.message);
     }
 
     #[test]
@@ -1481,8 +1686,16 @@ end
                 "lápiz red\ncírculo_lleno 1 2 3\n",
                 "fullcircle(1, 2, 3)",
             ),
-            ("it", "rettangolo_pieno 1 2 3 4\n", "fullrect(1, 2, 3, 4)"),
-            ("de", "gefülltes_rechteck 1 2 3 4\n", "fullrect(1, 2, 3, 4)"),
+            (
+                "it",
+                "rettangolo_pieno 1 2 3 4\n",
+                "fullrectangle(1, 2, 3, 4)",
+            ),
+            (
+                "de",
+                "gefülltes_rechteck 1 2 3 4\n",
+                "fullrectangle(1, 2, 3, 4)",
+            ),
             (
                 "ru",
                 "если клик_мыши левая тогда\n  круг 1 2 3\nконец\n",

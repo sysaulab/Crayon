@@ -75,7 +75,7 @@ pub const PEN_OPACITY: f64 = 0.85;
 /// single `stamp_solid` call.
 pub const DOT_OPACITY: f32 = 0.85;
 
-/// Opacity (0.0..=1.0) of filled shapes (`fullrect`, `fullcircle`,
+/// Opacity (0.0..=1.0) of filled shapes (`fullrectangle`, `fullcircle`,
 /// `fullarc`, `flood_fill`). 1.0 means fully opaque.
 pub const FILL_OPACITY: f32 = 1.0;
 

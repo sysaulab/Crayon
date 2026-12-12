@@ -510,12 +510,12 @@ local function draw_background()
     local t = i / bands
     local shade = 0.55 + 0.45 * t
     pen(rgb_hex(24 * shade, 28 * shade, 38 * shade))
-    fullrect(0, i * band_h, VW, band_h + 1)
+    fullrectangle(0, i * band_h, VW, band_h + 1)
   end
 
   -- Horizon seam.
   pen("#0A0C10")
-  fullrect(0, HORIZON - 1 * UI, VW, 2 * UI)
+  fullrectangle(0, HORIZON - 1 * UI, VW, 2 * UI)
 
   if show_floor then
     -- Floor casting at band resolution. Each screen band samples world
@@ -554,7 +554,7 @@ local function draw_background()
         if color ~= run_color then
           if run_color then
             pen(run_color)
-            fullrect(run_start * seg_w, y, (s - run_start) * seg_w + 1, h + 1)
+            fullrectangle(run_start * seg_w, y, (s - run_start) * seg_w + 1, h + 1)
           end
           run_start = s
           run_color = color
@@ -567,11 +567,11 @@ local function draw_background()
     end
     if y < VH then
       pen("#2E2A24")
-      fullrect(0, y, VW, VH - y)
+      fullrectangle(0, y, VW, VH - y)
     end
   else
     pen("#2E2A24")
-    fullrect(0, HORIZON, VW, VH - HORIZON)
+    fullrectangle(0, HORIZON, VW, VH - HORIZON)
   end
 end
 
@@ -593,23 +593,23 @@ local function draw_walls()
     local style = WALL[wall_type] or WALL[1]
 
     pen(wall_color(wall_type, wall_x, side, perp))
-    fullrect(x, top, w, wall_h)
+    fullrectangle(x, top, w, wall_h)
 
     if wall_type == 5 then
       -- Door frame bands, a lit exit sign, and a brass handle.
       local band = math.max(1, math.min(5 * UI, wall_h * 0.018))
       pen("#222624")
-      fullrect(x, top + wall_h * 0.12, w, band)
-      fullrect(x, top + wall_h * 0.85, w, band)
+      fullrectangle(x, top + wall_h * 0.12, w, band)
+      fullrectangle(x, top + wall_h * 0.85, w, band)
       if wall_x > 0.36 and wall_x < 0.64 and wall_h > 30 * UI then
         pen("#3FD07A")
-        fullrect(x, top + wall_h * 0.065, w, math.max(1, wall_h * 0.028))
+        fullrectangle(x, top + wall_h * 0.065, w, math.max(1, wall_h * 0.028))
         pen("#1B5A36")
-        fullrect(x, top + wall_h * 0.093, w, math.max(1, wall_h * 0.006))
+        fullrectangle(x, top + wall_h * 0.093, w, math.max(1, wall_h * 0.006))
       end
       if wall_x > 0.78 and wall_x < 0.84 and wall_h > 18 * UI then
         pen("#D8A83A")
-        fullrect(x, top + wall_h * 0.46, w, wall_h * 0.05)
+        fullrectangle(x, top + wall_h * 0.46, w, wall_h * 0.05)
       end
     elseif style.rows > 1 and wall_h > 24 * UI then
       -- Horizontal mortar courses. Distant walls get fewer/no extra lines.
@@ -617,7 +617,7 @@ local function draw_walls()
       pen(mortar_color(wall_type, side, perp))
       for row = 1, style.rows - 1 do
         local y = top + wall_h * (row / style.rows)
-        fullrect(x, y - mh * 0.5, w, mh)
+        fullrectangle(x, y - mh * 0.5, w, mh)
       end
     end
 
@@ -626,9 +626,9 @@ local function draw_walls()
       local crown = math.max(1, math.min(3 * UI, wall_h * 0.018))
       local trim = math.max(1, math.min(4 * UI, wall_h * 0.025))
       pen("#1A1D21")
-      fullrect(x, top, w, crown)
+      fullrectangle(x, top, w, crown)
       pen("#15171A")
-      fullrect(x, top + wall_h - trim, w, trim + 1)
+      fullrectangle(x, top + wall_h - trim, w, trim + 1)
     end
   end
 end
@@ -653,26 +653,26 @@ local function draw_barrel(sx, top, w, h, shade)
     local bw = body_w * (0.86 + 0.14 * math.sin(math.pi * t))
     local y = top + i * step
     pen(body)
-    fullrect(sx - bw * 0.5, y, bw, step + 1)
+    fullrectangle(sx - bw * 0.5, y, bw, step + 1)
     pen(dark)
-    fullrect(sx - bw * 0.5, y, bw * 0.20, step + 1)
+    fullrectangle(sx - bw * 0.5, y, bw * 0.20, step + 1)
     pen(light)
-    fullrect(sx + bw * 0.18, y, bw * 0.09, step + 1)
+    fullrectangle(sx + bw * 0.18, y, bw * 0.09, step + 1)
   end
 
   pen(dark)
   local hoop = math.max(1, h * 0.045)
   for _, t in ipairs({ 0.17, 0.50, 0.83 }) do
     local bw = body_w * (0.86 + 0.14 * math.sin(math.pi * t))
-    fullrect(sx - bw * 0.5, top + h * t - hoop * 0.5, bw, hoop)
+    fullrectangle(sx - bw * 0.5, top + h * t - hoop * 0.5, bw, hoop)
   end
 
   local rim_w = body_w * 0.84
   local rim_h = math.max(2, h * 0.06)
   pen(shade_rgb(92, 62, 34, shade))
-  fullrect(sx - rim_w * 0.5, top, rim_w, rim_h)
+  fullrectangle(sx - rim_w * 0.5, top, rim_w, rim_h)
   pen(shade_rgb(142, 98, 56, shade))
-  fullrect(sx - rim_w * 0.5, top + rim_h, rim_w, math.max(1, h * 0.02))
+  fullrectangle(sx - rim_w * 0.5, top + rim_h, rim_w, math.max(1, h * 0.02))
 end
 
 local function draw_crate(sx, top, w, h, shade)
@@ -685,21 +685,21 @@ local function draw_crate(sx, top, w, h, shade)
   local light = shade_rgb(154, 116, 70, shade)
 
   pen(wood)
-  fullrect(x0, y0, cw, ch)
+  fullrectangle(x0, y0, cw, ch)
 
   local border = math.max(1, cw * 0.055)
   pen(dark)
-  fullrect(x0, y0, cw, border)
-  fullrect(x0, y0 + ch - border, cw, border)
-  fullrect(x0, y0, border, ch)
-  fullrect(x0 + cw - border, y0, border, ch)
+  fullrectangle(x0, y0, cw, border)
+  fullrectangle(x0, y0 + ch - border, cw, border)
+  fullrectangle(x0, y0, border, ch)
+  fullrectangle(x0 + cw - border, y0, border, ch)
 
   pen(light)
   local plank = math.max(1, ch * 0.03)
-  fullrect(x0 + border, y0 + ch * 0.34, cw - border * 2, plank)
-  fullrect(x0 + border, y0 + ch * 0.67, cw - border * 2, plank)
+  fullrectangle(x0 + border, y0 + ch * 0.34, cw - border * 2, plank)
+  fullrectangle(x0 + border, y0 + ch * 0.67, cw - border * 2, plank)
   pen(dark)
-  fullrect(sx - border * 0.5, y0 + border, border, ch - border * 2)
+  fullrectangle(sx - border * 0.5, y0 + border, border, ch - border * 2)
 
   local brace = math.max(1, math.min(3, math.floor(cw * 0.05)))
   pen(dark, brace)
@@ -723,20 +723,20 @@ local function draw_guard(enemy, sx, top, w, h, shade)
 
   -- Legs and boots.
   pen(uniform_dark)
-  fullrect(sx - w * 0.20 + stride, top + h * 0.58, w * 0.16, h * 0.34)
-  fullrect(sx + w * 0.04 - stride, top + h * 0.58, w * 0.16, h * 0.34)
+  fullrectangle(sx - w * 0.20 + stride, top + h * 0.58, w * 0.16, h * 0.34)
+  fullrectangle(sx + w * 0.04 - stride, top + h * 0.58, w * 0.16, h * 0.34)
   pen(boot)
-  fullrect(sx - w * 0.22 + stride, top + h * 0.91, w * 0.18, h * 0.07)
-  fullrect(sx + w * 0.04 - stride, top + h * 0.91, w * 0.18, h * 0.07)
+  fullrectangle(sx - w * 0.22 + stride, top + h * 0.91, w * 0.18, h * 0.07)
+  fullrectangle(sx + w * 0.04 - stride, top + h * 0.91, w * 0.18, h * 0.07)
 
   -- Torso, belt, arms, hands.
   pen(uniform)
-  fullrect(sx - w * 0.24, top + h * 0.24, w * 0.48, h * 0.36)
+  fullrectangle(sx - w * 0.24, top + h * 0.24, w * 0.48, h * 0.36)
   pen(boot)
-  fullrect(sx - w * 0.24, top + h * 0.55, w * 0.48, h * 0.05)
+  fullrectangle(sx - w * 0.24, top + h * 0.55, w * 0.48, h * 0.05)
   pen(uniform_dark)
-  fullrect(sx - w * 0.31, top + h * 0.26, w * 0.09, h * 0.29)
-  fullrect(sx + w * 0.22, top + h * 0.26, w * 0.09, h * 0.29)
+  fullrectangle(sx - w * 0.31, top + h * 0.26, w * 0.09, h * 0.29)
+  fullrectangle(sx + w * 0.22, top + h * 0.26, w * 0.09, h * 0.29)
   pen(skin)
   fullcircle(sx - w * 0.26, top + h * 0.56, math.max(1, w * 0.055))
   fullcircle(sx + w * 0.26, top + h * 0.56, math.max(1, w * 0.055))
@@ -745,17 +745,17 @@ local function draw_guard(enemy, sx, top, w, h, shade)
   pen(skin)
   fullcircle(sx, top + h * 0.17, math.max(1, w * 0.13))
   pen(helmet)
-  fullrect(sx - w * 0.15, top + h * 0.075, w * 0.30, h * 0.055)
-  fullrect(sx - w * 0.17, top + h * 0.115, w * 0.34, h * 0.025)
+  fullrectangle(sx - w * 0.15, top + h * 0.075, w * 0.30, h * 0.055)
+  fullrectangle(sx - w * 0.17, top + h * 0.115, w * 0.34, h * 0.025)
   pen(boot)
-  fullrect(sx - w * 0.07, top + h * 0.178, w * 0.04, h * 0.018)
-  fullrect(sx + w * 0.03, top + h * 0.178, w * 0.04, h * 0.018)
+  fullrectangle(sx - w * 0.07, top + h * 0.178, w * 0.04, h * 0.018)
+  fullrectangle(sx + w * 0.03, top + h * 0.178, w * 0.04, h * 0.018)
 
   -- Rifle held across the chest.
   pen(gun)
-  fullrect(sx - w * 0.12, top + h * 0.40, w * 0.46, h * 0.05)
-  fullrect(sx + w * 0.30, top + h * 0.385, w * 0.10, h * 0.035)
-  fullrect(sx - w * 0.10, top + h * 0.46, w * 0.05, h * 0.10)
+  fullrectangle(sx - w * 0.12, top + h * 0.40, w * 0.46, h * 0.05)
+  fullrectangle(sx + w * 0.30, top + h * 0.385, w * 0.10, h * 0.035)
+  fullrectangle(sx - w * 0.10, top + h * 0.46, w * 0.05, h * 0.10)
 
   if enemy.flash_timer > 0 then
     local mx, my = sx + w * 0.43, top + h * 0.405
@@ -773,14 +773,14 @@ local function draw_corpse(sx, top, w, h, shade)
   local blood = shade_rgb(92, 24, 20, shade)
 
   pen(blood)
-  fullrect(sx - w * 0.45, top + h * 0.58, w * 0.90, h * 0.42)
+  fullrectangle(sx - w * 0.45, top + h * 0.58, w * 0.90, h * 0.42)
   pen(uniform)
-  fullrect(sx - w * 0.40, top + h * 0.34, w * 0.76, h * 0.46)
+  fullrectangle(sx - w * 0.40, top + h * 0.34, w * 0.76, h * 0.46)
   fullcircle(sx - w * 0.38, top + h * 0.52, math.max(1, h * 0.34), uniform)
   pen(skin)
   fullcircle(sx + w * 0.36, top + h * 0.46, math.max(1, h * 0.22), skin)
   pen(dark)
-  fullrect(sx - w * 0.42, top + h * 0.72, w * 0.84, h * 0.12)
+  fullrectangle(sx - w * 0.42, top + h * 0.72, w * 0.84, h * 0.12)
 end
 
 local function draw_sprite(sprite, depth, lateral)
@@ -857,7 +857,7 @@ local function draw_minimap()
   local oy = 16 * UI
 
   pen("#080A0E")
-  fullrect(ox - 4 * UI, oy - 4 * UI, w + 8 * UI, h + 8 * UI)
+  fullrectangle(ox - 4 * UI, oy - 4 * UI, w + 8 * UI, h + 8 * UI)
   for r = 1, MAP_ROWS do
     for c = 1, MAP_COLS do
       local value = MAP[r][c]
@@ -869,7 +869,7 @@ local function draw_minimap()
         end
         if draw_cell then
           pen(wall_minimap_color(value))
-          fullrect(ox + (c - 1) * cell, oy + (r - 1) * cell, cell - 1, cell - 1)
+          fullrectangle(ox + (c - 1) * cell, oy + (r - 1) * cell, cell - 1, cell - 1)
         end
       end
     end
@@ -916,24 +916,24 @@ local function draw_gun()
 
   -- Grip.
   pen("#3A2819")
-  fullrect(gx - 15 * u, gy + 2 * u, 30 * u, 64 * u)
+  fullrectangle(gx - 15 * u, gy + 2 * u, 30 * u, 64 * u)
   pen("#241A12")
-  fullrect(gx - 15 * u, gy + 52 * u, 30 * u, 14 * u)
+  fullrectangle(gx - 15 * u, gy + 52 * u, 30 * u, 14 * u)
   pen("#523B24")
-  fullrect(gx - 11 * u, gy + 6 * u, 4 * u, 50 * u)
+  fullrectangle(gx - 11 * u, gy + 6 * u, 4 * u, 50 * u)
 
   -- Hands wrapped around the grip: fingers curl over the front, with the
   -- supporting hand slightly lower on the left.
   pen("#B57E4E")
-  fullrect(gx - 16 * u, gy + 22 * u, 32 * u, 14 * u)
-  fullrect(gx - 27 * u, gy + 32 * u, 27 * u, 30 * u)
-  fullrect(gx, gy + 38 * u, 27 * u, 26 * u)
+  fullrectangle(gx - 16 * u, gy + 22 * u, 32 * u, 14 * u)
+  fullrectangle(gx - 27 * u, gy + 32 * u, 27 * u, 30 * u)
+  fullrectangle(gx, gy + 38 * u, 27 * u, 26 * u)
   pen("#C08A5A", math.max(1, math.floor(1.0 * u)))
   fullcircle(gx - 14 * u, gy + 34 * u, 10 * u, "#C08A5A")
   fullcircle(gx + 13 * u, gy + 40 * u, 10 * u, "#C08A5A")
   pen("#7A4A28", math.max(1, math.floor(0.5 * u)))
-  fullrect(gx - 6 * u, gy + 22 * u, 1.5 * u, 14 * u)
-  fullrect(gx + 4 * u, gy + 22 * u, 1.5 * u, 14 * u)
+  fullrectangle(gx - 6 * u, gy + 22 * u, 1.5 * u, 14 * u)
+  fullrectangle(gx + 4 * u, gy + 22 * u, 1.5 * u, 14 * u)
   for i = 0, 1 do
     line(gx - 26 * u, gy + (38 + i * 6) * u, gx - 2 * u, gy + (40 + i * 6) * u)
     line(gx + 1 * u, gy + (44 + i * 6) * u, gx + 25 * u, gy + (46 + i * 6) * u)
@@ -941,22 +941,22 @@ local function draw_gun()
 
   -- Slide and barrel.
   pen("#23262C")
-  fullrect(gx - 25 * u, gy - 20 * u, 50 * u, 26 * u)
+  fullrectangle(gx - 25 * u, gy - 20 * u, 50 * u, 26 * u)
   pen("#3C4048")
-  fullrect(gx - 21 * u, gy - 17 * u, 42 * u, 3 * u)
+  fullrectangle(gx - 21 * u, gy - 17 * u, 42 * u, 3 * u)
   pen("#121418")
   for i = -1, 1 do
-    fullrect(gx + i * 9 * u - 1 * u, gy - 14 * u, 2 * u, 15 * u)
+    fullrectangle(gx + i * 9 * u - 1 * u, gy - 14 * u, 2 * u, 15 * u)
   end
-  fullrect(gx - 7 * u, gy - 42 * u, 14 * u, 24 * u)
+  fullrectangle(gx - 7 * u, gy - 42 * u, 14 * u, 24 * u)
   pen("#2A2E34")
-  fullrect(gx - 5 * u, gy - 39 * u, 3 * u, 20 * u)
-  fullrect(gx - 8 * u, gy - 45 * u, 16 * u, 3 * u)
+  fullrectangle(gx - 5 * u, gy - 39 * u, 3 * u, 20 * u)
+  fullrectangle(gx - 8 * u, gy - 45 * u, 16 * u, 3 * u)
   pen("#0A0C10")
-  fullrect(gx - 9 * u, gy + 6 * u, 18 * u, 4 * u)
-  fullrect(gx - 2 * u, gy - 48 * u, 4 * u, 6 * u)
+  fullrectangle(gx - 9 * u, gy + 6 * u, 18 * u, 4 * u)
+  fullrectangle(gx - 2 * u, gy - 48 * u, 4 * u, 6 * u)
   pen("#0A0C10", math.max(1, math.floor(0.6 * u)))
-  rect(gx - 12 * u, gy + 8 * u, 24 * u, 14 * u)
+  rectangle(gx - 12 * u, gy + 8 * u, 24 * u, 14 * u)
 
   if fire_timer > 0 then
     local f = fire_timer / 6.0
@@ -977,9 +977,9 @@ local function draw_hud()
   local bar_h = 44 * UI
   local y = VH - bar_h
   pen("#0A0C10")
-  fullrect(0, y, VW, bar_h)
+  fullrectangle(0, y, VW, bar_h)
   pen("#3A3E46")
-  fullrect(0, y, VW, 2 * UI)
+  fullrectangle(0, y, VW, 2 * UI)
 
   text.draw("CRAYON 3D", 16 * UI, y + 7 * UI, STYLE.title)
   if gpconnected() then
@@ -1006,15 +1006,15 @@ local function draw_hud()
   -- Crosshair, with a red hit marker after a successful shot.
   local cx, cy = VW * 0.5, HORIZON
   pen("#101216")
-  fullrect(cx - 9 * UI, cy - 1 * UI, 6 * UI, 2 * UI)
-  fullrect(cx + 3 * UI, cy - 1 * UI, 6 * UI, 2 * UI)
-  fullrect(cx - 1 * UI, cy - 9 * UI, 2 * UI, 6 * UI)
-  fullrect(cx - 1 * UI, cy + 3 * UI, 2 * UI, 6 * UI)
+  fullrectangle(cx - 9 * UI, cy - 1 * UI, 6 * UI, 2 * UI)
+  fullrectangle(cx + 3 * UI, cy - 1 * UI, 6 * UI, 2 * UI)
+  fullrectangle(cx - 1 * UI, cy - 9 * UI, 2 * UI, 6 * UI)
+  fullrectangle(cx - 1 * UI, cy + 3 * UI, 2 * UI, 6 * UI)
   pen("#F0F0E0")
-  fullrect(cx - 8 * UI, cy - 0.5 * UI, 5 * UI, 1 * UI)
-  fullrect(cx + 3 * UI, cy - 0.5 * UI, 5 * UI, 1 * UI)
-  fullrect(cx - 0.5 * UI, cy - 8 * UI, 1 * UI, 5 * UI)
-  fullrect(cx - 0.5 * UI, cy + 3 * UI, 1 * UI, 5 * UI)
+  fullrectangle(cx - 8 * UI, cy - 0.5 * UI, 5 * UI, 1 * UI)
+  fullrectangle(cx + 3 * UI, cy - 0.5 * UI, 5 * UI, 1 * UI)
+  fullrectangle(cx - 0.5 * UI, cy - 8 * UI, 1 * UI, 5 * UI)
+  fullrectangle(cx - 0.5 * UI, cy + 3 * UI, 1 * UI, 5 * UI)
 
   if hit_marker_timer > 0 then
     pen("#FF4A3A", math.max(1, math.floor(1.0 * UI)))
@@ -1032,10 +1032,10 @@ local function draw_damage()
     local f = player.hurt_timer / 0.30
     local edge = (8 + 26 * f) * UI
     pen("#7A1E18")
-    fullrect(0, 0, VW, edge)
-    fullrect(0, VH - edge, VW, edge)
-    fullrect(0, 0, edge, VH)
-    fullrect(VW - edge, 0, edge, VH)
+    fullrectangle(0, 0, VW, edge)
+    fullrectangle(0, VH - edge, VW, edge)
+    fullrectangle(0, 0, edge, VH)
+    fullrectangle(VW - edge, 0, edge, VH)
   end
 end
 
@@ -1046,9 +1046,9 @@ local function draw_feedback()
     local bx = (VW - tw) * 0.5
     local by = 22 * UI
     pen("#08140C")
-    fullrect(bx - 18 * UI, by - 8 * UI, tw + 36 * UI, th + 16 * UI)
+    fullrectangle(bx - 18 * UI, by - 8 * UI, tw + 36 * UI, th + 16 * UI)
     pen("#3FD07A", math.max(1, math.floor(0.8 * UI)))
-    rect(bx - 18 * UI, by - 8 * UI, tw + 36 * UI, th + 16 * UI)
+    rectangle(bx - 18 * UI, by - 8 * UI, tw + 36 * UI, th + 16 * UI)
     text.draw(label, bx, by, STYLE.banner)
   end
 end
@@ -1068,9 +1068,9 @@ local function draw_death()
   local y = (VH - box_h) * 0.5
 
   pen("#0A0808")
-  fullrect(x, y, box_w, box_h)
+  fullrectangle(x, y, box_w, box_h)
   pen("#B03028", math.max(1, math.floor(1.2 * UI)))
-  rect(x, y, box_w, box_h)
+  rectangle(x, y, box_w, box_h)
   text.draw(title, x + (box_w - tw) * 0.5, y + pad, STYLE.death)
   local yy = y + pad + th + 10 * UI
   text.draw(sub, x + (box_w - sw) * 0.5, yy, STYLE.subtitle)
@@ -1112,9 +1112,9 @@ local function draw_help()
   local y = (VH - box_h) * 0.5
 
   pen("#080A0E")
-  fullrect(x, y, box_w, box_h)
+  fullrectangle(x, y, box_w, box_h)
   pen("#5A6068", math.max(1, math.floor(0.8 * UI)))
-  rect(x, y, box_w, box_h)
+  rectangle(x, y, box_w, box_h)
   text.draw(title, x + (box_w - title_w) * 0.5, y + pad, STYLE.title)
   local yy = y + pad + title_h + 10 * UI
   for _, line in ipairs(lines) do

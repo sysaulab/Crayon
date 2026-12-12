@@ -119,16 +119,16 @@ app; they simply draw their visible portion.
 - `line(x1, y1, x2, y2)` — straight line with current pen.
 - `arc(cx, cy, r, start_deg, end_deg)` — arc. 0° is right, 90° is down.
 - `circle(cx, cy, r)` — circle outline.
-- `rect(x, y, w, h)` — rectangle outline.
+- `rectangle(x, y, w, h)` — rectangle outline.
 - `polygon(x1, y1, x2, y2, x3, y3, ...)` — closed polygon outline through the
   points; consecutive points are joined and the last one connects back to the
   first. Requires at least 3 `(x, y)` pairs and an even number of arguments.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — filled polygon using
-  the even-odd rule. Fills solid spans (like `fullrect`) rather than the faint
+  the even-odd rule. Fills solid spans (like `fullrectangle`) rather than the faint
   crayon brush, so large shapes stay opaque and cheap. Needs at least 3
   `(x, y)` pairs. `color` is optional and accepts any color name or hex value;
   it defaults to the active pen color.
-- `fullrect(x, y, w, h)` — solid rectangle.
+- `fullrectangle(x, y, w, h)` — solid rectangle.
 - `fullcircle(cx, cy, r, color?)` — filled circle. `color` is optional and
   accepts any color name or hex value.
 - `fullarc(cx, cy, r, start_deg, end_deg, color?)` — filled sector. `color` is
@@ -160,7 +160,7 @@ app; they simply draw their visible portion.
 ## Text
 
 Text uses the embedded **Noto Sans Mono** variable font. Coordinates are the
-top-left of the line box (like `rect`), and the terminal cursor starts at
+top-left of the line box (like `rectangle`), and the terminal cursor starts at
 `(16, 16)`. A single text call accepts at most 10,000 characters; longer
 strings raise an error rather than blocking the event loop.
 

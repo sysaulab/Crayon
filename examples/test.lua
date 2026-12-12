@@ -47,8 +47,8 @@ local function scene_primitives()
         function(x,y,w,h) pen("black",2);  line(x+8, y+h-8, x+w-8, y+8) end,
         function(x,y,w,h) pen("blue",2);   arc(x+w/2, y+h/2, math.min(w,h)/2-8, 0, 270) end,
         function(x,y,w,h) pen("green",2);  circle(x+w/2, y+h/2, math.min(w,h)/2-8) end,
-        function(x,y,w,h) pen("orange",2); rect(x+10, y+10, w-20, h-20) end,
-        function(x,y,w,h) pen("purple",1); fullrect(x+12, y+12, w-24, h-24) end,
+        function(x,y,w,h) pen("orange",2); rectangle(x+10, y+10, w-20, h-20) end,
+        function(x,y,w,h) pen("purple",1); fullrectangle(x+12, y+12, w-24, h-24) end,
         function(x,y,w,h) fullcircle(x+w/2, y+h/2, math.min(w,h)/2-8, "crimson") end,
         function(x,y,w,h) fullarc(x+w/2, y+h/2, math.min(w,h)/2-8, 0, 135, "skyblue") end,
         function(x,y,w,h) -- dot & plot
@@ -72,7 +72,7 @@ local function scene_primitives()
     for r = 0, rows-1 do for c = 0, cols-1 do
         i = i + 1
         local x, y = pad + c*(cw+pad), pad + r*(ch+pad)
-        pen("gray30", 1); rect(x, y, cw, ch)
+        pen("gray30", 1); rectangle(x, y, cw, ch)
         cells[i](x, y, cw, ch)
     end end
 end
@@ -165,14 +165,14 @@ local function scene_input()
     -- keyup() demo: flash border when Space is released
     if keyup("space") then input_flash_until = os.clock() + 0.25 end
     if os.clock() < input_flash_until then
-        pen("orange", 3); rect(3, 3, W-6, H-6)
+        pen("orange", 3); rectangle(3, 3, W-6, H-6)
     end
 
     local sz, gap, col, row = 14, 3, 0, 0
     for _, k in ipairs(input_keys) do
         local x, y = 10 + col*(sz+gap), 10 + row*(sz+gap)
-        if key(k) then pen("dodgerblue",1); fullrect(x, y, sz, sz)
-        else             pen("gray40", 1);  rect(x, y, sz, sz) end
+        if key(k) then pen("dodgerblue",1); fullrectangle(x, y, sz, sz)
+        else             pen("gray40", 1);  rectangle(x, y, sz, sz) end
         col = col + 1
         if col >= 13 then col = 0; row = row + 1 end
     end
@@ -188,10 +188,10 @@ local function scene_input()
     if gpconnected() then
         for i, b in ipairs(input_gp_buttons) do
             local x = 10 + (i-1) * 20
-            if gpdown(b) then pen("red",1);    fullrect(x, H-40, 16, 16)
-            elseif gpup(b) then pen("yellow",1); fullrect(x, H-40, 16, 16)
-            elseif gp(b)   then pen("green",1);  fullrect(x, H-40, 16, 16)
-            else               pen("gray40",1);  rect(x, H-40, 16, 16) end
+            if gpdown(b) then pen("red",1);    fullrectangle(x, H-40, 16, 16)
+            elseif gpup(b) then pen("yellow",1); fullrectangle(x, H-40, 16, 16)
+            elseif gp(b)   then pen("green",1);  fullrectangle(x, H-40, 16, 16)
+            else               pen("gray40",1);  rectangle(x, H-40, 16, 16) end
         end
         local ax, ay = gpaxis("leftx"), gpaxis("lefty")
         pen("gray40", 1); circle(W-70, H-70, 36)
@@ -319,14 +319,14 @@ local function scene_audio()
     end
 
     pen(playing and "green" or "gray30", 1)
-    fullrect(0, 0, W, 22)
+    fullrectangle(0, 0, W, 22)
     if audio.looping then fullcircle(W-24, 11, 6, "orange") end
     if audio.voice   then fullcircle(W-48, 11, 6, "red")    end
 
     for i, s in ipairs(audio.sounds) do
         local x, y = 20 + (i-1)*55, H-70
-        if key(s.key) then pen("dodgerblue",1); fullrect(x+2, y+2, 41, 41)
-        else               pen("gray40", 1);    rect(x, y, 45, 45) end
+        if key(s.key) then pen("dodgerblue",1); fullrectangle(x+2, y+2, 41, 41)
+        else               pen("gray40", 1);    rectangle(x, y, 45, 45) end
     end
 
     local t, amp = os.clock(), (playing and 30 or 8)

@@ -78,7 +78,7 @@ local function draw_text(x, y, str, px, color)
       local bits = glyph[row]
       for col = 1, 5 do
         if bits & (1 << (5 - col)) ~= 0 then
-          fullrect(x + (col - 1) * px, y + (row - 1) * px, px, px)
+          fullrectangle(x + (col - 1) * px, y + (row - 1) * px, px, px)
         end
       end
     end
@@ -347,19 +347,19 @@ local function draw_board()
   -- Subtle playfield backing
   local x0, y0 = grid_to_px(1, 1)
   pen("white", 1)
-  fullrect(x0, y0, COLS * TILE, ROWS * TILE)
+  fullrectangle(x0, y0, COLS * TILE, ROWS * TILE)
 
   -- Walls
   pen("purple", 1)
   for _, w in ipairs(wall_list) do
     local px, py = grid_to_px(w.x, w.y)
-    fullrect(px, py, TILE, TILE)
+    fullrectangle(px, py, TILE, TILE)
   end
 
   -- Numbered Nibbles target
   if food then
     local fx, fy = grid_to_px(food.x, food.y)
-    fullrect(fx + 1, fy + 1, TILE - 2, TILE - 2)
+    fullrectangle(fx + 1, fy + 1, TILE - 2, TILE - 2)
     local label = tostring(food.val)
     local fpx = math.max(1, math.floor((TILE - 2) / 7))
     local tw = text_width(label, fpx)
@@ -380,7 +380,7 @@ local function draw_board()
     local pad = (i == 1) and 1 or 2
     local col = (i == 1) and "green" or "blue"
     pen(col, 1)
-    fullrect(sx_px + pad, sy_px + pad, TILE - pad * 2, TILE - pad * 2)
+    fullrectangle(sx_px + pad, sy_px + pad, TILE - pad * 2, TILE - pad * 2)
   end
 end
 

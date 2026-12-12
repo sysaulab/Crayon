@@ -31,8 +31,8 @@ Crayon has simple drawing commands. Most take coordinates in pixels. The canvas 
 | `line x1 y1 x2 y2` | A straight line |
 | `circle cx cy r` | A circle outline |
 | `fullcircle cx cy r` | A filled circle |
-| `rect x y w h` | A rectangle outline |
-| `fullrect x y w h` | A filled rectangle |
+| `rectangle x y w h` | A rectangle outline |
+| `fullrectangle x y w h` | A filled rectangle |
 | `polygon x1 y1 x2 y2 ...` | A closed outline |
 | `fullpolygon x1 y1 x2 y2 ...` | A filled shape |
 | `dot x y` | One solid dot |
@@ -42,14 +42,14 @@ Here is a simple house:
 
 ```crayon
 pen brown
-fullrect 550 600 400 300
+fullrectangle 550 600 400 300
 pen red
 fullpolygon 520 600 750 420 980 600
 pen black
-fullrect 700 760 100 140
+fullrectangle 700 760 100 140
 pen lightyellow
-fullrect 590 670 80 80
-fullrect 830 670 80 80
+fullrectangle 590 670 80 80
+fullrectangle 830 670 80 80
 ```
 
 ## 3. Colors
@@ -163,18 +163,18 @@ loop
 
   -- ground
   pen green
-  fullrect 0 900 1600 300
+  fullrectangle 0 900 1600 300
 
   -- house
   pen brown
-  fullrect 550 600 400 300
+  fullrectangle 550 600 400 300
   pen red
   fullpolygon 520 600 750 420 980 600
   pen black
-  fullrect 700 760 100 140
+  fullrectangle 700 760 100 140
   pen lightyellow
-  fullrect 590 670 80 80
-  fullrect 830 670 80 80
+  fullrectangle 590 670 80 80
+  fullrectangle 830 670 80 80
 
   -- people
   wave = frame % 20

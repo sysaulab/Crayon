@@ -26,9 +26,9 @@ end
 -- Draw a subtle frame border and top HUD using text.draw (does not disturb terminal cursor)
 local function draw_hud(t)
     pen("#334155", 2)
-    rect(12, 12, W - 24, H - 24)
+    rectangle(12, 12, W - 24, H - 24)
 
-    fullrect(12, 12, W - 24, 34)
+    fullrectangle(12, 12, W - 24, 34)
     text.draw("CRAYON TEXT ENGINE", 24, 20, {
         size = 16,
         weight = 800,
@@ -222,7 +222,7 @@ while true do
 
     clear()
     pen("#fafaf9", 1)
-    fullrect(0, 0, W, H)
+    fullrectangle(0, 0, W, H)
 
     if mode == 1 then
         scene_weight_width(t)

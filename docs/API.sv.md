@@ -60,10 +60,10 @@ Teckningskoordinater och radier måste vara ändliga och inom ±1e9. Segment och
 - `line(x1, y1, x2, y2)` — rak linje med aktuell penna.
 - `arc(cx, cy, r, start_deg, end_deg)` — båge. 0° är åt höger, 90° är nedåt.
 - `circle(cx, cy, r)` — cirkelkontur.
-- `rect(x, y, w, h)` — rektangelkontur.
+- `rectangle(x, y, w, h)` — rektangelkontur.
 - `polygon(x1, y1, x2, y2, x3, y3, ...)` — sluten polygonkontur genom punkterna; på varandra följande punkter förbinds och den sista kopplas tillbaka till den första. Kräver minst 3 `(x, y)`-par och ett jämnt antal argument.
-- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — fylld polygon enligt jämn-udda-regeln. Fyller solida spann (som `fullrect`) i stället för den svaga Crayon-penseln, så stora former förblir täckande och billiga. Behöver minst 3 `(x, y)`-par. `color` är valfritt och accepterar alla färgnamn eller hexvärden; det använder den aktiva pennfärgen som standard.
-- `fullrect(x, y, w, h)` — solid rektangel.
+- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — fylld polygon enligt jämn-udda-regeln. Fyller solida spann (som `fullrectangle`) i stället för den svaga Crayon-penseln, så stora former förblir täckande och billiga. Behöver minst 3 `(x, y)`-par. `color` är valfritt och accepterar alla färgnamn eller hexvärden; det använder den aktiva pennfärgen som standard.
+- `fullrectangle(x, y, w, h)` — solid rektangel.
 - `fullcircle(cx, cy, r, color?)` — fylld cirkel. `color` är valfritt och accepterar alla färgnamn eller hexvärden.
 - `fullarc(cx, cy, r, start_deg, end_deg, color?)` — fylld sektor. `color` är valfritt och accepterar alla färgnamn eller hexvärden.
 - `dot(x, y, color?)` — en solid prick med standard-Crayon-täckning (85 %), med aktuell pennbredd. `color` är valfritt.
@@ -80,7 +80,7 @@ Teckningskoordinater och radier måste vara ändliga och inom ±1e9. Segment och
 
 ## Text
 
-Text använder det inbäddade variabla typsnittet **Noto Sans Mono**. Koordinaterna är radrutans övre vänstra hörn (som `rect`), och terminalmarkören börjar på `(16, 16)`. Ett textanrop accepterar högst 10 000 tecken; längre strängar ger ett fel i stället för att blockera händelseloopen.
+Text använder det inbäddade variabla typsnittet **Noto Sans Mono**. Koordinaterna är radrutans övre vänstra hörn (som `rectangle`), och terminalmarkören börjar på `(16, 16)`. Ett textanrop accepterar högst 10 000 tecken; längre strängar ger ett fel i stället för att blockera händelseloopen.
 
 - `drawtext(text, attributes?, color?)` — terminalutskrift: ritar vid markören och går till nästa rad (som `println`). Använder den aktiva pennfärgen som standard. Med två argument behandlas en tabell eller ett känt stilnyckelord som attribut; allt annat behandlas som en färg.
 - `text.print(text, opts?)` — ritar vid markören och går vidare horisontellt. Inbäddade radbrytningar går till nästa rad.

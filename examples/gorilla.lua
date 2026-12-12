@@ -544,11 +544,11 @@ local function draw_city()
     end
     pen("purple", 1)
     for _, sp in ipairs(b.spans) do
-      fullrect(sp[1], sp[2], sp[3], sp[4])
+      fullrectangle(sp[1], sp[2], sp[3], sp[4])
     end
     for _, win in ipairs(b.active_windows) do
       pen(win[5], 1)
-      fullrect(win[1], win[2], win[3], win[4])
+      fullrectangle(win[1], win[2], win[3], win[4])
     end
   end
 end
@@ -644,13 +644,13 @@ end
 -- ─── Text UI ─────────────────────────────────────────────────────────────
 local function draw_panel(x, y, w, h, fill, accent)
   set_pen(fill or "lightyellow", 1.0 * UI)
-  fullrect(x, y, w, h)
+  fullrectangle(x, y, w, h)
   if accent then
     set_pen(accent, 1.2 * UI)
-    fullrect(x, y, w, math.max(4, sy(2)))
+    fullrectangle(x, y, w, math.max(4, sy(2)))
   end
   set_pen("black", 0.8 * UI)
-  rect(x, y, w, h)
+  rectangle(x, y, w, h)
 end
 
 local function draw_modal(title, lines, footer, accent)
@@ -708,7 +708,7 @@ local function draw_hud()
   local bar_h = math.max(30, sy(11))
   local bar_y = H - bar_h
   set_pen("lightyellow", 1.0 * UI)
-  fullrect(0, bar_y, W, bar_h)
+  fullrectangle(0, bar_y, W, bar_h)
   set_pen("black", 0.8 * UI)
   line(0, bar_y, W, bar_y)
 

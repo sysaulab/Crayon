@@ -136,7 +136,7 @@ local function fill_disc(cx, cy, r, color)
     local dy = y + sh * 0.5 - cy
     local half = math.sqrt(math.max(0, r * r - dy * dy))
     if half > 0.5 then
-      fullrect(
+      fullrectangle(
         math.floor(cx - half), math.floor(y),
         math.ceil(half * 2), math.ceil(sh) + 1
       )
@@ -153,7 +153,7 @@ local function triangle_up(cx, top, bottom, half_base, color)
   for i = 0, steps - 1 do
     local t = (i + 1) / steps
     local half = half_base * t
-    fullrect(
+    fullrectangle(
       math.floor(cx - half), math.floor(top + i * sh),
       math.ceil(half * 2), math.ceil(sh) + 1
     )
@@ -169,7 +169,7 @@ local function triangle_down(cx, top, bottom, half_base, color)
   for i = 0, steps - 1 do
     local t = 1 - (i + 1) / steps
     local half = half_base * t
-    fullrect(
+    fullrectangle(
       math.floor(cx - half), math.floor(top + i * sh),
       math.ceil(half * 2), math.ceil(sh) + 1
     )
@@ -183,7 +183,7 @@ local function fill_diamond(cx, cy, w, h, color)
   for i = 0, steps - 1 do
     local t = 1 - math.abs(((i + 0.5) / steps) * 2 - 1)
     local half = (w * 0.5) * t
-    fullrect(
+    fullrectangle(
       math.floor(cx - half), math.floor(cy - h * 0.5 + i * sh),
       math.ceil(half * 2), math.ceil(sh) + 1
     )
@@ -197,7 +197,7 @@ local function draw_suit(suit, cx, cy, size, color)
     fill_disc(cx - r * 0.55, cy + r * 0.35, r * 0.55, color)
     fill_disc(cx + r * 0.55, cy + r * 0.35, r * 0.55, color)
     pen(color, 1)
-    fullrect(
+    fullrectangle(
       math.floor(cx - r * 0.16), math.floor(cy + r * 0.35),
       math.ceil(r * 0.32), math.ceil(r * 0.75)
     )
@@ -212,7 +212,7 @@ local function draw_suit(suit, cx, cy, size, color)
     fill_disc(cx - r * 0.55, cy + r * 0.25, r * 0.50, color)
     fill_disc(cx + r * 0.55, cy + r * 0.25, r * 0.50, color)
     pen(color, 1)
-    fullrect(
+    fullrectangle(
       math.floor(cx - r * 0.16), math.floor(cy + r * 0.20),
       math.ceil(r * 0.32), math.ceil(r * 0.9)
     )
@@ -221,10 +221,10 @@ end
 
 local function stroke_rect(x, y, w, h, color, t)
   pen(color, 1)
-  fullrect(x, y, w, t)
-  fullrect(x, y + h - t, w, t)
-  fullrect(x, y, t, h)
-  fullrect(x + w - t, y, t, h)
+  fullrectangle(x, y, w, t)
+  fullrectangle(x, y + h - t, w, t)
+  fullrectangle(x, y, t, h)
+  fullrectangle(x + w - t, y, t, h)
 end
 
 -- ─── State ──────────────────────────────────────────────────────────────
@@ -433,9 +433,9 @@ end
 local function draw_card_face(card, x, y)
   local color = SUIT_COLOR[card.suit]
   pen(CARD_SHADOW, 1)
-  fullrect(x + 3, y + 3, CARD_W, CARD_H)
+  fullrectangle(x + 3, y + 3, CARD_W, CARD_H)
   pen(CARD_FACE, 1)
-  fullrect(x, y, CARD_W, CARD_H)
+  fullrectangle(x, y, CARD_W, CARD_H)
   stroke_rect(x, y, CARD_W, CARD_H, CARD_BORDER, 2)
 
   local label = RANK_LABELS[card.rank]
@@ -466,11 +466,11 @@ end
 
 local function draw_card_back(x, y)
   pen(CARD_SHADOW, 1)
-  fullrect(x + 3, y + 3, CARD_W, CARD_H)
+  fullrectangle(x + 3, y + 3, CARD_W, CARD_H)
   pen(CARD_BACK_A, 1)
-  fullrect(x, y, CARD_W, CARD_H)
+  fullrectangle(x, y, CARD_W, CARD_H)
   pen(CARD_BACK_B, 1)
-  fullrect(x + 4, y + 4, CARD_W - 8, CARD_H - 8)
+  fullrectangle(x + 4, y + 4, CARD_W - 8, CARD_H - 8)
   stroke_rect(x + 6, y + 6, CARD_W - 12, CARD_H - 12, GOLD, 1)
   fill_diamond(x + CARD_W * 0.5, y + CARD_H * 0.5, CARD_W * 0.48, CARD_H * 0.44, CARD_BACK_C)
   fill_diamond(x + CARD_W * 0.5, y + CARD_H * 0.5, CARD_W * 0.28, CARD_H * 0.26, CARD_BACK_A)
@@ -478,7 +478,7 @@ end
 
 local function draw_slot(x, y, kind, suit)
   pen(SLOT_FILL, 1)
-  fullrect(x, y, CARD_W, CARD_H)
+  fullrectangle(x, y, CARD_W, CARD_H)
   stroke_rect(x, y, CARD_W, CARD_H, SLOT_BORDER, 2)
 
   local cx, cy = x + CARD_W * 0.5, y + CARD_H * 0.5
@@ -1169,9 +1169,9 @@ end
 
 local function draw_hud()
   pen(HUD_BG, 1)
-  fullrect(0, 0, W, HUD_H)
+  fullrectangle(0, 0, W, HUD_H)
   pen(GOLD, 1)
-  fullrect(0, HUD_H - 2, W, 2)
+  fullrectangle(0, HUD_H - 2, W, 2)
 
   local ty = math.floor((HUD_H - HUD_PX * 1.25) * 0.5)
   text.draw("SOLITAIRE", MARGIN, ty,
@@ -1189,9 +1189,9 @@ local function draw_hud()
     { size = HUD_PX, weight = 700, color = CREAM })
 
   pen(HUD_BG, 1)
-  fullrect(0, H - HINT_H, W, HINT_H)
+  fullrectangle(0, H - HINT_H, W, HINT_H)
   pen(GOLD, 1)
-  fullrect(0, H - HINT_H, W, 2)
+  fullrectangle(0, H - HINT_H, W, 2)
   local hint = "CLICK STOCK TO DRAW    DRAG OR CLICK A CARD    Z UNDO    R NEW GAME    M MUSIC    S SOUND    Q QUIT"
   local hint_w = text.measure(hint, { size = HINT_PX, weight = 700 })
   text.draw(hint, (W - hint_w) * 0.5, H - HINT_H + (HINT_H - HINT_PX * 1.25) * 0.5,
@@ -1205,7 +1205,7 @@ local function draw_toast()
   local x = (W - mw) * 0.5
   local y = H - HINT_H - size * 2.2
   pen("#08251a", 1)
-  fullrect(x - 14, y - 8, mw + 28, size * 1.6 + 16)
+  fullrectangle(x - 14, y - 8, mw + 28, size * 1.6 + 16)
   text.draw(message, x, y, { size = size, weight = 700, color = GOLD })
 end
 
@@ -1228,7 +1228,7 @@ end
 local function render_playing()
   clear()
   pen(BOARD_BG, 1)
-  fullrect(0, 0, W, H)
+  fullrectangle(0, 0, W, H)
 
   local draw_label = "DRAW " .. draw_count
   local draw_w = text.measure(draw_label, { size = HINT_PX, weight = 700 })
@@ -1358,22 +1358,22 @@ end
 local function render_win()
   clear()
   pen(NIGHT, 1)
-  fullrect(0, 0, W, H)
+  fullrectangle(0, 0, W, H)
 
   for i = 1, #stars do
     local s = stars[i]
     local twinkle = math.sin(clock * 2.0 + s.phase)
     local size = s.size + (twinkle > 0.65 and 1 or 0)
     pen(twinkle > 0.2 and "#c7d4f0" or "#8fa8d8", 1)
-    fullrect(math.floor(s.x), math.floor(s.y), size, size)
+    fullrectangle(math.floor(s.x), math.floor(s.y), size, size)
   end
 
   for _, p in ipairs(fireworks) do
     local a = clamp(p.life / p.max_life, 0, 1)
     local size = math.max(1, math.floor(p.size * (0.35 + 0.65 * a)))
     pen(p.color, 1)
-    fullrect(math.floor(p.x), math.floor(p.y), size, size)
-    fullrect(
+    fullrectangle(math.floor(p.x), math.floor(p.y), size, size)
+    fullrectangle(
       math.floor(p.x - p.vx * 0.030),
       math.floor(p.y - p.vy * 0.030),
       math.max(1, size - 1),

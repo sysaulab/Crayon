@@ -60,10 +60,10 @@ Tegnekoordinater og radier må være endelige og innenfor ±1e9. Segmenter og fy
 - `line(x1, y1, x2, y2)` — rett linje med gjeldende penn.
 - `arc(cx, cy, r, start_deg, end_deg)` — bue. 0° er høyre, 90° er ned.
 - `circle(cx, cy, r)` — sirkelkontur.
-- `rect(x, y, w, h)` — rektangelkontur.
+- `rectangle(x, y, w, h)` — rektangelkontur.
 - `polygon(x1, y1, x2, y2, x3, y3, ...)` — lukket polygonkontur gjennom punktene; påfølgende punkter forbindes og det siste kobles tilbake til det første. Krever minst 3 `(x, y)`-par og et jevnt antall argumenter.
-- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — fylt polygon etter like-odde-regelen. Fyller solide spenn (som `fullrect`) i stedet for den svake Crayon-penselen, så store former forblir dekkende og billige. Trenger minst 3 `(x, y)`-par. `color` er valgfri og godtar ethvert fargenavn eller heksverdi; den bruker den aktive pennfargen som standard.
-- `fullrect(x, y, w, h)` — solid rektangel.
+- `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — fylt polygon etter like-odde-regelen. Fyller solide spenn (som `fullrectangle`) i stedet for den svake Crayon-penselen, så store former forblir dekkende og billige. Trenger minst 3 `(x, y)`-par. `color` er valgfri og godtar ethvert fargenavn eller heksverdi; den bruker den aktive pennfargen som standard.
+- `fullrectangle(x, y, w, h)` — solid rektangel.
 - `fullcircle(cx, cy, r, color?)` — fylt sirkel. `color` er valgfri og godtar ethvert fargenavn eller heksverdi.
 - `fullarc(cx, cy, r, start_deg, end_deg, color?)` — fylt sektor. `color` er valgfri og godtar ethvert fargenavn eller heksverdi.
 - `dot(x, y, color?)` — én solid prikk med standard Crayon-dekning (85 %), med gjeldende pennbredde. `color` er valgfri.
@@ -80,7 +80,7 @@ Tegnekoordinater og radier må være endelige og innenfor ±1e9. Segmenter og fy
 
 ## Tekst
 
-Tekst bruker den innebygde variable fonten **Noto Sans Mono**. Koordinater er øverste venstre hjørne av linjeboksen (som `rect`), og terminalmarkøren starter på `(16, 16)`. Ett tekstkall godtar maks 10 000 tegn; lengre strenger gir en feil i stedet for å blokkere hendelsesløkken.
+Tekst bruker den innebygde variable fonten **Noto Sans Mono**. Koordinater er øverste venstre hjørne av linjeboksen (som `rectangle`), og terminalmarkøren starter på `(16, 16)`. Ett tekstkall godtar maks 10 000 tegn; lengre strenger gir en feil i stedet for å blokkere hendelsesløkken.
 
 - `drawtext(text, attributes?, color?)` — terminalutskrift: tegner ved markøren og går til neste linje (som `println`). Bruker den aktive pennfargen som standard. Med to argumenter behandles en tabell eller et gjenkjent stilnøkkelord som attributter; alt annet behandles som en farge.
 - `text.print(text, opts?)` — tegner ved markøren og går videre horisontalt. Innebygde linjeskift går til neste linje.

@@ -81,7 +81,7 @@ local function redraw_scene()
 
     -- Draw top bar background & divider
     pen("white", 1)
-    fullrect(0, 0, W, bar_h)
+    fullrectangle(0, 0, W, bar_h)
     pen("black", 1)
     line(0, bar_h, W, bar_h)
 
@@ -90,23 +90,23 @@ local function redraw_scene()
         local sx, sy, sw, sh = get_swatch_rect(i)
         if i == idx then
             pen("black", 2)
-            rect(sx - 2, sy - 2, sw + 4, sh + 4)
+            rectangle(sx - 2, sy - 2, sw + 4, sh + 4)
         end
         pen(col, 1)
-        fullrect(sx, sy, sw, sh)
+        fullrectangle(sx, sy, sw, sh)
         pen("black", 1)
-        rect(sx, sy, sw, sh)
+        rectangle(sx, sy, sw, sh)
     end
 
     -- Draw graphical brush-width bar + live preview circle
     local bx, by, bw, bh = get_width_bar_rect()
     pen("black", 1)
-    rect(bx, by, bw, bh)
+    rectangle(bx, by, bw, bh)
 
     local ratio = (radius - min_radius) / (max_radius - min_radius)
     local fill_w = math.max(2, math.floor(ratio * bw))
     pen(palette[idx], 1)
-    fullrect(bx + 1, by + 1, math.min(bw - 1, fill_w), bh - 1)
+    fullrectangle(bx + 1, by + 1, math.min(bw - 1, fill_w), bh - 1)
 
     -- Tick marks at 1, 6, 12, 18, 24
     local ticks = {1, 6, 12, 18, 24}

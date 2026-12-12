@@ -1,13 +1,13 @@
 -- locomotive.crayon — a still picture that uses every drawing primitive.
 --
 -- Watch for these calls as you read:
---   clear  line  circle  arc  dot  plot  blot  rect
---   fullrect  fullcircle  fullarc  polygon  fullpolygon  flood_fill
+--   clear  line  circle  arc  dot  plot  blot  rectangle
+--   fullrectangle  fullcircle  fullarc  polygon  fullpolygon  flood_fill
 
--- ── Sky: clear() wipes the page, fullrect paints it blue ──
+-- ── Sky: clear() wipes the page, fullrectangle paints it blue ──
 clear
 pen lightskyblue
-fullrect 0 0 1600 1200
+fullrectangle 0 0 1600 1200
 
 -- ── Sun: fullcircle (filled) and circle (outline) ──
 pen yellow
@@ -45,9 +45,9 @@ polygon 0 900 200 680 440 900
 pen darkgreen 4
 flood_fill 220 840
 
--- ── Grass: fullrect ──
+-- ── Grass: fullrectangle ──
 pen limegreen
-fullrect 0 900 1600 300
+fullrectangle 0 900 1600 300
 
 -- ── Headlight beam: fullarc (a pie slice) ──
 pen lightyellow 3
@@ -69,12 +69,12 @@ line 0 1085 1600 1085
 
 -- ── Locomotive body ──
 pen firebrick
-fullrect 220 700 200 250
-fullrect 400 800 400 160
+fullrectangle 220 700 200 250
+fullrectangle 400 800 400 160
 pen black
-fullrect 210 670 220 32
-fullrect 700 720 70 80
-fullrect 680 698 110 24
+fullrectangle 210 670 220 32
+fullrectangle 700 720 70 80
+fullrectangle 680 698 110 24
 pen darkred
 fullcircle 560 800 45
 
@@ -84,15 +84,15 @@ line 470 800 470 960
 line 600 800 600 960
 line 790 800 790 960
 
--- Cab window: fullrect glass with a rect frame
+-- Cab window: fullrectangle glass with a rectangle frame
 pen lightskyblue
-fullrect 265 740 110 85
+fullrectangle 265 740 110 85
 pen black 6
-rect 265 740 110 85
+rectangle 265 740 110 85
 
 -- Whistle
 pen gold
-fullrect 640 730 20 70
+fullrectangle 640 730 20 70
 
 -- Rivets: dot and its alias plot
 pen gold 6

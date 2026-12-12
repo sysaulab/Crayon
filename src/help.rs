@@ -3,7 +3,7 @@ Crayon API reference
 
 DRAWING
   line(x1,y1,x2,y2)    circle(cx,cy,r)    dot(x,y)
-  rect(x,y,w,h)        fullrect(x,y,w,h)  arc(cx,cy,r,a0,a1)   -- degrees
+  rectangle(x,y,w,h)   fullrectangle(x,y,w,h)  arc(cx,cy,r,a0,a1)   -- degrees
   polygon(x1,y1, x2,y2, x3,y3, ...)   closed outline
   fullpolygon(x1,y1, x2,y2, ...[,color])   filled polygon
   blot(x,y)            one faint stamp (build your own strokes)
@@ -138,12 +138,12 @@ pub fn help_text() -> &'static str {
 pub fn help_topic_text(topic: &str) -> Option<&'static str> {
     let text = match topic {
         "line" => "line(x1, y1, x2, y2)\n  Draw a straight line with the current pen.\n  Pacing applies: the crayon crawls along the line.",
-        "circle" => "circle(cx, cy, r)\n  Draw a circle outline (not filled).\n  Use fullrect for solid areas.",
+        "circle" => "circle(cx, cy, r)\n  Draw a circle outline (not filled).\n  Use fullrectangle for solid areas.",
         "arc" => "arc(cx, cy, r, start_deg, end_deg)\n  0° is right, 90° is down. Example:\n    arc(400, 300, 200, 0, 180)  -- bottom half",
-        "rect" => "rect(x, y, w, h)\n  Rectangle outline. Origin is top-left.",
+        "rectangle" => "rectangle(x, y, w, h)\n  Rectangle outline. Origin is top-left.",
         "polygon" => "polygon(x1, y1, x2, y2, x3, y3, ...)\n  Closed outline through the points: consecutive points are joined\n  and the last one connects back to the first. Needs at least 3\n  points and an even number of arguments.\n  Example:\n    polygon(400, 100, 700, 500, 100, 500)",
-        "fullpolygon" => "fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])\n  Filled polygon through the points (even-odd rule). Spans fill solid,\n  like fullrect. Needs at least 3 points; color defaults to the active\n  pen color.\n  Example:\n    fullpolygon(400, 100, 700, 500, 100, 500, 'coral')",
-        "fullrect" | "fill_rect" => "fullrect(x, y, w, h)\n  Solid rectangle. Rows are filled directly.",
+        "fullpolygon" => "fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])\n  Filled polygon through the points (even-odd rule). Spans fill solid,\n  like fullrectangle. Needs at least 3 points; color defaults to the active\n  pen color.\n  Example:\n    fullpolygon(400, 100, 700, 500, 100, 500, 'coral')",
+        "fullrectangle" | "fullrect" | "fill_rect" => "fullrectangle(x, y, w, h)\n  Solid rectangle. Rows are filled directly.",
         "flood_fill" => "flood_fill(x, y)\n  Fill the contiguous area around (x,y) whose color matches\n  the pixel at (x,y). Uses a 40-unit tolerance.",
         "dot" => "dot(x, y[, color])\n  One solid dot at standard opacity (85%), using the current pen width.\n  plot(x, y[, color]) is an alias. For textured strokes, use blot().",
         "plot" => "plot(x, y[, color])\n  Alias for dot().",
@@ -182,11 +182,11 @@ DRAWING
   line(x1,y1,x2,y2)      straight line
   circle(cx,cy,r)        circle outline
   arc(cx,cy,r,a0,a1)     arc; 0° is right, 90° is down
-  rect(x,y,w,h)          rectangle outline
+  rectangle(x,y,w,h)     rectangle outline
   polygon(x1,y1, x2,y2, ...)               closed outline
   dot(x,y[,color])       one solid dot (plot is an alias)
   blot(x,y)              one faint stamp
-  fullrect(x,y,w,h)      solid rectangle
+  fullrectangle(x,y,w,h)  solid rectangle
   fullcircle(cx,cy,r[,color])              solid circle
   fullarc(cx,cy,r,a0,a1[,color])           solid pie slice
   fullpolygon(x1,y1, x2,y2, ...[,color])   solid polygon

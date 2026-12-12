@@ -125,17 +125,17 @@ visibile.
 - `line(x1, y1, x2, y2)` — linea retta con la penna corrente.
 - `arc(cx, cy, r, start_deg, end_deg)` — arco. 0° è a destra, 90° in basso.
 - `circle(cx, cy, r)` — contorno del cerchio.
-- `rect(x, y, w, h)` — contorno del rettangolo.
+- `rectangle(x, y, w, h)` — contorno del rettangolo.
 - `polygon(x1, y1, x2, y2, x3, y3, ...)` — contorno di un poligono chiuso
   passante per i punti; i punti consecutivi sono uniti e l'ultimo si ricollega al
   primo. Richiede almeno 3 coppie `(x, y)` e un numero pari di argomenti.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — poligono pieno con la
-  regola pari-dispari. Riempie tratti pieni (come `fullrect`) invece del
+  regola pari-dispari. Riempie tratti pieni (come `fullrectangle`) invece del
   tenue pennello a cera, quindi le forme grandi restano opache e poco costose.
   Servono almeno 3 coppie `(x, y)`. `color` è facoltativo e accetta qualsiasi
   nome di colore o valore esadecimale; per impostazione predefinita usa il colore
   della penna attiva.
-- `fullrect(x, y, w, h)` — rettangolo pieno.
+- `fullrectangle(x, y, w, h)` — rettangolo pieno.
 - `fullcircle(cx, cy, r, color?)` — cerchio pieno. `color` è facoltativo e
   accetta qualsiasi nome di colore o valore esadecimale.
 - `fullarc(cx, cy, r, start_deg, end_deg, color?)` — settore pieno. `color` è
@@ -171,7 +171,7 @@ visibile.
 ## Testo
 
 Il testo usa il font variabile incorporato **Noto Sans Mono**. Le coordinate sono
-l'angolo in alto a sinistra del riquadro di riga (come `rect`) e il cursore del
+l'angolo in alto a sinistra del riquadro di riga (come `rectangle`) e il cursore del
 terminale parte da `(16, 16)`. Una singola chiamata di testo accetta al massimo
 10.000 caratteri; le stringhe più lunghe generano un errore invece di bloccare il
 ciclo di eventi.
