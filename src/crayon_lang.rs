@@ -1297,7 +1297,7 @@ end
 
     #[test]
     fn stress_example_transpiles_to_valid_lua() {
-        let src = include_str!("../examples/stress.crayon");
+        let src = include_str!("../examples/tests/stress.crayon");
         let lua = tr(src);
         mlua::Lua::new()
             .load(&lua)

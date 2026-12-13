@@ -1,0 +1,88 @@
+-- locale it
+
+-- =============================================================================
+-- Tutorial Crayon
+--
+-- Una piccola scena animata per imparare il linguaggio .crayon: una casa sotto
+-- il sole, un albero e un'auto squadrata che attraversa il prato.
+--
+-- Coordinate: la pagina è larga 1600 pixel e alta 1200. (0, 0) è l'angolo IN
+-- ALTO A SINISTRA. x cresce verso DESTRA e y cresce verso il BASSO, quindi
+-- y = 0 è il cielo e y = 1200 è il fondo della pagina.
+--
+-- Un programma `.crayon` è una lista di comandi. Ciò che segue `--` su una riga
+-- è un commento e viene ignorato. Prova a cambiare un numero e torna al disegno
+-- (tasto Esc) per vedere il risultato.
+-- =============================================================================
+
+-- `animazione` attiva l'animazione. Il numero è quanti fotogrammi disegnare al
+-- secondo. Senza, il programma disegnerebbe una volta sola e si fermerebbe.
+animazione 30
+
+-- Le variabili ricordano i valori. Qui impostiamo la posizione di partenza
+-- dell'auto. Cambia a ogni fotogramma.
+car_x = -300      -- l'auto parte fuori dal bordo sinistro
+
+-- `ciclo ... fine` ripete per sempre tutto ciò che c'è in mezzo. Così funziona
+-- un'animazione: disegni un'immagine intera, poi `gira` la mostra, poi inizi
+-- quella successiva.
+ciclo
+
+    -- `pulisci` cancella la pagina. Con un colore, dipinge tutto il cielo in un colpo.
+    pulisci lightskyblue
+
+    -- ── Il sole ────────────────────────────────────────────────────────
+    -- `penna` sceglie il colore usato da tutto ciò che viene disegnato dopo.
+    penna yellow
+    -- `cerchio_pieno cx cy r` disegna un disco PIENO centrato in (cx, cy).
+    cerchio_pieno 1400 120 80
+
+    -- ── L'albero ───────────────────────────────────────────────────────
+    penna sienna                          -- un marrone per il tronco
+    rettangolo_pieno 220 700 60 220       -- tronco: x, y, larghezza, altezza
+    penna forestgreen                     -- un verde per le foglie
+    cerchio_pieno 250 640 90              -- tre ciuffi di foglie
+    cerchio_pieno 200 700 70
+    cerchio_pieno 300 700 70
+
+    -- ── La casa ───────────────────────────────────────────────────────
+    penna white
+    rettangolo_pieno 700 700 320 240      -- i muri
+    penna firebrick
+    -- `poligono_pieno x1 y1 x2 y2 ...` riempie una forma attraverso i suoi vertici.
+    poligono_pieno 680 700 1020 700 850 560 -- un tetto triangolare
+    penna saddlebrown
+    rettangolo_pieno 820 820 80 120       -- la porta
+    penna lightblue
+    rettangolo_pieno 740 740 60 60        -- una finestra
+
+    -- ── Il terreno ─────────────────────────────────────────────────────
+    penna limegreen
+    rettangolo_pieno 0 940 1600 260       -- l'erba in fondo
+
+    -- ── L'auto in movimento ───────────────────────────────────────────
+    -- L'auto è fatta di pochi rettangoli e due cerchi, tutti posizionati con
+    -- `car_x`, quindi muovere `car_x` muove tutta l'auto.
+    penna red
+    rettangolo_pieno car_x 880 220 60            -- la carrozzeria
+    rettangolo_pieno (car_x + 30) 840 120 40     -- l'abitacolo
+    penna black
+    cerchio_pieno (car_x + 40) 940 30            -- la ruota anteriore
+    cerchio_pieno (car_x + 180) 940 30           -- la ruota posteriore
+
+    -- Muovi l'auto a destra e riportala a sinistra quando esce dalla pagina
+    -- (la pagina è larga 1600).
+    car_x = car_x + 6
+    se car_x > 1700
+        car_x = -300
+    fine
+
+    -- `disegna_testo` scrive una riga di testo. Poiché `pulisci` ha azzerato il
+    -- cursore del testo, questo titolo resta in alto a sinistra a ogni fotogramma.
+    penna darkblue
+    disegna_testo "La Mia Casa Crayon" grassetto
+
+    -- `gira` è la fine del fotogramma: mostra ciò che hai disegnato e aspetta il
+    -- prossimo. Ogni ciclo di animazione deve finire con `gira`.
+    gira
+fine

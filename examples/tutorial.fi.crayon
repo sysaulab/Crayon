@@ -1,0 +1,87 @@
+-- locale fi
+
+-- =============================================================================
+-- Crayon-opetusohjelma
+--
+-- Pieni animoitu kohtaus .crayon-kielen opetteluun: talo auringon alla, puu ja
+-- kulmikas auto, joka ajaa nurmikon poikki.
+--
+-- Koordinaatit: sivu on 1600 pikseliä leveä ja 1200 korkea. (0, 0) on kulma
+-- YLHÄÄLLÄ VASEMMALLA. x kasvaa OIKEALLE ja y kasvaa ALASPÄIN, joten y = 0 on
+-- taivas ja y = 1200 on sivun alareuna.
+--
+-- `.crayon`-ohjelma on lista komennoista. Kaikki `--`-merkin jälkeen rivillä on
+-- kommenttia ja jätetään huomiotta. Kokeile muuttaa lukua ja palaa piirrokseen
+-- (Esc-näppäin) nähdäksesi, mitä tapahtuu.
+-- =============================================================================
+
+-- `animaatio` käynnistää animaation. Luku on, kuinka monta kuvaa piirretään
+-- sekunnissa. Ilman sitä ohjelma piirtäisi kerran ja pysähtyisi.
+animaatio 30
+
+-- Muuttujat muistavat arvoja. Tässä asetamme auton lähtöpaikan. Se muuttuu
+-- jokaisessa kuvassa.
+car_x = -300      -- auto aloittaa vasemman reunan ulkopuolelta
+
+-- `silmukka ... loppu` toistaa kaiken siltä väliltä, ikuisesti. Näin animaatio
+-- toimii: piirrä kokonainen kuva, anna `käännä` näyttää se ja aloita seuraava.
+silmukka
+
+    -- `tyhjennä` tyhjentää sivun. Värin kanssa se maalaa koko taivaan kerralla.
+    tyhjennä lightskyblue
+
+    -- ── Aurinko ───────────────────────────────────────────────────────
+    -- `kynä` valitsee värin, jota kaikki sen jälkeinen piirtäminen käyttää.
+    kynä yellow
+    -- `ympyrä_täytetty cx cy r` piirtää TÄYDEN kiekon, jonka keskipiste on (cx, cy).
+    ympyrä_täytetty 1400 120 80
+
+    -- ── Puu ───────────────────────────────────────────────────────────
+    kynä sienna                          -- ruskea runkoa varten
+    suorakaide_täytetty 220 700 60 220   -- runko: x, y, leveys, korkeus
+    kynä forestgreen                     -- vihreä lehtiä varten
+    ympyrä_täytetty 250 640 90           -- kolme lehtimöykkyä
+    ympyrä_täytetty 200 700 70
+    ympyrä_täytetty 300 700 70
+
+    -- ── Talo ──────────────────────────────────────────────────────────
+    kynä white
+    suorakaide_täytetty 700 700 320 240  -- seinät
+    kynä firebrick
+    -- `monikulmio_täytetty x1 y1 x2 y2 ...` täyttää muodon kulmapisteidensä kautta.
+    monikulmio_täytetty 680 700 1020 700 850 560 -- kolmiomainen katto
+    kynä saddlebrown
+    suorakaide_täytetty 820 820 80 120   -- ovi
+    kynä lightblue
+    suorakaide_täytetty 740 740 60 60    -- ikkuna
+
+    -- ── Maa ────────────────────────────────────────────────────────────
+    kynä limegreen
+    suorakaide_täytetty 0 940 1600 260   -- ruoho sivun alareunassa
+
+    -- ── Liikkuva auto ─────────────────────────────────────────────────
+    -- Auto koostuu muutamasta suorakaiteesta ja kahdesta ympyrästä, kaikki
+    -- sijoitettu `car_x`:n avulla, joten `car_x` liikuttaa koko autoa.
+    kynä red
+    suorakaide_täytetty car_x 880 220 60         -- kori
+    suorakaide_täytetty (car_x + 30) 840 120 40  -- ohjaamo
+    kynä black
+    ympyrä_täytetty (car_x + 40) 940 30          -- etupyörä
+    ympyrä_täytetty (car_x + 180) 940 30         -- takapyörä
+
+    -- Siirrä autoa oikealle ja palauta se vasemmalle, kun se on ajanut ulos
+    -- sivusta (sivu on 1600 leveä).
+    car_x = car_x + 6
+    jos car_x > 1700
+        car_x = -300
+    loppu
+
+    -- `kirjoita_teksti` kirjoittaa yhden tekstirivin. Koska `tyhjennä` nollasi
+    -- tekstikohdistimen, tämä otsikko pysyy ylävasemmalla joka kuvassa.
+    kynä darkblue
+    kirjoita_teksti "Minun Crayon-taloni" lihavoitu
+
+    -- `käännä` on kuvan loppu: näytä piirretty kuva ja odota seuraavaa. Jokaisen
+    -- animaatiosilmukan tulee päättyä `käännä`.
+    käännä
+loppu

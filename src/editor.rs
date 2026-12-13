@@ -22,6 +22,9 @@ use crate::text::{TextAttributes, TextEngine};
 
 const TAB: &str = "    ";
 
+/// Maximum gap between two presses that still counts as a multi-click.
+const DOUBLE_CLICK_INTERVAL: Duration = Duration::from_millis(400);
+
 const GUTTER_BG: [u8; 3] = [242, 240, 234];
 const CURRENT_LINE: [u8; 3] = [255, 249, 214];
 const SELECTION: [u8; 3] = [203, 224, 250];
@@ -293,6 +296,10 @@ pub struct Editor {
     /// The buffer differs from the file on disk (or was never saved).
     modified: bool,
     mouse_selecting: bool,
+    /// Rapid-press counter driving double/triple-click selection.
+    click_count: u32,
+    last_click: Option<Instant>,
+    last_click_pos: Option<Pos>,
     ime_composing: bool,
     error_line: Option<usize>,
     error_message: Option<String>,
@@ -340,6 +347,9 @@ impl Editor {
             ui_locale,
             modified: false,
             mouse_selecting: false,
+            click_count: 0,
+            last_click: None,
+            last_click_pos: None,
             ime_composing: false,
             error_line: None,
             error_message: None,
@@ -1267,6 +1277,29 @@ impl Editor {
             .unwrap_or_default()
     }
 
+    /// The character span (start..end columns) of the word under `pos`, or the
+    /// single character at `pos` when it is not part of an identifier.
+    fn word_span(&self, pos: Pos) -> (usize, usize) {
+        let chars = self.chars(pos.line);
+        let len = chars.len();
+        if len == 0 || pos.col >= len {
+            return (len, len);
+        }
+        let col = pos.col.min(len - 1);
+        if !crate::crayon_lang::is_word_continue(chars[col]) {
+            return (col, col + 1);
+        }
+        let mut start = col;
+        while start > 0 && crate::crayon_lang::is_word_continue(chars[start - 1]) {
+            start -= 1;
+        }
+        let mut end = col + 1;
+        while end < len && crate::crayon_lang::is_word_continue(chars[end]) {
+            end += 1;
+        }
+        (start, end)
+    }
+
     fn clamp_pos(&self, pos: Pos) -> Pos {
         let line = pos.line.min(self.lines.len().saturating_sub(1));
         Pos {
@@ -1999,9 +2032,49 @@ impl Editor {
             }
         }
         let pos = self.pos_at(&geo, x, y);
-        self.cursor = pos;
-        self.anchor = Some(pos);
-        self.mouse_selecting = true;
+        let now = Instant::now();
+        let same = self.last_click_pos == Some(pos)
+            && self
+                .last_click
+                .is_some_and(|t| now.duration_since(t) < DOUBLE_CLICK_INTERVAL);
+        self.click_count = if same {
+            (self.click_count + 1).min(3)
+        } else {
+            1
+        };
+        self.last_click = Some(now);
+        self.last_click_pos = Some(pos);
+        match self.click_count {
+            1 => {
+                self.cursor = pos;
+                self.anchor = Some(pos);
+            }
+            2 => {
+                let (start, end) = self.word_span(pos);
+                self.anchor = Some(Pos {
+                    line: pos.line,
+                    col: start,
+                });
+                self.cursor = Pos {
+                    line: pos.line,
+                    col: end,
+                };
+            }
+            _ => {
+                self.anchor = Some(Pos {
+                    line: pos.line,
+                    col: 0,
+                });
+                self.cursor = Pos {
+                    line: pos.line,
+                    col: self.line_len(pos.line),
+                };
+            }
+        }
+        // Arm drag-selection only for a plain single click; a double/triple
+        // click has already produced a complete selection that a stray mouse
+        // move during the press must not truncate.
+        self.mouse_selecting = self.click_count == 1;
         self.follow_cursor = false;
         self.preferred_col = None;
         self.dirty = true;
@@ -2034,6 +2107,9 @@ impl Editor {
         let panel_dragged = self.panel_drag.take().is_some();
         let selecting = self.mouse_selecting;
         self.mouse_selecting = false;
+        self.click_count = 0;
+        self.last_click = None;
+        self.last_click_pos = None;
         if dragged || panel_dragged || selecting {
             self.dirty = true;
         }
@@ -2333,6 +2409,33 @@ mod tests {
             locales,
             english,
         )
+    }
+
+    #[test]
+    fn word_span_selects_identifiers_and_single_punctuation() {
+        let mut ed = editor();
+        ed.lines = vec!["foo bar_baz 123 (x)".into()];
+        assert_eq!(ed.word_span(Pos { line: 0, col: 1 }), (0, 3));
+        assert_eq!(ed.word_span(Pos { line: 0, col: 6 }), (4, 11));
+        assert_eq!(ed.word_span(Pos { line: 0, col: 13 }), (12, 15));
+        assert_eq!(ed.word_span(Pos { line: 0, col: 16 }), (16, 17));
+    }
+
+    #[test]
+    fn double_click_selection_survives_a_stray_mouse_move() {
+        let mut ed = editor();
+        let geo = ed.geometry();
+        let y = geo.code_top + 0.5 * geo.line_step;
+        let x = |col: usize| geo.text_x + col as f32 * geo.advance;
+        // First click places the caret, second selects the word "line" (cols 0..4).
+        ed.mouse_pressed(x(2), y);
+        ed.mouse_released();
+        ed.mouse_pressed(x(2), y);
+        let word = (Pos { line: 0, col: 0 }, Pos { line: 0, col: 4 });
+        assert_eq!(ed.selection(), Some(word));
+        // A stray move mid-press must not truncate the selection.
+        ed.mouse_moved(x(3), y);
+        assert_eq!(ed.selection(), Some(word));
     }
 
     #[test]

@@ -72,6 +72,7 @@ pub enum AppAction {
     Settings,
     Manual,
     Reference,
+    ToggleTelemetry,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     InsertColorPicker,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -140,6 +141,7 @@ enum MenuSlot {
     Help,
     Manual,
     Reference,
+    Telemetry,
     Insert,
     ColorPicker,
     ColorByName,
@@ -151,6 +153,7 @@ enum BuiltinHandle {
     Submenu(Submenu),
     Item(MenuItem),
     Predefined(PredefinedMenuItem),
+    Check(CheckMenuItem),
 }
 
 impl BuiltinHandle {
@@ -159,6 +162,13 @@ impl BuiltinHandle {
             Self::Submenu(menu) => menu.set_text(text),
             Self::Item(item) => item.set_text(text),
             Self::Predefined(item) => item.set_text(text),
+            Self::Check(item) => item.set_text(text),
+        }
+    }
+
+    fn set_checked(&self, on: bool) {
+        if let Self::Check(item) = self {
+            item.set_checked(on);
         }
     }
 }
@@ -182,6 +192,7 @@ fn builtin_label(slot: MenuSlot, locale: &LocaleData) -> String {
         MenuSlot::Help => locale.app_text("menu.help"),
         MenuSlot::Manual => locale.app_text("menu.manual"),
         MenuSlot::Reference => locale.app_text("menu.reference"),
+        MenuSlot::Telemetry => locale.app_text("menu.telemetry"),
         MenuSlot::Insert => locale.app_text("menu.insert"),
         MenuSlot::ColorPicker => locale.app_text("menu.color_picker"),
         MenuSlot::ColorByName => locale.app_text("menu.color_by_name"),
@@ -224,6 +235,9 @@ pub struct MenuManager {
     locale: Arc<LocaleData>,
     editor_builtin: Vec<(MenuSlot, BuiltinHandle)>,
     runner_builtin: Vec<(MenuSlot, BuiltinHandle)>,
+    /// Remembered Telemetry toggle state, so a lazily-built root starts with
+    /// the right checkmark.
+    telemetry_checked: bool,
     next_handle: u64,
     pending: VecDeque<MenuId>,
     #[cfg(target_os = "windows")]
@@ -257,6 +271,7 @@ impl MenuManager {
             locale: Arc::new(LocaleData::english()),
             editor_builtin: Vec::new(),
             runner_builtin: Vec::new(),
+            telemetry_checked: false,
             next_handle: 1,
             pending: VecDeque::new(),
             #[cfg(target_os = "windows")]
@@ -266,6 +281,17 @@ impl MenuManager {
 
     pub fn set_locale(&mut self, locale: Arc<LocaleData>) {
         self.locale = locale;
+    }
+
+    /// Sync the Telemetry toggle's checkmark in every built-in root and
+    /// remember the state for roots built later.
+    pub fn set_telemetry_checked(&mut self, on: bool) {
+        self.telemetry_checked = on;
+        for (slot, handle) in self.editor_builtin.iter().chain(self.runner_builtin.iter()) {
+            if *slot == MenuSlot::Telemetry {
+                handle.set_checked(on);
+            }
+        }
     }
 
     /// Rebuild the translated labels of the built-in File/app menu items.
@@ -366,6 +392,7 @@ impl MenuManager {
                 self.key,
                 &self.locale,
                 &mut self.editor_builtin,
+                self.telemetry_checked,
             )
             .map_err(|e| format!("could not create the application menu: {e}"))?;
         }
@@ -521,6 +548,7 @@ impl MenuManager {
             self.key,
             &self.locale,
             &mut self.runner_builtin,
+            self.telemetry_checked,
         )
         .map_err(|e| format!("could not create the application menu: {e}"))?;
         self.runner_root = Some(root);
@@ -1031,6 +1059,7 @@ fn add_macos_app_menu(
     key: u64,
     locale: &LocaleData,
     builtin: &mut Vec<(MenuSlot, BuiltinHandle)>,
+    telemetry: bool,
 ) -> muda::Result<()> {
     let name = crate::config::WINDOW_TITLE;
     let app = Submenu::new(name, true);
@@ -1051,6 +1080,17 @@ fn add_macos_app_menu(
     app.append(&settings)?;
     builtin.push((MenuSlot::Settings, BuiltinHandle::Item(settings)));
     app_by_id.insert(settings_id, AppAction::Settings);
+    let telemetry_id = MenuId::new(format!("crayon.w{key}.app.telemetry"));
+    let telemetry = CheckMenuItem::with_id(
+        telemetry_id.clone(),
+        locale.app_text("menu.telemetry"),
+        true,
+        telemetry,
+        None,
+    );
+    app.append(&telemetry)?;
+    builtin.push((MenuSlot::Telemetry, BuiltinHandle::Check(telemetry)));
+    app_by_id.insert(telemetry_id, AppAction::ToggleTelemetry);
     app.append(&PredefinedMenuItem::separator())?;
     let hide =
         PredefinedMenuItem::hide(Some(&fill(&locale.app_text("menu.hide"), &[("app", name)])));

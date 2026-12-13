@@ -659,6 +659,14 @@ impl App {
                 #[cfg(target_os = "macos")]
                 self.show_reference();
             }
+            AppAction::ToggleTelemetry => {
+                if let Some(id) = owner.or(self.focused) {
+                    if let Some(state) = self.windows.get_mut(&id) {
+                        let on = state.toggle_telemetry();
+                        state.menu.borrow_mut().set_telemetry_checked(on);
+                    }
+                }
+            }
             #[cfg(target_os = "macos")]
             AppAction::InsertColorPicker => self.show_color_picker(owner),
             #[cfg(target_os = "macos")]
@@ -989,6 +997,9 @@ impl App {
         }
         state.apply_pending_reset();
         state.tick_lua();
+        if !state.back_visible {
+            state.draw_telemetry();
+        }
         let mut redraw = state.tick_editor();
         if state.tick_animation() {
             redraw = true;

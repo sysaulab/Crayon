@@ -1,5 +1,6 @@
--- nibbles.lua — Classic Nibbles with walls, levels & per-step turn buffering
--- Built for Crayon
+-- nibbles.lua — Classic Nibbles with walls, levels, turn buffering, and a
+-- smoothly animated snake. All on-screen text now uses the text.* API, and the
+-- snake glides between grid squares instead of jumping tile by tile.
 
 flip_on(60)
 
@@ -30,69 +31,14 @@ end
 
 refresh_grid()
 
--- ─── 5×7 Bitmap Font ────────────────────────────────────────────────────
-local FONT = {
-  [" "]={0,0,0,0,0,0,0},
-  ["A"]={0x0E,0x11,0x11,0x1F,0x11,0x11,0x11},
-  ["B"]={0x1E,0x11,0x11,0x1E,0x11,0x11,0x1E},
-  ["C"]={0x0E,0x11,0x10,0x10,0x10,0x11,0x0E},
-  ["D"]={0x1E,0x11,0x11,0x11,0x11,0x11,0x1E},
-  ["E"]={0x1F,0x10,0x10,0x1E,0x10,0x10,0x1F},
-  ["F"]={0x1F,0x10,0x10,0x1E,0x10,0x10,0x10},
-  ["G"]={0x0E,0x11,0x10,0x17,0x11,0x11,0x0E},
-  ["H"]={0x11,0x11,0x11,0x1F,0x11,0x11,0x11},
-  ["I"]={0x0E,0x04,0x04,0x04,0x04,0x04,0x0E},
-  ["L"]={0x10,0x10,0x10,0x10,0x10,0x10,0x1F},
-  ["M"]={0x11,0x1B,0x15,0x15,0x11,0x11,0x11},
-  ["N"]={0x11,0x11,0x19,0x15,0x13,0x11,0x11},
-  ["O"]={0x0E,0x11,0x11,0x11,0x11,0x11,0x0E},
-  ["P"]={0x1E,0x11,0x11,0x1E,0x10,0x10,0x10},
-  ["R"]={0x1E,0x11,0x11,0x1E,0x14,0x12,0x11},
-  ["S"]={0x0F,0x10,0x10,0x0E,0x01,0x01,0x1E},
-  ["T"]={0x1F,0x04,0x04,0x04,0x04,0x04,0x04},
-  ["U"]={0x11,0x11,0x11,0x11,0x11,0x11,0x0E},
-  ["V"]={0x11,0x11,0x11,0x11,0x11,0x0A,0x04},
-  ["W"]={0x11,0x11,0x11,0x15,0x15,0x15,0x0A},
-  ["0"]={0x0E,0x11,0x13,0x15,0x19,0x11,0x0E},
-  ["1"]={0x04,0x0C,0x04,0x04,0x04,0x04,0x0E},
-  ["2"]={0x0E,0x11,0x01,0x02,0x04,0x08,0x1F},
-  ["3"]={0x0E,0x11,0x01,0x06,0x01,0x11,0x0E},
-  ["4"]={0x02,0x06,0x0A,0x12,0x1F,0x02,0x02},
-  ["5"]={0x1F,0x10,0x1E,0x01,0x01,0x11,0x0E},
-  ["6"]={0x06,0x08,0x10,0x1E,0x11,0x11,0x0E},
-  ["7"]={0x1F,0x01,0x02,0x04,0x08,0x08,0x08},
-  ["8"]={0x0E,0x11,0x11,0x0E,0x11,0x11,0x0E},
-  ["9"]={0x0E,0x11,0x11,0x0F,0x01,0x02,0x0C},
-  [":"]={0,0x04,0x04,0,0x04,0x04,0},
-  ["!"]={0x04,0x04,0x04,0x04,0x04,0,0x04},
-  ["?"]={0x0E,0x11,0x01,0x02,0x04,0,0x04},
-}
-
-local function draw_text(x, y, str, px, color)
-  pen(color or "black", 1)
-  px = px or 2
-  for i = 1, #str do
-    local ch = str:sub(i, i):upper()
-    local glyph = FONT[ch] or FONT["?"]
-    for row = 1, 7 do
-      local bits = glyph[row]
-      for col = 1, 5 do
-        if bits & (1 << (5 - col)) ~= 0 then
-          fullrectangle(x + (col - 1) * px, y + (row - 1) * px, px, px)
-        end
-      end
-    end
-    x = x + 6 * px
-  end
+-- ─── Text helpers (the modern text.* API) ───────────────────────────────
+local function centered_text(y, str, size, color)
+  local w = text.measure(str, { size = size })
+  text.draw(str, math.floor((W - w) / 2), y, { size = size, color = color })
 end
 
-local function text_width(str, px)
-  px = px or 2
-  return math.max(0, #str * 6 * px - px)
-end
-
-local function draw_centered(y, str, px, color)
-  draw_text(W / 2 - text_width(str, px) / 2, y, str, px, color)
+local function hud_text(x, y, str, size)
+  text.draw(str, x, y, { size = size, color = "black" })
 end
 
 -- ─── Direction & Per-Step Turn Buffer ───────────────────────────────────
@@ -118,6 +64,7 @@ local score = 0
 local targets_eaten = 0
 local step_timer = 0
 local clear_timer = 0
+local frame = 0
 
 local dir = {dx = 1, dy = 0}
 local turn_queue = {} -- FIFO of planned direction deltas per logical step
@@ -343,7 +290,61 @@ local function grid_to_px(gx, gy)
   return ox + (gx - 1) * TILE, oy + (gy - 1) * TILE
 end
 
-local function draw_board()
+-- Predict where each segment will be after the NEXT logical step, so the snake
+-- can be drawn gliding toward it instead of snapping.
+local function next_snake_positions()
+  local head = snake[1]
+  local next = { {x = head.x + dir.dx, y = head.y + dir.dy} }
+  local limit = (pending_grow > 0) and #snake or (#snake - 1)
+  for i = 1, limit do
+    next[#next + 1] = {x = snake[i].x, y = snake[i].y}
+  end
+  return next
+end
+
+-- Two little eyes on the leading edge of the head, looking in `dir`.
+local function draw_head_eyes(t)
+  local head = snake[1]
+  local rx = head.x + dir.dx * t
+  local ry = head.y + dir.dy * t
+  local px, py = grid_to_px(rx, ry)
+  local e = math.max(2, math.floor(TILE * 0.2))
+  local inset = math.max(2, math.floor(TILE * 0.2))
+  local ex1, ey1, ex2, ey2
+  if dir.dx ~= 0 then
+    -- moving horizontally: eyes at the leading edge, top and bottom
+    local ex = (dir.dx > 0) and (px + TILE - inset - e) or (px + inset)
+    ex1, ey1, ex2, ey2 = ex, py + inset, ex, py + TILE - inset - e
+  else
+    -- moving vertically: eyes at the leading edge, left and right
+    local ey = (dir.dy > 0) and (py + TILE - inset - e) or (py + inset)
+    ex1, ey1, ex2, ey2 = px + inset, ey, px + TILE - inset - e, ey
+  end
+  pen("white", 1)
+  fullrectangle(ex1, ey1, e, e)
+  fullrectangle(ex2, ey2, e, e)
+  pen("black", 1)
+  fullrectangle(ex1 + math.floor(e / 3), ey1 + math.floor(e / 3), math.max(1, e - 2), math.max(1, e - 2))
+  fullrectangle(ex2 + math.floor(e / 3), ey2 + math.floor(e / 3), math.max(1, e - 2), math.max(1, e - 2))
+end
+
+local function draw_snake(t)
+  local next = next_snake_positions()
+  for i = #snake, 1, -1 do
+    local from = snake[i]
+    local to = next[i] or from
+    local rx = from.x + (to.x - from.x) * t
+    local ry = from.y + (to.y - from.y) * t
+    local is_head = (i == 1)
+    local pad = is_head and 0 or 1
+    pen(is_head and "green" or "blue", 1)
+    local px, py = grid_to_px(rx, ry)
+    fullrectangle(px + pad, py + pad, TILE - pad * 2, TILE - pad * 2)
+  end
+  draw_head_eyes(t)
+end
+
+local function draw_board(t)
   -- Subtle playfield backing
   local x0, y0 = grid_to_px(1, 1)
   pen("white", 1)
@@ -356,43 +357,32 @@ local function draw_board()
     fullrectangle(px, py, TILE, TILE)
   end
 
-  -- Numbered Nibbles target
+  -- Numbered Nibbles target (pulses gently)
   if food then
     local fx, fy = grid_to_px(food.x, food.y)
-    fullrectangle(fx + 1, fy + 1, TILE - 2, TILE - 2)
+    local inset = math.max(1, math.floor(TILE * 0.14 * (1 + 0.5 * math.sin(frame * 0.2))))
+    pen("red", 1)
+    fullrectangle(fx + inset, fy + inset, TILE - inset * 2, TILE - inset * 2)
     local label = tostring(food.val)
-    local fpx = math.max(1, math.floor((TILE - 2) / 7))
-    local tw = text_width(label, fpx)
-    local th = 7 * fpx
-    draw_text(
-      fx + math.floor((TILE - tw) * 0.5),
-      fy + math.floor((TILE - th) * 0.5),
-      label,
-      fpx,
-      "yellow"
-    )
+    local fs = math.max(8, math.floor(TILE * 0.6))
+    local fw, fh = text.measure(label, { size = fs })
+    text.draw(label, fx + (TILE - fw) / 2, fy + (TILE - fh) / 2, { size = fs, color = "white" })
   end
 
-  -- Snake body & head
-  for i = #snake, 1, -1 do
-    local seg = snake[i]
-    local sx_px, sy_px = grid_to_px(seg.x, seg.y)
-    local pad = (i == 1) and 1 or 2
-    local col = (i == 1) and "green" or "blue"
-    pen(col, 1)
-    fullrectangle(sx_px + pad, sy_px + pad, TILE - pad * 2, TILE - pad * 2)
-  end
+  draw_snake(t)
 end
 
 local function draw_hud()
-  draw_text(16, 8, "SCORE " .. score, 2, "black")
-  draw_centered(8, "LEVEL " .. level .. "  " .. targets_eaten .. "/" .. TARGETS_PER_LEVEL, 2, "black")
+  hud_text(16, 6, "SCORE " .. score, 22)
+  centered_text(6, "LEVEL " .. level .. "  " .. targets_eaten .. "/" .. TARGETS_PER_LEVEL, 22, "black")
   local q_txt = "BUF " .. #turn_queue
-  draw_text(W - 16 - text_width(q_txt, 2), 8, q_txt, 2, "black")
+  hud_text(W - 16 - text.measure(q_txt, { size = 22 }), 6, q_txt, 22)
 end
 
 -- ─── Main Loop ──────────────────────────────────────────────────────────
 while true do
+  frame = frame + 1
+
   local resized = refresh_grid()
   if resized and state ~= "title" then
     start_level(level)
@@ -401,11 +391,11 @@ while true do
   clear()
 
   if state == "title" then
-    draw_centered(H * 0.24, "NIBBLES", 4, "black")
-    draw_centered(H * 0.40, "WASD OR ARROWS TO STEER", 2, "black")
-    draw_centered(H * 0.48, "FAST DOUBLE TAPS QUEUE PER SQUARE", 2, "black")
-    draw_centered(H * 0.56, "EAT TARGETS TO CLEAR LEVELS", 2, "black")
-    draw_centered(H * 0.70, "SPACE OR ENTER TO START", 3, "orange")
+    centered_text(H * 0.22, "NIBBLES", 76, "black")
+    centered_text(H * 0.42, "WASD OR ARROWS TO STEER", 20, "black")
+    centered_text(H * 0.48, "FAST DOUBLE TAPS QUEUE PER SQUARE", 20, "black")
+    centered_text(H * 0.54, "EAT TARGETS TO CLEAR LEVELS", 20, "black")
+    centered_text(H * 0.68, "SPACE OR ENTER TO START", 30, "orange")
 
     if keydown("space") or keydown("enter") then
       start_new_game()
@@ -414,20 +404,25 @@ while true do
   elseif state == "playing" then
     poll_direction_inputs()
 
+    -- Advance the logical clock; step the snake when the threshold is reached.
+    local frames = current_step_frames()
     step_timer = step_timer + 1
-    if step_timer >= current_step_frames() then
+    if step_timer >= frames then
       step_timer = 0
       step_snake()
     end
 
-    draw_board()
+    -- Progress 0..1 from the current cells toward the next step's cells.
+    local t = math.min(1, step_timer / math.max(1, frames - 1))
+
+    draw_board(t)
     draw_hud()
 
   elseif state == "level_clear" then
-    draw_board()
+    draw_board(0)
     draw_hud()
-    draw_centered(H * 0.42, "LEVEL " .. level .. " CLEAR!", 3, "green")
-    draw_centered(H * 0.52, "GET READY...", 2, "black")
+    centered_text(H * 0.40, "LEVEL " .. level .. " CLEAR!", 44, "green")
+    centered_text(H * 0.52, "GET READY...", 22, "black")
 
     clear_timer = clear_timer - 1
     if clear_timer <= 0 then
@@ -435,11 +430,11 @@ while true do
     end
 
   elseif state == "gameover" then
-    draw_board()
+    draw_board(1)
     draw_hud()
-    draw_centered(H * 0.36, "GAME OVER", 4, "red")
-    draw_centered(H * 0.50, "FINAL SCORE " .. score, 3, "black")
-    draw_centered(H * 0.64, "SPACE OR ENTER TO RETRY", 2, "orange")
+    centered_text(H * 0.34, "GAME OVER", 60, "red")
+    centered_text(H * 0.48, "FINAL SCORE " .. score, 32, "black")
+    centered_text(H * 0.62, "SPACE OR ENTER TO RETRY", 24, "orange")
 
     if keydown("space") or keydown("enter") then
       start_new_game()

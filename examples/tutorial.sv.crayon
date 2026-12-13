@@ -1,0 +1,87 @@
+-- locale sv
+
+-- =============================================================================
+-- Crayon-handledning
+--
+-- En liten animerad scen för att lära sig språket .crayon: ett hus under solen,
+-- ett träd och en kantig bil som kör över gräset.
+--
+-- Koordinater: sidan är 1600 pixlar bred och 1200 hög. (0, 0) är hörnet UPPE
+-- TILL VÄNSTER. x växer åt HÖGER och y växer NEDÅT, så y = 0 är himlen och
+-- y = 1200 är sidans nederkant.
+--
+-- Ett `.crayon`-program är en lista med kommandon. Allt efter `--` på en rad är
+-- en kommentar och ignoreras. Prova att ändra ett tal och gå tillbaka till
+-- ritningen (Esc-tangenten) för att se vad som händer.
+-- =============================================================================
+
+-- `animering` sätter på animeringen. Talet är hur många bilder som ritas per
+-- sekund. Utan det skulle programmet rita en gång och sedan stanna.
+animering 30
+
+-- Variabler kommer ihåg värden. Här sätter vi bilens startposition. Den ändras
+-- för varje bild.
+car_x = -300      -- bilen börjar utanför vänsterkanten
+
+-- `slinga ... slut` upprepar allt däremellan, för alltid. Så fungerar en
+-- animering: rita en hel bild, låt `vänd` visa den, och börja sedan på nästa.
+slinga
+
+    -- `rensa` tömmer sidan. Med en färg målar det hela himlen på en gång.
+    rensa lightskyblue
+
+    -- ── Solen ─────────────────────────────────────────────────────────
+    -- `penna` väljer färgen som allt efterföljande ritas med.
+    penna yellow
+    -- `cirkel_fylld cx cy r` ritar en FYLLD skiva med mittpunkt i (cx, cy).
+    cirkel_fylld 1400 120 80
+
+    -- ── Trädet ────────────────────────────────────────────────────────
+    penna sienna                          -- brunt till stammen
+    rektangel_fylld 220 700 60 220         -- stam: x, y, bredd, höjd
+    penna forestgreen                     -- grönt till bladen
+    cirkel_fylld 250 640 90                -- tre bladklumpar
+    cirkel_fylld 200 700 70
+    cirkel_fylld 300 700 70
+
+    -- ── Huset ─────────────────────────────────────────────────────────
+    penna white
+    rektangel_fylld 700 700 320 240        -- väggarna
+    penna firebrick
+    -- `polygon_fylld x1 y1 x2 y2 ...` fyller en form genom dess hörnpunkter.
+    polygon_fylld 680 700 1020 700 850 560 -- ett trekantigt tak
+    penna saddlebrown
+    rektangel_fylld 820 820 80 120         -- dörren
+    penna lightblue
+    rektangel_fylld 740 740 60 60          -- ett fönster
+
+    -- ── Marken ─────────────────────────────────────────────────────────
+    penna limegreen
+    rektangel_fylld 0 940 1600 260         -- gräs längst ner på sidan
+
+    -- ── Den körande bilen ────────────────────────────────────────────
+    -- Bilen består av några rektanglar och två cirklar, alla placerade med
+    -- `car_x`, så att `car_x` flyttar hela bilen.
+    penna red
+    rektangel_fylld car_x 880 220 60              -- karossen
+    rektangel_fylld (car_x + 30) 840 120 40       -- kupén
+    penna black
+    cirkel_fylld (car_x + 40) 940 30              -- framhjulet
+    cirkel_fylld (car_x + 180) 940 30             -- bakhjulet
+
+    -- Flytta bilen åt höger och sätt tillbaka den till vänster när den kört ut
+    -- ur sidan (sidan är 1600 bred).
+    car_x = car_x + 6
+    om car_x > 1700
+        car_x = -300
+    slut
+
+    -- `skriv_text` skriver en textrad. Eftersom `rensa` nollställde textmarkören
+    -- stannar den här titeln uppe till vänster i varje bild.
+    penna darkblue
+    skriv_text "Mitt Crayon-hus" fet
+
+    -- `vänd` är slutet på bilden: visa det som ritades och vänta på nästa bild.
+    -- Varje animeringsslinga bör sluta med `vänd`.
+    vänd
+slut

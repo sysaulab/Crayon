@@ -1,0 +1,128 @@
+-- =============================================================================
+-- Smoke test for the .crayon language.
+--
+-- This script touches every flat command, control-flow form, arithmetic
+-- operator, string form, and color form in a single pass. Running it end to
+-- end catches transpiler and API regressions. It finishes with a small fixed
+-- palette so the Rust test can assert a few exact pixels:
+--   (5, 5)      sky        -> lightskyblue
+--   (300, 300)  rectangle  -> firebrick
+--   (900, 900)  rectangle  -> limegreen
+-- =============================================================================
+
+-- ── Variables, arithmetic, comparisons, and strings ─────────────────────
+cx = 800
+cy = 600
+offset = -25                        -- a negative number
+radius = (offset + 75) * 2 - 10     -- grouping, * , + , -
+half = radius / 2                   -- division
+remainder = radius % 7              -- modulo
+square = 5 ^ 2                      -- exponent
+tag = "smoke-" .. "v1"              -- string concatenation
+quoted = "two words"                -- a quoted string
+escaped = this\ is\ a\ string       -- backslash escapes the spaces
+
+-- ── Booleans and logical operators ─────────────────────────────────────
+wide = cx >= 400 and cy > 0         -- comparison + and
+tiny = cx < 100 or cy < 100         -- or
+not_tiny = not tiny                 -- not
+equal = cx == 800                   -- equality
+different = cx ~= 900               -- inequality
+
+-- ── Control flow: loop, if/elseif/else, continue, break ────────────────
+step = 0
+loop
+    step = step + 1
+    if step >= 3
+        break                        -- stop after a few iterations
+    end
+    if step == 1
+        continue                     -- skip the rest of iteration 1
+    elseif step == 2
+        pen red
+        dot (cx + step * 10) cy      -- grouped-coordinate argument
+    else
+        pen blue
+        blot cx cy                   -- a single faint stamp
+    end
+end
+
+-- ── Frame control: flip_on / fps / flip / flip_off ─────────────────────
+flip_on 60                           -- turn on double buffering at 60 fps
+fps 30                               -- then slow it to 30 fps
+frames = 0
+loop
+    frames = frames + 1
+    if frames >= 2
+        break
+    end
+    pen yellow
+    dot (cx + frames * 50) 200       -- draw one frame's dot
+    flip                             -- yield until the next frame
+end
+flip_off                             -- go back to a single canvas
+
+-- ── Input and gamepad (all return false / 0 when no device is attached) ─
+key space                            -- is the space key held?
+keydown space                        -- was space just pressed?
+keyup space                          -- was space just released?
+mouse_click left                     -- was the left mouse button clicked?
+mouse_down left                      -- is the left mouse button held?
+gpconnected                          -- is any gamepad connected?
+gp a                                 -- is gamepad button "a" held?
+gpaxis leftx                         -- the left stick's x axis
+
+-- ── Audio and file output (guarded: no device or files in a headless run) ─
+if false
+    playmusic my\ song.mid           -- a music file (escaped space)
+    playsound pop.wav                -- a one-shot sound
+    playnote C4                      -- a note by name
+    playnote 440 0.15                -- a note by frequency + duration
+    save_png smoke_output.png        -- write the current page to a PNG
+end
+
+-- ── Persistent settings and console output ────────────────────────────
+setting smoke_step step              -- remember a value between runs
+setting smoke_step                   -- read it back (discarded)
+help                                 -- print the flat .crayon reference
+print "smoke test", step, tag, quoted -- write a line to the output strip
+
+-- ── The static scene (the part the test asserts) ──────────────────────
+clear lightskyblue                   -- wipe the page and paint the sky
+
+-- A firebrick block, asserted at (300, 300).
+pen firebrick
+fullrectangle 200 200 200 200
+
+-- A limegreen block, asserted at (900, 900).
+pen limegreen
+fullrectangle 800 800 200 200
+
+-- ── Outline shapes ─────────────────────────────────────────────────────
+pen black
+thickness 6                          -- a thicker brush
+rectangle 150 150 300 300            -- outline (rect is its legacy alias)
+circle 500 500 60                    -- a circle outline
+arc 500 500 80 0 90                  -- a quarter arc (degrees)
+line 600 600 700 700                 -- a straight line
+dot 700 500                          -- one solid dot
+plot 720 500                         -- plot is the legacy alias of dot
+blot 740 500                         -- one faint stamp
+
+-- ── Filled shapes ──────────────────────────────────────────────────────
+pen royalblue
+fullcircle 500 800 60                -- a solid disc
+fullarc 700 800 80 0 120 yellow      -- a pie slice with a trailing color
+polygon 900 500 1000 500 950 600     -- an outlined triangle
+fullpolygon 900 700 1000 700 950 800 coral  -- a filled triangle + color
+fullrect 1100 500 150 100            -- fullrect is the legacy alias
+
+-- ── Flood fill: outline an area, then fill its interior ────────────────
+pen darkgreen
+polygon 1200 500 1300 500 1250 580
+flood_fill 1250 530
+
+-- ── Text (terminal-style; clear() reset the cursor, so this sits top-left) ─
+pen darkred
+drawtext "Smoke test OK" bold        -- a bold title
+drawtext tag #0a0                    -- a colored line (3-digit hex)

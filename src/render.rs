@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::f32::consts::FRAC_PI_2;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -20,6 +21,7 @@ use crate::page::PageManager;
 use crate::paper::{generate_paper, PaperStyle};
 use crate::settings::SettingsStore;
 use crate::shader::SHADER;
+use crate::text::{TextAttributes, TextEngine};
 
 /// Print a Lua error the way a script author expects: one location line and
 /// one plain-language message, without Rust types or C-stack noise.
@@ -618,7 +620,30 @@ pub struct State {
     /// True while the running chunk came from the editor buffer, so errors can
     /// be highlighted there.
     running_from_editor: bool,
+    /// Telemetry overlay (measured/intended fps + draw ops/sec), toggled from
+    /// the menu.
+    pub telemetry: bool,
+    overlay_text: TextEngine,
+    fps_measured: f32,
+    ops_per_sec: f32,
+    last_frame: Instant,
+    /// Directory of the running script; relative filenames resolve against it.
+    script_dir: Rc<RefCell<Option<PathBuf>>>,
+    /// The default Lua `package.path`, so `.lua` `require` can prepend the
+    /// script directory.
+    base_package_path: String,
     title_key: (String, bool),
+}
+
+/// The absolute parent directory of a script file, used to resolve relative
+/// filenames a script references. Falls back to the path's parent as written
+/// when the file cannot be canonicalized.
+fn script_dir(path: Option<&str>) -> Option<PathBuf> {
+    let p = path?;
+    std::fs::canonicalize(p)
+        .ok()
+        .and_then(|abs| abs.parent().map(Path::to_path_buf))
+        .or_else(|| Path::new(p).parent().map(Path::to_path_buf))
 }
 
 impl State {
@@ -784,6 +809,7 @@ impl State {
         if let Some(error) = settings.borrow_mut().take_error() {
             output.error(error);
         }
+        let script_dir: Rc<RefCell<Option<PathBuf>>> = Rc::new(RefCell::new(None));
         install_lua_api(
             &lua,
             pages.clone(),
@@ -793,9 +819,15 @@ impl State {
             audio.clone(),
             menu.clone(),
             settings.clone(),
+            script_dir.clone(),
             output.clone(),
         )
         .expect("lua setup");
+        let base_package_path = lua
+            .globals()
+            .get::<mlua::Table>("package")
+            .and_then(|p| p.get::<String>("path"))
+            .unwrap_or_default();
         let crayon_env =
             crate::lua_api::install_crayon_sandbox(&lua).expect("crayon sandbox setup");
 
@@ -833,6 +865,13 @@ impl State {
             pending: String::new(),
             output,
             running_from_editor: false,
+            telemetry: false,
+            overlay_text: TextEngine::new(),
+            fps_measured: 0.0,
+            ops_per_sec: 0.0,
+            last_frame: Instant::now(),
+            script_dir,
+            base_package_path,
             title_key: (String::new(), false),
             editor,
             angle: start_angle,
@@ -1002,6 +1041,7 @@ impl State {
         self.running_from_editor = true;
         let source = self.editor.source();
         let path = self.editor.path().map(str::to_string);
+        *self.script_dir.borrow_mut() = script_dir(path.as_deref());
         let mut settings = SettingsStore::load(path.as_deref());
         if let Some(error) = settings.take_error() {
             self.output.error(error);
@@ -1043,6 +1083,7 @@ impl State {
             }
         } else {
             self.script_locale = self.locales.english();
+            self.apply_package_path();
             let _guard = enter_script(self.script_locale.clone(), ScriptKind::Lua);
             self.start_chunk(&source, &chunk_name, false)
         };
@@ -1055,6 +1096,29 @@ impl State {
                 self.report_script_error(&error);
                 false
             }
+        }
+    }
+
+    /// Prepend the running script's directory to Lua's `package.path` so
+    /// `.lua` `require` resolves relative modules next to the script.
+    fn apply_package_path(&mut self) {
+        let path = match self.script_dir.borrow().as_deref() {
+            Some(dir) => format!(
+                "{}/?.lua;{}/?/init.lua;{}",
+                dir.display(),
+                dir.display(),
+                self.base_package_path
+            ),
+            None => self.base_package_path.clone(),
+        };
+        if let Err(e) = self
+            .lua
+            .globals()
+            .get::<mlua::Table>("package")
+            .and_then(|p| p.set("path", path))
+        {
+            self.output
+                .error(format!("could not set package.path: {e}"));
         }
     }
 
@@ -1369,6 +1433,9 @@ impl State {
         if !self.pacing.ready() {
             return;
         }
+        if self.active_thread.is_some() {
+            self.update_telemetry_metrics();
+        }
         self.pacing.reset_frame();
         let Some(t) = self.active_thread.take() else {
             return;
@@ -1394,6 +1461,55 @@ impl State {
                 self.report_script_error(&e);
             }
         }
+    }
+
+    /// Update the smoothed telemetry metrics at a frame boundary. Reads the
+    /// per-frame op counter before `reset_frame()` clears it.
+    fn update_telemetry_metrics(&mut self) {
+        let now = Instant::now();
+        let dt = now.duration_since(self.last_frame).as_secs_f32().max(1e-4);
+        self.last_frame = now;
+        let fps = 1.0 / dt;
+        self.fps_measured = if self.fps_measured == 0.0 {
+            fps
+        } else {
+            self.fps_measured + (fps - self.fps_measured) * 0.1
+        };
+        let ops_rate = self.pacing.ops.get() as f32 * fps;
+        self.ops_per_sec = if self.ops_per_sec == 0.0 {
+            ops_rate
+        } else {
+            self.ops_per_sec + (ops_rate - self.ops_per_sec) * 0.1
+        };
+    }
+
+    /// Draw the telemetry overlay into the presented buffer (lower-left).
+    pub fn draw_telemetry(&mut self) {
+        if !self.telemetry {
+            return;
+        }
+        let intended = 1.0 / self.pacing.interval.get().as_secs_f32();
+        let line = format!(
+            "fps {:.0}/{:.0}  ops {:.0}/s",
+            self.fps_measured, intended, self.ops_per_sec
+        );
+        let attrs = TextAttributes::default();
+        let step = self.overlay_text.line_step(&attrs);
+        let y = {
+            let pm = self.pages.borrow();
+            let c = pm.displayed_ref().expect("displayed canvas");
+            c.height as f32 - cfg::TEXT_MARGIN_Y - step
+        };
+        let mut pm = self.pages.borrow_mut();
+        let canvas = pm.displayed_mut();
+        self.overlay_text
+            .draw(canvas, &line, cfg::TEXT_MARGIN_X, y, &attrs, [40, 40, 40]);
+    }
+
+    /// Toggle the telemetry overlay; returns the new on/off state.
+    pub fn toggle_telemetry(&mut self) -> bool {
+        self.telemetry = !self.telemetry;
+        self.telemetry
     }
 
     /// Call Lua callbacks for native menu clicks queued by the event loop.

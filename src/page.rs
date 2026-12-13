@@ -93,6 +93,17 @@ impl PageManager {
         Some(&self.canvas)
     }
 
+    /// Mutable access to the buffer being presented this frame (the front in
+    /// flipbook mode, else the single canvas). Marks the page dirty so the
+    /// change is uploaded.
+    pub fn displayed_mut(&mut self) -> &mut CrayonCanvas {
+        self.dirty = true;
+        if self.flip_mode {
+            return self.flip_front.as_mut().expect("flip front buffer");
+        }
+        &mut self.canvas
+    }
+
     // ── Flipbook (double buffering) ──
 
     pub fn flip_on(&mut self) {

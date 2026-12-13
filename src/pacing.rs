@@ -7,6 +7,8 @@ pub struct PacingState {
     pub speed: Cell<u8>,
     pub fast: Cell<bool>,
     pub stamps: Cell<u32>,
+    /// Drawing work units processed this frame (for the telemetry overlay).
+    pub ops: Cell<u64>,
     pub frame_start: Cell<Instant>,
     // ── Flipbook frame clock ──
     pub interval: Cell<Duration>,
@@ -19,6 +21,7 @@ impl PacingState {
             speed: Cell::new(config::DEFAULT_SPEED),
             fast: Cell::new(false),
             stamps: Cell::new(0),
+            ops: Cell::new(0),
             frame_start: Cell::new(Instant::now()),
             interval: Cell::new(Duration::from_secs_f64(1.0 / config::DEFAULT_FPS as f64)),
             next_frame: Cell::new(None),
@@ -59,6 +62,7 @@ impl PacingState {
     }
 
     pub fn tick(&self) -> bool {
+        self.ops.set(self.ops.get() + 1);
         if self.fast.get() {
             return true;
         }
@@ -81,6 +85,7 @@ impl PacingState {
 
     pub fn reset_frame(&self) {
         self.stamps.set(0);
+        self.ops.set(0);
         self.frame_start.set(Instant::now());
     }
 }

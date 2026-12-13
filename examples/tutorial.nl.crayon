@@ -1,0 +1,87 @@
+-- locale nl
+
+-- =============================================================================
+-- Crayon-zelfstudie
+--
+-- Een kleine geanimeerde scène om de .crayon-taal te leren: een huis onder de
+-- zon, een boom en een hoekige auto die over het gras rijdt.
+--
+-- Coördinaten: de pagina is 1600 pixels breed en 1200 hoog. (0, 0) is de hoek
+-- BOVEN LINKS. x groeit naar RECHTS en y groeit naar BENEDEN, dus y = 0 is de
+-- lucht en y = 1200 is de onderkant van de pagina.
+--
+-- Een `.crayon`-programma is een lijst met opdrachten. Alles na `--` op een
+-- regel is commentaar en wordt genegeerd. Verander een getal en keer terug
+-- naar de tekening (Esc-toets) om te zien wat er gebeurt.
+-- =============================================================================
+
+-- `animatie` zet de animatie aan. Het getal is hoeveel beelden per seconde er
+-- worden getekend. Zonder zou het programma één keer tekenen en stoppen.
+animatie 30
+
+-- Variabelen onthouden waarden. Hier zetten we de startpositie van de auto.
+-- Die verandert elk beeld.
+car_x = -300      -- de auto begint buiten de linkerrand
+
+-- `lus ... einde` herhaalt alles ertussen, voor altijd. Zo werkt een animatie:
+-- teken een heel plaatje, laat het zien met `draaien`, en begin dan het volgende.
+lus
+
+    -- `wissen` wist de pagina. Met een kleur schildert het de hele lucht in één keer.
+    wissen lightskyblue
+
+    -- ── De zon ────────────────────────────────────────────────────────
+    -- `pen` kiest de kleur voor alles wat daarna getekend wordt.
+    pen yellow
+    -- `cirkel_gevuld cx cy r` tekent een GEVULDE schijf rond (cx, cy).
+    cirkel_gevuld 1400 120 80
+
+    -- ── De boom ────────────────────────────────────────────────────────
+    pen sienna                          -- bruin voor de stam
+    rechthoek_gevuld 220 700 60 220     -- stam: x, y, breedte, hoogte
+    pen forestgreen                     -- groen voor de bladeren
+    cirkel_gevuld 250 640 90            -- drie bladerplukken
+    cirkel_gevuld 200 700 70
+    cirkel_gevuld 300 700 70
+
+    -- ── Het huis ──────────────────────────────────────────────────────
+    pen white
+    rechthoek_gevuld 700 700 320 240    -- de muren
+    pen firebrick
+    -- `veelhoek_gevuld x1 y1 x2 y2 ...` vult een vorm via zijn hoekpunten.
+    veelhoek_gevuld 680 700 1020 700 850 560 -- een driehoekig dak
+    pen saddlebrown
+    rechthoek_gevuld 820 820 80 120     -- de deur
+    pen lightblue
+    rechthoek_gevuld 740 740 60 60      -- een raam
+
+    -- ── De grond ───────────────────────────────────────────────────────
+    pen limegreen
+    rechthoek_gevuld 0 940 1600 260     -- gras onderaan de pagina
+
+    -- ── De rijdende auto ──────────────────────────────────────────────
+    -- De auto bestaat uit een paar rechthoeken en twee cirkels, allemaal met
+    -- `car_x` geplaatst, dus `car_x` beweegt de hele auto.
+    pen red
+    rechthoek_gevuld car_x 880 220 60           -- de carrosserie
+    rechthoek_gevuld (car_x + 30) 840 120 40    -- de cabine
+    pen black
+    cirkel_gevuld (car_x + 40) 940 30           -- het voorwiel
+    cirkel_gevuld (car_x + 180) 940 30          -- het achterwiel
+
+    -- Beweeg de auto naar rechts en zet hem terug naar links zodra hij de
+    -- pagina verlaat (de pagina is 1600 breed).
+    car_x = car_x + 6
+    als car_x > 1700
+        car_x = -300
+    einde
+
+    -- `tekst_tekenen` schrijft één regel tekst. Omdat `wissen` de tekstcursor
+    -- heeft gereset, blijft deze titel elk beeld linksboven staan.
+    pen darkblue
+    tekst_tekenen "Mijn Crayon Huis" vet
+
+    -- `draaien` is het einde van het beeld: laat de tekening zien en wacht op
+    -- het volgende beeld. Elke animatielus moet eindigen met `draaien`.
+    draaien
+einde

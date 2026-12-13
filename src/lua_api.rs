@@ -2,9 +2,10 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::fs::File;
 use std::io::BufWriter;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use mlua::{Lua, Table, Value};
+use mlua::{Function, Lua, MultiValue, Table, Value};
 
 use crate::audio::AudioEngine;
 use crate::brush::Pen;
@@ -816,6 +817,19 @@ fn add_menu_entries(
     Ok(())
 }
 
+/// Resolve a script-supplied filename against the running script's directory.
+/// Absolute paths and the untitled/stdin case (no script) pass through as-is.
+fn resolve_path(dir: &Rc<RefCell<Option<PathBuf>>>, raw: &str) -> String {
+    let p = Path::new(raw);
+    if p.is_absolute() {
+        return raw.to_string();
+    }
+    if let Some(base) = dir.borrow().as_deref() {
+        return base.join(p).to_string_lossy().into_owned();
+    }
+    raw.to_string()
+}
+
 #[allow(clippy::too_many_arguments)] // one shared API setup for every subsystem
 pub fn install_lua_api(
     lua: &Lua,
@@ -826,6 +840,7 @@ pub fn install_lua_api(
     audio: Rc<AudioEngine>,
     menu: Rc<RefCell<MenuManager>>,
     settings: Rc<RefCell<crate::settings::SettingsStore>>,
+    script_dir: Rc<RefCell<Option<PathBuf>>>,
     output: Output,
 ) -> mlua::Result<()> {
     install_body(
@@ -837,6 +852,7 @@ pub fn install_lua_api(
         audio,
         menu,
         settings,
+        script_dir,
         output,
     )
 }
@@ -851,9 +867,31 @@ fn install_body(
     audio: Rc<AudioEngine>,
     menu: Rc<RefCell<MenuManager>>,
     settings: Rc<RefCell<crate::settings::SettingsStore>>,
+    script_dir: Rc<RefCell<Option<PathBuf>>>,
     output: Output,
 ) -> mlua::Result<()> {
     let globals = lua.globals();
+
+    // Make `.lua` `dofile`/`loadfile` resolve relative to the running script.
+    {
+        let dir = script_dir.clone();
+        let orig_dofile: Function = globals.get("dofile")?;
+        let dofile = lua.create_function(move |_lua, name: Option<String>| {
+            let resolved = name.map(|n| resolve_path(&dir, &n));
+            orig_dofile.call::<MultiValue>(resolved)
+        })?;
+        globals.set("dofile", dofile)?;
+
+        let dir = script_dir.clone();
+        let orig_loadfile: Function = globals.get("loadfile")?;
+        let loadfile = lua.create_function(
+            move |_lua, (name, mode, env): (Option<String>, Option<String>, Option<Value>)| {
+                let resolved = name.map(|n| resolve_path(&dir, &n));
+                orig_loadfile.call::<MultiValue>((resolved, mode, env))
+            },
+        )?;
+        globals.set("loadfile", loadfile)?;
+    }
     let pen = Rc::new(RefCell::new(Pen::new()));
     let colors = Rc::new(crate::colors::ColorTable::load().map_err(mlua::Error::RuntimeError)?);
     let text_engine = Rc::new(RefCell::new(TextEngine::new()));
@@ -1313,10 +1351,12 @@ fn install_body(
 
     // ── Save current page ──
     let pg = pages.clone();
+    let dir = script_dir.clone();
     let out = output.clone();
     globals.set(
         "save_png",
         lua.create_function(move |_, path: String| {
+            let path = resolve_path(&dir, &path);
             let pm = pg.borrow();
             let c = pm.current_ref();
             let file = File::create(&path).map_err(|e| {
@@ -1651,6 +1691,7 @@ fn install_body(
     // ── Music table ──
     let music_tbl = lua.create_table()?;
 
+    let dir = script_dir.clone();
     let au = audio.clone();
     music_tbl.set(
         "load",
@@ -1664,6 +1705,7 @@ fn install_body(
                     ))
                 }
             };
+            let path = resolve_path(&dir, &path);
             au.music_load(&path).map_err(|e| api_error("music.load", e))
         })?,
     )?;
@@ -1740,6 +1782,7 @@ fn install_body(
     // ── Sound table ──
     let sound_tbl = lua.create_table()?;
 
+    let dir = script_dir.clone();
     let au = audio.clone();
     sound_tbl.set(
         "load",
@@ -1753,6 +1796,7 @@ fn install_body(
                     ))
                 }
             };
+            let path = resolve_path(&dir, &path);
             let id = au
                 .sound_load(&path)
                 .map_err(|e| api_error("sound.load", e))?;
@@ -1837,10 +1881,12 @@ fn install_body(
     globals.set("sound", sound_tbl)?;
 
     // ── Intuitive audio helpers ──
+    let dir = script_dir.clone();
     let au = audio.clone();
     globals.set(
         "playmusic",
         lua.create_function(move |_, path: String| {
+            let path = resolve_path(&dir, &path);
             au.music_load(&path)
                 .map_err(|e| api_error("playmusic", e))?;
             au.music_play().map_err(|e| api_error("playmusic", e))?;
@@ -1848,6 +1894,7 @@ fn install_body(
         })?,
     )?;
 
+    let dir = script_dir.clone();
     let au = audio.clone();
     globals.set(
         "playsound",
@@ -1855,6 +1902,7 @@ fn install_body(
             match val {
                 mlua::Value::String(s) => {
                     let owned = s.to_str()?.to_string();
+                    let owned = resolve_path(&dir, &owned);
                     let id = au
                         .sound_load(&owned)
                         .map_err(|e| api_error("playsound", e))?;
@@ -2702,31 +2750,78 @@ mod tests {
     }
 
     #[test]
-    fn f1_example_renders_title_and_hud_frames() {
-        let (lua, _pages, input) = lua_with_input(160, 90);
-        let src = include_str!("../examples/f1.lua");
+    fn smoke_example_exercises_every_feature() {
+        let (lua, pages, _input) = lua_with_input(1600, 1200);
+        let source = include_str!("../examples/smoke.crayon");
+        let lua_src = transpile_crayon(source);
+        let env = install_crayon_sandbox(&lua).expect("sandbox");
+        let function = lua
+            .load(&lua_src)
+            .set_name("smoke.lua")
+            .set_environment(env)
+            .into_function()
+            .expect("smoke.crayon transpiles to valid Lua");
+        let thread = lua.create_thread(function).expect("thread");
+
+        // Run to completion, tolerating the bounded flip loop's yields.
+        let mut frames = 0;
+        while thread.status() == mlua::ThreadStatus::Resumable {
+            thread
+                .resume::<()>(())
+                .expect("smoke.crayon runs without errors");
+            frames += 1;
+            assert!(frames < 100, "smoke.crayon did not finish");
+        }
+        assert_eq!(thread.status(), mlua::ThreadStatus::Finished);
+
+        let pages = pages.borrow();
+        let c = pages.current_ref();
+        let sky = px(c, 5, 5);
+        assert_eq!(
+            [sky[0], sky[1], sky[2]],
+            [135, 206, 250],
+            "clear lightskyblue should paint the sky"
+        );
+        let brick = px(c, 300, 300);
+        assert!(
+            brick[0] > 120 && brick[1] < 90 && brick[2] < 90,
+            "the firebrick block should be inked: {brick:?}"
+        );
+        let lime = px(c, 900, 900);
+        assert!(
+            lime[0] < 170 && lime[1] > 120 && lime[2] < 170,
+            "the limegreen block should be inked: {lime:?}"
+        );
+    }
+
+    #[test]
+    fn nibbles_example_runs_a_few_frames() {
+        let (lua, _pages, input) = lua_with_input(640, 480);
+        let src = include_str!("../examples/games/nibbles.lua");
         let function = lua
             .load(src)
-            .set_name("f1.lua")
+            .set_name("nibbles.lua")
             .into_function()
-            .expect("f1.lua compiles");
-        let thread = lua.create_thread(function).expect("f1 thread");
-        thread.resume::<()>(()).expect("f1.lua renders its title");
-        input.press_key("space");
+            .expect("nibbles.lua compiles");
+        let thread = lua.create_thread(function).expect("nibbles thread");
+        thread.resume::<()>(()).expect("nibbles renders its title");
+        input.press_key("enter");
         thread
             .resume::<()>(())
-            .expect("f1.lua starts the race and draws the HUD");
+            .expect("nibbles starts the game");
         input.clear_edges();
-        thread
-            .resume::<()>(())
-            .expect("f1.lua renders another countdown frame");
+        for _ in 0..8 {
+            thread
+                .resume::<()>(())
+                .expect("nibbles renders an animated frame");
+        }
         assert_eq!(thread.status(), mlua::ThreadStatus::Resumable);
     }
 
     #[test]
     fn train_example_renders_a_frame() {
         let (lua, _pages, _input) = lua_with_input(160, 90);
-        let source = include_str!("../examples/train.crayon");
+        let source = include_str!("../examples/tests/train.crayon");
         let lua_src = transpile_crayon(source);
         let env = install_crayon_sandbox(&lua).expect("sandbox");
         let function = lua
@@ -2745,7 +2840,7 @@ mod tests {
     #[test]
     fn locomotive_example_completes_and_draws_the_scene() {
         let (lua, pages, _input) = lua_with_input(1600, 1200);
-        let source = include_str!("../examples/locomotive.crayon");
+        let source = include_str!("../examples/tests/locomotive.crayon");
         let lua_src = transpile_crayon(source);
         let env = install_crayon_sandbox(&lua).expect("sandbox");
         let function = lua
@@ -2893,6 +2988,7 @@ mod tests {
         let audio = Rc::new(AudioEngine::new_with_output(None));
         let menu = Rc::new(RefCell::new(MenuManager::new(None, 0)));
         let settings = Rc::new(RefCell::new(crate::settings::SettingsStore::memory()));
+        let script_dir = Rc::new(RefCell::new(None));
         let output = crate::output::Output::windowed();
         install_lua_api(
             &lua,
@@ -2903,6 +2999,7 @@ mod tests {
             audio,
             menu,
             settings,
+            script_dir,
             output,
         )
         .expect("install lua api");
@@ -3195,22 +3292,5 @@ mod tests {
             .expect("localized circle topic");
         assert!(text.contains("cercle"), "{text}");
         assert!(crate::help::crayon_help_text_for(&french).contains("DESSIN"));
-    }
-
-    #[test]
-    fn bonjour_example_completes() {
-        let (lua, _pages, _input) = lua_with_input(1600, 1200);
-        let source = include_str!("../examples/bonjour.crayon");
-        let lua_src = transpile_crayon(source);
-        let french = crate::i18n::LocaleRegistry::embedded()
-            .resolve("fr")
-            .expect("french");
-        let _guard = crate::i18n::enter_script(french, crate::i18n::ScriptKind::Crayon);
-        let env = install_crayon_sandbox(&lua).expect("sandbox");
-        lua.load(&lua_src)
-            .set_name("bonjour.lua")
-            .set_environment(env)
-            .exec()
-            .expect("bonjour.crayon runs");
     }
 }

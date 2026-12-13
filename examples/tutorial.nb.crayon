@@ -1,0 +1,87 @@
+-- locale nb
+
+-- =============================================================================
+-- Crayon-veiledning
+--
+-- En liten animert scene for å lære språket .crayon: et hus under solen, et
+-- tre og en firkantet bil som kjører over gresset.
+--
+-- Koordinater: siden er 1600 piksler bred og 1200 høy. (0, 0) er hjørnet ØVERST
+-- TIL VENSTRE. x vokser mot HØYRE og y vokser NEDOVER, så y = 0 er himmelen og
+-- y = 1200 er bunnen av siden.
+--
+-- Et `.crayon`-program er en liste med kommandoer. Alt etter `--` på en linje
+-- er en kommentar og blir ignorert. Prøv å endre et tall og gå tilbake til
+-- tegningen (Esc-tasten) for å se hva som skjer.
+-- =============================================================================
+
+-- `animasjon` slår på animasjonen. Tallet er hvor mange bilder som tegnes per
+-- sekund. Uten det ville programmet tegne én gang og stoppe.
+animasjon 30
+
+-- Variabler husker verdier. Her setter vi startposisjonen til bilen. Den endres
+-- for hvert bilde.
+car_x = -300      -- bilen starter utenfor venstre kant
+
+-- `løkke ... slutt` gjentar alt innimellom, for alltid. Slik virker en animasjon:
+-- tegn et helt bilde, la `snu` vise det, og begynn så på det neste.
+løkke
+
+    -- `tøm` tømmer siden. Med en farge maler det hele himmelen på én gang.
+    tøm lightskyblue
+
+    -- ── Solen ─────────────────────────────────────────────────────────
+    -- `penn` velger fargen som brukes av alt som tegnes etterpå.
+    penn yellow
+    -- `sirkel_fylt cx cy r` tegner en FYLT skive med sentrum i (cx, cy).
+    sirkel_fylt 1400 120 80
+
+    -- ── Treet ─────────────────────────────────────────────────────────
+    penn sienna                          -- en brunfarge til stammen
+    rektangel_fylt 220 700 60 220         -- stamme: x, y, bredde, høyde
+    penn forestgreen                     -- en grønnfarge til bladene
+    sirkel_fylt 250 640 90                -- tre bladklumper
+    sirkel_fylt 200 700 70
+    sirkel_fylt 300 700 70
+
+    -- ── Huset ─────────────────────────────────────────────────────────
+    penn white
+    rektangel_fylt 700 700 320 240        -- veggene
+    penn firebrick
+    -- `polygon_fylt x1 y1 x2 y2 ...` fyller en form gjennom hjørnepunktene.
+    polygon_fylt 680 700 1020 700 850 560 -- et trekantet tak
+    penn saddlebrown
+    rektangel_fylt 820 820 80 120         -- døren
+    penn lightblue
+    rektangel_fylt 740 740 60 60          -- et vindu
+
+    -- ── Bakken ─────────────────────────────────────────────────────────
+    penn limegreen
+    rektangel_fylt 0 940 1600 260         -- gress nederst på siden
+
+    -- ── Den kjørende bilen ────────────────────────────────────────────
+    -- Bilen består av noen rektangler og to sirkler, alle plassert med `car_x`,
+    -- så `car_x` flytter hele bilen.
+    penn red
+    rektangel_fylt car_x 880 220 60              -- karosseriet
+    rektangel_fylt (car_x + 30) 840 120 40       -- førerhuset
+    penn black
+    sirkel_fylt (car_x + 40) 940 30              -- forhjulet
+    sirkel_fylt (car_x + 180) 940 30             -- bakhjulet
+
+    -- Flytt bilen mot høyre, og sett den tilbake til venstre når den har kjørt
+    -- ut av siden (siden er 1600 bred).
+    car_x = car_x + 6
+    hvis car_x > 1700
+        car_x = -300
+    slutt
+
+    -- `skriv_tekst` skriver én tekstlinje. Fordi `tøm` nullstilte tekstmarkøren,
+    -- blir denne tittelen stående øverst til venstre i hvert bilde.
+    penn darkblue
+    skriv_tekst "Mitt Crayon-hus" fet
+
+    -- `snu` er slutten på bildet: vis det som ble tegnet, og vent på det neste.
+    -- Hver animasjonsløkke bør slutte med `snu`.
+    snu
+slutt
