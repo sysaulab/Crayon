@@ -19,7 +19,7 @@ use objc2_foundation::{
 };
 use winit::event_loop::EventLoopProxy;
 
-use crate::colors::{ColorTable, NamedColor};
+use crate::colors::{filter_colors, ColorTable, NamedColor};
 use crate::i18n::LocaleData;
 use crate::menu::UserEvent;
 
@@ -161,21 +161,6 @@ impl ColorPaletteController {
 
 pub struct ColorPaletteWindow {
     controller: Retained<ColorPaletteController>,
-}
-
-/// Indices of colors whose name or hex contains the case-insensitive query.
-fn filter_colors(colors: &[NamedColor], query: &str) -> Vec<usize> {
-    let query = query.trim().to_ascii_lowercase();
-    colors
-        .iter()
-        .enumerate()
-        .filter(|(_, color)| {
-            query.is_empty()
-                || color.name.to_ascii_lowercase().contains(&query)
-                || color.hex().to_ascii_lowercase().contains(&query)
-        })
-        .map(|(index, _)| index)
-        .collect()
 }
 
 impl ColorPaletteWindow {
@@ -332,38 +317,5 @@ impl ColorPaletteWindow {
             window.setDelegate(None);
             window.orderOut(None);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn colors() -> Vec<NamedColor> {
-        vec![
-            NamedColor {
-                name: "red".into(),
-                rgb: [255, 0, 0],
-            },
-            NamedColor {
-                name: "green".into(),
-                rgb: [0, 255, 0],
-            },
-            NamedColor {
-                name: "light goldenrod yellow".into(),
-                rgb: [250, 250, 210],
-            },
-        ]
-    }
-
-    #[test]
-    fn search_matches_names_and_hex_case_insensitively() {
-        let colors = colors();
-        assert_eq!(filter_colors(&colors, ""), vec![0, 1, 2]);
-        assert_eq!(filter_colors(&colors, "RED"), vec![0]);
-        assert_eq!(filter_colors(&colors, "golden"), vec![2]);
-        assert_eq!(filter_colors(&colors, "00ff"), vec![1]);
-        assert_eq!(filter_colors(&colors, "  "), vec![0, 1, 2]);
-        assert!(filter_colors(&colors, "no such color").is_empty());
     }
 }

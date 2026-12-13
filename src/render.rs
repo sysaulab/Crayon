@@ -543,7 +543,7 @@ const QUAD_VERTICES: [[f32; 4]; 6] = [
     [1.0, 1.0, 1.0, 0.0],
 ];
 
-fn quad_vertex_bytes() -> Vec<u8> {
+pub(crate) fn quad_vertex_bytes() -> Vec<u8> {
     QUAD_VERTICES
         .iter()
         .flat_map(|v| v.iter().flat_map(|f| f.to_le_bytes()))
@@ -1573,6 +1573,7 @@ impl State {
     }
 
     /// Insert an `#RRGGBB` color chosen in the native picker.
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     pub fn insert_color_from_picker(&mut self, rgb: [u8; 3]) -> bool {
         let language = self.editor.language();
         let snippet = crate::editor::Snippet::new(crate::insert::hex_literal(language, rgb));
@@ -1909,7 +1910,7 @@ pub fn tex_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
 }
 
 /// Aspect-fit, centered viewport for the drawing page inside the surface.
-fn page_viewport(
+pub(crate) fn page_viewport(
     target_w: f32,
     target_h: f32,
     canvas_w: f32,

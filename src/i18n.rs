@@ -593,8 +593,32 @@ pub fn system_language_tag() -> Option<String> {
     (!code.is_empty()).then_some(code)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "windows")]
 pub fn system_language_tag() -> Option<String> {
+    // Windows sets no LANG/LC_*; ask the OS for its UI language instead.
+    // `GetUserDefaultLocaleName` returns a BCP-47 tag like "en-US", which
+    // `LocaleRegistry::resolve` already maps to a supported code.
+    unsafe {
+        use windows_sys::Win32::Globalization::GetUserDefaultLocaleName;
+        let mut buf = [0u16; 85]; // LOCALE_NAME_MAX_LENGTH
+        let len = GetUserDefaultLocaleName(buf.as_mut_ptr(), buf.len() as i32);
+        if len > 0 {
+            let name = String::from_utf16_lossy(&buf[..len as usize - 1]);
+            if !name.is_empty() {
+                return Some(name);
+            }
+        }
+    }
+    env_language_tag()
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub fn system_language_tag() -> Option<String> {
+    env_language_tag()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn env_language_tag() -> Option<String> {
     for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
         if let Ok(value) = std::env::var(key) {
             if !value.is_empty() {
@@ -1105,6 +1129,7 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "menu.telemetry" => "Telemetry",
         "menu.games" => "Games",
         "menu.tutorial" => "Tutorial",
+        "menu.show_hide" => "Show/Hide",
         "menu.insert" => "Insert",
         "menu.color_picker" => "Color Picker…",
         "menu.color_by_name" => "Color by Name…",

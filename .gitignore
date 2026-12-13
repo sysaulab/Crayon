@@ -22,3 +22,6 @@ target/
 .DS_Store
 .DS_Store
 settings.toml
+
+# Docker build cache
+/.docker/

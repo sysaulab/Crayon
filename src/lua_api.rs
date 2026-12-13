@@ -2829,6 +2829,18 @@ mod tests {
     }
 
     #[test]
+    fn gorilla_example_compiles() {
+        let lua = mlua::Lua::new();
+        let src = include_str!("../examples/games/gorilla.lua");
+        // This game builds native menus at startup, which requires the main
+        // thread, so it can only be syntax-checked headlessly (not run).
+        lua.load(src)
+            .set_name("gorilla.lua")
+            .into_function()
+            .expect("gorilla.lua compiles");
+    }
+
+    #[test]
     fn train_example_renders_a_frame() {
         let (lua, _pages, _input) = lua_with_input(160, 90);
         let source = include_str!("../examples/tests/train.crayon");

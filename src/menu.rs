@@ -56,6 +56,10 @@ pub enum UserEvent {
     /// The macOS color-name palette closed without inserting.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     ColorPaletteClosed,
+    /// A tray-menu item (or a left-click on the tray icon) was chosen
+    /// (Windows and Linux).
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    Tray(crate::tray::TrayAction),
 }
 
 /// Application-level File menu commands, handled by `App` rather than Lua.
@@ -357,6 +361,8 @@ impl MenuManager {
             unsafe { root.init_for_hwnd(hwnd) }
                 .map_err(|e| format!("could not attach the menu bar: {e}"))?;
         }
+        #[cfg(target_os = "linux")]
+        let _ = root; // no native window menu bar on Linux
         self.attached = true;
         Ok(())
     }
@@ -374,6 +380,8 @@ impl MenuManager {
                 // SAFETY: detach runs while the window still exists.
                 let _ = unsafe { root.remove_for_hwnd(hwnd) };
             }
+            #[cfg(target_os = "linux")]
+            let _ = root; // no native window menu bar on Linux
         }
         self.attached = false;
     }
@@ -425,7 +433,6 @@ impl MenuManager {
                 .map_err(|e| format!("could not create the Insert menu: {e}"))?;
         }
 
-        #[cfg(target_os = "macos")]
         add_help_menu(
             &root,
             &mut self.app_by_id,
@@ -961,8 +968,7 @@ fn remove_item(submenu: &Submenu, item: &MenuItemKind) -> muda::Result<()> {
     }
 }
 
-/// A standard Help menu holding the built-in manual.
-#[cfg(target_os = "macos")]
+/// A standard Help menu holding the built-in manual and API reference.
 fn add_help_menu(
     root: &Menu,
     app_by_id: &mut HashMap<MenuId, AppAction>,
@@ -1107,6 +1113,31 @@ fn add_app_file_menu(
 
     #[cfg(not(target_os = "macos"))]
     {
+        file.append(&PredefinedMenuItem::separator())?;
+
+        let settings_id = MenuId::new(format!("crayon.w{key}.app.settings"));
+        let settings = MenuItem::with_id(
+            settings_id.clone(),
+            builtin_label(MenuSlot::Settings, locale),
+            true,
+            "CmdOrCtrl+,".parse::<Accelerator>().ok(),
+        );
+        file.append(&settings)?;
+        builtin.push((MenuSlot::Settings, BuiltinHandle::Item(settings)));
+        app_by_id.insert(settings_id, AppAction::Settings);
+
+        let telemetry_id = MenuId::new(format!("crayon.w{key}.app.telemetry"));
+        let telemetry = CheckMenuItem::with_id(
+            telemetry_id.clone(),
+            builtin_label(MenuSlot::Telemetry, locale),
+            true,
+            false,
+            None,
+        );
+        file.append(&telemetry)?;
+        builtin.push((MenuSlot::Telemetry, BuiltinHandle::Check(telemetry)));
+        app_by_id.insert(telemetry_id, AppAction::ToggleTelemetry);
+
         file.append(&PredefinedMenuItem::separator())?;
         let id = MenuId::new(format!("crayon.w{key}.app.quit"));
         let item = MenuItem::with_id(

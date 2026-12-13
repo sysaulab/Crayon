@@ -256,6 +256,7 @@ local buildings        = {}
 local gorillas         = {}
 local banana           = nil
 local explosion        = nil
+local smoke            = {}
 local wind             = 0
 local wind_accel       = 0
 local current_player   = 1
@@ -614,30 +615,60 @@ local function draw_banana()
               "lightyellow", 0.5 * GS)
 end
 
+-- Interpolate a fire color: yellow-hot core -> orange -> red rim.
+local function fire_color(t)
+  local g
+  if t < 0.5 then
+    g = 255 - 90 * t * 2          -- yellow (255) -> orange (165)
+  else
+    g = 165 - 165 * (t - 0.5) * 2 -- orange (165) -> red (0)
+  end
+  g = math.max(0, math.min(255, math.floor(g + 0.5)))
+  return string.format("#ff%02x00", g)
+end
+
 local function draw_explosion_visual()
   if not explosion then return end
   local r = explosion.r
-  if r > sy(2) then
-    set_pen("orange", 1.2 * GS)
-    for i = 0, 7 do
-      local a = i * math.pi / 4 + r * 0.02
-      line(explosion.x + math.cos(a) * r * 0.8,
-           explosion.y + math.sin(a) * r * 0.8,
-           explosion.x + math.cos(a) * r * 1.3,
-           explosion.y + math.sin(a) * r * 1.3)
+  if r <= 1 then return end
+  -- Concentric solid circles, drawn rim-to-core, blend into a yellow->red
+  -- gradient. More circles than the old three hard-edged discs.
+  local steps = math.max(8, math.floor(r / (2 * GS)))
+  for i = steps, 1, -1 do
+    local t = i / steps
+    fullcircle(explosion.x, explosion.y, r * t, fire_color(t))
+  end
+end
+
+-- ─── Smoke ────────────────────────────────────────────────────────────────
+local function update_smoke()
+  for i = #smoke, 1, -1 do
+    local s = smoke[i]
+    s.age = s.age + 1
+    s.x = s.x + s.vx
+    s.y = s.y + s.vy
+    s.vy = s.vy * 0.97
+    s.size = s.size + 0.15
+    if s.age >= s.life then
+      table.remove(smoke, i)
     end
   end
-  if r > 4 then
-    set_pen("red", 2.0 * GS)
-    fullcircle(explosion.x, explosion.y, r, "red")
-  end
-  if r > 2 then
-    set_pen("orange", 1.6 * GS)
-    fullcircle(explosion.x, explosion.y, r * 0.6, "orange")
-  end
-  if r > 1 then
-    set_pen("yellow", 1.2 * GS)
-    fullcircle(explosion.x, explosion.y, r * 0.3, "yellow")
+end
+
+local function draw_smoke()
+  for _, s in ipairs(smoke) do
+    local t = s.age / s.life
+    local color
+    if t < 0.4 then
+      color = "darkgray"
+    elseif t < 0.75 then
+      color = "gray"
+    else
+      color = "lightgray"
+    end
+    set_pen(color, math.max(1, s.size))
+    blot(s.x, s.y)
+    blot(s.x + s.vx * 2, s.y + s.vy * 2)
   end
 end
 
@@ -950,6 +981,15 @@ local function punch_hole(cx, cy, r)
             if dxx * dxx + dyy * dyy <= r2 and grid_row[col] then
               grid_row[col] = false
               modified = true
+              smoke[#smoke + 1] = {
+                x = gx,
+                y = gy,
+                vx = (math.random() - 0.5) * 1.4,
+                vy = -math.random() * 2.2 - 0.4,
+                age = 0,
+                life = math.random(25, 45),
+                size = math.max(1, 0.4 * GS),
+              }
             end
           end
         end
@@ -1062,6 +1102,7 @@ local function new_round()
   place_gorillas()
   banana = nil
   explosion = nil
+  smoke = {}
   exploding_gi = 0
   sun_shock = false
   current_player = 1
@@ -1300,9 +1341,11 @@ while true do
 
   -- Draw one complete frame; clearing keeps the new arc-drawn gorillas crisp
   -- instead of letting their translucent strokes accumulate.
+  update_smoke()
   clear()
   draw_sun(sun_shock)
   draw_city()
+  draw_smoke()
 
   if #gorillas >= 2 then
     if exploding_gi ~= 1 then

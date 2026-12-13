@@ -1,8 +1,12 @@
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+
 mod audio;
 mod brush;
 mod canvas;
 #[cfg(target_os = "macos")]
 mod color_palette;
+#[cfg(not(target_os = "macos"))]
+mod color_palette_view;
 #[cfg(target_os = "macos")]
 mod color_picker;
 mod colors;
@@ -16,6 +20,7 @@ mod input;
 mod insert;
 mod lang_spec;
 mod lua_api;
+mod manual;
 #[cfg(target_os = "macos")]
 mod manual_window;
 #[cfg(target_os = "macos")]
@@ -30,12 +35,19 @@ mod paper;
 mod preferences;
 mod render;
 mod settings;
+#[cfg(not(target_os = "macos"))]
+mod settings_view;
 #[cfg(target_os = "macos")]
 mod settings_window;
 mod shader;
 mod text;
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+mod tray;
+#[cfg(not(target_os = "macos"))]
+mod viewer;
 
 use std::collections::HashMap;
+#[cfg(not(target_os = "windows"))]
 use std::io::IsTerminal;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -223,6 +235,14 @@ struct App {
     last_focused: Option<WindowId>,
     installed_menu: Option<WindowId>,
     fallback_menu: Option<MenuManager>,
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    tray: Option<crate::tray::Tray>,
+    #[cfg(not(target_os = "macos"))]
+    viewer: Option<crate::viewer::Viewer>,
+    #[cfg(not(target_os = "macos"))]
+    settings: Option<crate::settings_view::SettingsView>,
+    #[cfg(not(target_os = "macos"))]
+    color_palette: Option<crate::color_palette_view::ColorPaletteView>,
     next_key: u64,
     bootstrapped: bool,
     initial_file: Option<String>,
@@ -656,14 +676,18 @@ impl App {
                 }
             }
             AppAction::Quit => self.quit(event_loop),
-            AppAction::Settings => self.show_settings(),
+            AppAction::Settings => self.show_settings(event_loop),
             AppAction::Manual => {
                 #[cfg(target_os = "macos")]
                 self.show_manual();
+                #[cfg(not(target_os = "macos"))]
+                self.show_manual(event_loop);
             }
             AppAction::Reference => {
                 #[cfg(target_os = "macos")]
                 self.show_reference();
+                #[cfg(not(target_os = "macos"))]
+                self.show_reference(event_loop);
             }
             AppAction::Tutorial => {
                 let code = self.ui_locale.code.clone();
@@ -681,13 +705,61 @@ impl App {
                     }
                 }
             }
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             AppAction::InsertColorPicker => self.show_color_picker(owner),
             #[cfg(target_os = "macos")]
             AppAction::InsertColorByName => self.show_color_palette(owner),
             #[cfg(not(target_os = "macos"))]
-            AppAction::InsertColorPicker | AppAction::InsertColorByName => {}
+            AppAction::InsertColorByName => self.show_color_palette(event_loop, owner),
+            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+            AppAction::InsertColorPicker => {}
         }
+    }
+
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    fn handle_tray_action(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        action: crate::tray::TrayAction,
+    ) {
+        use crate::tray::TrayAction;
+        match action {
+            TrayAction::ShowHide => self.toggle_window_visibility(event_loop),
+            TrayAction::NewCrayon => self.handle_app_action(event_loop, None, AppAction::NewCrayon),
+            TrayAction::NewLua => self.handle_app_action(event_loop, None, AppAction::NewLua),
+            TrayAction::Open => self.handle_app_action(event_loop, None, AppAction::Open),
+            TrayAction::Settings => self.handle_app_action(event_loop, None, AppAction::Settings),
+            TrayAction::Quit => self.quit(event_loop),
+        }
+    }
+
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    fn toggle_window_visibility(&mut self, event_loop: &ActiveEventLoop) {
+        let id = self
+            .last_focused
+            .filter(|id| self.windows.contains_key(id))
+            .or_else(|| self.order.last().copied());
+        if let Some(id) = id {
+            if let Some(state) = self.windows.get(&id) {
+                let visible = state.window.is_visible().unwrap_or(true);
+                state.window.set_visible(!visible);
+                if !visible {
+                    self.focus_window(id);
+                }
+                return;
+            }
+        }
+        self.create_window(
+            event_loop,
+            WindowSpec {
+                file: None,
+                new_language: None,
+                start_back: true,
+                focus: true,
+                print_help: false,
+                reusable: false,
+            },
+        );
     }
 
     fn application_active(&self) -> bool {
@@ -732,7 +804,7 @@ impl App {
         }
     }
 
-    fn apply_preference(&mut self, change: PreferencesChange) {
+    fn apply_preference(&mut self, event_loop: &ActiveEventLoop, change: PreferencesChange) {
         match change {
             PreferencesChange::Paper(style) => {
                 self.paper = style;
@@ -765,7 +837,7 @@ impl App {
                                 .set_description(&message)
                                 .set_buttons(rfd::MessageButtons::Ok)
                                 .show();
-                            self.show_settings();
+                            self.show_settings(event_loop);
                         }
                         self.schedule_preferences_save(true);
                     }
@@ -776,7 +848,7 @@ impl App {
                             .set_description(&error)
                             .set_buttons(rfd::MessageButtons::Ok)
                             .show();
-                        self.show_settings();
+                        self.show_settings(event_loop);
                     }
                 }
             }
@@ -813,7 +885,7 @@ impl App {
                     }
                 }
                 self.schedule_preferences_save(true);
-                self.show_settings();
+                self.show_settings(event_loop);
             }
             PreferencesChange::EditorTextSize(size) => {
                 self.preferences.editor_text_size = size;
@@ -851,9 +923,10 @@ impl App {
         }
     }
 
-    fn show_settings(&mut self) {
+    fn show_settings(&mut self, event_loop: &ActiveEventLoop) {
         #[cfg(target_os = "macos")]
         {
+            let _ = event_loop;
             let Some(marker) = objc2::MainThreadMarker::new() else {
                 eprintln!("settings: not on the main thread");
                 return;
@@ -880,6 +953,43 @@ impl App {
                 window.show(&snapshot);
                 self.settings_window = Some(window);
             }
+        }
+
+        #[cfg(not(target_os = "macos"))]
+        {
+            let snapshot = self.settings_snapshot();
+            if let Some(view) = self.settings.as_mut() {
+                view.refresh(&snapshot);
+                view.show();
+            } else if let Some(gpu) = self.gpu.clone() {
+                match crate::settings_view::SettingsView::new(
+                    event_loop,
+                    &gpu,
+                    self.proxy.clone(),
+                    &snapshot,
+                ) {
+                    Some(view) => self.settings = Some(view),
+                    None => eprintln!("settings: could not create the window"),
+                }
+            }
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn settings_snapshot(&self) -> crate::settings_view::SettingsSnapshot {
+        let gamepads =
+            input::gamepad_choices(self.gamepads.as_ref(), self.preferences.gamepad.as_ref());
+        let audio_outputs = self.audio.output_devices().unwrap_or_else(|error| {
+            eprintln!("{error}");
+            Vec::new()
+        });
+        crate::settings_view::SettingsSnapshot {
+            paper: self.paper,
+            preferences: self.preferences.clone(),
+            gamepads,
+            audio_outputs,
+            ui_locale: self.ui_locale.clone(),
+            languages: self.locales.choices(&self.preferences.language),
         }
     }
 
@@ -921,6 +1031,35 @@ impl App {
         }
     }
 
+    #[cfg(not(target_os = "macos"))]
+    fn show_manual(&mut self, event_loop: &ActiveEventLoop) {
+        self.open_viewer(
+            event_loop,
+            &self.ui_locale.app_text("menu.manual"),
+            crate::manual::manual_text(&self.ui_locale),
+        );
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn show_reference(&mut self, event_loop: &ActiveEventLoop) {
+        self.open_viewer(
+            event_loop,
+            &self.ui_locale.app_text("menu.reference"),
+            crate::manual::reference_text(&self.ui_locale),
+        );
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn open_viewer(&mut self, event_loop: &ActiveEventLoop, title: &str, content: &str) {
+        let Some(gpu) = self.gpu.clone() else {
+            return;
+        };
+        match crate::viewer::Viewer::new(event_loop, &gpu, title, content) {
+            Some(viewer) => self.viewer = Some(viewer),
+            None => eprintln!("viewer: could not create the window"),
+        }
+    }
+
     #[cfg(target_os = "macos")]
     fn show_color_picker(&mut self, owner: Option<WindowId>) {
         let Some(id) = owner.or(self.focused) else {
@@ -951,6 +1090,42 @@ impl App {
         self.color_target = Some(key);
     }
 
+    #[cfg(target_os = "windows")]
+    fn show_color_picker(&mut self, owner: Option<WindowId>) {
+        use windows_sys::Win32::Foundation::COLORREF;
+        use windows_sys::Win32::UI::Controls::Dialogs::{ChooseColorW, CC_FULLOPEN, CHOOSECOLORW};
+
+        let Some(id) = owner.or(self.focused) else {
+            return;
+        };
+        let Some(state) = self.windows.get(&id) else {
+            return;
+        };
+        let key = state.key;
+
+        let mut custom: [COLORREF; 16] = [0; 16];
+        let mut cc: CHOOSECOLORW = unsafe { std::mem::zeroed() };
+        cc.lStructSize = std::mem::size_of::<CHOOSECOLORW>() as u32;
+        cc.hwndOwner = std::ptr::null_mut();
+        cc.lpCustColors = custom.as_mut_ptr();
+        cc.Flags = CC_FULLOPEN;
+
+        let ok = unsafe { ChooseColorW(&mut cc) };
+        if ok != 0 {
+            // COLORREF is 0x00BBGGRR.
+            let c = cc.rgbResult;
+            let rgb = [
+                (c & 0xff) as u8,
+                ((c >> 8) & 0xff) as u8,
+                ((c >> 16) & 0xff) as u8,
+            ];
+            let _ = self.proxy.send_event(UserEvent::ColorPicked {
+                window_key: key,
+                rgb,
+            });
+        }
+    }
+
     #[cfg(target_os = "macos")]
     fn show_color_palette(&mut self, owner: Option<WindowId>) {
         let Some(id) = owner.or(self.focused) else {
@@ -979,6 +1154,29 @@ impl App {
             palette.show(&locale, key);
         }
         self.color_target = Some(key);
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn show_color_palette(&mut self, event_loop: &ActiveEventLoop, owner: Option<WindowId>) {
+        let Some(id) = owner.or(self.focused) else {
+            return;
+        };
+        let Some(state) = self.windows.get(&id) else {
+            return;
+        };
+        let key = state.key;
+        if let Some(gpu) = self.gpu.clone() {
+            match crate::color_palette_view::ColorPaletteView::new(
+                event_loop,
+                &gpu,
+                self.proxy.clone(),
+                self.ui_locale.clone(),
+                key,
+            ) {
+                Some(palette) => self.color_palette = Some(palette),
+                None => eprintln!("color palette: could not create the window"),
+            }
+        }
     }
 
     #[cfg(target_os = "macos")]
@@ -1113,7 +1311,7 @@ impl App {
     }
 
     fn close_window(&mut self, event_loop: &ActiveEventLoop, id: WindowId) {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
         let _ = event_loop;
         let proceed = match self.windows.get_mut(&id) {
             Some(state) => state.confirm_discard(),
@@ -1124,6 +1322,8 @@ impl App {
         }
         let was_focused = self.focused == Some(id);
         let was_installed = self.installed_menu == Some(id);
+        #[cfg(not(target_os = "macos"))]
+        let _ = was_installed;
         if was_focused && !self.preferences.background_windows {
             self.audio.stop_all();
         }
@@ -1157,7 +1357,18 @@ impl App {
             }
         }
 
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        {
+            // Keep running in the tray; a later "Show" (or New) recreates a
+            // window via `handle_tray_action`.
+            if was_focused {
+                if let Some(next) = self.order.last().copied() {
+                    self.focus_window(next);
+                }
+            }
+        }
+
+        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
         {
             if self.windows.is_empty() {
                 event_loop.exit();
@@ -1218,6 +1429,10 @@ impl ApplicationHandler<UserEvent> for App {
             return;
         }
         self.bootstrapped = true;
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        if self.tray.is_none() {
+            self.tray = Some(crate::tray::install(self.proxy.clone(), &self.ui_locale));
+        }
         let file = self.initial_file.take();
         let interactive = self.interactive;
         let start_back = file.is_none() && interactive;
@@ -1242,8 +1457,47 @@ impl ApplicationHandler<UserEvent> for App {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        #[cfg(not(target_os = "macos"))]
+        if let Some(viewer) = self.viewer.as_mut() {
+            if viewer.window_id() == id {
+                if viewer.on_event(&event) {
+                    self.viewer = None;
+                }
+                return;
+            }
+        }
+
+        #[cfg(not(target_os = "macos"))]
+        if let Some(settings) = self.settings.as_mut() {
+            if settings.window_id() == id {
+                if settings.on_event(&event) {
+                    self.settings = None;
+                }
+                return;
+            }
+        }
+
+        #[cfg(not(target_os = "macos"))]
+        if let Some(palette) = self.color_palette.as_mut() {
+            if palette.window_id() == id {
+                if palette.on_event(&event) {
+                    self.color_palette = None;
+                }
+                return;
+            }
+        }
+
         match &event {
             WindowEvent::CloseRequested => {
+                #[cfg(any(target_os = "windows", target_os = "linux"))]
+                {
+                    // Closing a window hides it to the tray instead of
+                    // destroying it; Quit from the tray does a real exit.
+                    if let Some(state) = self.windows.get(&id) {
+                        state.window.set_visible(false);
+                        return;
+                    }
+                }
                 self.close_window(event_loop, id);
                 return;
             }
@@ -1379,6 +1633,8 @@ impl ApplicationHandler<UserEvent> for App {
                     }
                 }
             }
+            #[cfg(any(target_os = "windows", target_os = "linux"))]
+            UserEvent::Tray(action) => self.handle_tray_action(event_loop, action),
             UserEvent::Reopen => {
                 if let Some(id) = self
                     .last_focused
@@ -1401,9 +1657,9 @@ impl ApplicationHandler<UserEvent> for App {
                 }
             }
             UserEvent::Stdin(line) => self.route_stdin(line),
-            UserEvent::PreferencesChanged(change) => self.apply_preference(change),
+            UserEvent::PreferencesChanged(change) => self.apply_preference(event_loop, change),
             UserEvent::SettingsClosed => self.on_settings_closed(),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             UserEvent::ColorPicked { window_key, rgb } => {
                 if let Some(id) = self.window_by_key(window_key) {
                     if let Some(state) = self.windows.get_mut(&id) {
@@ -1411,9 +1667,11 @@ impl ApplicationHandler<UserEvent> for App {
                     }
                     self.focus_window(id);
                 }
-                self.color_target = None;
+                #[cfg(target_os = "macos")]
+                {
+                    self.color_target = None;
+                }
             }
-            #[cfg(target_os = "macos")]
             UserEvent::ColorNamePicked { window_key, name } => {
                 if let Some(id) = self.window_by_key(window_key) {
                     if let Some(state) = self.windows.get_mut(&id) {
@@ -1421,17 +1679,19 @@ impl ApplicationHandler<UserEvent> for App {
                     }
                     self.focus_window(id);
                 }
-                self.color_target = None;
+                #[cfg(target_os = "macos")]
+                {
+                    self.color_target = None;
+                }
             }
             #[cfg(target_os = "macos")]
             UserEvent::ColorPickerClosed => self.on_color_window_closed(),
             #[cfg(target_os = "macos")]
             UserEvent::ColorPaletteClosed => self.on_color_window_closed(),
+            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+            UserEvent::ColorPicked { .. } => {}
             #[cfg(not(target_os = "macos"))]
-            UserEvent::ColorPicked { .. }
-            | UserEvent::ColorNamePicked { .. }
-            | UserEvent::ColorPickerClosed
-            | UserEvent::ColorPaletteClosed => {}
+            UserEvent::ColorPickerClosed | UserEvent::ColorPaletteClosed => {}
         }
     }
 
@@ -1512,13 +1772,36 @@ fn launched_from_app_bundle() -> bool {
     })
 }
 
+/// True when a no-argument launch should open the editor rather than read a
+/// script from stdin.
+#[cfg(target_os = "windows")]
+fn is_interactive_launch() -> bool {
+    // An Explorer double-click or a console launch opens the editor; only a
+    // genuinely piped stdin means "run a script from stdin".
+    !stdin_is_pipe()
+}
+
+#[cfg(target_os = "windows")]
+fn stdin_is_pipe() -> bool {
+    use windows_sys::Win32::Storage::FileSystem::{GetFileType, FILE_TYPE_PIPE};
+    use windows_sys::Win32::System::Console::{GetStdHandle, STD_INPUT_HANDLE};
+    unsafe { GetFileType(GetStdHandle(STD_INPUT_HANDLE)) == FILE_TYPE_PIPE }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn is_interactive_launch() -> bool {
+    std::io::stdin().is_terminal() || launched_from_app_bundle()
+}
+
 /// The directory holding the bundled (or checked-out) `examples/` scripts.
 pub(crate) fn examples_dir() -> Option<std::path::PathBuf> {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             for candidate in [
-                dir.join("../Resources/examples"), // macOS app bundle
-                dir.join("../../examples"),        // cargo run (target/debug -> repo)
+                dir.join("../Resources/examples"),    // macOS app bundle
+                dir.join("examples"),                 // Windows: examples beside the exe
+                dir.join("../../examples"),           // cargo run (target/debug -> repo)
+                dir.join("../share/crayon/examples"), // Linux: bin/crayon + share/crayon/examples
             ] {
                 if candidate.is_dir() {
                     return Some(candidate);
@@ -1585,8 +1868,7 @@ fn main() {
     // Interactive launches show the editor's back side when there is no
     // script; this also decides whether the transcript sink or the terminal
     // receives output.
-    let interactive =
-        file.is_none() && (std::io::stdin().is_terminal() || launched_from_app_bundle());
+    let interactive = file.is_none() && is_interactive_launch();
 
     let event_loop = EventLoop::<UserEvent>::with_user_event()
         .build()
@@ -1667,6 +1949,14 @@ fn main() {
         last_focused: None,
         installed_menu: None,
         fallback_menu: None,
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        tray: None,
+        #[cfg(not(target_os = "macos"))]
+        viewer: None,
+        #[cfg(not(target_os = "macos"))]
+        settings: None,
+        #[cfg(not(target_os = "macos"))]
+        color_palette: None,
         next_key: 1,
         bootstrapped: false,
         initial_file: file,

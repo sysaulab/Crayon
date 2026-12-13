@@ -75,6 +75,25 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
   "NSAttributedString",
 ] }
 
+# Windows uses Win32 for locale detection and console/stdin probing, and
+# tray-icon for the notification-area tray.
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Globalization",
+  "Win32_System_Console",
+  "Win32_Storage_FileSystem",
+  "Win32_Foundation",
+  "Win32_UI_Controls_Dialogs",
+] }
+tray-icon = "0.19"
+
+# Linux tray uses the same `tray-icon` crate through its libappindicator (GTK)
+# backend; `gtk` is a direct dep so the tray thread can call `gtk::init()` and
+# `gtk::main()` alongside winit's event loop.
+[target.'cfg(target_os = "linux")'.dependencies]
+tray-icon = "0.19"
+gtk = "0.18"
+
 # Release builds use full cross-crate link-time optimization. The dev
 # profile keeps its fast, incremental settings.
 [profile.release]

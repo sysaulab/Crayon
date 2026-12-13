@@ -167,6 +167,22 @@ pub fn parse_hex(s: &str) -> Option<[u8; 3]> {
     }
 }
 
+/// Indices of colors whose name or hex contains the case-insensitive query.
+/// An empty/whitespace query matches everything.
+pub fn filter_colors(colors: &[NamedColor], query: &str) -> Vec<usize> {
+    let query = query.trim().to_ascii_lowercase();
+    colors
+        .iter()
+        .enumerate()
+        .filter(|(_, color)| {
+            query.is_empty()
+                || color.name.to_ascii_lowercase().contains(&query)
+                || color.hex().to_ascii_lowercase().contains(&query)
+        })
+        .map(|(index, _)| index)
+        .collect()
+}
+
 fn parse_channel(s: &str, line: usize, channel: &str) -> Result<u8, String> {
     s.parse::<u8>()
         .map_err(|_| format!("line {line}: invalid {channel} value '{s}' (expected 0-255)"))
@@ -219,6 +235,30 @@ mod tests {
         );
         assert_eq!(table.lookup("LightGoldenrodYellow"), Some([250, 250, 210]));
         assert_eq!(table.lookup("no such color"), None);
+    }
+
+    #[test]
+    fn filter_colors_matches_names_and_hex_case_insensitively() {
+        let colors = vec![
+            NamedColor {
+                name: "red".into(),
+                rgb: [255, 0, 0],
+            },
+            NamedColor {
+                name: "green".into(),
+                rgb: [0, 255, 0],
+            },
+            NamedColor {
+                name: "light goldenrod yellow".into(),
+                rgb: [250, 250, 210],
+            },
+        ];
+        assert_eq!(filter_colors(&colors, ""), vec![0, 1, 2]);
+        assert_eq!(filter_colors(&colors, "RED"), vec![0]);
+        assert_eq!(filter_colors(&colors, "golden"), vec![2]);
+        assert_eq!(filter_colors(&colors, "00ff"), vec![1]);
+        assert_eq!(filter_colors(&colors, "  "), vec![0, 1, 2]);
+        assert!(filter_colors(&colors, "no such color").is_empty());
     }
 
     #[test]
