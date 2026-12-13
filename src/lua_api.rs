@@ -2806,14 +2806,28 @@ mod tests {
         let thread = lua.create_thread(function).expect("nibbles thread");
         thread.resume::<()>(()).expect("nibbles renders its title");
         input.press_key("enter");
-        thread
-            .resume::<()>(())
-            .expect("nibbles starts the game");
+        thread.resume::<()>(()).expect("nibbles starts the game");
         input.clear_edges();
         for _ in 0..8 {
             thread
                 .resume::<()>(())
                 .expect("nibbles renders an animated frame");
+        }
+        assert_eq!(thread.status(), mlua::ThreadStatus::Resumable);
+    }
+
+    #[test]
+    fn paint_example_runs_a_few_frames() {
+        let (lua, _pages, _input) = lua_with_input(800, 600);
+        let src = include_str!("../examples/games/paint.lua");
+        let function = lua
+            .load(src)
+            .set_name("paint.lua")
+            .into_function()
+            .expect("paint.lua compiles");
+        let thread = lua.create_thread(function).expect("paint thread");
+        for _ in 0..5 {
+            thread.resume::<()>(()).expect("paint renders a frame");
         }
         assert_eq!(thread.status(), mlua::ThreadStatus::Resumable);
     }

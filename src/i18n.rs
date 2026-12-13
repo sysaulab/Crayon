@@ -1103,6 +1103,8 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "menu.manual" => "Crayon Manual",
         "menu.reference" => "Lua API Reference",
         "menu.telemetry" => "Telemetry",
+        "menu.games" => "Games",
+        "menu.tutorial" => "Tutorial",
         "menu.insert" => "Insert",
         "menu.color_picker" => "Color Picker…",
         "menu.color_by_name" => "Color by Name…",

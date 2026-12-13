@@ -302,46 +302,76 @@ local function next_snake_positions()
   return next
 end
 
--- Two little eyes on the leading edge of the head, looking in `dir`.
-local function draw_head_eyes(t)
-  local head = snake[1]
-  local rx = head.x + dir.dx * t
-  local ry = head.y + dir.dy * t
+-- Convert an interpolated grid cell (may be fractional) to its pixel CENTER.
+local function grid_center_px(rx, ry)
   local px, py = grid_to_px(rx, ry)
-  local e = math.max(2, math.floor(TILE * 0.2))
-  local inset = math.max(2, math.floor(TILE * 0.2))
-  local ex1, ey1, ex2, ey2
-  if dir.dx ~= 0 then
-    -- moving horizontally: eyes at the leading edge, top and bottom
-    local ex = (dir.dx > 0) and (px + TILE - inset - e) or (px + inset)
-    ex1, ey1, ex2, ey2 = ex, py + inset, ex, py + TILE - inset - e
-  else
-    -- moving vertically: eyes at the leading edge, left and right
-    local ey = (dir.dy > 0) and (py + TILE - inset - e) or (py + inset)
-    ex1, ey1, ex2, ey2 = px + inset, ey, px + TILE - inset - e, ey
-  end
-  pen("white", 1)
-  fullrectangle(ex1, ey1, e, e)
-  fullrectangle(ex2, ey2, e, e)
-  pen("black", 1)
-  fullrectangle(ex1 + math.floor(e / 3), ey1 + math.floor(e / 3), math.max(1, e - 2), math.max(1, e - 2))
-  fullrectangle(ex2 + math.floor(e / 3), ey2 + math.floor(e / 3), math.max(1, e - 2), math.max(1, e - 2))
+  return px + TILE / 2, py + TILE / 2
 end
 
-local function draw_snake(t)
+-- The interpolated center of every segment (head first) at progress `t`.
+local function snake_spine(t)
   local next = next_snake_positions()
-  for i = #snake, 1, -1 do
+  local spine = {}
+  for i = 1, #snake do
     local from = snake[i]
     local to = next[i] or from
     local rx = from.x + (to.x - from.x) * t
     local ry = from.y + (to.y - from.y) * t
-    local is_head = (i == 1)
-    local pad = is_head and 0 or 1
-    pen(is_head and "green" or "blue", 1)
-    local px, py = grid_to_px(rx, ry)
-    fullrectangle(px + pad, py + pad, TILE - pad * 2, TILE - pad * 2)
+    local cx, cy = grid_center_px(rx, ry)
+    spine[#spine + 1] = {cx, cy}
   end
-  draw_head_eyes(t)
+  return spine
+end
+
+-- Two little eyes on the leading edge of the head, looking in `dir`.
+local function draw_head_eyes(cx, cy)
+  local e = math.max(1, math.floor(TILE * 0.14))
+  local off = math.max(2, math.floor(TILE * 0.24))
+  local ex1, ey1, ex2, ey2
+  if dir.dx ~= 0 then
+    local ex = (dir.dx > 0) and (cx + off) or (cx - off)
+    ex1, ey1, ex2, ey2 = ex, cy - off, ex, cy + off
+  else
+    local ey = (dir.dy > 0) and (cy + off) or (cy - off)
+    ex1, ey1, ex2, ey2 = cx - off, ey, cx + off, ey
+  end
+  pen("black", 1)
+  fullcircle(ex1, ey1, e)
+  fullcircle(ex2, ey2, e)
+end
+
+local function draw_snake(t)
+  local spine = snake_spine(t)
+  local hw = TILE / 2
+
+  -- Continuous body: flat sides between consecutive centers...
+  pen("blue", 1)
+  for i = 2, #spine do
+    local x1, y1 = spine[i - 1][1], spine[i - 1][2]
+    local x2, y2 = spine[i][1], spine[i][2]
+    local dx, dy = x2 - x1, y2 - y1
+    local len = math.sqrt(dx * dx + dy * dy)
+    if len > 0.001 then
+      local ux, uy = dx / len, dy / len
+      local nx, ny = -uy, ux
+      fullpolygon(
+        x1 + nx * hw, y1 + ny * hw,
+        x1 - nx * hw, y1 - ny * hw,
+        x2 - nx * hw, y2 - ny * hw,
+        x2 + nx * hw, y2 + ny * hw
+      )
+    end
+  end
+
+  -- ...and a rounded joint at every non-head center keeps corners connected.
+  for i = 2, #spine do
+    fullcircle(spine[i][1], spine[i][2], hw)
+  end
+
+  -- Head on top.
+  pen("green", 1)
+  fullcircle(spine[1][1], spine[1][2], hw + 1)
+  draw_head_eyes(spine[1][1], spine[1][2])
 end
 
 local function draw_board(t)

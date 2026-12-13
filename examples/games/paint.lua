@@ -18,10 +18,10 @@ local current = nil
 local dragging_width = false
 
 -- Top toolbar layout
-local bar_h = 34
-local swatch_size = 20
-local swatch_gap = 6
-local swatch_y = 7
+local bar_h = 52
+local swatch_size = 40
+local swatch_gap = 0
+local swatch_y = 6
 
 local function get_swatch_rect(i)
     local x = 10 + (i - 1) * (swatch_size + swatch_gap)
@@ -32,7 +32,7 @@ local function get_width_bar_rect()
     local palette_end = 10 + #palette * (swatch_size + swatch_gap) + 14
     local bar_w = math.max(120, math.min(240, W - palette_end - 24))
     local bar_x = math.min(palette_end, math.max(10, W - bar_w - 14))
-    return bar_x, 8, bar_w, 18
+    return bar_x, 8, bar_w, bar_h - 16
 end
 
 local function point_in_rect(px, py, rx, ry, rw, rh)
@@ -85,17 +85,16 @@ local function redraw_scene()
     pen("black", 1)
     line(0, bar_h, W, bar_h)
 
-    -- Draw color swatches
+    -- Draw color swatches: flush blocks with no outline; the selected swatch
+    -- is marked by a small tab directly beneath it.
     for i, col in ipairs(palette) do
         local sx, sy, sw, sh = get_swatch_rect(i)
-        if i == idx then
-            pen("black", 2)
-            rectangle(sx - 2, sy - 2, sw + 4, sh + 4)
-        end
         pen(col, 1)
         fullrectangle(sx, sy, sw, sh)
-        pen("black", 1)
-        rectangle(sx, sy, sw, sh)
+        if i == idx then
+            pen("black", 1)
+            fullrectangle(sx, sy + sh + 2, sw, 3)
+        end
     end
 
     -- Draw graphical brush-width bar + live preview circle
@@ -148,7 +147,7 @@ while true do
         local clicked_swatch = false
         for i = 1, #palette do
             local sx, sy, sw, sh = get_swatch_rect(i)
-            if point_in_rect(mx, my, sx - 2, sy - 2, sw + 4, sh + 4) then
+            if point_in_rect(mx, my, sx, sy, sw, sh) then
                 set_color(i)
                 clicked_swatch = true
                 break

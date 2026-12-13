@@ -73,6 +73,7 @@ pub enum AppAction {
     Manual,
     Reference,
     ToggleTelemetry,
+    Tutorial,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     InsertColorPicker,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -142,6 +143,8 @@ enum MenuSlot {
     Manual,
     Reference,
     Telemetry,
+    Games,
+    Tutorial,
     Insert,
     ColorPicker,
     ColorByName,
@@ -193,6 +196,8 @@ fn builtin_label(slot: MenuSlot, locale: &LocaleData) -> String {
         MenuSlot::Manual => locale.app_text("menu.manual"),
         MenuSlot::Reference => locale.app_text("menu.reference"),
         MenuSlot::Telemetry => locale.app_text("menu.telemetry"),
+        MenuSlot::Games => locale.app_text("menu.games"),
+        MenuSlot::Tutorial => locale.app_text("menu.tutorial"),
         MenuSlot::Insert => locale.app_text("menu.insert"),
         MenuSlot::ColorPicker => locale.app_text("menu.color_picker"),
         MenuSlot::ColorByName => locale.app_text("menu.color_by_name"),
@@ -229,6 +234,9 @@ pub struct MenuManager {
     /// Insert-menu items, mapped to the text they insert.
     insert_by_id: HashMap<MenuId, InsertCommand>,
     insert_pending: VecDeque<InsertCommand>,
+    /// Bundled game menu items, mapped id -> file path.
+    games_by_id: HashMap<MenuId, String>,
+    games_pending: VecDeque<String>,
     insert_menus: Option<InsertMenus>,
     insert_language: Language,
     insert_locale: Arc<LocaleData>,
@@ -265,6 +273,8 @@ impl MenuManager {
             app_pending: VecDeque::new(),
             insert_by_id: HashMap::new(),
             insert_pending: VecDeque::new(),
+            games_by_id: HashMap::new(),
+            games_pending: VecDeque::new(),
             insert_menus: None,
             insert_language: Language::Crayon,
             insert_locale: Arc::new(LocaleData::english()),
@@ -397,9 +407,12 @@ impl MenuManager {
             .map_err(|e| format!("could not create the application menu: {e}"))?;
         }
 
+        let games = crate::list_games();
         add_app_file_menu(
             &root,
             &mut self.app_by_id,
+            &mut self.games_by_id,
+            &games,
             self.key,
             self.key != 0,
             &self.locale,
@@ -788,7 +801,10 @@ impl MenuManager {
     }
 
     pub fn has_pending(&self) -> bool {
-        !self.pending.is_empty() || !self.app_pending.is_empty() || !self.insert_pending.is_empty()
+        !self.pending.is_empty()
+            || !self.app_pending.is_empty()
+            || !self.insert_pending.is_empty()
+            || !self.games_pending.is_empty()
     }
 
     /// Remove every script-created menu and item.
@@ -886,6 +902,8 @@ impl MenuManager {
             self.app_pending.push_back(action);
         } else if let Some(command) = self.insert_by_id.get(&event.id) {
             self.insert_pending.push_back(command.clone());
+        } else if let Some(path) = self.games_by_id.get(&event.id) {
+            self.games_pending.push_back(path.clone());
         } else {
             self.pending.push_back(event.id.clone());
         }
@@ -899,6 +917,11 @@ impl MenuManager {
     /// Take queued Insert-menu text commands.
     pub fn drain_insert_commands(&mut self) -> Vec<InsertCommand> {
         self.insert_pending.drain(..).collect()
+    }
+
+    /// Take queued Games-menu file paths.
+    pub fn drain_games(&mut self) -> Vec<String> {
+        self.games_pending.drain(..).collect()
     }
 
     /// Translate queued menu ids into Lua handles, dropping stale clicks.
@@ -963,10 +986,14 @@ fn add_help_menu(
     root.append(&help)
 }
 
-/// The application's File menu: open, save, save as, and close the window.
+/// The application's File menu: new, open, save, the bundled Games/Tutorial
+/// samples, and close.
+#[allow(clippy::too_many_arguments)]
 fn add_app_file_menu(
     root: &Menu,
     app_by_id: &mut HashMap<MenuId, AppAction>,
+    games_by_id: &mut HashMap<MenuId, String>,
+    games: &[(String, String)],
     key: u64,
     document_actions: bool,
     locale: &LocaleData,
@@ -974,7 +1001,9 @@ fn add_app_file_menu(
 ) -> muda::Result<()> {
     let file = Submenu::new(locale.app_text("menu.file"), true);
     builtin.push((MenuSlot::File, BuiltinHandle::Submenu(file.clone())));
-    let mut entries: Vec<(MenuSlot, &str, &str, AppAction, bool)> = vec![
+
+    // New Crayon, New Lua, Open.
+    for (slot, slug, accelerator, action, separator_after) in [
         (
             MenuSlot::NewCrayon,
             "new_crayon",
@@ -994,11 +1023,50 @@ fn add_app_file_menu(
             "open",
             "CmdOrCtrl+O",
             AppAction::Open,
-            document_actions,
+            false,
         ),
-    ];
+    ] {
+        let id = MenuId::new(format!("crayon.w{key}.app.{slug}"));
+        let item = MenuItem::with_id(
+            id.clone(),
+            builtin_label(slot, locale),
+            true,
+            accelerator.parse::<Accelerator>().ok(),
+        );
+        file.append(&item)?;
+        builtin.push((slot, BuiltinHandle::Item(item)));
+        app_by_id.insert(id, action);
+        if separator_after {
+            file.append(&PredefinedMenuItem::separator())?;
+        }
+    }
+
+    // Tutorial: open the language-localized tutorial script.
+    let id = MenuId::new(format!("crayon.w{key}.app.tutorial"));
+    let item = MenuItem::with_id(
+        id.clone(),
+        builtin_label(MenuSlot::Tutorial, locale),
+        true,
+        None,
+    );
+    file.append(&item)?;
+    builtin.push((MenuSlot::Tutorial, BuiltinHandle::Item(item)));
+    app_by_id.insert(id, AppAction::Tutorial);
+
+    // Games: one entry per bundled `.lua` game.
+    let games_menu = Submenu::new(locale.app_text("menu.games"), true);
+    builtin.push((MenuSlot::Games, BuiltinHandle::Submenu(games_menu.clone())));
+    for (n, (label, path)) in games.iter().enumerate() {
+        let gid = MenuId::new(format!("crayon.w{key}.game.{n}"));
+        let gitem = MenuItem::with_id(gid.clone(), label, true, None);
+        games_menu.append(&gitem)?;
+        games_by_id.insert(gid, path.clone());
+    }
+    file.append(&games_menu)?;
+    file.append(&PredefinedMenuItem::separator())?;
+
     if document_actions {
-        entries.extend([
+        for (slot, slug, accelerator, action, separator_after) in [
             (
                 MenuSlot::Save,
                 "save",
@@ -1020,19 +1088,23 @@ fn add_app_file_menu(
                 AppAction::CloseWindow,
                 false,
             ),
-        ]);
-    }
-    for (slot, slug, accelerator, action, separator_after) in entries {
-        let id = MenuId::new(format!("crayon.w{key}.app.{slug}"));
-        let accelerator = accelerator.parse::<Accelerator>().ok();
-        let item = MenuItem::with_id(id.clone(), builtin_label(slot, locale), true, accelerator);
-        file.append(&item)?;
-        builtin.push((slot, BuiltinHandle::Item(item)));
-        app_by_id.insert(id, action);
-        if separator_after {
-            file.append(&PredefinedMenuItem::separator())?;
+        ] {
+            let id = MenuId::new(format!("crayon.w{key}.app.{slug}"));
+            let item = MenuItem::with_id(
+                id.clone(),
+                builtin_label(slot, locale),
+                true,
+                accelerator.parse::<Accelerator>().ok(),
+            );
+            file.append(&item)?;
+            builtin.push((slot, BuiltinHandle::Item(item)));
+            app_by_id.insert(id, action);
+            if separator_after {
+                file.append(&PredefinedMenuItem::separator())?;
+            }
         }
     }
+
     #[cfg(not(target_os = "macos"))]
     {
         file.append(&PredefinedMenuItem::separator())?;

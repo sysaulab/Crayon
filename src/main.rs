@@ -499,6 +499,7 @@ impl App {
 
     fn pump_menus(&mut self, event_loop: &ActiveEventLoop) {
         let mut actions: Vec<(Option<WindowId>, AppAction)> = Vec::new();
+        let mut game_paths: Vec<String> = Vec::new();
         let mut redraw: Vec<WindowId> = Vec::new();
         for (id, state) in self.windows.iter_mut() {
             if !state.menu.borrow().has_pending() {
@@ -511,11 +512,13 @@ impl App {
             for action in window_actions {
                 actions.push((Some(*id), action));
             }
+            game_paths.extend(state.menu.borrow_mut().drain_games());
         }
         if let Some(fallback) = self.fallback_menu.as_mut() {
             for action in fallback.drain_app_actions() {
                 actions.push((None, action));
             }
+            game_paths.extend(fallback.drain_games());
         }
         for id in redraw {
             if let Some(state) = self.windows.get(&id) {
@@ -524,6 +527,9 @@ impl App {
         }
         for (owner, action) in actions {
             self.handle_app_action(event_loop, owner, action);
+        }
+        for path in game_paths {
+            self.open_path(event_loop, &path);
         }
     }
 
@@ -658,6 +664,14 @@ impl App {
             AppAction::Reference => {
                 #[cfg(target_os = "macos")]
                 self.show_reference();
+            }
+            AppAction::Tutorial => {
+                let code = self.ui_locale.code.clone();
+                if let Some(path) =
+                    tutorial_path(&code).and_then(|p| p.to_str().map(str::to_string))
+                {
+                    self.open_path(event_loop, &path);
+                }
             }
             AppAction::ToggleTelemetry => {
                 if let Some(id) = owner.or(self.focused) {
@@ -1496,6 +1510,62 @@ fn launched_from_app_bundle() -> bool {
         exe.components()
             .any(|part| part.as_os_str().to_string_lossy().ends_with(".app"))
     })
+}
+
+/// The directory holding the bundled (or checked-out) `examples/` scripts.
+pub(crate) fn examples_dir() -> Option<std::path::PathBuf> {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            for candidate in [
+                dir.join("../Resources/examples"), // macOS app bundle
+                dir.join("../../examples"),        // cargo run (target/debug -> repo)
+            ] {
+                if candidate.is_dir() {
+                    return Some(candidate);
+                }
+            }
+        }
+    }
+    let dev = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/examples"));
+    dev.is_dir().then_some(dev)
+}
+
+/// The bundled `.lua` games as `(label, path)` pairs, sorted by filename.
+pub(crate) fn list_games() -> Vec<(String, String)> {
+    let Some(dir) = examples_dir() else {
+        return Vec::new();
+    };
+    let mut games: Vec<(String, String)> = Vec::new();
+    let Ok(entries) = std::fs::read_dir(dir.join("games")) else {
+        return Vec::new();
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("lua") {
+            continue;
+        }
+        let label = path
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if let Some(p) = path.to_str() {
+            games.push((label, p.to_string()));
+        }
+    }
+    games.sort();
+    games
+}
+
+/// The language-localized tutorial file, falling back to a stray `.crayon.txt`
+/// spelling left by a rename.
+pub(crate) fn tutorial_path(code: &str) -> Option<std::path::PathBuf> {
+    let dir = examples_dir()?;
+    let base = dir.join(format!("tutorial.{code}.crayon"));
+    if base.exists() {
+        return Some(base);
+    }
+    let legacy = dir.join(format!("tutorial.{code}.crayon.txt"));
+    legacy.exists().then_some(legacy)
 }
 
 fn main() {
