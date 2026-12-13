@@ -1408,7 +1408,6 @@ fn install_body(
         })?,
     )?;
     let pg = pages.clone();
-    let m = menu.clone();
     tbl.set(
         "reset",
         lua.create_function(move |_, (w, h): (u32, u32)| {
@@ -1428,9 +1427,6 @@ fn install_body(
                 ));
             }
             pg.borrow_mut().reset(w, h);
-            // A canvas reset starts a fresh scene; drop menus made for the
-            // old one so a re-run cannot accumulate duplicates.
-            m.borrow_mut().clear();
             Ok(())
         })?,
     )?;
