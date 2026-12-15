@@ -15,13 +15,16 @@ Et program er som en opskrift. Hver linje fortæller Crayon, at den skal gøre �
 Prøv dette i editoren, og tryk derefter på ESC:
 
 ```crayon
--- locale da
+-- version 1
+-- translate clear ryd
+-- translate fullcircle cirkelfyldt
+
 ryd skyblue
 pen yellow
-cirkel_fyldt 800 300 100
+cirkelfyldt 800 300 100
 ```
 
-`ryd` fylder siden. `pen` vælger en farve. `cirkel_fyldt` tegner en fyldt cirkel.
+`ryd` fylder siden. `pen` vælger en farve. `cirkelfyldt` tegner en fyldt cirkel.
 
 ## 2. Former
 
@@ -31,27 +34,30 @@ Crayon har enkle tegnekommandoer. De fleste tager koordinater i pixels. Lærrede
 |---|---|
 | `linje x1 y1 x2 y2` | En lige linje |
 | `cirkel cx cy r` | En cirkelkontur |
-| `cirkel_fyldt cx cy r` | En fyldt cirkel |
+| `cirkelfyldt cx cy r` | En fyldt cirkel |
 | `rektangel x y w h` | En rektangelkontur |
-| `rektangel_fyldt x y w h` | Et fyldt rektangel |
+| `rektangelfyldt x y w h` | Et fyldt rektangel |
 | `polygon x1 y1 x2 y2 ...` | En lukket kontur |
-| `polygon_fyldt x1 y1 x2 y2 ...` | En fyldt form |
+| `polygonfyldt x1 y1 x2 y2 ...` | En fyldt form |
 | `prik x y` | En enkelt fast prik |
 | `plet x y` | En enkelt svag prik |
 
 Her er et enkelt hus:
 
 ```crayon
--- locale da
+-- version 1
+-- translate fullpolygon polygonfyldt
+-- translate fullrectangle rektangelfyldt
+
 pen brown
-rektangel_fyldt 550 600 400 300
+rektangelfyldt 550 600 400 300
 pen red
-polygon_fyldt 520 600 750 420 980 600
+polygonfyldt 520 600 750 420 980 600
 pen black
-rektangel_fyldt 700 760 100 140
+rektangelfyldt 700 760 100 140
 pen lightyellow
-rektangel_fyldt 590 670 80 80
-rektangel_fyldt 830 670 80 80
+rektangelfyldt 590 670 80 80
+rektangelfyldt 830 670 80 80
 ```
 
 ## 3. Farver
@@ -59,11 +65,14 @@ rektangel_fyldt 830 670 80 80
 Brug X11-farvenavne som `red`, `skyblue`, `lightyellow` eller `light goldenrod yellow`. Navne med flere ord skal stå i anførselstegn. Du kan også bruge hex-farver: `#f00` er rød, og `#FF0000` er den samme røde.
 
 ```crayon
--- locale da
+-- version 1
+-- translate fullcircle cirkelfyldt
+-- translate line linje
+
 pen "light goldenrod yellow"
 linje 100 100 500 500
 pen #2a9d8f
-cirkel_fyldt 800 600 120
+cirkelfyldt 800 600 120
 ```
 
 ## 4. Variabler og matematik
@@ -71,18 +80,22 @@ cirkel_fyldt 800 600 120
 En **variabel** gemmer en værdi, så du kan bruge den senere. Det gør billeder lettere at ændre.
 
 ```crayon
--- locale da
+-- version 1
+-- translate fullcircle cirkelfyldt
+
 cx = 800
 cy = 600
 r = 120
 pen orange
-cirkel_fyldt cx cy r
+cirkelfyldt cx cy r
 ```
 
 Du kan regne med `+`, `-`, `*` og `/`:
 
 ```crayon
--- locale da
+-- version 1
+-- translate line linje
+
 left = 300
 right = left + 500
 pen blue
@@ -94,14 +107,20 @@ linje left 900 right 900
 `hvis` kører kun nogle linjer, når noget er sandt. `ellers` kører andre linjer i stedet. `slut` lukker `hvis`.
 
 ```crayon
--- locale da
+-- version 1
+-- translate drawtext skrivtekst
+-- translate else ellers
+-- translate end slut
+-- translate if hvis
+-- translate then så
+
 score = 7
 hvis score > 5 så
   pen green
-  skriv_tekst "Godt klaret!"
+  skrivtekst "Godt klaret!"
 ellers
   pen red
-  skriv_tekst "Prøv igen"
+  skrivtekst "Prøv igen"
 slut
 ```
 
@@ -110,11 +129,18 @@ slut
 En `løkke` gentager linjerne indeni, indtil noget stopper den. `bryd` forlader løkken. `slut` lukker løkken.
 
 ```crayon
--- locale da
+-- version 1
+-- translate break bryd
+-- translate end slut
+-- translate fullcircle cirkelfyldt
+-- translate if hvis
+-- translate loop løkke
+-- translate then så
+
 pen blue
 x = 100
 løkke
-  cirkel_fyldt x 300 20
+  cirkelfyldt x 300 20
   x = x + 60
   hvis x > 1000 så
     bryd
@@ -124,23 +150,34 @@ slut
 
 ## 7. Animation med drej
 
-Crayon kan vise billeder som i en flipbog. `animation` starter flipbogen. Hver gang du kalder `drej`, viser Crayon den aktuelle tegning og venter på næste billede. `animation_fra` stopper.
+Crayon kan vise billeder som i en flipbog. `animation` starter flipbogen. Hver gang du kalder `drej`, viser Crayon den aktuelle tegning og venter på næste billede. `animationfra` stopper.
 
 ```crayon
--- locale da
+-- version 1
+-- translate break bryd
+-- translate clear ryd
+-- translate end slut
+-- translate flip drej
+-- translate flipoff animationfra
+-- translate flipon animation
+-- translate fullcircle cirkelfyldt
+-- translate if hvis
+-- translate loop løkke
+-- translate then så
+
 animation 30
 frame = 0
 løkke
   ryd skyblue
   pen yellow
-  cirkel_fyldt 200 + frame * 8 300 80
+  cirkelfyldt 200 + frame * 8 300 80
   frame = frame + 1
   hvis frame > 100 så
     bryd
   slut
   drej
 slut
-animation_fra
+animationfra
 ```
 
 Tallet efter `animation` er billedhastigheden: 30 billeder i sekundet.
@@ -150,7 +187,20 @@ Tallet efter `animation` er billedhastigheden: 30 billeder i sekundet.
 Nu samler vi det hele. Dette program tegner et hus, en sol og tre mennesker. Solen bevæger sig hen over himlen, og menneskene vinker.
 
 ```crayon
--- locale da
+-- version 1
+-- translate clear ryd
+-- translate else ellers
+-- translate end slut
+-- translate flip drej
+-- translate flipon animation
+-- translate fullcircle cirkelfyldt
+-- translate fullpolygon polygonfyldt
+-- translate fullrectangle rektangelfyldt
+-- translate if hvis
+-- translate line linje
+-- translate loop løkke
+-- translate then så
+
 animation 30
 frame = 0
 sunx = 250
@@ -160,7 +210,7 @@ løkke
 
   -- sol og stråler
   pen yellow
-  cirkel_fyldt sunx 240 90
+  cirkelfyldt sunx 240 90
   linje sunx - 140 240 sunx - 100 240
   linje sunx + 100 240 sunx + 140 240
   linje sunx 100 sunx 140
@@ -172,34 +222,34 @@ løkke
 
   -- jord
   pen green
-  rektangel_fyldt 0 900 1600 300
+  rektangelfyldt 0 900 1600 300
 
   -- hus
   pen brown
-  rektangel_fyldt 550 600 400 300
+  rektangelfyldt 550 600 400 300
   pen red
-  polygon_fyldt 520 600 750 420 980 600
+  polygonfyldt 520 600 750 420 980 600
   pen black
-  rektangel_fyldt 700 760 100 140
+  rektangelfyldt 700 760 100 140
   pen lightyellow
-  rektangel_fyldt 590 670 80 80
-  rektangel_fyldt 830 670 80 80
+  rektangelfyldt 590 670 80 80
+  rektangelfyldt 830 670 80 80
 
   -- mennesker
   wave = frame % 20
 
   pen black
-  cirkel_fyldt 1120 760 35
+  cirkelfyldt 1120 760 35
   linje 1120 795 1120 910
   linje 1120 910 1090 990
   linje 1120 910 1150 990
 
-  cirkel_fyldt 1320 740 35
+  cirkelfyldt 1320 740 35
   linje 1320 775 1320 900
   linje 1320 900 1290 980
   linje 1320 900 1350 980
 
-  cirkel_fyldt 1220 850 25
+  cirkelfyldt 1220 850 25
   linje 1220 875 1220 960
   linje 1220 960 1200 1010
   linje 1220 960 1240 1010
@@ -231,21 +281,27 @@ Solen bevæger sig, fordi `sunx` ændrer sig for hvert billede. Armene ændrer s
 
 ## 9. Tekst
 
-`skriv_tekst` skriver tekst ved markøren og går videre til næste linje:
+`skrivtekst` skriver tekst ved markøren og går videre til næste linje:
 
 ```crayon
--- locale da
+-- version 1
+-- translate drawtext skrivtekst
+
 pen black
-skriv_tekst "Hej!"
-skriv_tekst "Crayon kan også skrive."
+skrivtekst "Hej!"
+skrivtekst "Crayon kan også skrive."
 ```
 
 Tekststile er ord som `fed`, `kursiv`, `understreget`, `tynd`, `tung`, `kondenseret` og `udvidet`.
 
 ```crayon
--- locale da
-skriv_tekst "Stor nyhed" fed
-skriv_tekst "En stille note" kursiv
+-- version 1
+-- translate bold fed
+-- translate drawtext skrivtekst
+-- translate italic kursiv
+
+skrivtekst "Stor nyhed" fed
+skrivtekst "En stille note" kursiv
 ```
 
 ## 10. Når noget går galt

@@ -10,7 +10,7 @@ continue = "doorgaan"
 if = "als"
 then = "dan"
 else = "anders"
-elseif = "anders_als"
+elseif = "andersals"
 while = "zolang"
 for = "voor"
 in = "in"
@@ -37,31 +37,31 @@ circle = "cirkel"
 arc = "boog"
 rectangle = "rechthoek"
 polygon = "veelhoek"
-fullrectangle = "rechthoek_gevuld"
-fullpolygon = "veelhoek_gevuld"
-fullcircle = "cirkel_gevuld"
-fullarc = "boog_gevuld"
-flood_fill = "vullen"
-flip_on = "animatie"
+fullrectangle = "rechthoekgevuld"
+fullpolygon = "veelhoekgevuld"
+fullcircle = "cirkelgevuld"
+fullarc = "booggevuld"
+floodfill = "vullen"
+flipon = "animatie"
 flip = "draaien"
-flip_off = "animatie_uit"
+flipoff = "animatieuit"
 fps = "ips"
 clear = "wissen"
-save_png = "bewaar_png"
-drawtext = "tekst_tekenen"
-playmusic = "muziek_spelen"
-playsound = "geluid_spelen"
-playnote = "noot_spelen"
+savepng = "bewaarpng"
+drawtext = "teksttekenen"
+playmusic = "muziekspelen"
+playsound = "geluidspelen"
+playnote = "nootspelen"
 gp = "gamepad"
-gpdown = "gamepad_ingedrukt"
-gpup = "gamepad_losgelaten"
-gpaxis = "gamepad_as"
-gpconnected = "gamepad_verbonden"
+gpdown = "gamepadingedrukt"
+gpup = "gamepadlosgelaten"
+gpaxis = "gamepadas"
+gpconnected = "gamepadverbonden"
 key = "toets"
-keydown = "toets_ingedrukt"
-keyup = "toets_losgelaten"
-mouse_down = "muis_ingedrukt"
-mouse_click = "muisklik"
+keydown = "toetsingedrukt"
+keyup = "toetslosgelaten"
+mousedown = "muisingedrukt"
+mouseclick = "muisklik"
 setting = "instelling"
 help = "help"
 print = "afdrukken"
@@ -91,14 +91,14 @@ lt = "lt"
 lt2 = "lt2"
 rt = "rt"
 rt2 = "rt2"
-linker_stick = "lthumb"
-rechter_stick = "rthumb"
+linkerstick = "lthumb"
+rechterstick = "rthumb"
 
 [values.axes]
-links_x = "leftx"
-links_y = "lefty"
-rechts_x = "rightx"
-rechts_y = "righty"
+linksx = "leftx"
+linksy = "lefty"
+rechtsx = "rightx"
+rechtsy = "righty"
 
 [values.mouse]
 links = "left"
@@ -127,6 +127,9 @@ new_lua = "Nieuw Lua"
 open = "Openen…"
 save = "Bewaren"
 save_as = "Bewaren als…"
+share = "Delen…"
+rename = "Naam wijzigen…"
+delete = "Verwijderen…"
 close_window = "Venster sluiten"
 quit = "Afsluiten"
 about = "Over {app}"
@@ -141,12 +144,35 @@ reference = "Lua-API-referentie"
 telemetry = "Telemetrie"
 games = "Spellen"
 tutorial = "Tutorial"
+edit = "Bewerken"
+select_all = "Alles selecteren"
+find = "Zoeken…"
 show_hide = "Weergeven/Verbergen"
 insert = "Invoegen"
 color_picker = "Kleurkiezer…"
 color_by_name = "Kleur op naam…"
 language = "Taal"
 api = "API"
+
+[app.find]
+placeholder = "Typ om te zoeken"
+hint = "Enter volgende · Esc sluiten"
+no_matches = "Geen resultaten"
+count = "{current} van {total}"
+
+[app.welcome]
+subtitle = "Teken plaatjes met code."
+play = "Spelen"
+no_games = "Geen spellen gevonden"
+your_scripts = "Jouw scripts"
+included = "Inbegrepen"
+no_scripts = "Nog geen scripts"
+copy_hint = "Bij het bewerken van een inbegrepen script wordt een kopie opgeslagen die je kunt wijzigen."
+copy_failed = "Kon '{path}' niet kopiëren: {detail}"
+open_in_finder = "Openen in Finder"
+open_folder = "Map openen"
+open_failed = "Kan de map niet openen: {detail}"
+
 
 [app.picker]
 title = "Kleurkiezer"
@@ -184,6 +210,8 @@ empty_hint = "Typ je programma en druk op ESC om de pagina om te draaien en het 
 saved = "bewaard {path}"
 save_failed = "kan “{path}” niet bewaren: {detail}"
 no_path = "dit script heeft nog geen bestand; gebruik Bewaren als"
+rename_hint = "Enter naam wijzigen · Esc annuleren"
+renamed = "‘{old}’ hernoemd naar ‘{new}’"
 
 [app.dialogs]
 unsaved_title = "Niet-bewaarde wijzigingen"
@@ -195,6 +223,32 @@ open_title = "Een Crayon-script openen"
 open_filter = "Crayon- en Lua-scripts"
 audio_title = "Audio-uitvoer"
 audio_missing = "Het audioapparaat “{name}” is niet beschikbaar; de systeeminstelling wordt gebruikt."
+delete_title = "Script verwijderen"
+delete_text = "‘{name}’ verwijderen? Dit kan niet ongedaan worden gemaakt."
+delete_unsaved_text = "‘{name}’ verwijderen? Niet-opgeslagen wijzigingen gaan verloren. Dit kan niet ongedaan worden gemaakt."
+share_save_text = "Wijzigingen aan {name} opslaan voordat je deelt?"
+
+[app.file]
+untitled = "Dit script heeft nog geen bestand."
+not_user = "Alleen scripts in de map Crayon kunnen worden hernoemd of verwijderd."
+bundled = "Meegeleverde scripts zijn alleen-lezen; sla eerst een kopie op."
+read_only = "Dit script is alleen-lezen."
+name_empty = "Voer een bestandsnaam in."
+name_invalid = "Die bestandsnaam is ongeldig."
+name_invalid_char = "Een bestandsnaam mag geen ‘{char}’ bevatten."
+name_reserved = "Die naam is gereserveerd in Windows."
+name_trailing = "Een bestandsnaam mag niet eindigen met een punt of spatie."
+name_stem = "Voer een naam in vóór de extensie."
+name_dotted_lua = "Een .lua-naam mag geen punten vóór de extensie bevatten."
+name_exists = "‘{name}’ bestaat al."
+name_open = "‘{name}’ is al geopend in een ander venster."
+rename_failed = "Kan ‘{name}’ niet hernoemen: {detail}"
+delete_failed = "Kan ‘{name}’ niet verwijderen: {detail}"
+settings_warning = "Kan de instellingen van het script niet bijwerken: {detail}"
+
+[app.share]
+not_user = "Alleen beschrijfbare scripts in de map Crayon kunnen worden gedeeld."
+failed = "Kan het script niet delen: {detail}"
 
 [app.warnings]
 read_failed = "Kan script “{path}” niet lezen: {detail}"
@@ -218,8 +272,6 @@ audio_unavailable = "het audioapparaat “{requested}” is niet beschikbaar; �
 "locale.duplicate" = "taal “{origin}” herhaalt het woord “{word}”"
 "locale.collision" = "taal “{origin}” gebruikt het woord “{word}” opnieuw"
 "locale.value_collision" = "taal “{origin}” gebruikt het gereserveerde woord “{word}” als argumentwaarde"
-"transpile.unknown_locale" = "onbekende taal “{code}”"
-"transpile.malformed_directive" = "ongeldige taalinstructie (verwacht: -- locale nl)"
 "transpile.english_keyword" = "het Engelse sleutelwoord “{word}” is hier niet toegestaan; gebruik “{suggestion}”"
 "transpile.english_command" = "de Engelse opdracht “{word}” is hier niet toegestaan; gebruik “{suggestion}”"
 "transpile.unknown_word" = "onbekend woord “{word}”; bedoelde je “{suggestion}”?"
@@ -267,11 +319,11 @@ audio_unavailable = "het audioapparaat “{requested}” is niet beschikbaar; �
 "setting.key_utf8" = "de sleutel moet geldige UTF-8 zijn"
 "setting.key_missing" = "de sleutel ontbreekt (gebruik instelling(sleutel) of instelling(sleutel, waarde))"
 "setting.key_type" = "de sleutel moet een tekenreeks zijn (gekregen: {got})"
-"api.save_png.write" = "kan “{path}” niet schrijven: {detail}"
-"api.save_png.saved" = "bewaard {path}"
+"api.savepng.write" = "kan “{path}” niet schrijven: {detail}"
+"api.savepng.saved" = "bewaard {path}"
 "api.canvas.too_large" = "breedte en hoogte mogen hoogstens {limit} zijn (gekregen: {width}x{height})"
-"api.drawtext.missing" = "de tekst ontbreekt (gebruik tekst_tekenen(tekst, attributen?, kleur?))"
-"api.drawtext.too_many" = "te veel argumenten (gebruik tekst_tekenen(tekst, attributen?, kleur?))"
+"api.drawtext.missing" = "de tekst ontbreekt (gebruik teksttekenen(tekst, attributen?, kleur?))"
+"api.drawtext.too_many" = "te veel argumenten (gebruik teksttekenen(tekst, attributen?, kleur?))"
 "api.path.string" = "het pad moet een tekenreeks zijn (gekregen: {got})"
 "api.music.loop_bool" = "argument 1 (enabled) moet een booleaanse waarde zijn (gekregen: {got})"
 "api.sound.value" = "een geluids-id of bestandspad was verwacht (gekregen: {got})"
@@ -314,10 +366,10 @@ TEKENEN
   veelhoek(x1,y1, x2,y2, ...)              gesloten omtrek
   stip(x,y[,kleur])      een solide stip
   vlek(x,y)              een vage vlek
-  rechthoek_gevuld(x,y,w,h)                  solide rechthoek
-  cirkel_gevuld(cx,cy,r[,kleur])             gevulde cirkel
-  boog_gevuld(cx,cy,r,a0,a1[,kleur])         gevulde sector
-  veelhoek_gevuld(x1,y1, x2,y2, ...[,kleur]) gevulde veelhoek
+  rechthoekgevuld(x,y,w,h)                  solide rechthoek
+  cirkelgevuld(cx,cy,r[,kleur])             gevulde cirkel
+  booggevuld(cx,cy,r,a0,a1[,kleur])         gevulde sector
+  veelhoekgevuld(x1,y1, x2,y2, ...[,kleur]) gevulde veelhoek
   vullen(x,y)            vult het gebied met de kleur van de pen
   wissen([kleur])        wist de pagina, eventueel getint
 
@@ -327,26 +379,26 @@ PEN
   kleuren: Engelse X11-namen (red, skyblue, ...) of #f00 / #FF0000
 
 TEKST
-  tekst_tekenen("hallo"[, stijl[, kleur]])
+  teksttekenen("hallo"[, stijl[, kleur]])
   stijlen: vet cursief dun licht regulier normaal gemiddeld halfvet
            zwaar zwart smal breed onderstreept
 
 ANIMATIE
-  animatie([ips])   draaien()   animatie_uit()   ips(n)
+  animatie([ips])   draaien()   animatieuit()   ips(n)
 
 AUDIO
-  muziek_spelen("lied.mid")   geluid_spelen("pop.wav")
-  noot_spelen(C4[, seconden])
+  muziekspelen("lied.mid")   geluidspelen("pop.wav")
+  nootspelen(C4[, seconden[, volume]])
 
 INVOER
-  toets(naam)   toets_ingedrukt(naam)   toets_losgelaten(naam)
-  muis_ingedrukt(knop)   muisklik(knop)
-  gamepad(naam)   gamepad_ingedrukt(naam)   gamepad_losgelaten(naam)
-  gamepad_as(naam)   gamepad_verbonden()
+  toets(naam)   toetsingedrukt(naam)   toetslosgelaten(naam)
+  muisingedrukt(knop)   muisklik(knop)
+  gamepad(naam)   gamepadingedrukt(naam)   gamepadlosgelaten(naam)
+  gamepadas(naam)   gamepadverbonden()
 
 UITVOER EN INSTELLINGEN
   afdrukken(waarde)      schrijft een regel naar de uitvoer
-  bewaar_png("uitvoer.png")
+  bewaarpng("uitvoer.png")
   instelling()   instelling(sleutel)   instelling(sleutel, waarde)
 
 HULP
@@ -391,10 +443,10 @@ pen(kleur[, breedte])
 """
 
 [help.topics.drawtext]
-name = "tekst_tekenen"
+name = "teksttekenen"
 aliases = []
 text = """
-tekst_tekenen(tekst[, stijl[, kleur]])
+teksttekenen(tekst[, stijl[, kleur]])
   Schrijft tekst op de positie van de tekstcursor. Stijlen zijn woorden
   zoals vet, cursief en onderstreept.
 """
@@ -403,7 +455,7 @@ tekst_tekenen(tekst[, stijl[, kleur]])
 name = "toets"
 aliases = []
 text = """
-toets(naam) / toets_ingedrukt(naam) / toets_losgelaten(naam)
+toets(naam) / toetsingedrukt(naam) / toetslosgelaten(naam)
   Controleert of een toets ingedrukt is, net ingedrukt werd of losgelaten werd.
   Namen: links, rechts, omhoog, omlaag, spatie, enter, escape, tab, ...
 """

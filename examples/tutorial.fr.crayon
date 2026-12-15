@@ -1,0 +1,183 @@
+-- version 1
+-- translate and et
+-- translate backspace retourarrière
+-- translate black noir
+-- translate blot tache
+-- translate bold gras
+-- translate break arrêter
+-- translate circle cercle
+-- translate clear effacer
+-- translate condensed condensé
+-- translate continue continuer
+-- translate ctrl contrôle
+-- translate do faire
+-- translate dot point
+-- translate down bas
+-- translate drawtext dessinertexte
+-- translate else sinon
+-- translate elseif sinonsi
+-- translate end fin
+-- translate enter entrée
+-- translate escape échap
+-- translate expanded étendu
+-- translate false faux
+-- translate flip tourner
+-- translate flipoff arrêtanimation
+-- translate flipon animation
+-- translate floodfill remplir
+-- translate for pour
+-- translate fps ips
+-- translate fullarc arcplein
+-- translate fullcircle cercleplein
+-- translate fullpolygon polygoneplein
+-- translate fullrectangle rectangleplein
+-- translate function fonction
+-- translate gp manette
+-- translate gpaxis manetteaxe
+-- translate gpconnected manetteconnectée
+-- translate gpdown boutonmanetteenfoncé
+-- translate gpup boutonmanettelâché
+-- translate heavy trèsgras
+-- translate help aide
+-- translate if si
+-- translate in dans
+-- translate italic italique
+-- translate key touche
+-- translate keydown toucheenfoncée
+-- translate keyup touchelâchée
+-- translate left gauche
+-- translate leftx gauchex
+-- translate lefty gauchey
+-- translate light léger
+-- translate line ligne
+-- translate loop boucle
+-- translate lt gâchettegauche
+-- translate lt2 gâchettegauche2
+-- translate lthumb poucegauche
+-- translate medium moyen
+-- translate middle milieu
+-- translate mouseclick sourisclic
+-- translate mousedown sourisboutonenfoncé
+-- translate nil nul
+-- translate not non
+-- translate or ou
+-- translate pen crayon
+-- translate playmusic jouermusique
+-- translate playnote jouernote
+-- translate playsound jouerson
+-- translate polygon polygone
+-- translate print afficher
+-- translate regular régulier
+-- translate repeat répéter
+-- translate return retourner
+-- translate right droite
+-- translate rightx droitex
+-- translate righty droitey
+-- translate rt gâchettedroite
+-- translate rt2 gâchettedroite2
+-- translate rthumb poucedroit
+-- translate savepng enregistrerpng
+-- translate select sélection
+-- translate semibold demigras
+-- translate setting réglage
+-- translate shift maj
+-- translate space espace
+-- translate start démarrer
+-- translate tab tabulation
+-- translate then alors
+-- translate thickness épaisseur
+-- translate thin mince
+-- translate true vrai
+-- translate underline souligné
+-- translate until jusquà
+-- translate up haut
+-- translate while tantque
+
+
+-- =============================================================================
+-- Tutoriel Crayon
+--
+-- Une petite scène animée pour apprendre le langage .crayon : une maison sous
+-- le soleil, un arbre et une voiture carrée qui traverse la pelouse.
+--
+-- Coordonnées : la page fait 1600 pixels de large sur 1200 de haut. (0, 0) est
+-- le coin EN HAUT À GAUCHE. x grandit vers la DROITE et y grandit vers le BAS,
+-- donc y = 0 est le ciel et y = 1200 est le bas de la page.
+--
+-- Un programme `.crayon` est une liste de commandes. Tout ce qui suit `--` sur
+-- une ligne est un commentaire, ignoré à l'exécution. Essaie de changer un
+-- nombre puis retourne au dessin (touche Échap) pour voir le résultat.
+-- =============================================================================
+
+-- `animation` active l'animation. Le nombre indique le nombre d'images par
+-- seconde. Sans lui, le programme dessinerait une seule fois puis s'arrêterait.
+animation 30
+
+-- Les variables mémorisent des valeurs. Ici on fixe la position de départ de
+-- la voiture. Elle change à chaque image.
+car_x = -300      -- la voiture démarre hors du bord gauche
+
+-- `boucle ... fin` répète tout ce qui est entre les deux, pour toujours. C'est
+-- ainsi qu'une animation fonctionne : on dessine une image complète, puis
+-- `tourner` l'affiche, puis on recommence l'image suivante.
+boucle
+
+    -- `effacer` efface la page. Avec une couleur, il peint tout le ciel d'un coup.
+    effacer lightskyblue
+
+    -- ── Le soleil ──────────────────────────────────────────────────────
+    -- `crayon` choisit la couleur utilisée par tout ce qui est dessiné ensuite.
+    crayon yellow
+    -- `cercleplein cx cy r` dessine un disque PLEIN centré en (cx, cy).
+    cercleplein 1400 120 80
+
+    -- ── L'arbre ────────────────────────────────────────────────────────
+    crayon sienna                          -- un brun pour le tronc
+    rectangleplein 220 700 60 240         -- le tronc : x, y, largeur, hauteur
+    crayon forestgreen                     -- un vert pour les feuilles
+    cercleplein 250 640 90                -- trois bouquets de feuilles
+    cercleplein 200 700 70
+    cercleplein 300 700 70
+
+    -- ── La maison ──────────────────────────────────────────────────────
+    crayon white
+    rectangleplein 700 700 320 240        -- les murs
+    crayon firebrick
+    -- `polygoneplein x1 y1 x2 y2 ...` remplit une forme passant par ses sommets.
+    polygoneplein 640 700 1080 700 850 560 -- un toit triangulaire
+    crayon saddlebrown
+    rectangleplein 820 820 80 120         -- la porte
+    crayon lightblue
+    rectangleplein 740 740 60 60          -- une fenêtre
+    rectangleplein 915 740 60 60          -- une fenêtre
+
+    -- ── Le sol ─────────────────────────────────────────────────────────
+    crayon limegreen
+    rectangleplein 0 940 1600 260         -- l'herbe en bas de la page
+
+    -- ── La voiture qui roule ───────────────────────────────────────────
+    -- La voiture est faite de quelques rectangles et de deux cercles, tous
+    -- placés avec `car_x`, donc bouger `car_x` bouge toute la voiture.
+    crayon red
+    rectangleplein car_x 880 220 60              -- la carrosserie
+    rectangleplein (car_x + 30) 840 120 40       -- l'habitacle
+    crayon black
+    cercleplein (car_x + 40) 940 30              -- la roue avant
+    cercleplein (car_x + 180) 940 30             -- la roue arrière
+
+    -- Déplace la voiture vers la droite et ramène-la à gauche une fois qu'elle
+    -- est sortie de la page (la page fait 1600 de large).
+    car_x = car_x + 6
+    si car_x > 1700
+        car_x = -300
+    fin
+
+    -- `dessinertexte` écrit une ligne de texte. Comme `effacer` a remis le
+    -- curseur de texte, ce titre reste dans le coin supérieur gauche à chaque image.
+    crayon darkblue
+    dessinertexte "Ma Maison Crayon" gras
+
+    -- `tourner` marque la fin de l'image : affiche ce qu'on vient de dessiner et
+    -- attends l'image suivante. Chaque boucle d'animation doit finir par `tourner`.
+    tourner
+fin

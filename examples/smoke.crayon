@@ -1,3 +1,5 @@
+-- version 1
+
 -- =============================================================================
 -- Smoke test for the .crayon language.
 --
@@ -47,8 +49,8 @@ loop
     end
 end
 
--- ── Frame control: flip_on / fps / flip / flip_off ─────────────────────
-flip_on 60                           -- turn on double buffering at 60 fps
+-- ── Frame control: flipon / fps / flip / flipoff ─────────────────────
+flipon 60                           -- turn on double buffering at 60 fps
 fps 30                               -- then slow it to 30 fps
 frames = 0
 loop
@@ -60,14 +62,14 @@ loop
     dot (cx + frames * 50) 200       -- draw one frame's dot
     flip                             -- yield until the next frame
 end
-flip_off                             -- go back to a single canvas
+flipoff                             -- go back to a single canvas
 
 -- ── Input and gamepad (all return false / 0 when no device is attached) ─
 key space                            -- is the space key held?
 keydown space                        -- was space just pressed?
 keyup space                          -- was space just released?
-mouse_click left                     -- was the left mouse button clicked?
-mouse_down left                      -- is the left mouse button held?
+mouseclick left                     -- was the left mouse button clicked?
+mousedown left                      -- is the left mouse button held?
 gpconnected                          -- is any gamepad connected?
 gp a                                 -- is gamepad button "a" held?
 gpaxis leftx                         -- the left stick's x axis
@@ -78,7 +80,7 @@ if false
     playsound pop.wav                -- a one-shot sound
     playnote C4                      -- a note by name
     playnote 440 0.15                -- a note by frequency + duration
-    save_png smoke_output.png        -- write the current page to a PNG
+    savepng smoke_output.png        -- write the current page to a PNG
 end
 
 -- ── Persistent settings and console output ────────────────────────────
@@ -120,7 +122,7 @@ fullrect 1100 500 150 100            -- fullrect is the legacy alias
 -- ── Flood fill: outline an area, then fill its interior ────────────────
 pen darkgreen
 polygon 1200 500 1300 500 1250 580
-flood_fill 1250 530
+floodfill 1250 530
 
 -- ── Text (terminal-style; clear() reset the cursor, so this sits top-left) ─
 pen darkred

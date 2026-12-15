@@ -23,6 +23,8 @@ pub enum TrayAction {
     NewCrayon,
     NewLua,
     Open,
+    Rename,
+    Delete,
     Settings,
     Quit,
 }
@@ -41,6 +43,8 @@ struct TrayLabels {
     new_crayon: String,
     new_lua: String,
     open: String,
+    rename: String,
+    delete: String,
     settings: String,
     quit: String,
 }
@@ -51,6 +55,8 @@ fn tray_labels(locale: &LocaleData) -> TrayLabels {
         new_crayon: locale.app_text("menu.new_crayon"),
         new_lua: locale.app_text("menu.new_lua"),
         open: locale.app_text("menu.open"),
+        rename: locale.app_text("menu.rename"),
+        delete: locale.app_text("menu.delete"),
         settings: locale.app_text("menu.settings"),
         quit: locale.app_text("menu.quit"),
     }
@@ -152,6 +158,8 @@ fn build_tray(proxy: EventLoopProxy<UserEvent>, labels: &TrayLabels) -> (TrayIco
     let new_crayon = MenuItem::new(&labels.new_crayon, true, None);
     let new_lua = MenuItem::new(&labels.new_lua, true, None);
     let open = MenuItem::new(&labels.open, true, None);
+    let rename = MenuItem::new(&labels.rename, true, None);
+    let delete = MenuItem::new(&labels.delete, true, None);
     let settings = MenuItem::new(&labels.settings, true, None);
     let quit = MenuItem::new(&labels.quit, true, None);
 
@@ -160,6 +168,7 @@ fn build_tray(proxy: EventLoopProxy<UserEvent>, labels: &TrayLabels) -> (TrayIco
         .expect("tray sep");
     menu.append_items(&[&new_crayon, &new_lua, &open])
         .expect("tray items");
+    menu.append_items(&[&rename, &delete]).expect("tray items");
     menu.append(&PredefinedMenuItem::separator())
         .expect("tray sep");
     menu.append_items(&[&settings, &quit]).expect("tray items");
@@ -168,6 +177,8 @@ fn build_tray(proxy: EventLoopProxy<UserEvent>, labels: &TrayLabels) -> (TrayIco
     let new_crayon_id = new_crayon.id().clone();
     let new_lua_id = new_lua.id().clone();
     let open_id = open.id().clone();
+    let rename_id = rename.id().clone();
+    let delete_id = delete.id().clone();
     let settings_id = settings.id().clone();
     let quit_id = quit.id().clone();
 
@@ -181,6 +192,10 @@ fn build_tray(proxy: EventLoopProxy<UserEvent>, labels: &TrayLabels) -> (TrayIco
             TrayAction::NewLua
         } else if event.id == open_id {
             TrayAction::Open
+        } else if event.id == rename_id {
+            TrayAction::Rename
+        } else if event.id == delete_id {
+            TrayAction::Delete
         } else if event.id == settings_id {
             TrayAction::Settings
         } else if event.id == quit_id {

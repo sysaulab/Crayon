@@ -1,4 +1,90 @@
--- locale sv
+-- version 1
+-- translate and och
+-- translate arc båge
+-- translate backspace backsteg
+-- translate black svart
+-- translate blot fläck
+-- translate bold fet
+-- translate break bryt
+-- translate circle cirkel
+-- translate clear rensa
+-- translate condensed kondenserad
+-- translate continue fortsätt
+-- translate do gör
+-- translate dot prick
+-- translate down ned
+-- translate drawtext skrivtext
+-- translate else annars
+-- translate elseif annarsom
+-- translate end slut
+-- translate expanded expanderad
+-- translate false falskt
+-- translate flip vänd
+-- translate flipoff animeringav
+-- translate flipon animering
+-- translate floodfill fyll
+-- translate for för
+-- translate fps ips
+-- translate fullarc bågefylld
+-- translate fullcircle cirkelfylld
+-- translate fullpolygon polygonfylld
+-- translate fullrectangle rektangelfylld
+-- translate function funktion
+-- translate gp gamepad
+-- translate gpaxis gamepadaxel
+-- translate gpconnected gamepadansluten
+-- translate gpdown gamepadned
+-- translate gpup gamepadupp
+-- translate heavy tung
+-- translate help hjälp
+-- translate if om
+-- translate in i
+-- translate italic kursiv
+-- translate key tangent
+-- translate keydown tangentned
+-- translate keyup tangentupp
+-- translate left vänster
+-- translate leftx vänsterx
+-- translate lefty vänstery
+-- translate light ljus
+-- translate line linje
+-- translate local lokal
+-- translate loop slinga
+-- translate lthumb vänsterspak
+-- translate medium medel
+-- translate middle mitten
+-- translate mouseclick musklick
+-- translate mousedown musned
+-- translate nil inget
+-- translate not inte
+-- translate or eller
+-- translate pen penna
+-- translate playmusic spelamusik
+-- translate playnote spelanot
+-- translate playsound spelaljud
+-- translate print skrivut
+-- translate rectangle rektangel
+-- translate regular vanlig
+-- translate repeat upprepa
+-- translate return returnera
+-- translate right höger
+-- translate rightx högerx
+-- translate righty högery
+-- translate rthumb högerspak
+-- translate savepng sparapng
+-- translate select välj
+-- translate semibold halvfet
+-- translate setting inställning
+-- translate shift skift
+-- translate space mellanslag
+-- translate then då
+-- translate thickness tjocklek
+-- translate thin tunn
+-- translate true sant
+-- translate underline understruken
+-- translate until till
+-- translate up upp
+-- translate while medan
 
 -- =============================================================================
 -- Crayon-handledning
@@ -33,41 +119,42 @@ slinga
     -- ── Solen ─────────────────────────────────────────────────────────
     -- `penna` väljer färgen som allt efterföljande ritas med.
     penna yellow
-    -- `cirkel_fylld cx cy r` ritar en FYLLD skiva med mittpunkt i (cx, cy).
-    cirkel_fylld 1400 120 80
+    -- `cirkelfylld cx cy r` ritar en FYLLD skiva med mittpunkt i (cx, cy).
+    cirkelfylld 1400 120 80
 
     -- ── Trädet ────────────────────────────────────────────────────────
     penna sienna                          -- brunt till stammen
-    rektangel_fylld 220 700 60 220         -- stam: x, y, bredd, höjd
+    rektangelfylld 220 700 60 240         -- stam: x, y, bredd, höjd
     penna forestgreen                     -- grönt till bladen
-    cirkel_fylld 250 640 90                -- tre bladklumpar
-    cirkel_fylld 200 700 70
-    cirkel_fylld 300 700 70
+    cirkelfylld 250 640 90                -- tre bladklumpar
+    cirkelfylld 200 700 70
+    cirkelfylld 300 700 70
 
     -- ── Huset ─────────────────────────────────────────────────────────
     penna white
-    rektangel_fylld 700 700 320 240        -- väggarna
+    rektangelfylld 700 700 320 240        -- väggarna
     penna firebrick
-    -- `polygon_fylld x1 y1 x2 y2 ...` fyller en form genom dess hörnpunkter.
-    polygon_fylld 680 700 1020 700 850 560 -- ett trekantigt tak
+    -- `polygonfylld x1 y1 x2 y2 ...` fyller en form genom dess hörnpunkter.
+    polygonfylld 640 700 1080 700 850 560 -- ett trekantigt tak
     penna saddlebrown
-    rektangel_fylld 820 820 80 120         -- dörren
+    rektangelfylld 820 820 80 120         -- dörren
     penna lightblue
-    rektangel_fylld 740 740 60 60          -- ett fönster
+    rektangelfylld 740 740 60 60          -- ett fönster
+    rektangelfylld 915 740 60 60          -- ett fönster
 
     -- ── Marken ─────────────────────────────────────────────────────────
     penna limegreen
-    rektangel_fylld 0 940 1600 260         -- gräs längst ner på sidan
+    rektangelfylld 0 940 1600 260         -- gräs längst ner på sidan
 
     -- ── Den körande bilen ────────────────────────────────────────────
     -- Bilen består av några rektanglar och två cirklar, alla placerade med
     -- `car_x`, så att `car_x` flyttar hela bilen.
     penna red
-    rektangel_fylld car_x 880 220 60              -- karossen
-    rektangel_fylld (car_x + 30) 840 120 40       -- kupén
+    rektangelfylld car_x 880 220 60              -- karossen
+    rektangelfylld (car_x + 30) 840 120 40       -- kupén
     penna black
-    cirkel_fylld (car_x + 40) 940 30              -- framhjulet
-    cirkel_fylld (car_x + 180) 940 30             -- bakhjulet
+    cirkelfylld (car_x + 40) 940 30              -- framhjulet
+    cirkelfylld (car_x + 180) 940 30             -- bakhjulet
 
     -- Flytta bilen åt höger och sätt tillbaka den till vänster när den kört ut
     -- ur sidan (sidan är 1600 bred).
@@ -76,10 +163,10 @@ slinga
         car_x = -300
     slut
 
-    -- `skriv_text` skriver en textrad. Eftersom `rensa` nollställde textmarkören
+    -- `skrivtext` skriver en textrad. Eftersom `rensa` nollställde textmarkören
     -- stannar den här titeln uppe till vänster i varje bild.
     penna darkblue
-    skriv_text "Mitt Crayon-hus" fet
+    skrivtext "Mitt Crayon-hus" fet
 
     -- `vänd` är slutet på bilden: visa det som ritades och vänta på nästa bild.
     -- Varje animeringsslinga bör sluta med `vänd`.

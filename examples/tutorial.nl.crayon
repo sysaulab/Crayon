@@ -1,4 +1,86 @@
--- locale nl
+-- version 1
+-- translate and en
+-- translate arc boog
+-- translate black zwart
+-- translate blot vlek
+-- translate bold vet
+-- translate break stop
+-- translate circle cirkel
+-- translate clear wissen
+-- translate condensed smal
+-- translate continue doorgaan
+-- translate do doe
+-- translate dot stip
+-- translate down omlaag
+-- translate drawtext teksttekenen
+-- translate else anders
+-- translate elseif andersals
+-- translate end einde
+-- translate expanded breed
+-- translate false onwaar
+-- translate flip draaien
+-- translate flipoff animatieuit
+-- translate flipon animatie
+-- translate floodfill vullen
+-- translate for voor
+-- translate fps ips
+-- translate fullarc booggevuld
+-- translate fullcircle cirkelgevuld
+-- translate fullpolygon veelhoekgevuld
+-- translate fullrectangle rechthoekgevuld
+-- translate function functie
+-- translate gp gamepad
+-- translate gpaxis gamepadas
+-- translate gpconnected gamepadverbonden
+-- translate gpdown gamepadingedrukt
+-- translate gpup gamepadlosgelaten
+-- translate heavy zwaar
+-- translate if als
+-- translate italic cursief
+-- translate key toets
+-- translate keydown toetsingedrukt
+-- translate keyup toetslosgelaten
+-- translate left links
+-- translate leftx linksx
+-- translate lefty linksy
+-- translate light licht
+-- translate line lijn
+-- translate local lokaal
+-- translate loop lus
+-- translate lthumb linkerstick
+-- translate medium gemiddeld
+-- translate middle midden
+-- translate mouseclick muisklik
+-- translate mousedown muisingedrukt
+-- translate nil niets
+-- translate normal normaal
+-- translate not niet
+-- translate or of
+-- translate playmusic muziekspelen
+-- translate playnote nootspelen
+-- translate playsound geluidspelen
+-- translate polygon veelhoek
+-- translate print afdrukken
+-- translate rectangle rechthoek
+-- translate regular regulier
+-- translate repeat herhaal
+-- translate return terug
+-- translate right rechts
+-- translate rightx rechtsx
+-- translate righty rechtsy
+-- translate rthumb rechterstick
+-- translate savepng bewaarpng
+-- translate semibold halfvet
+-- translate setting instelling
+-- translate space spatie
+-- translate then dan
+-- translate thickness dikte
+-- translate thin dun
+-- translate true waar
+-- translate underline onderstreept
+-- translate until tot
+-- translate up omhoog
+-- translate while zolang
 
 -- =============================================================================
 -- Crayon-zelfstudie
@@ -33,41 +115,42 @@ lus
     -- ── De zon ────────────────────────────────────────────────────────
     -- `pen` kiest de kleur voor alles wat daarna getekend wordt.
     pen yellow
-    -- `cirkel_gevuld cx cy r` tekent een GEVULDE schijf rond (cx, cy).
-    cirkel_gevuld 1400 120 80
+    -- `cirkelgevuld cx cy r` tekent een GEVULDE schijf rond (cx, cy).
+    cirkelgevuld 1400 120 80
 
     -- ── De boom ────────────────────────────────────────────────────────
     pen sienna                          -- bruin voor de stam
-    rechthoek_gevuld 220 700 60 220     -- stam: x, y, breedte, hoogte
+    rechthoekgevuld 220 700 60 240     -- stam: x, y, breedte, hoogte
     pen forestgreen                     -- groen voor de bladeren
-    cirkel_gevuld 250 640 90            -- drie bladerplukken
-    cirkel_gevuld 200 700 70
-    cirkel_gevuld 300 700 70
+    cirkelgevuld 250 640 90            -- drie bladerplukken
+    cirkelgevuld 200 700 70
+    cirkelgevuld 300 700 70
 
     -- ── Het huis ──────────────────────────────────────────────────────
     pen white
-    rechthoek_gevuld 700 700 320 240    -- de muren
+    rechthoekgevuld 700 700 320 240    -- de muren
     pen firebrick
-    -- `veelhoek_gevuld x1 y1 x2 y2 ...` vult een vorm via zijn hoekpunten.
-    veelhoek_gevuld 680 700 1020 700 850 560 -- een driehoekig dak
+    -- `veelhoekgevuld x1 y1 x2 y2 ...` vult een vorm via zijn hoekpunten.
+    veelhoekgevuld 640 700 1080 700 850 560 -- een driehoekig dak
     pen saddlebrown
-    rechthoek_gevuld 820 820 80 120     -- de deur
+    rechthoekgevuld 820 820 80 120     -- de deur
     pen lightblue
-    rechthoek_gevuld 740 740 60 60      -- een raam
+    rechthoekgevuld 740 740 60 60      -- een raam
+    rechthoekgevuld 915 740 60 60      -- een raam
 
     -- ── De grond ───────────────────────────────────────────────────────
     pen limegreen
-    rechthoek_gevuld 0 940 1600 260     -- gras onderaan de pagina
+    rechthoekgevuld 0 940 1600 260     -- gras onderaan de pagina
 
     -- ── De rijdende auto ──────────────────────────────────────────────
     -- De auto bestaat uit een paar rechthoeken en twee cirkels, allemaal met
     -- `car_x` geplaatst, dus `car_x` beweegt de hele auto.
     pen red
-    rechthoek_gevuld car_x 880 220 60           -- de carrosserie
-    rechthoek_gevuld (car_x + 30) 840 120 40    -- de cabine
+    rechthoekgevuld car_x 880 220 60           -- de carrosserie
+    rechthoekgevuld (car_x + 30) 840 120 40    -- de cabine
     pen black
-    cirkel_gevuld (car_x + 40) 940 30           -- het voorwiel
-    cirkel_gevuld (car_x + 180) 940 30          -- het achterwiel
+    cirkelgevuld (car_x + 40) 940 30           -- het voorwiel
+    cirkelgevuld (car_x + 180) 940 30          -- het achterwiel
 
     -- Beweeg de auto naar rechts en zet hem terug naar links zodra hij de
     -- pagina verlaat (de pagina is 1600 breed).
@@ -76,10 +159,10 @@ lus
         car_x = -300
     einde
 
-    -- `tekst_tekenen` schrijft één regel tekst. Omdat `wissen` de tekstcursor
+    -- `teksttekenen` schrijft één regel tekst. Omdat `wissen` de tekstcursor
     -- heeft gereset, blijft deze titel elk beeld linksboven staan.
     pen darkblue
-    tekst_tekenen "Mijn Crayon Huis" vet
+    teksttekenen "Mijn Crayon Huis" vet
 
     -- `draaien` is het einde van het beeld: laat de tekening zien en wacht op
     -- het volgende beeld. Elke animatielus moet eindigen met `draaien`.

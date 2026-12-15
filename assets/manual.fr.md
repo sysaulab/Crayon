@@ -15,13 +15,17 @@ Un programme, c'est comme une recette. Chaque ligne dit à Crayon de faire une c
 Essaie ceci dans l'éditeur, puis appuie sur ÉCHAP :
 
 ```crayon
--- locale fr
+-- version 1
+-- translate clear effacer
+-- translate fullcircle cercleplein
+-- translate pen crayon
+
 effacer skyblue
 crayon yellow
-cercle_plein 800 300 100
+cercleplein 800 300 100
 ```
 
-`effacer` remplit la page. `crayon` choisit une couleur. `cercle_plein` dessine un cercle plein.
+`effacer` remplit la page. `crayon` choisit une couleur. `cercleplein` dessine un cercle plein.
 
 ## 2. Les formes
 
@@ -31,27 +35,31 @@ Crayon a des commandes de dessin simples. La plupart prennent des coordonnées e
 |---|---|
 | `ligne x1 y1 x2 y2` | Une ligne droite |
 | `cercle cx cy r` | Le contour d'un cercle |
-| `cercle_plein cx cy r` | Un cercle plein |
+| `cercleplein cx cy r` | Un cercle plein |
 | `rectangle x y w h` | Le contour d'un rectangle |
-| `rectangle_plein x y w h` | Un rectangle plein |
+| `rectangleplein x y w h` | Un rectangle plein |
 | `polygone x1 y1 x2 y2 ...` | Un contour fermé |
-| `polygone_plein x1 y1 x2 y2 ...` | Une forme pleine |
+| `polygoneplein x1 y1 x2 y2 ...` | Une forme pleine |
 | `point x y` | Un point solide |
 | `tache x y` | Un point pâle |
 
 Voici une maison toute simple :
 
 ```crayon
--- locale fr
+-- version 1
+-- translate fullpolygon polygoneplein
+-- translate fullrectangle rectangleplein
+-- translate pen crayon
+
 crayon brown
-rectangle_plein 550 600 400 300
+rectangleplein 550 600 400 300
 crayon red
-polygone_plein 520 600 750 420 980 600
+polygoneplein 520 600 750 420 980 600
 crayon black
-rectangle_plein 700 760 100 140
+rectangleplein 700 760 100 140
 crayon lightyellow
-rectangle_plein 590 670 80 80
-rectangle_plein 830 670 80 80
+rectangleplein 590 670 80 80
+rectangleplein 830 670 80 80
 ```
 
 ## 3. Les couleurs
@@ -59,11 +67,15 @@ rectangle_plein 830 670 80 80
 Utilise des noms de couleurs X11 comme `red`, `skyblue`, `lightyellow` ou `light goldenrod yellow`. Les noms en plusieurs mots doivent être entre guillemets. Tu peux aussi utiliser des couleurs hexadécimales : `#f00` est rouge et `#FF0000` est le même rouge.
 
 ```crayon
--- locale fr
+-- version 1
+-- translate fullcircle cercleplein
+-- translate line ligne
+-- translate pen crayon
+
 crayon "light goldenrod yellow"
 ligne 100 100 500 500
 crayon #2a9d8f
-cercle_plein 800 600 120
+cercleplein 800 600 120
 ```
 
 ## 4. Les variables et les calculs
@@ -71,18 +83,26 @@ cercle_plein 800 600 120
 Une **variable** garde une valeur pour que tu puisses l'utiliser plus tard. Ça rend les images plus faciles à modifier. Les noms de variables peuvent aussi être en français, comme `centre_x` ou `rayon` ; Crayon les affiche tels quels dans les erreurs.
 
 ```crayon
--- locale fr
+-- version 1
+-- translate fullcircle cercleplein
+-- translate pen crayon
+
 centre_x = 800
 centre_y = 600
 rayon = 120
 crayon orange
-cercle_plein centre_x centre_y rayon
+cercleplein centre_x centre_y rayon
 ```
 
 Tu peux faire des calculs avec `+`, `-`, `*` et `/` :
 
 ```crayon
--- locale fr
+-- version 1
+-- translate left gauche
+-- translate line ligne
+-- translate pen crayon
+-- translate right droite
+
 gauche = 300
 droite = gauche + 500
 crayon blue
@@ -94,14 +114,21 @@ ligne gauche 900 droite 900
 `si` exécute certaines lignes seulement quand quelque chose est vrai. `sinon` exécute d'autres lignes autrement. `fin` ferme le `si`.
 
 ```crayon
--- locale fr
+-- version 1
+-- translate drawtext dessinertexte
+-- translate else sinon
+-- translate end fin
+-- translate if si
+-- translate pen crayon
+-- translate then alors
+
 score = 7
 si score > 5 alors
   crayon green
-  dessiner_texte "Bravo !"
+  dessinertexte "Bravo !"
 sinon
   crayon red
-  dessiner_texte "Essaie encore"
+  dessinertexte "Essaie encore"
 fin
 ```
 
@@ -110,11 +137,19 @@ fin
 Une `boucle` répète les lignes à l'intérieur jusqu'à ce que quelque chose l'arrête. `arrêter` quitte la boucle. `fin` ferme la boucle.
 
 ```crayon
--- locale fr
+-- version 1
+-- translate break arrêter
+-- translate end fin
+-- translate fullcircle cercleplein
+-- translate if si
+-- translate loop boucle
+-- translate pen crayon
+-- translate then alors
+
 crayon blue
 x = 100
 boucle
-  cercle_plein x 300 20
+  cercleplein x 300 20
   x = x + 60
   si x > 1000 alors
     arrêter
@@ -124,23 +159,35 @@ fin
 
 ## 7. L'animation avec le retournement
 
-Crayon peut montrer des images comme un folioscope. `animation` démarre le folioscope. Chaque fois que tu appelles `tourner`, Crayon montre le dessin actuel et attend l'image suivante. `arrêt_animation` arrête.
+Crayon peut montrer des images comme un folioscope. `animation` démarre le folioscope. Chaque fois que tu appelles `tourner`, Crayon montre le dessin actuel et attend l'image suivante. `arrêtanimation` arrête.
 
 ```crayon
--- locale fr
+-- version 1
+-- translate break arrêter
+-- translate clear effacer
+-- translate end fin
+-- translate flip tourner
+-- translate flipoff arrêtanimation
+-- translate flipon animation
+-- translate fullcircle cercleplein
+-- translate if si
+-- translate loop boucle
+-- translate pen crayon
+-- translate then alors
+
 animation 30
 image = 0
 boucle
   effacer skyblue
   crayon yellow
-  cercle_plein 200 + image * 8 300 80
+  cercleplein 200 + image * 8 300 80
   image = image + 1
   si image > 100 alors
     arrêter
   fin
   tourner
 fin
-arrêt_animation
+arrêtanimation
 ```
 
 Le nombre après `animation` est la fréquence d'images : 30 images par seconde.
@@ -150,7 +197,21 @@ Le nombre après `animation` est la fréquence d'images : 30 images par seconde.
 Maintenant, mettons tout ensemble. Ce programme dessine une maison, un soleil et trois personnes. Le soleil traverse le ciel et les personnes font signe.
 
 ```crayon
--- locale fr
+-- version 1
+-- translate clear effacer
+-- translate else sinon
+-- translate end fin
+-- translate flip tourner
+-- translate flipon animation
+-- translate fullcircle cercleplein
+-- translate fullpolygon polygoneplein
+-- translate fullrectangle rectangleplein
+-- translate if si
+-- translate line ligne
+-- translate loop boucle
+-- translate pen crayon
+-- translate then alors
+
 animation 30
 image = 0
 soleilx = 250
@@ -160,7 +221,7 @@ boucle
 
   -- soleil et rayons
   crayon yellow
-  cercle_plein soleilx 240 90
+  cercleplein soleilx 240 90
   ligne soleilx - 140 240 soleilx - 100 240
   ligne soleilx + 100 240 soleilx + 140 240
   ligne soleilx 100 soleilx 140
@@ -172,34 +233,34 @@ boucle
 
   -- sol
   crayon green
-  rectangle_plein 0 900 1600 300
+  rectangleplein 0 900 1600 300
 
   -- maison
   crayon brown
-  rectangle_plein 550 600 400 300
+  rectangleplein 550 600 400 300
   crayon red
-  polygone_plein 520 600 750 420 980 600
+  polygoneplein 520 600 750 420 980 600
   crayon black
-  rectangle_plein 700 760 100 140
+  rectangleplein 700 760 100 140
   crayon lightyellow
-  rectangle_plein 590 670 80 80
-  rectangle_plein 830 670 80 80
+  rectangleplein 590 670 80 80
+  rectangleplein 830 670 80 80
 
   -- personnes
   salut = image % 20
 
   crayon black
-  cercle_plein 1120 760 35
+  cercleplein 1120 760 35
   ligne 1120 795 1120 910
   ligne 1120 910 1090 990
   ligne 1120 910 1150 990
 
-  cercle_plein 1320 740 35
+  cercleplein 1320 740 35
   ligne 1320 775 1320 900
   ligne 1320 900 1290 980
   ligne 1320 900 1350 980
 
-  cercle_plein 1220 850 25
+  cercleplein 1220 850 25
   ligne 1220 875 1220 960
   ligne 1220 960 1200 1010
   ligne 1220 960 1240 1010
@@ -231,21 +292,28 @@ Le soleil bouge parce que `soleilx` change à chaque image. Les bras changent pa
 
 ## 9. Le texte
 
-`dessiner_texte` écrit du texte au curseur et passe à la ligne suivante :
+`dessinertexte` écrit du texte au curseur et passe à la ligne suivante :
 
 ```crayon
--- locale fr
+-- version 1
+-- translate drawtext dessinertexte
+-- translate pen crayon
+
 crayon black
-dessiner_texte "Bonjour !"
-dessiner_texte "Crayon peut aussi écrire."
+dessinertexte "Bonjour !"
+dessinertexte "Crayon peut aussi écrire."
 ```
 
-Les styles de texte sont des mots comme `gras`, `italique`, `souligné`, `mince`, `très_gras`, `condensé` et `étendu`.
+Les styles de texte sont des mots comme `gras`, `italique`, `souligné`, `mince`, `trèsgras`, `condensé` et `étendu`.
 
 ```crayon
--- locale fr
-dessiner_texte "Grande nouvelle" gras
-dessiner_texte "Une note discrète" italique
+-- version 1
+-- translate bold gras
+-- translate drawtext dessinertexte
+-- translate italic italique
+
+dessinertexte "Grande nouvelle" gras
+dessinertexte "Une note discrète" italique
 ```
 
 ## 10. Quand quelque chose ne va pas

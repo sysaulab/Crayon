@@ -1,3 +1,4 @@
+-- version 1
 -- CRAYON-90: Wax Crayons on Paper Demoscene
 -- Built around a crisp white paper canvas with layered crayon strokes,
 -- stippled depth, 3D nested polyhedra, procedural chiptune audio,
@@ -6,7 +7,7 @@
 local W, H = 640, 480
 canvas.reset(W, H)
 canvas.speed(0)
-flip_on(60)
+flipon(60)
 
 local sin, cos, sqrt, floor, max, min = math.sin, math.cos, math.sqrt, math.floor, math.max, math.min
 
@@ -144,11 +145,11 @@ while not key("q") do
     if keydown("m") or gpdown("select") then
         audio_enabled = not audio_enabled
     end
-    if keydown("space") or gpdown("a") then
+    if keydown("space") or gpdown("abutton") then
         wireframe_mode = not wireframe_mode
         if audio_enabled then playnote(880, 0.08) end
     end
-    if keydown("p") or gpdown("y") then
+    if keydown("p") or gpdown("ybutton") then
         snap_flash = 6
     end
 
@@ -171,7 +172,7 @@ while not key("q") do
     rot_z = rot_z + 0.007
 
     local target_morph = 0.0
-    if mouse_down("left") or gp("b") or gp("rt") then
+    if mousedown("left") or gp("bbutton") or gp("rt") then
         target_morph = 1.0
     end
     morph_amount = morph_amount + (target_morph - morph_amount) * 0.15
@@ -313,7 +314,7 @@ while not key("q") do
     -- 9. SCREENSHOT CAPTURE
     if snap_flash > 0 then
         if snap_flash == 6 then
-            save_png("crayon_paper_demo.png")
+            savepng("crayon_paper_demo.png")
             if audio_enabled then playnote(1046.5, 0.12) end
         end
         snap_flash = snap_flash - 1
@@ -322,4 +323,4 @@ while not key("q") do
     flip()
 end
 
-flip_off()
+flipoff()

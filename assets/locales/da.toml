@@ -10,7 +10,7 @@ continue = "fortsæt"
 if = "hvis"
 then = "så"
 else = "ellers"
-elseif = "ellers_hvis"
+elseif = "ellershvis"
 while = "mens"
 for = "for"
 in = "i"
@@ -37,31 +37,31 @@ circle = "cirkel"
 arc = "bue"
 rectangle = "rektangel"
 polygon = "polygon"
-fullrectangle = "rektangel_fyldt"
-fullpolygon = "polygon_fyldt"
-fullcircle = "cirkel_fyldt"
-fullarc = "bue_fyldt"
-flood_fill = "fyld"
-flip_on = "animation"
+fullrectangle = "rektangelfyldt"
+fullpolygon = "polygonfyldt"
+fullcircle = "cirkelfyldt"
+fullarc = "buefyldt"
+floodfill = "fyld"
+flipon = "animation"
 flip = "drej"
-flip_off = "animation_fra"
+flipoff = "animationfra"
 fps = "ips"
 clear = "ryd"
-save_png = "gem_png"
-drawtext = "skriv_tekst"
-playmusic = "spil_musik"
-playsound = "spil_lyd"
-playnote = "spil_node"
+savepng = "gempng"
+drawtext = "skrivtekst"
+playmusic = "spilmusik"
+playsound = "spillyd"
+playnote = "spilnode"
 gp = "gamepad"
-gpdown = "gamepad_ned"
-gpup = "gamepad_op"
-gpaxis = "gamepad_akse"
-gpconnected = "gamepad_forbundet"
+gpdown = "gamepadned"
+gpup = "gamepadop"
+gpaxis = "gamepadakse"
+gpconnected = "gamepadforbundet"
 key = "tast"
-keydown = "tast_ned"
-keyup = "tast_op"
-mouse_down = "mus_ned"
-mouse_click = "musklik"
+keydown = "tastned"
+keyup = "tastop"
+mousedown = "musned"
+mouseclick = "musklik"
 setting = "indstilling"
 help = "hjælp"
 print = "udskriv"
@@ -91,14 +91,14 @@ lt = "lt"
 lt2 = "lt2"
 rt = "rt"
 rt2 = "rt2"
-venstre_stik = "lthumb"
-"højre_stik" = "rthumb"
+venstrestik = "lthumb"
+"højrestik" = "rthumb"
 
 [values.axes]
-venstre_x = "leftx"
-venstre_y = "lefty"
-"højre_x" = "rightx"
-"højre_y" = "righty"
+venstrex = "leftx"
+venstrey = "lefty"
+"højrex" = "rightx"
+"højrey" = "righty"
 
 [values.mouse]
 venstre = "left"
@@ -127,6 +127,9 @@ new_lua = "Ny Lua"
 open = "Åbn…"
 save = "Gem"
 save_as = "Gem som…"
+share = "Del…"
+rename = "Omdøb…"
+delete = "Slet…"
 close_window = "Luk vindue"
 quit = "Afslut"
 about = "Om {app}"
@@ -141,12 +144,35 @@ reference = "Lua-API-reference"
 telemetry = "Telemetri"
 games = "Spil"
 tutorial = "Vejledning"
+edit = "Rediger"
+select_all = "Vælg alt"
+find = "Søg…"
 show_hide = "Vis/Skjul"
 insert = "Indsæt"
 color_picker = "Farvevælger…"
 color_by_name = "Farve efter navn…"
 language = "Sprog"
 api = "API"
+
+[app.find]
+placeholder = "Skriv for at søge"
+hint = "Enter næste · Esc luk"
+no_matches = "Ingen resultater"
+count = "{current} af {total}"
+
+[app.welcome]
+subtitle = "Tegn billeder med kode."
+play = "Spil"
+no_games = "Ingen spil fundet"
+your_scripts = "Dine scripts"
+included = "Inkluderede"
+no_scripts = "Ingen scripts endnu"
+copy_hint = "Når du redigerer et inkluderet script, gemmes en kopi, du kan ændre."
+copy_failed = "Kunne ikke kopiere »{path}«: {detail}"
+open_in_finder = "Åbn i Finder"
+open_folder = "Åbn mappe"
+open_failed = "Kunne ikke åbne mappen: {detail}"
+
 
 [app.picker]
 title = "Farvevælger"
@@ -184,6 +210,8 @@ empty_hint = "Skriv dit program, og tryk på ESC for at vende siden og køre det
 saved = "gemt {path}"
 save_failed = "kunne ikke gemme »{path}«: {detail}"
 no_path = "dette script har endnu ingen fil; brug Gem som"
+rename_hint = "Enter omdøb · Esc annuller"
+renamed = "»{old}« er omdøbt til »{new}«"
 
 [app.dialogs]
 unsaved_title = "Ikke gemte ændringer"
@@ -195,6 +223,32 @@ open_title = "Åbn et Crayon-script"
 open_filter = "Crayon- og Lua-scripts"
 audio_title = "Lydudgang"
 audio_missing = "Lydenheden »{name}« er utilgængelig; systemindstillingen bruges."
+delete_title = "Slet script"
+delete_text = "Slet »{name}«? Det kan ikke fortrydes."
+delete_unsaved_text = "Slet »{name}«? Ikke-gemte ændringer går tabt. Det kan ikke fortrydes."
+share_save_text = "Gem ændringerne i {name} før du deler?"
+
+[app.file]
+untitled = "Dette script har endnu ingen fil."
+not_user = "Kun scripts i Crayon-mappen kan omdøbes eller slettes."
+bundled = "Medfølgende scripts er skrivebeskyttede; gem først en kopi."
+read_only = "Dette script er skrivebeskyttet."
+name_empty = "Indtast et filnavn."
+name_invalid = "Filnavnet er ugyldigt."
+name_invalid_char = "Et filnavn må ikke indeholde »{char}«."
+name_reserved = "Navnet er reserveret i Windows."
+name_trailing = "Et filnavn må ikke slutte med punktum eller mellemrum."
+name_stem = "Indtast et navn før filtypen."
+name_dotted_lua = "Et .lua-navn må ikke indeholde punktummer før filtypen."
+name_exists = "»{name}« findes allerede."
+name_open = "»{name}« er allerede åbent i et andet vindue."
+rename_failed = "Kunne ikke omdøbe »{name}«: {detail}"
+delete_failed = "Kunne ikke slette »{name}«: {detail}"
+settings_warning = "Kunne ikke opdatere scriptets indstillinger: {detail}"
+
+[app.share]
+not_user = "Kun skrivbare scripts i Crayon-mappen kan deles."
+failed = "Kunne ikke dele scriptet: {detail}"
 
 [app.warnings]
 read_failed = "Kunne ikke læse scriptet »{path}«: {detail}"
@@ -218,8 +272,6 @@ audio_unavailable = "lydenheden »{requested}« er utilgængelig; »{actual}« b
 "locale.duplicate" = "sproget »{origin}« gentager ordet »{word}«"
 "locale.collision" = "sproget »{origin}« bruger ordet »{word}« igen"
 "locale.value_collision" = "sproget »{origin}« bruger det reserverede ord »{word}« som argumentværdi"
-"transpile.unknown_locale" = "ukendt sprog »{code}«"
-"transpile.malformed_directive" = "ugyldig sprogdirektiv (forventet: -- locale fr)"
 "transpile.english_keyword" = "det engelske nøgleord »{word}« er ikke tilladt her; brug »{suggestion}«"
 "transpile.english_command" = "den engelske kommando »{word}« er ikke tilladt her; brug »{suggestion}«"
 "transpile.unknown_word" = "ukendt ord »{word}«; mente du »{suggestion}«?"
@@ -267,11 +319,11 @@ audio_unavailable = "lydenheden »{requested}« er utilgængelig; »{actual}« b
 "setting.key_utf8" = "nøglen skal være gyldig UTF-8"
 "setting.key_missing" = "nøglen mangler (brug indstilling(nøgle) eller indstilling(nøgle, værdi))"
 "setting.key_type" = "nøglen skal være en streng (modtaget: {got})"
-"api.save_png.write" = "kunne ikke skrive »{path}«: {detail}"
-"api.save_png.saved" = "gemt {path}"
+"api.savepng.write" = "kunne ikke skrive »{path}«: {detail}"
+"api.savepng.saved" = "gemt {path}"
 "api.canvas.too_large" = "bredden og højden må højst være {limit} (modtaget: {width}x{height})"
-"api.drawtext.missing" = "teksten mangler (brug skriv_tekst(tekst, attributter?, farve?))"
-"api.drawtext.too_many" = "for mange argumenter (brug skriv_tekst(tekst, attributter?, farve?))"
+"api.drawtext.missing" = "teksten mangler (brug skrivtekst(tekst, attributter?, farve?))"
+"api.drawtext.too_many" = "for mange argumenter (brug skrivtekst(tekst, attributter?, farve?))"
 "api.path.string" = "stien skal være en streng (modtaget: {got})"
 "api.music.loop_bool" = "argument 1 (enabled) skal være en boolsk værdi (modtaget: {got})"
 "api.sound.value" = "der blev forventet et lyd-id eller en filsti (modtaget: {got})"
@@ -314,10 +366,10 @@ TEGNING
   polygon(x1,y1, x2,y2, ...)              lukket kontur
   prik(x,y[,farve])      en fast prik
   plet(x,y)              et svagt mærke
-  rektangel_fyldt(x,y,w,h)                  fast rektangel
-  cirkel_fyldt(cx,cy,r[,farve])           fast skive
-  bue_fyldt(cx,cy,r,a0,a1[,farve])        fast udsnit
-  polygon_fyldt(x1,y1, x2,y2, ...[,farve])  fast polygon
+  rektangelfyldt(x,y,w,h)                  fast rektangel
+  cirkelfyldt(cx,cy,r[,farve])           fast skive
+  buefyldt(cx,cy,r,a0,a1[,farve])        fast udsnit
+  polygonfyldt(x1,y1, x2,y2, ...[,farve])  fast polygon
   fyld(x,y)              fylder området med pennens farve
   ryd([farve])           rydder siden, eventuelt med en farvetone
 
@@ -327,26 +379,26 @@ PEN
   farver: X11-navne på engelsk (red, skyblue, ...) eller #f00 / #FF0000
 
 TEKST
-  skriv_tekst("hej"[, stil[, farve]])
+  skrivtekst("hej"[, stil[, farve]])
   stilarter: fed kursiv tynd let almindelig normal mellem halvfed
            tung sort kondenseret udvidet understreget
 
 ANIMATION
-  animation([ips])   drej()   animation_fra()   ips(n)
+  animation([ips])   drej()   animationfra()   ips(n)
 
 LYD
-  spil_musik("sang.mid")   spil_lyd("pop.wav")
-  spil_node(C4[, sekunder])
+  spilmusik("sang.mid")   spillyd("pop.wav")
+  spilnode(C4[, sekunder[, lydstyrke]])
 
 INPUT
-  tast(navn)   tast_ned(navn)   tast_op(navn)
-  mus_ned(knap)   musklik(knap)
-  gamepad(navn)   gamepad_ned(navn)   gamepad_op(navn)
-  gamepad_akse(navn)   gamepad_forbundet()
+  tast(navn)   tastned(navn)   tastop(navn)
+  musned(knap)   musklik(knap)
+  gamepad(navn)   gamepadned(navn)   gamepadop(navn)
+  gamepadakse(navn)   gamepadforbundet()
 
 OUTPUT OG INDSTILLINGER
   udskriv(værdi)       skriver en linje til output
-  gem_png("output.png")
+  gempng("output.png")
   indstilling()   indstilling(nøgle)   indstilling(nøgle, værdi)
 
 HJÆLP
@@ -391,10 +443,10 @@ pen(farve[, bredde])
 """
 
 [help.topics.drawtext]
-name = "skriv_tekst"
+name = "skrivtekst"
 aliases = []
 text = """
-skriv_tekst(tekst[, stil[, farve]])
+skrivtekst(tekst[, stil[, farve]])
   Skriver tekst ved tekstmarkørens position. Stilarter er ord som
   fed, kursiv, understreget.
 """
@@ -403,7 +455,7 @@ skriv_tekst(tekst[, stil[, farve]])
 name = "tast"
 aliases = []
 text = """
-tast(navn) / tast_ned(navn) / tast_op(navn)
+tast(navn) / tastned(navn) / tastop(navn)
   Tjekker om en tast holdes nede, lige er trykket ned eller er sluppet.
   Navne: venstre, højre, op, ned, mellemrum, enter, escape, tab, ...
 """

@@ -10,26 +10,50 @@ Crayon has two independent language choices:
 transpiled to the canonical English API, so Lua itself never sees localized
 globals.
 
-## Script directive
+## Script header
 
-The first non-empty line of a `.crayon` file may be:
+A `.crayon` file may begin with a leading comment block that declares its API
+version and custom vocabulary:
 
 ```crayon
--- locale fr
+-- version 1
+-- translate if si
+-- translate fullcircle cercleplein
 ```
 
-Codes are matched case-insensitively and accept `-` or `_` (`fr-CA`,
-`fr`). An unknown or malformed directive is a compile error. A file without
-a directive uses English. The directive is a comment, so source and Lua line
-numbers stay aligned.
+- `-- version <n>` selects the frozen API surface. Version 1 is the current
+  API; no version means version 1. Unknown versions are compile errors.
+- `-- translate <canonical> <word>` gives a keyword, primary command, or
+  argument-value word a single-token custom spelling. Custom words are NFC,
+  lowercase, and free of whitespace and punctuation; they are reserved and
+  cannot be variable names. Once a concept is translated, its English canonical
+  name is rejected with an error that names the custom word; untranslated
+  concepts stay English.
+- `-- locale <code>` has been removed. A `.crayon` header containing it is a
+  migration error: replace it with `-- version 1` and the equivalent
+  `-- translate` lines. The built-in locale files remain the app's UI
+  translations and the source the editor uses to generate a translate block for
+  a new document.
+- `.lua` scripts recognize only `-- version`; `-- translate` and `-- locale`
+  are ordinary comments. `.lua` keeps the real globals, wrapped in a
+  version-aware proxy that reports removed API names. `.lua` is always
+  English-only for localized code words.
 
-The locale is strict: in `fr`, `pen`/`line`/`if`/`end` are rejected and
-`crayon`/`ligne`/`si`/`fin` are required. Localized words are reserved and
-cannot be variable names. New Crayon documents created from a French app get
-the directive and a localized starter automatically.
+The header may contain other comments and blank lines and ends at the first
+code line. The directives are comments, so source and Lua line numbers stay
+aligned. New Crayon documents and the localized tutorials are created with
+`-- version 1` plus the **complete** vocabulary block for the app language, so
+every localized word is available immediately. Manual and API snippets remain
+compact and include only the words they use.
 
-No directive means English, even when the app UI is French. This keeps existing
-scripts working.
+A canonical value may have several custom spellings. Portuguese, for example,
+uses different key and mouse words for `left`/`right`; both
+`-- translate left esquerda` and `-- translate left esquerdo` are accepted and
+both map to `left`.
+
+No translation lines means English. The app UI language is independent: a
+French UI creates a French starter/translate block, but opening an English
+script does not change it.
 
 ## Native identifiers
 
@@ -84,7 +108,7 @@ Embedded files: `assets/locales/en.toml` (English fallback), `fr.toml`,
 add a new one in:
 
 ```
-~/.crayon/locales/<code>.toml
+~/Library/Application Support/Crayon/locales/<code>.toml
 ```
 
 Files are scanned at startup. An override is deep-merged over the embedded
@@ -116,7 +140,7 @@ entrée = "enter"
 [values.buttons]
 gauche = "left"
 [values.axes]
-gauche_x = "leftx"
+gauchex = "leftx"
 [values.mouse]
 gauche = "left"
 [values.styles]
@@ -132,6 +156,11 @@ title = "Réglages"
 header = "Ligne {line}, Col {col}      ÉCHAP  retourner et exécuter"
 [app.dialogs]
 unsaved_title = "Modifications non enregistrées"
+[app.file]
+not_user = "Seuls les scripts du dossier Crayon peuvent être renommés ou supprimés."
+[app.share]
+not_user = "Seuls les scripts modifiables du dossier Crayon peuvent être partagés."
+failed = "Impossible de partager le script : {detail}"
 
 [errors]
 "api.arg.number" = "l'argument {pos} ({name}) doit être un nombre (reçu : {got})"
@@ -153,11 +182,11 @@ cercle 800 600 220
 
 Rules:
 
-- Code words are lowercase single tokens. Join multiword terms with `_` and use
-  the language's proper accents/umlauts (`ё` where standard). Do not use spaces
-  or apostrophes. German nouns are lowercase in code words but stay capitalized
-  in prose. Catalog matching is exact and case-sensitive; store all code words
-  and topic names in NFC so they match what users type.
+- Code words are lowercase single tokens. Concatenate multiword terms without
+  separators: do not use `_`, spaces, or apostrophes. Use the language's proper
+  accents/umlauts (`ё` where standard). German nouns are lowercase in code words
+  but stay capitalized in prose. Catalog matching is exact and case-sensitive;
+  store all code words and topic names in NFC so they match what users type.
 - Script vocabulary must be complete for a new non-English locale: all 23
   keywords and all primary commands. An incomplete new locale is skipped with a
   warning. Overrides of an existing locale may be partial because they merge
@@ -175,6 +204,6 @@ Rules:
   localized and remain canonical English.
 - The editor's Insert menu categories and color-window labels live in
   `[app.menu]` and `[app.picker]`. Its Language and API item labels are code
-  words from the document's script locale, not UI catalog strings; selecting an
+  words from the document's script vocabulary, not UI catalog strings; selecting an
   item inserts the localized `.crayon` keyword/command (or the canonical Lua
   call).

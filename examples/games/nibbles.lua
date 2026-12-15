@@ -1,8 +1,9 @@
+-- version 1
 -- nibbles.lua — Classic Nibbles with walls, levels, turn buffering, and a
 -- smoothly animated snake. All on-screen text now uses the text.* API, and the
 -- snake glides between grid squares instead of jumping tile by tile.
 
-flip_on(60)
+flipon(60)
 
 -- ─── Tunables ───────────────────────────────────────────────────────────
 local STEP_FRAMES_START = 7     -- frames per logical tile at level 1

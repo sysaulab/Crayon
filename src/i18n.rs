@@ -3,10 +3,12 @@
 //!
 //! Two independent locales are in play:
 //! - the **UI locale** for menus, Settings, editor chrome, dialogs and warnings;
-//! - the **script locale** selected by a `.crayon` file's `-- locale` header.
+//! - the **script vocabulary** declared by a `.crayon` file's leading
+//!   `-- version` and `-- translate` comments.
 //!
-//! `.lua` always uses English. Localized `.crayon` scripts are transpiled back
-//! to the canonical English API, so Lua never sees localized globals.
+//! `.lua` recognizes only `-- version` and always uses English code words.
+//! Custom `.crayon` scripts are transpiled back to the canonical English API,
+//! so Lua never sees localized globals.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -162,6 +164,16 @@ impl LocaleData {
     /// The canonical keyword for a localized/canonical word.
     pub fn canonical_keyword(&self, word: &str) -> Option<&str> {
         if self.is_english {
+            // A canonical keyword with a per-script custom spelling is not
+            // itself accepted; the custom word is the script's spelling.
+            if let Some(localized) = self.keyword_local.get(word) {
+                if localized != word {
+                    return None;
+                }
+            }
+            if let Some(canonical) = self.keyword_canonical.get(word) {
+                return Some(canonical);
+            }
             return lang_spec::KEYWORDS
                 .iter()
                 .find(|candidate| **candidate == word)
@@ -181,6 +193,14 @@ impl LocaleData {
     /// The canonical command for a localized (or, in English, canonical) word.
     pub fn canonical_command(&self, word: &str) -> Option<&str> {
         if self.is_english {
+            if let Some(localized) = self.command_local.get(word) {
+                if localized != word {
+                    return None;
+                }
+            }
+            if let Some(canonical) = self.command_canonical.get(word) {
+                return Some(canonical);
+            }
             return lang_spec::FLAT_COMMANDS
                 .iter()
                 .find(|candidate| **candidate == word)
@@ -189,23 +209,17 @@ impl LocaleData {
         self.command_canonical.get(word).map(String::as_str)
     }
 
-    /// In a non-English locale, the localized spelling to suggest when `word`
-    /// is an English canonical keyword. Returns `None` for English and for
-    /// localized words.
+    /// The localized or custom spelling to suggest when `word` is a canonical
+    /// English keyword with a different spelling. Returns `None` when the word
+    /// is not a canonical keyword or has no different spelling.
     pub fn english_keyword_suggestion(&self, word: &str) -> Option<&str> {
-        if self.is_english {
-            return None;
-        }
         let localized = self.keyword_local.get(word)?;
         (localized != word).then_some(localized.as_str())
     }
 
-    /// In a non-English locale, the localized spelling to suggest when `word`
-    /// is an English canonical primary command.
+    /// The localized or custom spelling to suggest when `word` is a canonical
+    /// English primary command with a different spelling.
     pub fn english_command_suggestion(&self, word: &str) -> Option<&str> {
-        if self.is_english {
-            return None;
-        }
         let localized = self.command_local.get(word)?;
         (localized != word).then_some(localized.as_str())
     }
@@ -334,7 +348,7 @@ impl Diagnostic {
 }
 
 /// A validated locale registry: embedded English + `fr` plus optional user
-/// files from `~/.crayon/locales`.
+/// files from `~/Library/Application Support/Crayon/locales`.
 pub struct LocaleRegistry {
     locales: Vec<Arc<LocaleData>>,
     by_code: HashMap<String, usize>,
@@ -635,6 +649,7 @@ fn env_language_tag() -> Option<String> {
 struct ScriptContext {
     locale: Arc<LocaleData>,
     kind: ScriptKind,
+    version: u32,
 }
 
 thread_local! {
@@ -653,9 +668,14 @@ impl Drop for ScriptGuard {
     }
 }
 
-pub fn enter_script(locale: Arc<LocaleData>, kind: ScriptKind) -> ScriptGuard {
-    let previous =
-        SCRIPT_CONTEXT.with(|context| context.borrow_mut().replace(ScriptContext { locale, kind }));
+pub fn enter_script(locale: Arc<LocaleData>, kind: ScriptKind, version: u32) -> ScriptGuard {
+    let previous = SCRIPT_CONTEXT.with(|context| {
+        context.borrow_mut().replace(ScriptContext {
+            locale,
+            kind,
+            version,
+        })
+    });
     ScriptGuard { previous }
 }
 
@@ -676,6 +696,16 @@ pub fn script_kind() -> ScriptKind {
             .as_ref()
             .map(|context| context.kind)
             .unwrap_or(ScriptKind::Crayon)
+    })
+}
+
+pub fn script_version() -> u32 {
+    SCRIPT_CONTEXT.with(|context| {
+        context
+            .borrow()
+            .as_ref()
+            .map(|context| context.version)
+            .unwrap_or(lang_spec::DEFAULT_API_VERSION)
     })
 }
 
@@ -799,7 +829,7 @@ fn flatten(prefix: &str, table: &toml::Table, out: &mut HashMap<String, String>)
     }
 }
 
-fn valid_alias(word: &str) -> bool {
+pub(crate) fn valid_alias(word: &str) -> bool {
     if word.is_empty() || word.starts_with(|c: char| c.is_ascii_digit()) {
         return false;
     }
@@ -1115,6 +1145,9 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "menu.open" => "Open…",
         "menu.save" => "Save",
         "menu.save_as" => "Save As…",
+        "menu.share" => "Share…",
+        "menu.rename" => "Rename…",
+        "menu.delete" => "Delete…",
         "menu.close_window" => "Close Window",
         "menu.quit" => "Quit",
         "menu.about" => "About {app}",
@@ -1129,6 +1162,9 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "menu.telemetry" => "Telemetry",
         "menu.games" => "Games",
         "menu.tutorial" => "Tutorial",
+        "menu.edit" => "Edit",
+        "menu.select_all" => "Select All",
+        "menu.find" => "Find…",
         "menu.show_hide" => "Show/Hide",
         "menu.insert" => "Insert",
         "menu.color_picker" => "Color Picker…",
@@ -1162,10 +1198,52 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "settings.footnote" => "Changes save automatically.",
         "editor.untitled" => "untitled.{ext}",
         "editor.header" => "Ln {line}, Col {col}      ESC  flip & run",
+        "editor.header_folded" => "Header — {count} lines",
         "editor.empty_hint" => "Type your program, then press ESC to flip the page and run it.",
         "editor.saved" => "saved {path}",
         "editor.save_failed" => "could not save '{path}': {detail}",
         "editor.no_path" => "this script has no file yet; save it with Save As",
+        "find.placeholder" => "Type to find",
+        "find.hint" => "Enter next · Esc close",
+        "find.no_matches" => "No matches",
+        "find.count" => "{current} of {total}",
+        "editor.rename_hint" => "Enter rename · Esc cancel",
+        "editor.renamed" => "renamed {old} to {new}",
+        "dialogs.delete_title" => "Delete Script",
+        "dialogs.delete_text" => "Delete “{name}”? This cannot be undone.",
+        "dialogs.delete_unsaved_text" => {
+            "Delete “{name}”? Unsaved changes will be lost. This cannot be undone."
+        }
+        "dialogs.share_save_text" => "Save changes to {name} before sharing?",
+        "file.untitled" => "This script has no file yet.",
+        "file.not_user" => "Only scripts in the Crayon folder can be renamed or deleted.",
+        "file.bundled" => "Bundled scripts are read-only; save a copy first.",
+        "file.read_only" => "This script is read-only.",
+        "file.name_empty" => "Enter a file name.",
+        "file.name_invalid" => "That file name is not valid.",
+        "file.name_invalid_char" => "A file name cannot contain “{char}”.",
+        "file.name_reserved" => "That name is reserved on Windows.",
+        "file.name_trailing" => "A file name cannot end with a dot or space.",
+        "file.name_stem" => "Enter a name before the extension.",
+        "file.name_dotted_lua" => "A .lua name cannot contain dots before the extension.",
+        "file.name_exists" => "“{name}” already exists.",
+        "file.name_open" => "“{name}” is already open in another window.",
+        "file.rename_failed" => "Could not rename “{name}”: {detail}",
+        "file.delete_failed" => "Could not delete “{name}”: {detail}",
+        "file.settings_warning" => "Could not update the script’s settings: {detail}",
+        "share.not_user" => "Only writable scripts in the Crayon folder can be shared.",
+        "share.failed" => "Could not share the script: {detail}",
+        "welcome.subtitle" => "Draw pictures with code.",
+        "welcome.play" => "Play",
+        "welcome.no_games" => "No games found",
+        "welcome.your_scripts" => "Your scripts",
+        "welcome.included" => "Included",
+        "welcome.no_scripts" => "No scripts yet",
+        "welcome.copy_hint" => "Editing an included script saves a copy you can change.",
+        "welcome.copy_failed" => "Could not copy '{path}': {detail}",
+        "welcome.open_in_finder" => "Open in Finder",
+        "welcome.open_folder" => "Open Folder",
+        "welcome.open_failed" => "Could not open the folder: {detail}",
         "dialogs.unsaved_title" => "Unsaved changes",
         "dialogs.unsaved_text" => "Save changes to {name}?",
         "dialogs.save_title" => "Save the script",
@@ -1206,8 +1284,24 @@ pub fn english_error(key: &str) -> Option<&'static str> {
         "locale.value_collision" => {
             "locale '{origin}' uses reserved word '{word}' as an argument value"
         }
-        "transpile.unknown_locale" => "unknown locale '{code}'",
-        "transpile.malformed_directive" => "invalid language directive (expected: -- locale fr)",
+        "transpile.malformed_version" => "invalid version directive (expected: -- version 1)",
+        "transpile.unknown_version" => {
+            "unsupported API version '{version}'; supported: {supported}"
+        }
+        "transpile.malformed_translate" => {
+            "invalid translate directive (expected: -- translate fullcircle cercleplein)"
+        }
+        "transpile.unknown_translate" => {
+            "unknown word '{word}' in translate directive; did you mean '{suggestion}'?"
+        }
+        "transpile.unknown_translate_word" => "unknown word '{word}' in translate directive",
+        "transpile.bad_translate_word" => "invalid custom word '{word}' in translate directive",
+        "transpile.translate_duplicate" => "translation for '{canonical}' is already defined",
+        "transpile.translate_collision" => "'{word}' is already used by '{other}' in this script",
+        "transpile.locale_removed" => {
+            "-- locale has been removed; use -- version 1 and -- translate lines instead"
+        }
+        "transpile.unknown_version_command" => "'{word}' is not available in API version {version}",
         "transpile.english_keyword" => {
             "English keyword '{word}' is not allowed here; use '{suggestion}'"
         }
@@ -1269,8 +1363,8 @@ pub fn english_error(key: &str) -> Option<&'static str> {
         "setting.key_utf8" => "key must be valid UTF-8",
         "setting.key_missing" => "key is missing (use setting(key) or setting(key, value))",
         "setting.key_type" => "key must be a string (got {got})",
-        "api.save_png.write" => "cannot write '{path}': {detail}",
-        "api.save_png.saved" => "saved {path}",
+        "api.savepng.write" => "cannot write '{path}': {detail}",
+        "api.savepng.saved" => "saved {path}",
         "api.canvas.too_large" => "width and height must be at most {limit} (got {width}x{height})",
         "api.drawtext.missing" => "text is missing (use drawtext(text, attributes?, color?))",
         "api.drawtext.too_many" => "too many arguments (use drawtext(text, attributes?, color?))",
@@ -1486,13 +1580,13 @@ file = "Dossier"
         assert_eq!(russian.code, "ru");
         assert_eq!(russian.name, "Русский");
         assert_eq!(russian.localized_keyword("if"), "если");
-        assert_eq!(russian.localized_keyword("elseif"), "иначе_если");
+        assert_eq!(russian.localized_keyword("elseif"), "иначеесли");
         assert_eq!(russian.canonical_command("круг"), Some("circle"));
         assert_eq!(
             russian.localized_command("fullrectangle"),
-            "залить_прямоугольник"
+            "залитьпрямоугольник"
         );
-        assert_eq!(russian.localized_command("drawtext"), "написать_текст");
+        assert_eq!(russian.localized_command("drawtext"), "написатьтекст");
         assert_eq!(russian.app_text("settings.title"), "Настройки");
         assert_eq!(russian.app_text("menu.insert"), "Вставка");
         assert_eq!(russian.canonical_topic("линия"), Some("line"));
@@ -1500,8 +1594,74 @@ file = "Dossier"
         assert!(russian
             .help_flat
             .as_deref()
-            .is_some_and(|text| text.contains("написать_текст")));
+            .is_some_and(|text| text.contains("написатьтекст")));
         assert!(russian.starter.is_some());
+    }
+
+    #[test]
+    fn localized_vocabulary_has_no_underscores() {
+        let registry = LocaleRegistry::embedded();
+        for code in [
+            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
+        ] {
+            let locale = registry.resolve(code).expect(code);
+            for word in locale.keyword_local.values() {
+                assert!(!word.contains('_'), "{code} keyword {word}");
+            }
+            for word in locale.command_local.values() {
+                assert!(!word.contains('_'), "{code} command {word}");
+            }
+            for map in [
+                &locale.keys,
+                &locale.buttons,
+                &locale.axes,
+                &locale.mouse,
+                &locale.styles,
+            ] {
+                for word in map.keys() {
+                    assert!(!word.contains('_'), "{code} value word {word}");
+                }
+            }
+            for word in locale.topic_lookup.keys() {
+                assert!(!word.contains('_'), "{code} topic word {word}");
+            }
+        }
+    }
+
+    #[test]
+    fn renamed_command_keys_exist_in_every_locale() {
+        let registry = LocaleRegistry::embedded();
+        for code in [
+            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
+        ] {
+            let locale = registry.resolve(code).expect(code);
+            for word in [
+                "flipon",
+                "flipoff",
+                "floodfill",
+                "savepng",
+                "mousedown",
+                "mouseclick",
+            ] {
+                assert!(
+                    locale.command_local.contains_key(word),
+                    "{code} is missing command key {word}"
+                );
+            }
+            for old in [
+                "flip_on",
+                "flip_off",
+                "flood_fill",
+                "save_png",
+                "mouse_down",
+                "mouse_click",
+            ] {
+                assert!(
+                    !locale.command_local.contains_key(old),
+                    "{code} still has old command key {old}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -1579,8 +1739,25 @@ file = "Dossier"
             "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
         ] {
             let locale = registry.resolve(code).expect("locale");
-            let body = locale.starter.as_ref().unwrap_or_else(|| panic!("{code}"));
-            let source = format!("-- locale {code}\n{}", body.trim_start_matches('\n'));
+            let source = crate::editor::new_file_source(crate::editor::Language::Crayon, &locale);
+            assert!(
+                source.contains("-- translate line "),
+                "{code} starter is missing the full vocabulary"
+            );
+            if code == "es" {
+                assert!(
+                    source.contains("-- translate and tambien"),
+                    "spanish starter is missing and -> tambien"
+                );
+            }
+            if code == "pt" {
+                assert!(source.contains("-- translate left esquerda"));
+                assert!(source.contains("-- translate left esquerdo"));
+            }
+            if code == "ru" {
+                assert!(source.contains("-- translate left влево"));
+                assert!(source.contains("-- translate left левая"));
+            }
             crate::crayon_lang::transpile(&source, registry, None).unwrap_or_else(|error| {
                 panic!("{code} starter does not transpile: {}", error.message)
             });

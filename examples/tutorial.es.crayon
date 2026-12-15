@@ -1,4 +1,96 @@
--- locale es
+-- version 1
+-- translate and tambien
+-- translate arc arco
+-- translate backspace retroceso
+-- translate black negra
+-- translate blot mancha
+-- translate bold negrita
+-- translate break romper
+-- translate circle círculo
+-- translate clear limpiar
+-- translate condensed condensada
+-- translate continue continuar
+-- translate do hacer
+-- translate dot punto
+-- translate down abajo
+-- translate drawtext dibujartexto
+-- translate else sino
+-- translate elseif sinosi
+-- translate end fin
+-- translate enter intro
+-- translate expanded expandida
+-- translate false falso
+-- translate flip girar
+-- translate flipoff pararanimación
+-- translate flipon animación
+-- translate floodfill rellenar
+-- translate for para
+-- translate fps ips
+-- translate fullarc arcolleno
+-- translate fullcircle círculolleno
+-- translate fullpolygon polígonolleno
+-- translate fullrectangle rectángulolleno
+-- translate function función
+-- translate gp mando
+-- translate gpaxis mandoeje
+-- translate gpconnected mandoconectado
+-- translate gpdown mandopresionado
+-- translate gpup mandosoltado
+-- translate heavy extranegrita
+-- translate help ayuda
+-- translate if si
+-- translate in en
+-- translate italic itálica
+-- translate key tecla
+-- translate keydown teclapresionada
+-- translate keyup teclasoltada
+-- translate left izquierda
+-- translate leftx ejeizquierdox
+-- translate lefty ejeizquierdoy
+-- translate light ligera
+-- translate line línea
+-- translate loop bucle
+-- translate lt gatilloizquierdo
+-- translate lt2 gatilloizquierdo2
+-- translate lthumb stickizquierdo
+-- translate medium media
+-- translate middle medio
+-- translate mouseclick ratónclic
+-- translate mousedown ratónpresionado
+-- translate nil nulo
+-- translate not no
+-- translate or o
+-- translate pen lápiz
+-- translate playmusic tocarmúsica
+-- translate playnote tocarnota
+-- translate playsound tocarsonido
+-- translate polygon polígono
+-- translate print imprimir
+-- translate rectangle rectángulo
+-- translate repeat repetir
+-- translate return devolver
+-- translate right derecha
+-- translate rightx ejederechox
+-- translate righty ejederechoy
+-- translate rt gatilloderecho
+-- translate rt2 gatilloderecho2
+-- translate rthumb stickderecho
+-- translate savepng guardarpng
+-- translate select selección
+-- translate semibold seminegrita
+-- translate setting ajuste
+-- translate shift mayúsculas
+-- translate space espacio
+-- translate start inicio
+-- translate tab tabulador
+-- translate then entonces
+-- translate thickness grosor
+-- translate thin fina
+-- translate true verdadero
+-- translate underline subrayado
+-- translate until hasta
+-- translate up arriba
+-- translate while mientras
 
 -- =============================================================================
 -- Tutorial de Crayon
@@ -34,41 +126,42 @@ bucle
     -- ── El sol ─────────────────────────────────────────────────────────
     -- `lápiz` elige el color usado por todo lo que se dibuja después.
     lápiz yellow
-    -- `círculo_lleno cx cy r` dibuja un disco RELLENO centrado en (cx, cy).
-    círculo_lleno 1400 120 80
+    -- `círculolleno cx cy r` dibuja un disco RELLENO centrado en (cx, cy).
+    círculolleno 1400 120 80
 
     -- ── El árbol ───────────────────────────────────────────────────────
     lápiz sienna                          -- un marrón para el tronco
-    rectángulo_lleno 220 700 60 220       -- tronco: x, y, ancho, alto
+    rectángulolleno 220 700 60 240       -- tronco: x, y, ancho, alto
     lápiz forestgreen                     -- un verde para las hojas
-    círculo_lleno 250 640 90              -- tres copos de hojas
-    círculo_lleno 200 700 70
-    círculo_lleno 300 700 70
+    círculolleno 250 640 90              -- tres copos de hojas
+    círculolleno 200 700 70
+    círculolleno 300 700 70
 
     -- ── La casa ────────────────────────────────────────────────────────
     lápiz white
-    rectángulo_lleno 700 700 320 240      -- las paredes
+    rectángulolleno 700 700 320 240      -- las paredes
     lápiz firebrick
-    -- `polígono_lleno x1 y1 x2 y2 ...` rellena una forma por sus vértices.
-    polígono_lleno 680 700 1020 700 850 560 -- un tejado triangular
+    -- `polígonolleno x1 y1 x2 y2 ...` rellena una forma por sus vértices.
+    polígonolleno 640 700 1080 700 850 560 -- un tejado triangular
     lápiz saddlebrown
-    rectángulo_lleno 820 820 80 120       -- la puerta
+    rectángulolleno 820 820 80 120       -- la puerta
     lápiz lightblue
-    rectángulo_lleno 740 740 60 60        -- una ventana
+    rectángulolleno 740 740 60 60        -- una ventana
+    rectángulolleno 915 740 60 60        -- una ventana
 
     -- ── El suelo ────────────────────────────────────────────────────────
     lápiz limegreen
-    rectángulo_lleno 0 940 1600 260       -- la hierba al fondo
+    rectángulolleno 0 940 1600 260       -- la hierba al fondo
 
     -- ── El coche en movimiento ─────────────────────────────────────────
     -- El coche son unos rectángulos y dos círculos, todos colocados con
     -- `car_x`, así que mover `car_x` mueve todo el coche.
     lápiz red
-    rectángulo_lleno car_x 880 220 60            -- la carrocería
-    rectángulo_lleno (car_x + 30) 840 120 40     -- la cabina
+    rectángulolleno car_x 880 220 60            -- la carrocería
+    rectángulolleno (car_x + 30) 840 120 40     -- la cabina
     lápiz black
-    círculo_lleno (car_x + 40) 940 30            -- la rueda delantera
-    círculo_lleno (car_x + 180) 940 30           -- la rueda trasera
+    círculolleno (car_x + 40) 940 30            -- la rueda delantera
+    círculolleno (car_x + 180) 940 30           -- la rueda trasera
 
     -- Mueve el coche a la derecha y llévalo de vuelta a la izquierda cuando
     -- salga de la página (la página mide 1600 de ancho).
@@ -77,10 +170,10 @@ bucle
         car_x = -300
     fin
 
-    -- `dibujar_texto` escribe una línea de texto. Como `limpiar` reinició el
+    -- `dibujartexto` escribe una línea de texto. Como `limpiar` reinició el
     -- cursor de texto, este título se queda arriba a la izquierda cada fotograma.
     lápiz darkblue
-    dibujar_texto "Mi Casa Crayon" negrita
+    dibujartexto "Mi Casa Crayon" negrita
 
     -- `girar` es el final del fotograma: muestra lo dibujado y espera al
     -- siguiente. Todo bucle de animación debe terminar con `girar`.

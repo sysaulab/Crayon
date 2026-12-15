@@ -1,6 +1,6 @@
 [package]
 name = "crayon"
-version = "1.0.1"
+version = "1.1.0"
 edition = "2021"
 authors = ["Sylvain Saucier"]
 description = "A crayon-style drawing app with Lua scripting and a kid-friendly language."
@@ -43,12 +43,15 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "NSGridView",
   "NSSlider",
   "NSStackView",
+  "NSUserInterfaceLayout",
   "NSLayoutConstraint",
   "NSLayoutAnchor",
   "NSFont",
   "NSColor",
   "NSGraphics",
+  "NSImage",
   "NSMenu",
+  "NSSharingService",
   "NSText",
   "NSScrollView",
   "NSTextView",
@@ -73,6 +76,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
   "NSObject",
   "NSLocale",
   "NSAttributedString",
+  "NSURL",
 ] }
 
 # Windows uses Win32 for locale detection and console/stdin probing, and

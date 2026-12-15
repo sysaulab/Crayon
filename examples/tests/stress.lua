@@ -1,7 +1,8 @@
+-- version 1
 -- Stress test for the minimal .crayon subset
 -- Covers: flat commands, math, colors, escapes, and basic loop / if control flow
 
-flip_on(60)
+flipon(60)
 
 cx = 400
 cy = 300
@@ -30,7 +31,7 @@ fullarc(cx, cy, 60, 0, 135)
 fullarc(cx, cy, 60, 180, 270, "medium slate blue")
 arc(cx, cy, 80, 0, 90)
 circle(cx, cy, radius)
-flood_fill(cx, cy)
+floodfill(cx, cy)
 
 -- Escaped spaces, quoted strings, and optional duration
 playmusic("my song.mid")
@@ -71,5 +72,5 @@ while true do
     flip()
   ::__continue_1:: end
 
-save_png("stress_output.png")
-flip_off()
+savepng("stress_output.png")
+flipoff()

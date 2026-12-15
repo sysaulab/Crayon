@@ -10,7 +10,7 @@ continue = "jatka"
 if = "jos"
 then = "niin"
 else = "muuten"
-elseif = "muuten_jos"
+elseif = "muutenjos"
 while = "kun"
 for = "kierrä"
 in = "sisällä"
@@ -37,31 +37,31 @@ circle = "ympyrä"
 arc = "kaari"
 rectangle = "suorakaide"
 polygon = "monikulmio"
-fullrectangle = "suorakaide_täytetty"
-fullpolygon = "monikulmio_täytetty"
-fullcircle = "ympyrä_täytetty"
-fullarc = "kaari_täytetty"
-flood_fill = "täytä"
-flip_on = "animaatio"
+fullrectangle = "suorakaidetäytetty"
+fullpolygon = "monikulmiotäytetty"
+fullcircle = "ympyrätäytetty"
+fullarc = "kaaritäytetty"
+floodfill = "täytä"
+flipon = "animaatio"
 flip = "käännä"
-flip_off = "animaatio_pois"
+flipoff = "animaatiopois"
 fps = "ips"
 clear = "tyhjennä"
-save_png = "tallenna_png"
-drawtext = "kirjoita_teksti"
-playmusic = "soita_musiikki"
-playsound = "soita_ääni"
-playnote = "soita_nuotti"
+savepng = "tallennapng"
+drawtext = "kirjoitateksti"
+playmusic = "soitamusiikki"
+playsound = "soitaääni"
+playnote = "soitanuotti"
 gp = "ohjain"
-gpdown = "ohjain_painettu"
-gpup = "ohjain_vapautettu"
-gpaxis = "ohjain_akseli"
-gpconnected = "ohjain_yhdistetty"
+gpdown = "ohjainpainettu"
+gpup = "ohjainvapautettu"
+gpaxis = "ohjainakseli"
+gpconnected = "ohjainyhdistetty"
 key = "näppäin"
-keydown = "näppäin_painettu"
-keyup = "näppäin_vapautettu"
-mouse_down = "hiiri_painettu"
-mouse_click = "hiiren_klikkaus"
+keydown = "näppäinpainettu"
+keyup = "näppäinvapautettu"
+mousedown = "hiiripainettu"
+mouseclick = "hiirenklikkaus"
 setting = "asetus"
 help = "ohje"
 print = "tulosta"
@@ -91,14 +91,14 @@ lt = "lt"
 lt2 = "lt2"
 rt = "rt"
 rt2 = "rt2"
-vasen_tikku = "lthumb"
-oikea_tikku = "rthumb"
+vasentikku = "lthumb"
+oikeatikku = "rthumb"
 
 [values.axes]
-vasen_x = "leftx"
-vasen_y = "lefty"
-oikea_x = "rightx"
-oikea_y = "righty"
+vasenx = "leftx"
+vaseny = "lefty"
+oikeax = "rightx"
+oikeay = "righty"
 
 [values.mouse]
 vasen = "left"
@@ -127,6 +127,9 @@ new_lua = "Uusi Lua"
 open = "Avaa…"
 save = "Tallenna"
 save_as = "Tallenna nimellä…"
+share = "Jaa…"
+rename = "Nimeä uudelleen…"
+delete = "Poista…"
 close_window = "Sulje ikkuna"
 quit = "Lopeta"
 about = "Tietoja {app}"
@@ -141,12 +144,35 @@ reference = "Lua-API-viite"
 telemetry = "Telemetria"
 games = "Pelit"
 tutorial = "Opetusohjelma"
+edit = "Muokkaa"
+select_all = "Valitse kaikki"
+find = "Etsi…"
 show_hide = "Näytä/Piilota"
 insert = "Lisää"
 color_picker = "Värinvalitsin…"
 color_by_name = "Väri nimen mukaan…"
 language = "Kieli"
 api = "API"
+
+[app.find]
+placeholder = "Kirjoita haku"
+hint = "Enter seuraava · Esc sulje"
+no_matches = "Ei osumia"
+count = "{current} / {total}"
+
+[app.welcome]
+subtitle = "Piirrä kuvia koodilla."
+play = "Pelaa"
+no_games = "Pelejä ei löytynyt"
+your_scripts = "Omat skriptisi"
+included = "Sisältyvät"
+no_scripts = "Ei vielä skriptejä"
+copy_hint = "Sisältyvän skriptin muokkaaminen tallentaa kopion, jota voit muokata."
+copy_failed = "Tiedostoa ”{path}” ei voitu kopioida: {detail}"
+open_in_finder = "Avaa Finderissa"
+open_folder = "Avaa kansio"
+open_failed = "Kansion avaaminen epäonnistui: {detail}"
+
 
 [app.picker]
 title = "Värinvalitsin"
@@ -184,6 +210,8 @@ empty_hint = "Kirjoita ohjelmasi ja paina ESC kääntääksesi sivun ja suoritta
 saved = "tallennettu {path}"
 save_failed = "tiedostoa »{path}« ei voitu tallentaa: {detail}"
 no_path = "tällä skriptillä ei ole vielä tiedostoa; käytä Tallenna nimellä"
+rename_hint = "Enter nimeä uudelleen · Esc peruuta"
+renamed = "”{old}” nimettiin uudelleen nimelle ”{new}”"
 
 [app.dialogs]
 unsaved_title = "Tallentamattomat muutokset"
@@ -195,6 +223,32 @@ open_title = "Avaa Crayon-skripti"
 open_filter = "Crayon- ja Lua-skriptit"
 audio_title = "Äänilähtö"
 audio_missing = "Äänilaite »{name}« ei ole saatavilla; käytetään järjestelmän asetusta."
+delete_title = "Poista skripti"
+delete_text = "Poistetaanko ”{name}”? Toimintoa ei voi peruuttaa."
+delete_unsaved_text = "Poistetaanko ”{name}”? Tallentamattomat muutokset menetetään. Toimintoa ei voi peruuttaa."
+share_save_text = "Tallennetaanko muutokset kohteeseen {name} ennen jakamista?"
+
+[app.file]
+untitled = "Tällä skriptillä ei ole vielä tiedostoa."
+not_user = "Vain Crayon-kansion skriptejä voi nimetä uudelleen tai poistaa."
+bundled = "Sisällytetyt skriptit ovat vain luku -tilassa; tallenna ensin kopio."
+read_only = "Tämä skripti on vain luku -tilassa."
+name_empty = "Anna tiedostonimi."
+name_invalid = "Tiedostonimi ei ole kelvollinen."
+name_invalid_char = "Tiedostonimi ei voi sisältää merkkiä ”{char}”."
+name_reserved = "Nimi on varattu Windowsissa."
+name_trailing = "Tiedostonimi ei voi päättyä pisteeseen tai välilyöntiin."
+name_stem = "Anna nimi ennen tiedostopäätettä."
+name_dotted_lua = ".lua-nimi ei voi sisältää pisteitä ennen tiedostopäätettä."
+name_exists = "”{name}” on jo olemassa."
+name_open = "”{name}” on jo avoinna toisessa ikkunassa."
+rename_failed = "Kohteen ”{name}” uudelleennimeäminen epäonnistui: {detail}"
+delete_failed = "Kohteen ”{name}” poistaminen epäonnistui: {detail}"
+settings_warning = "Skriptin asetusten päivittäminen epäonnistui: {detail}"
+
+[app.share]
+not_user = "Vain Crayon-kansion kirjoitettavia skriptejä voi jakaa."
+failed = "Skriptin jakaminen epäonnistui: {detail}"
 
 [app.warnings]
 read_failed = "Skriptiä »{path}« ei voitu lukea: {detail}"
@@ -218,8 +272,6 @@ audio_unavailable = "äänilaite »{requested}« ei ole saatavilla; käytetään
 "locale.duplicate" = "kieli »{origin}« toistaa sanan »{word}«"
 "locale.collision" = "kieli »{origin}« käyttää sanaa »{word}« uudelleen"
 "locale.value_collision" = "kieli »{origin}« käyttää varattua sanaa »{word}« argumentin arvona"
-"transpile.unknown_locale" = "tuntematon kieli »{code}«"
-"transpile.malformed_directive" = "virheellinen kielidirektiivi (odotettu: -- locale fr)"
 "transpile.english_keyword" = "englanninkielinen avainsana »{word}« ei ole sallittu tässä; käytä sanaa »{suggestion}«"
 "transpile.english_command" = "englanninkielinen komento »{word}« ei ole sallittu tässä; käytä komentoa »{suggestion}«"
 "transpile.unknown_word" = "tuntematon sana »{word}«; tarkoititko sanaa »{suggestion}«?"
@@ -267,11 +319,11 @@ audio_unavailable = "äänilaite »{requested}« ei ole saatavilla; käytetään
 "setting.key_utf8" = "avaimen täytyy olla kelvollista UTF-8:aa"
 "setting.key_missing" = "avain puuttuu (käytä asetus(avain) tai asetus(avain, arvo))"
 "setting.key_type" = "avaimen täytyy olla merkkijono (saatiin: {got})"
-"api.save_png.write" = "tiedostoa »{path}« ei voitu kirjoittaa: {detail}"
-"api.save_png.saved" = "tallennettu {path}"
+"api.savepng.write" = "tiedostoa »{path}« ei voitu kirjoittaa: {detail}"
+"api.savepng.saved" = "tallennettu {path}"
 "api.canvas.too_large" = "leveys ja korkeus saavat olla enintään {limit} (saatiin: {width}x{height})"
-"api.drawtext.missing" = "teksti puuttuu (käytä kirjoita_teksti(teksti, attribuutit?, väri?))"
-"api.drawtext.too_many" = "liikaa argumentteja (käytä kirjoita_teksti(teksti, attribuutit?, väri?))"
+"api.drawtext.missing" = "teksti puuttuu (käytä kirjoitateksti(teksti, attribuutit?, väri?))"
+"api.drawtext.too_many" = "liikaa argumentteja (käytä kirjoitateksti(teksti, attribuutit?, väri?))"
 "api.path.string" = "polun täytyy olla merkkijono (saatiin: {got})"
 "api.music.loop_bool" = "argumentin 1 (enabled) täytyy olla totuusarvo (saatiin: {got})"
 "api.sound.value" = "odotettiin äänen tunnistetta tai tiedostopolkua (saatiin: {got})"
@@ -314,10 +366,10 @@ PIIRTÄMINEN
   monikulmio(x1,y1, x2,y2, ...)              suljettu ääriviiva
   piste(x,y[,väri])      yksi kiinteä piste
   tahra(x,y)             vaalea jälki
-  suorakaide_täytetty(x,y,w,h)                  kiinteä suorakaide
-  ympyrä_täytetty(cx,cy,r[,väri])           kiinteä kiekko
-  kaari_täytetty(cx,cy,r,a0,a1[,väri])        kiinteä sektori
-  monikulmio_täytetty(x1,y1, x2,y2, ...[,väri])  kiinteä monikulmio
+  suorakaidetäytetty(x,y,w,h)                  kiinteä suorakaide
+  ympyrätäytetty(cx,cy,r[,väri])           kiinteä kiekko
+  kaaritäytetty(cx,cy,r,a0,a1[,väri])        kiinteä sektori
+  monikulmiotäytetty(x1,y1, x2,y2, ...[,väri])  kiinteä monikulmio
   täytä(x,y)             täyttää alueen kynän värillä
   tyhjennä([väri])       tyhjentää sivun, halutessasi värillä
 
@@ -327,26 +379,26 @@ KYNÄ
   värit: englanninkieliset X11-nimet (red, skyblue, ...) tai #f00 / #FF0000
 
 TEKSTI
-  kirjoita_teksti("hei"[, tyyli[, väri]])
+  kirjoitateksti("hei"[, tyyli[, väri]])
   tyylit: lihavoitu kursiivi ohut kevyt tavallinen normaali keskitaso puolilihavoitu
            raskas musta kapea leveä alleviivattu
 
 ANIMAATIO
-  animaatio([ips])   käännä()   animaatio_pois()   ips(n)
+  animaatio([ips])   käännä()   animaatiopois()   ips(n)
 
 ÄÄNI
-  soita_musiikki("kappale.mid")   soita_ääni("pop.wav")
-  soita_nuotti(C4[, sekuntia])
+  soitamusiikki("kappale.mid")   soitaääni("pop.wav")
+  soitanuotti(C4[, sekuntia[, äänenvoimakkuus]])
 
 SYÖTTEET
-  näppäin(nimi)   näppäin_painettu(nimi)   näppäin_vapautettu(nimi)
-  hiiri_painettu(painike)   hiiren_klikkaus(painike)
-  ohjain(nimi)   ohjain_painettu(nimi)   ohjain_vapautettu(nimi)
-  ohjain_akseli(nimi)   ohjain_yhdistetty()
+  näppäin(nimi)   näppäinpainettu(nimi)   näppäinvapautettu(nimi)
+  hiiripainettu(painike)   hiirenklikkaus(painike)
+  ohjain(nimi)   ohjainpainettu(nimi)   ohjainvapautettu(nimi)
+  ohjainakseli(nimi)   ohjainyhdistetty()
 
 TULOSTEET JA ASETUKSET
   tulosta(arvo)       kirjoittaa rivin tulosteeseen
-  tallenna_png("tulos.png")
+  tallennapng("tulos.png")
   asetus()   asetus(avain)   asetus(avain, arvo)
 
 OHJE
@@ -391,10 +443,10 @@ kynä(väri[, leveys])
 """
 
 [help.topics.drawtext]
-name = "kirjoita_teksti"
+name = "kirjoitateksti"
 aliases = []
 text = """
-kirjoita_teksti(teksti[, tyyli[, väri]])
+kirjoitateksti(teksti[, tyyli[, väri]])
   Kirjoittaa tekstiä tekstikohdistimen kohtaan. Tyylit ovat sanoja
   kuten lihavoitu, kursiivi, alleviivattu.
 """
@@ -403,7 +455,7 @@ kirjoita_teksti(teksti[, tyyli[, väri]])
 name = "näppäin"
 aliases = []
 text = """
-näppäin(nimi) / näppäin_painettu(nimi) / näppäin_vapautettu(nimi)
+näppäin(nimi) / näppäinpainettu(nimi) / näppäinvapautettu(nimi)
   Tarkistaa, onko näppäin painettuna, juuri painettu vai vapautettu.
   Nimet: vasen, oikea, ylös, alas, väli, enter, escape, tab, ...
 """

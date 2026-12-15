@@ -332,10 +332,10 @@ fn api_param(function: &str, pos: usize) -> Option<&'static str> {
         "rectangle" | "rect" | "fullrectangle" | "fullrect" => &["x", "y", "w", "h"],
         "fullcircle" => &["cx", "cy", "r", "color"],
         "fullarc" => &["cx", "cy", "r", "start", "end", "color"],
-        "flood_fill" => &["x", "y"],
-        "flip_on" => &["fps"],
+        "floodfill" => &["x", "y"],
+        "flipon" => &["fps"],
         "fps" => &["fps"],
-        "save_png" => &["path"],
+        "savepng" => &["path"],
         "drawtext" => &["text", "attributes", "color"],
         "print" | "println" => &["text", "options"],
         "draw" => &["text", "x", "y", "options"],
@@ -345,7 +345,7 @@ fn api_param(function: &str, pos: usize) -> Option<&'static str> {
         "measure" => &["text", "options"],
         "speed" => &["speed"],
         "reset" => &["width", "height"],
-        "key" | "keydown" | "keyup" | "mouse_down" | "mouse_click" | "gp" | "gpdown" | "gpup"
+        "key" | "keydown" | "keyup" | "mousedown" | "mouseclick" | "gp" | "gpdown" | "gpup"
         | "gpaxis" => &["name"],
         "add" => &["title", "items"],
         "submenu" => &["parent", "title", "items"],
@@ -356,7 +356,7 @@ fn api_param(function: &str, pos: usize) -> Option<&'static str> {
         "set_label" => &["handle", "label"],
         "playmusic" => &["path"],
         "playsound" => &["sound"],
-        "playnote" => &["note", "duration"],
+        "playnote" => &["note", "duration", "volume"],
         "help" => &["topic"],
         "loop" => &["enabled"],
         "tempo" => &["tempo"],
@@ -595,6 +595,8 @@ pub struct State {
     /// Restricted globals used for `.crayon` chunks (`io`/`os`/`load`/`dofile`
     /// and friends are absent). `.lua` chunks use the real globals.
     pub crayon_env: mlua::Table,
+    /// Per-version `.lua` environments (proxy over the real globals).
+    lua_envs: HashMap<u32, mlua::Table>,
     pub pages: Rc<RefCell<PageManager>>,
     pub pacing: Rc<PacingState>,
     pub input: Rc<InputState>,
@@ -608,6 +610,8 @@ pub struct State {
     pub ui_locale: Arc<LocaleData>,
     /// Locale of the currently running script (English for `.lua`).
     pub script_locale: Arc<LocaleData>,
+    /// Declared API version of the currently running script.
+    pub script_version: u32,
     /// Generated Lua names -> native `.crayon` spellings for error messages.
     pub variable_names: HashMap<String, String>,
     /// A directive line remembered for interactive stdin.
@@ -633,6 +637,8 @@ pub struct State {
     /// script directory.
     base_package_path: String,
     title_key: (String, bool),
+    /// Last path used to enable/disable Rename/Delete in the File menu.
+    file_actions_key: Option<Option<String>>,
 }
 
 /// The absolute parent directory of a script file, used to resolve relative
@@ -644,6 +650,17 @@ fn script_dir(path: Option<&str>) -> Option<PathBuf> {
         .ok()
         .and_then(|abs| abs.parent().map(Path::to_path_buf))
         .or_else(|| Path::new(p).parent().map(Path::to_path_buf))
+}
+
+fn status_error(status: crate::file_ops::ScriptStatus) -> crate::file_ops::FileOpError {
+    use crate::file_ops::{FileOpError, ScriptStatus};
+    match status {
+        ScriptStatus::User => FileOpError::NotUserScript,
+        ScriptStatus::Untitled => FileOpError::Untitled,
+        ScriptStatus::Bundled => FileOpError::Bundled,
+        ScriptStatus::NotUserScript => FileOpError::NotUserScript,
+        ScriptStatus::ReadOnly => FileOpError::ReadOnly,
+    }
 }
 
 impl State {
@@ -798,8 +815,12 @@ impl State {
 
         let menu = Rc::new(RefCell::new(MenuManager::new(Some(&window), key)));
         menu.borrow_mut().set_locale(ui_locale.clone());
-        menu.borrow_mut()
-            .set_insert_context(editor.language(), editor.script_locale());
+        menu.borrow_mut().set_insert_context(
+            editor.language(),
+            editor.script_locale(),
+            editor.script_version(),
+            editor.profile_revision(),
+        );
         if let Err(error) = menu.borrow_mut().prepare() {
             output.error(error);
         }
@@ -829,7 +850,8 @@ impl State {
             .and_then(|p| p.get::<String>("path"))
             .unwrap_or_default();
         let crayon_env =
-            crate::lua_api::install_crayon_sandbox(&lua).expect("crayon sandbox setup");
+            crate::lua_api::install_crayon_sandbox(&lua, crate::lang_spec::DEFAULT_API_VERSION)
+                .expect("crayon sandbox setup");
 
         let mut state = Self {
             key,
@@ -849,6 +871,7 @@ impl State {
             menu,
             lua,
             crayon_env,
+            lua_envs: HashMap::new(),
             pages,
             pacing,
             input,
@@ -858,6 +881,7 @@ impl State {
             pending_reset,
             paper_style,
             script_locale: locales.english(),
+            script_version: crate::lang_spec::DEFAULT_API_VERSION,
             variable_names: HashMap::new(),
             locales,
             ui_locale,
@@ -873,6 +897,7 @@ impl State {
             script_dir,
             base_package_path,
             title_key: (String::new(), false),
+            file_actions_key: None,
             editor,
             angle: start_angle,
             back_visible: start_back,
@@ -882,7 +907,7 @@ impl State {
             quad_buffer,
         };
 
-        if file.is_some() {
+        if file.is_some() && !start_back {
             // A passed script runs immediately with the drawing side up. If it
             // does not compile, start on the editor with the error highlighted.
             if state.run_editor() {
@@ -915,6 +940,7 @@ impl State {
         };
         state.menu.borrow_mut().set_mode(menu_mode);
         state.sync_window_title();
+        state.sync_file_actions();
         state
     }
 
@@ -923,6 +949,7 @@ impl State {
         self.editor.set_ui_locale(locale.clone());
         self.menu.borrow_mut().apply_language(locale);
         self.sync_window_title();
+        self.refresh_file_actions();
         self.window.request_redraw();
     }
 
@@ -951,7 +978,7 @@ impl State {
         self.pacing.next_frame.set(None);
         self.input.clear_keys();
         self.pending.clear();
-        self.pages.borrow_mut().flip_off();
+        self.pages.borrow_mut().flipoff();
     }
 
     /// Stop the drawing thread and the app's shared audio.
@@ -1033,6 +1060,167 @@ impl State {
         }
     }
 
+    /// Enable Share/Rename/Delete only for writable user scripts.
+    pub fn sync_file_actions(&mut self) {
+        let path = self.editor.path().map(str::to_string);
+        if self.file_actions_key.as_ref() == Some(&path) {
+            return;
+        }
+        let can =
+            crate::file_ops::script_status(self.editor.path().map(std::path::Path::new)).is_user();
+        self.menu
+            .borrow_mut()
+            .set_document_actions_enabled(can, can, can);
+        self.file_actions_key = Some(path);
+    }
+
+    /// Force a menu re-check (focus gain catches chmod/external deletes).
+    pub fn refresh_file_actions(&mut self) {
+        self.file_actions_key = None;
+        self.sync_file_actions();
+    }
+
+    /// Close Rename first, then Find. Returns true when an overlay consumed Esc.
+    pub fn editor_cancel_overlay(&mut self) -> bool {
+        if self.editor.close_rename() {
+            self.window.request_redraw();
+            return true;
+        }
+        if self.editor.close_find() {
+            self.window.request_redraw();
+            return true;
+        }
+        false
+    }
+
+    pub fn rename_from_menu(&mut self) -> bool {
+        let status = crate::file_ops::script_status(self.editor.path().map(std::path::Path::new));
+        if !status.is_user() {
+            if !self.editor_visible() {
+                self.show_back_now();
+            }
+            let error = status_error(status);
+            self.output.error(error.message(&self.ui_locale));
+            self.window.request_redraw();
+            return false;
+        }
+        if !self.editor_visible() {
+            self.show_back_now();
+        }
+        let opened = self.editor.open_rename();
+        if opened {
+            self.window.request_redraw();
+        }
+        opened
+    }
+
+    pub fn take_pending_rename(&mut self) -> Option<String> {
+        self.editor.take_pending_rename()
+    }
+
+    pub fn rename_failed(&mut self, error: crate::file_ops::FileOpError) {
+        self.editor.rename_failed(error);
+        self.window.request_redraw();
+    }
+
+    pub fn apply_renamed_path(&mut self, outcome: crate::file_ops::RenameOutcome) {
+        let old = self.editor.path().unwrap_or("").to_string();
+        let new = outcome.path.to_string_lossy().into_owned();
+        self.editor.renamed_to(new.clone());
+        let mut settings = SettingsStore::load(Some(&new));
+        if let Some(error) = settings.take_error() {
+            self.output.error(error);
+        }
+        *self.settings.borrow_mut() = settings;
+        *self.script_dir.borrow_mut() = script_dir(Some(&new));
+        self.sync_insert_context();
+        self.sync_window_title();
+        self.refresh_file_actions();
+        if let Some(detail) = outcome.settings_error {
+            self.output.error(crate::i18n::fill(
+                &self.ui_locale.app_text("file.settings_warning"),
+                &[("detail", &detail)],
+            ));
+        }
+        self.output.line(crate::i18n::fill(
+            &self.ui_locale.app_text("editor.renamed"),
+            &[("old", &old), ("new", &new)],
+        ));
+        self.window.request_redraw();
+    }
+
+    /// Validate and confirm a delete. Returns the path only on Yes.
+    pub fn delete_request(&mut self) -> Option<std::path::PathBuf> {
+        let status = crate::file_ops::script_status(self.editor.path().map(std::path::Path::new));
+        if !status.is_user() {
+            if !self.editor_visible() {
+                self.show_back_now();
+            }
+            let error = status_error(status);
+            self.output.error(error.message(&self.ui_locale));
+            self.window.request_redraw();
+            return None;
+        }
+        let path = std::path::PathBuf::from(self.editor.path()?);
+        let key = if self.editor.is_modified() {
+            "dialogs.delete_unsaved_text"
+        } else {
+            "dialogs.delete_text"
+        };
+        let description = crate::i18n::fill(
+            &self.ui_locale.app_text(key),
+            &[("name", &self.editor.display_name())],
+        );
+        let answer = rfd::MessageDialog::new()
+            .set_title(self.ui_locale.app_text("dialogs.delete_title"))
+            .set_description(description)
+            .set_buttons(rfd::MessageButtons::YesNo)
+            .show();
+        matches!(answer, rfd::MessageDialogResult::Yes).then_some(path)
+    }
+
+    /// Validate the active script and, when it has unsaved edits, ask to save
+    /// before returning the path to share. Cancel or a failed save returns None.
+    #[cfg(target_os = "macos")]
+    pub fn share_request(&mut self) -> Option<PathBuf> {
+        let status = crate::file_ops::script_status(self.editor.path().map(Path::new));
+        if !status.is_user() {
+            if !self.editor_visible() {
+                self.show_back_now();
+            }
+            self.output.error(self.ui_locale.app_text("share.not_user"));
+            self.window.request_redraw();
+            return None;
+        }
+        if self.editor.is_modified() {
+            let description = crate::i18n::fill(
+                &self.ui_locale.app_text("dialogs.share_save_text"),
+                &[("name", &self.editor.display_name())],
+            );
+            let answer = rfd::MessageDialog::new()
+                .set_title(self.ui_locale.app_text("dialogs.unsaved_title"))
+                .set_description(description)
+                .set_buttons(rfd::MessageButtons::OkCancel)
+                .show();
+            if !matches!(answer, rfd::MessageDialogResult::Ok) {
+                return None;
+            }
+            if !self.editor.save() {
+                self.window.request_redraw();
+                return None;
+            }
+            self.sync_window_title();
+            self.window.request_redraw();
+        }
+        let path = PathBuf::from(self.editor.path()?);
+        if !crate::file_ops::script_status(Some(path.as_path())).is_user() {
+            self.output.error(self.ui_locale.app_text("share.not_user"));
+            self.window.request_redraw();
+            return None;
+        }
+        Some(path)
+    }
+
     /// Run the editor buffer on a fresh page with the current script's
     /// settings. Returns false when the source does not compile.
     pub fn run_editor(&mut self) -> bool {
@@ -1069,11 +1257,13 @@ impl State {
                 Ok(crate::crayon_lang::Transpiled {
                     lua,
                     locale,
+                    version,
                     variable_names,
                 }) => {
                     self.script_locale = locale.clone();
+                    self.script_version = version;
                     self.variable_names = variable_names;
-                    let _guard = enter_script(locale, ScriptKind::Crayon);
+                    let _guard = enter_script(locale, ScriptKind::Crayon, version);
                     self.start_chunk(&lua, &chunk_name, true)
                 }
                 Err(error) => {
@@ -1082,9 +1272,17 @@ impl State {
                 }
             }
         } else {
+            let version = match crate::crayon_lang::parse_lua_version(&source) {
+                Ok(version) => version,
+                Err(error) => {
+                    self.report_transpile_error(&name, &error);
+                    return false;
+                }
+            };
             self.script_locale = self.locales.english();
+            self.script_version = version;
             self.apply_package_path();
-            let _guard = enter_script(self.script_locale.clone(), ScriptKind::Lua);
+            let _guard = enter_script(self.script_locale.clone(), ScriptKind::Lua, version);
             self.start_chunk(&source, &chunk_name, false)
         };
         match result {
@@ -1233,6 +1431,7 @@ impl State {
     fn show_front_now(&mut self) {
         self.menu.borrow_mut().set_mode(MenuMode::Runner);
         self.back_visible = false;
+        self.editor.dismiss_find();
         self.editor.release_pointer();
         self.angle = 0.0;
         self.flip = None;
@@ -1383,16 +1582,35 @@ impl State {
         self.window.request_redraw();
     }
 
+    pub fn open_find_from_menu(&mut self) {
+        if !self.editor_visible() {
+            self.show_back_now();
+        }
+        self.editor.open_find();
+        self.window.request_redraw();
+    }
+
+    pub fn select_all_from_menu(&mut self) {
+        if !self.editor_visible() {
+            self.show_back_now();
+        }
+        self.editor.select_all();
+        self.window.request_redraw();
+    }
+
     fn save_dialog(&mut self) -> bool {
-        let picked = rfd::FileDialog::new()
+        let mut dialog = rfd::FileDialog::new()
             .set_title(self.ui_locale.app_text("dialogs.save_title"))
             .set_file_name(self.editor.suggested_file_name())
             .add_filter(
                 self.ui_locale.app_text("dialogs.filter_crayon"),
                 &["crayon"],
             )
-            .add_filter(self.ui_locale.app_text("dialogs.filter_lua"), &["lua"])
-            .save_file();
+            .add_filter(self.ui_locale.app_text("dialogs.filter_lua"), &["lua"]);
+        if let Ok(dir) = crate::storage::ensure_scripts_dir() {
+            dialog = dialog.set_directory(dir);
+        }
+        let picked = dialog.save_file();
         if let Some(path) = picked.and_then(|p| p.to_str().map(str::to_string)) {
             let saved = self.editor.save_as(path);
             if saved {
@@ -1413,12 +1631,45 @@ impl State {
         let chunk = if sandboxed {
             chunk.set_environment(self.crayon_env.clone())
         } else {
-            chunk
+            let env = self.lua_env()?;
+            chunk.set_environment(env)
         };
         let function = chunk.into_function()?;
         let thread = self.lua.create_thread(function)?;
         self.active_thread = Some(thread);
         Ok(())
+    }
+
+    /// A version-aware global environment for `.lua` chunks. It proxies the
+    /// real globals (`__index = _G`) so the full standard library stays
+    /// available, while removed/renamed API names raise a migration error
+    /// instead of a nil call. `load`/`require`/`dofile` can still bypass this;
+    /// `.lua` is deliberately arbitrary code.
+    fn lua_env(&mut self) -> Result<mlua::Table, mlua::Error> {
+        let version = self.script_version;
+        if let Some(env) = self.lua_envs.get(&version) {
+            return Ok(env.clone());
+        }
+        let env = self.lua.create_table()?;
+        let meta = self.lua.create_table()?;
+        let globals = self.lua.globals();
+        meta.set("__index", globals.clone())?;
+        // Keep global assignment visible to `dofile`/`require` modules while
+        // the proxy still controls reads.
+        meta.set("__newindex", globals)?;
+        env.set_metatable(Some(meta))?;
+        env.set("_G", env.clone())?;
+        for &(old, new) in crate::lang_spec::REMOVED_COMMANDS {
+            let message = format!("'{old}' was renamed to '{new}' in API version {version}");
+            let stub =
+                self.lua
+                    .create_function(move |_, _: mlua::MultiValue| -> mlua::Result<()> {
+                        Err(mlua::Error::RuntimeError(message.clone()))
+                    })?;
+            env.set(old, stub)?;
+        }
+        self.lua_envs.insert(version, env.clone());
+        Ok(env)
     }
 
     pub fn apply_pending_reset(&mut self) {
@@ -1445,7 +1696,7 @@ impl State {
         } else {
             ScriptKind::Lua
         };
-        let _guard = enter_script(self.script_locale.clone(), kind);
+        let _guard = enter_script(self.script_locale.clone(), kind, self.script_version);
         let result = t.resume::<()>(());
         self.input.clear_edges();
         match result {
@@ -1530,7 +1781,7 @@ impl State {
                 } else {
                     ScriptKind::Lua
                 };
-                let _guard = enter_script(self.script_locale.clone(), kind);
+                let _guard = enter_script(self.script_locale.clone(), kind, self.script_version);
                 if let Err(e) = callback.call::<()>(()) {
                     self.report_script_error(&e);
                 }
@@ -1569,7 +1820,11 @@ impl State {
     pub fn sync_insert_context(&mut self) {
         let language = self.editor.language();
         let locale = self.editor.script_locale();
-        self.menu.borrow_mut().set_insert_context(language, locale);
+        let version = self.editor.script_version();
+        let revision = self.editor.profile_revision();
+        self.menu
+            .borrow_mut()
+            .set_insert_context(language, locale, version, revision);
     }
 
     /// Insert an `#RRGGBB` color chosen in the native picker.
@@ -1661,6 +1916,7 @@ impl State {
         let crate::crayon_lang::Transpiled {
             lua,
             locale,
+            version,
             variable_names,
         } = match crate::crayon_lang::transpile(&src, &self.locales, None) {
             Ok(transpiled) => transpiled,
@@ -1671,8 +1927,9 @@ impl State {
             }
         };
         self.script_locale = locale.clone();
+        self.script_version = version;
         self.variable_names = variable_names;
-        let _guard = enter_script(locale, ScriptKind::Crayon);
+        let _guard = enter_script(locale, ScriptKind::Crayon, version);
         self.running_from_editor = false;
         if let Err(error) = self.start_chunk(&lua, "=stdin", true) {
             print_lua_error(
@@ -2013,7 +2270,7 @@ pub fn build_bind_group(
 #[cfg(test)]
 #[allow(clippy::arc_with_non_send_sync)] // mlua's error type stores Arc internally
 mod tests {
-    use super::{format_lua_error, format_lua_error_for, page_viewport};
+    use super::{api_param, format_lua_error, format_lua_error_for, page_viewport};
     use mlua::Error;
     use std::collections::HashMap;
     use std::sync::Arc;
@@ -2155,5 +2412,23 @@ mod tests {
         assert!((y - 200.0).abs() < 0.01);
         assert!((w - 800.0).abs() < 0.01);
         assert!((h - 600.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn api_params_use_the_renamed_commands() {
+        assert_eq!(api_param("floodfill", 1), Some("x"));
+        assert_eq!(api_param("flipon", 1), Some("fps"));
+        assert_eq!(api_param("savepng", 1), Some("path"));
+        assert_eq!(api_param("mousedown", 1), Some("name"));
+        assert_eq!(api_param("mouseclick", 1), Some("name"));
+        for old in [
+            "flood_fill",
+            "flip_on",
+            "save_png",
+            "mouse_down",
+            "mouse_click",
+        ] {
+            assert_eq!(api_param(old, 1), None, "{old}");
+        }
     }
 }

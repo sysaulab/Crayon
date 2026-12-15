@@ -10,7 +10,7 @@ continue = "continuar"
 if = "si"
 then = "entonces"
 else = "sino"
-elseif = "sino_si"
+elseif = "sinosi"
 while = "mientras"
 for = "para"
 in = "en"
@@ -23,7 +23,7 @@ local = "local"
 true = "verdadero"
 false = "falso"
 nil = "nulo"
-and = "y"
+and = "tambien"
 or = "o"
 not = "no"
 
@@ -37,31 +37,31 @@ circle = "círculo"
 arc = "arco"
 rectangle = "rectángulo"
 polygon = "polígono"
-fullrectangle = "rectángulo_lleno"
-fullpolygon = "polígono_lleno"
-fullcircle = "círculo_lleno"
-fullarc = "arco_lleno"
-flood_fill = "rellenar"
-flip_on = "animación"
+fullrectangle = "rectángulolleno"
+fullpolygon = "polígonolleno"
+fullcircle = "círculolleno"
+fullarc = "arcolleno"
+floodfill = "rellenar"
+flipon = "animación"
 flip = "girar"
-flip_off = "parar_animación"
+flipoff = "pararanimación"
 fps = "ips"
 clear = "limpiar"
-save_png = "guardar_png"
-drawtext = "dibujar_texto"
-playmusic = "tocar_música"
-playsound = "tocar_sonido"
-playnote = "tocar_nota"
+savepng = "guardarpng"
+drawtext = "dibujartexto"
+playmusic = "tocarmúsica"
+playsound = "tocarsonido"
+playnote = "tocarnota"
 gp = "mando"
-gpdown = "mando_presionado"
-gpup = "mando_soltado"
-gpaxis = "mando_eje"
-gpconnected = "mando_conectado"
+gpdown = "mandopresionado"
+gpup = "mandosoltado"
+gpaxis = "mandoeje"
+gpconnected = "mandoconectado"
 key = "tecla"
-keydown = "tecla_presionada"
-keyup = "tecla_soltada"
-mouse_down = "ratón_presionado"
-mouse_click = "ratón_clic"
+keydown = "teclapresionada"
+keyup = "teclasoltada"
+mousedown = "ratónpresionado"
+mouseclick = "ratónclic"
 setting = "ajuste"
 help = "ayuda"
 print = "imprimir"
@@ -87,18 +87,18 @@ arriba = "up"
 abajo = "down"
 inicio = "start"
 "selección" = "select"
-gatillo_izquierdo = "lt"
-gatillo_izquierdo2 = "lt2"
-gatillo_derecho = "rt"
-gatillo_derecho2 = "rt2"
-stick_izquierdo = "lthumb"
-stick_derecho = "rthumb"
+gatilloizquierdo = "lt"
+gatilloizquierdo2 = "lt2"
+gatilloderecho = "rt"
+gatilloderecho2 = "rt2"
+stickizquierdo = "lthumb"
+stickderecho = "rthumb"
 
 [values.axes]
-eje_izquierdo_x = "leftx"
-eje_izquierdo_y = "lefty"
-eje_derecho_x = "rightx"
-eje_derecho_y = "righty"
+ejeizquierdox = "leftx"
+ejeizquierdoy = "lefty"
+ejederechox = "rightx"
+ejederechoy = "righty"
 
 [values.mouse]
 izquierda = "left"
@@ -113,8 +113,8 @@ fina = "thin"
 ligera = "light"
 normal = "normal"
 media = "medium"
-semi_negrita = "semibold"
-extra_negrita = "heavy"
+seminegrita = "semibold"
+extranegrita = "heavy"
 condensada = "condensed"
 expandida = "expanded"
 
@@ -127,6 +127,9 @@ new_lua = "Nuevo Lua"
 open = "Abrir…"
 save = "Guardar"
 save_as = "Guardar como…"
+share = "Compartir…"
+rename = "Renombrar…"
+delete = "Eliminar…"
 close_window = "Cerrar ventana"
 quit = "Salir"
 about = "Acerca de {app}"
@@ -141,12 +144,35 @@ reference = "Referencia de la API Lua"
 telemetry = "Telemetría"
 games = "Juegos"
 tutorial = "Tutorial"
+edit = "Edición"
+select_all = "Seleccionar todo"
+find = "Buscar…"
 show_hide = "Mostrar/Ocultar"
 insert = "Insertar"
 color_picker = "Selector de color…"
 color_by_name = "Color por nombre…"
 language = "Lenguaje"
 api = "API"
+
+[app.find]
+placeholder = "Escribe para buscar"
+hint = "Intro siguiente · Esc cerrar"
+no_matches = "Sin resultados"
+count = "{current} de {total}"
+
+[app.welcome]
+subtitle = "Dibuja imágenes con código."
+play = "Jugar"
+no_games = "No se encontraron juegos"
+your_scripts = "Tus scripts"
+included = "Incluidos"
+no_scripts = "Aún no hay scripts"
+copy_hint = "Editar un script incluido guarda una copia que puedes modificar."
+copy_failed = "No se pudo copiar «{path}»: {detail}"
+open_in_finder = "Abrir en Finder"
+open_folder = "Abrir carpeta"
+open_failed = "No se pudo abrir la carpeta: {detail}"
+
 
 [app.picker]
 title = "Selector de color"
@@ -184,6 +210,8 @@ empty_hint = "Escribe tu programa y pulsa ESC para girar la página y ejecutarlo
 saved = "guardado {path}"
 save_failed = "no se pudo guardar «{path}»: {detail}"
 no_path = "este script aún no tiene archivo; usa Guardar como"
+rename_hint = "Intro renombrar · Esc cancelar"
+renamed = "«{old}» renombrado a «{new}»"
 
 [app.dialogs]
 unsaved_title = "Cambios sin guardar"
@@ -195,6 +223,32 @@ open_title = "Abrir un script Crayon"
 open_filter = "Scripts Crayon y Lua"
 audio_title = "Salida de audio"
 audio_missing = "El dispositivo de audio «{name}» no está disponible; se usará el predeterminado del sistema."
+delete_title = "Eliminar script"
+delete_text = "¿Eliminar «{name}»? Esta acción no se puede deshacer."
+delete_unsaved_text = "¿Eliminar «{name}»? Se perderán los cambios sin guardar. Esta acción no se puede deshacer."
+share_save_text = "¿Guardar los cambios en {name} antes de compartir?"
+
+[app.file]
+untitled = "Este script aún no tiene archivo."
+not_user = "Solo se pueden renombrar o eliminar los scripts de la carpeta Crayon."
+bundled = "Los scripts incluidos son de solo lectura; guarda primero una copia."
+read_only = "Este script es de solo lectura."
+name_empty = "Escribe un nombre de archivo."
+name_invalid = "Ese nombre de archivo no es válido."
+name_invalid_char = "Un nombre de archivo no puede contener «{char}»."
+name_reserved = "Ese nombre está reservado en Windows."
+name_trailing = "Un nombre de archivo no puede terminar en punto o espacio."
+name_stem = "Escribe un nombre antes de la extensión."
+name_dotted_lua = "Un nombre .lua no puede contener puntos antes de la extensión."
+name_exists = "«{name}» ya existe."
+name_open = "«{name}» ya está abierto en otra ventana."
+rename_failed = "No se pudo renombrar «{name}»: {detail}"
+delete_failed = "No se pudo eliminar «{name}»: {detail}"
+settings_warning = "No se pudo actualizar la configuración del script: {detail}"
+
+[app.share]
+not_user = "Solo se pueden compartir los scripts editables de la carpeta Crayon."
+failed = "No se pudo compartir el script: {detail}"
 
 [app.warnings]
 read_failed = "No se pudo leer el script «{path}»: {detail}"
@@ -218,8 +272,6 @@ audio_unavailable = "el dispositivo de audio «{requested}» no está disponible
 "locale.duplicate" = "el idioma «{origin}» repite la palabra «{word}»"
 "locale.collision" = "el idioma «{origin}» reutiliza la palabra «{word}»"
 "locale.value_collision" = "el idioma «{origin}» usa la palabra reservada «{word}» como valor"
-"transpile.unknown_locale" = "idioma desconocido «{code}»"
-"transpile.malformed_directive" = "directiva de idioma inválida (esperado: -- locale es)"
 "transpile.english_keyword" = "la palabra clave inglesa «{word}» no se permite aquí; usa «{suggestion}»"
 "transpile.english_command" = "el comando inglés «{word}» no se permite aquí; usa «{suggestion}»"
 "transpile.unknown_word" = "palabra desconocida «{word}»; ¿quisiste decir «{suggestion}»?"
@@ -267,11 +319,11 @@ audio_unavailable = "el dispositivo de audio «{requested}» no está disponible
 "setting.key_utf8" = "la clave debe ser UTF-8 válido"
 "setting.key_missing" = "falta la clave (usa ajuste(clave) o ajuste(clave, valor))"
 "setting.key_type" = "la clave debe ser una cadena (se obtuvo {got})"
-"api.save_png.write" = "no se pudo escribir «{path}»: {detail}"
-"api.save_png.saved" = "guardado {path}"
+"api.savepng.write" = "no se pudo escribir «{path}»: {detail}"
+"api.savepng.saved" = "guardado {path}"
 "api.canvas.too_large" = "el ancho y el alto deben ser como máximo {limit} (se obtuvo {width}x{height})"
-"api.drawtext.missing" = "falta el texto (usa dibujar_texto(texto, atributos?, color?))"
-"api.drawtext.too_many" = "demasiados argumentos (usa dibujar_texto(texto, atributos?, color?))"
+"api.drawtext.missing" = "falta el texto (usa dibujartexto(texto, atributos?, color?))"
+"api.drawtext.too_many" = "demasiados argumentos (usa dibujartexto(texto, atributos?, color?))"
 "api.path.string" = "la ruta debe ser una cadena (se obtuvo {got})"
 "api.music.loop_bool" = "el argumento 1 (enabled) debe ser un booleano (se obtuvo {got})"
 "api.sound.value" = "se esperaba un identificador de sonido o una ruta (se obtuvo {got})"
@@ -314,10 +366,10 @@ DIBUJO
   polígono(x1,y1, x2,y2, ...)              contorno cerrado
   punto(x,y[,color])     un punto sólido
   mancha(x,y)            una marca tenue
-  rectángulo_lleno(x,y,w,h)                 rectángulo sólido
-  círculo_lleno(cx,cy,r[,color])            círculo sólido
-  arco_lleno(cx,cy,r,a0,a1[,color])         sector sólido
-  polígono_lleno(x1,y1, x2,y2, ...[,color]) polígono sólido
+  rectángulolleno(x,y,w,h)                 rectángulo sólido
+  círculolleno(cx,cy,r[,color])            círculo sólido
+  arcolleno(cx,cy,r,a0,a1[,color])         sector sólido
+  polígonolleno(x1,y1, x2,y2, ...[,color]) polígono sólido
   rellenar(x,y)          rellena la zona con el color del lápiz
   limpiar([color])       borra la página, opcionalmente teñida
 
@@ -327,26 +379,26 @@ LÁPIZ
   colores: nombres X11 en inglés (red, skyblue, ...) o #f00 / #FF0000
 
 TEXTO
-  dibujar_texto("hola"[, estilo[, color]])
+  dibujartexto("hola"[, estilo[, color]])
   estilos: negrita itálica subrayado fina ligera regular normal media
-           semi_negrita extra_negrita negra condensada expandida
+           seminegrita extranegrita negra condensada expandida
 
 ANIMACIÓN
-  animación([ips])   girar()   parar_animación()   ips(n)
+  animación([ips])   girar()   pararanimación()   ips(n)
 
 AUDIO
-  tocar_música("canción.mid")   tocar_sonido("pop.wav")
-  tocar_nota(C4[, segundos])
+  tocarmúsica("canción.mid")   tocarsonido("pop.wav")
+  tocarnota(C4[, segundos[, volumen]])
 
 ENTRADAS
-  tecla(nombre)   tecla_presionada(nombre)   tecla_soltada(nombre)
-  ratón_presionado(botón)   ratón_clic(botón)
-  mando(nombre)   mando_presionado(nombre)   mando_soltado(nombre)
-  mando_eje(nombre)   mando_conectado()
+  tecla(nombre)   teclapresionada(nombre)   teclasoltada(nombre)
+  ratónpresionado(botón)   ratónclic(botón)
+  mando(nombre)   mandopresionado(nombre)   mandosoltado(nombre)
+  mandoeje(nombre)   mandoconectado()
 
 SALIDA Y AJUSTES
   imprimir(valor)        escribe una línea en la salida
-  guardar_png("salida.png")
+  guardarpng("salida.png")
   ajuste()   ajuste(clave)   ajuste(clave, valor)
 
 AYUDA
@@ -391,10 +443,10 @@ lápiz(color[, grosor])
 """
 
 [help.topics.drawtext]
-name = "dibujar_texto"
+name = "dibujartexto"
 aliases = []
 text = """
-dibujar_texto(texto[, estilo[, color]])
+dibujartexto(texto[, estilo[, color]])
   Escribe texto en la posición del cursor. Los estilos son palabras como
   negrita, itálica o subrayado.
 """
@@ -403,7 +455,7 @@ dibujar_texto(texto[, estilo[, color]])
 name = "tecla"
 aliases = []
 text = """
-tecla(nombre) / tecla_presionada(nombre) / tecla_soltada(nombre)
+tecla(nombre) / teclapresionada(nombre) / teclasoltada(nombre)
   Comprueba si una tecla está pulsada, se acaba de pulsar o se acaba de soltar.
   Nombres: izquierda, derecha, arriba, abajo, espacio, intro, escape, ...
 """

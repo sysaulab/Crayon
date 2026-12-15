@@ -8,7 +8,7 @@ DRAWING
   fullpolygon(x1,y1, x2,y2, ...[,color])   filled polygon
   blot(x,y)            one faint stamp (build your own strokes)
   plot(x,y)            alias for dot
-  flood_fill(x,y)
+  floodfill(x,y)
   clear([color])
 
 PEN
@@ -38,11 +38,11 @@ TEXT  (embedded Noto Sans Mono)
   color defaults to the active pen color.
 
 FLIPBOOK  (double buffering)
-  flip_on()         start double-buffering at the current fps (default 24)
-  flip_on(60)       ...or override the frame rate for this session
+  flipon()         start double-buffering at the current fps (default 24)
+  flipon(60)       ...or override the frame rate for this session
   flip()            present back buffer; new blank back ready; waits
                     until the next frame's deadline to resume
-  flip_off()        exit; last presented frame becomes the canvas
+  flipoff()        exit; last presented frame becomes the canvas
   fps(n)            change frame rate at any time (1..240)
 
 CANVAS
@@ -80,7 +80,7 @@ GAMEPAD
   axes: leftx lefty rightx righty lt rt
 
 OUTPUT
-  save_png("out.png")
+  savepng("out.png")
 
 MENU  (Lua only — .crayon has no objects)
   menu.add("Tools")          top-level menu -> handle
@@ -103,12 +103,14 @@ SETTINGS  (persistent, per script)
   file: ~/.crayon/settings/HASH.toml
 
 EDITOR  (back of the page; ESC flips between drawing and editor)
-  ESC               flip; leaving the editor runs the script
+  ESC               close Find if open; otherwise flip and run
   Cmd/Ctrl+,        open Settings (macOS)
   Help menu         Crayon Manual (macOS)
+  Edit menu         Select All, Find
   Cmd/Ctrl+S        save the current script
   Cmd/Ctrl+Z        undo (Shift adds redo)
   Cmd/Ctrl+C/V/X    copy, paste, cut     Cmd/Ctrl+A select all
+  Cmd/Ctrl+F        find; Enter next, Shift+Enter previous, Esc closes
   arrows, Home/End, PageUp/PageDown move; Shift selects
   mouse             click places the caret; drag selects; wheel scrolls
 
@@ -144,26 +146,26 @@ pub fn help_topic_text(topic: &str) -> Option<&'static str> {
         "polygon" => "polygon(x1, y1, x2, y2, x3, y3, ...)\n  Closed outline through the points: consecutive points are joined\n  and the last one connects back to the first. Needs at least 3\n  points and an even number of arguments.\n  Example:\n    polygon(400, 100, 700, 500, 100, 500)",
         "fullpolygon" => "fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])\n  Filled polygon through the points (even-odd rule). Spans fill solid,\n  like fullrectangle. Needs at least 3 points; color defaults to the active\n  pen color.\n  Example:\n    fullpolygon(400, 100, 700, 500, 100, 500, 'coral')",
         "fullrectangle" | "fullrect" | "fill_rect" => "fullrectangle(x, y, w, h)\n  Solid rectangle. Rows are filled directly.",
-        "flood_fill" => "flood_fill(x, y)\n  Fill the contiguous area around (x,y) whose color matches\n  the pixel at (x,y). Uses a 40-unit tolerance.",
+        "floodfill" => "floodfill(x, y)\n  Fill the contiguous area around (x,y) whose color matches\n  the pixel at (x,y). Uses a 40-unit tolerance.",
         "dot" => "dot(x, y[, color])\n  One solid dot at standard opacity (85%), using the current pen width.\n  plot(x, y[, color]) is an alias. For textured strokes, use blot().",
         "plot" => "plot(x, y[, color])\n  Alias for dot().",
         "blot" => "blot(x, y)\n  One faint brush stamp. line(), circle() and arc() are built from\n  sequences of these; call it repeatedly to build your own strokes.",
         "colors" => "Colors\n  Any X11 name (red, skyblue, light goldenrod yellow, gray42, ...)\n  or hex (#f00, #FF0000). The table is assets/x11-colors.txt;\n  set CRAYON_COLORS=/path/to/file to override it.\n  Unknown names and bad hex raise an error.",
         "reset" => "canvas.reset(w, h)\n  Resize all pages to w×h and clear. Each dimension must be\n  1..4096. The canvas is scaled to the window.",
-        "save_png" => "save_png(\"out.png\")\n  Save the current page to a PNG. Paper texture is not\n  included — just the crayon layer on white.",
-        "flip_on" => "flip_on([fps])\n  Enable double-buffering. All draw calls target a back buffer\n  that isn't displayed until flip() is called. Pacing is bypassed:\n  the frame is drawn as fast as possible.\n  Default frame rate is 24 fps; pass a number to override:\n    flip_on(60)",
+        "savepng" => "savepng(\"out.png\")\n  Save the current page to a PNG. Paper texture is not\n  included — just the crayon layer on white.",
+        "flipon" => "flipon([fps])\n  Enable double-buffering. All draw calls target a back buffer\n  that isn't displayed until flip() is called. Pacing is bypassed:\n  the frame is drawn as fast as possible.\n  Default frame rate is 24 fps; pass a number to override:\n    flipon(60)",
         "flip" => "flip()\n  Present the back buffer. A fresh blank back buffer is allocated\n  for the next frame, and the script yields until one interval\n  (1 / fps seconds) has elapsed. The event loop sleeps via\n  ControlFlow::WaitUntil in the meantime — no spin, no drift.",
-        "flip_off" => "flip_off()\n  Exit flipbook mode. The last presented frame becomes the working\n  canvas, and normal single-buffered drawing resumes.",
-        "fps" => "fps(n)\n  Set the flipbook frame rate to n (1..240). Affects the current\n  session and any subsequent flip_on() that doesn't override it.\n  To set the rate at startup, prefer flip_on(n).",
-        "flipbook" => "flipbook — double-buffered frame-by-frame drawing\n\n  flip_on()       start at the current fps (default 24)\n  flip_on(60)     ...or pick a frame rate now\n  flip()          present frame; waits for next deadline to resume\n  flip_off()      exit\n\n  Example:\n    flip_on(30)\n    for i=1,60 do\n      circle(400, 300, i*5)\n      flip()\n    end\n    flip_off()",
+        "flipoff" => "flipoff()\n  Exit flipbook mode. The last presented frame becomes the working\n  canvas, and normal single-buffered drawing resumes.",
+        "fps" => "fps(n)\n  Set the flipbook frame rate to n (1..240). Affects the current\n  session and any subsequent flipon() that doesn't override it.\n  To set the rate at startup, prefer flipon(n).",
+        "flipbook" => "flipbook — double-buffered frame-by-frame drawing\n\n  flipon()       start at the current fps (default 24)\n  flipon(60)     ...or pick a frame rate now\n  flip()          present frame; waits for next deadline to resume\n  flipoff()      exit\n\n  Example:\n    flipon(30)\n    for i=1,60 do\n      circle(400, 300, i*5)\n      flip()\n    end\n    flipoff()",
         "text" => "text — embedded Noto Sans Mono variable font\n\n  drawtext(str[, attributes[, color]])\n    Terminal-style print: draws at the text cursor and moves to the next\n    line. Defaults to the active pen color.\n  text.print / println / draw / at / newline / pos / attributes\n  text.reset / measure\n  attributes: { size, weight, width, italic, underline, line_height,\n                letter_spacing, color }\n  styles: bold italic thin light medium semibold heavy black\n          condensed expanded underline\n  .crayon scripts use the flat drawtext command; text.* is Lua-only.\n  Note: `black` is a style keyword, so use #000000 for the color when the\n  second drawtext argument is ambiguous.",
         "drawtext" => "drawtext(text[, attributes[, color]])\n  Prints terminal-style at the current text cursor, then advances to the\n  next line. Color defaults to the active pen color.\n  .crayon examples:\n    drawtext Hello\n    drawtext \"Game Over\" bold red\n    drawtext \"Subtitle\" #00ffaa\n    drawtext \"Bold italic\" \"bold italic\"\n  In Lua, attributes may also be a table; see help(\"text\").",
         "menu" => "menu — native menu bar (Lua only)\n\n  local tools = menu.add(\"Tools\")\n  menu.item(tools, \"Red ink\", { on_click = function() pen(\"red\") end })\n  menu.separator(tools)\n  local grid = false\n  local grid_item\n  grid_item = menu.item(tools, \"Show grid\", {\n    checked = grid,\n    on_click = function()\n      grid = not grid\n      menu.set_checked(grid_item, grid)\n    end,\n  })\n\n  menu.add(title[, items])          top-level menu -> handle\n  menu.submenu(parent, title[, items])  nested menu -> handle\n  menu.item(parent, label, opts?)   entry -> handle\n  menu.separator(parent)            divider -> handle\n  menu.remove(handle)               remove an entry (and its children)\n  menu.clear()                      remove every script menu\n  menu.set_enabled / set_checked / set_label\n\n  opts: on_click, enabled (default true), checked (makes a check item),\n        accelerator/shortcut (\"Ctrl+S\", \"Shift+Alt+K\", \"CmdOrCtrl+Q\").\n  items: an array of labels, \"-\" separators, and option tables.\n\n  Callbacks run between frames, so they can draw and change menus.\n  canvas.reset() clears script menus. .crayon deliberately has no objects,\n  so the menu API is available only from Lua.",
         "music" => "music — background songs\n\n  music.load(\"song.mid\")\n  music.loop(true)\n  music.play()\n  music.pause() / music.stop()\n  music.tempo(1.0) / music.volume(0.7)\n  music.playing() -> true/false",
         "sound" => "sound — sound effects and recorder notes\n\n  local s = sound.load(\"pop.wav\")\n  sound.play(s, { volume = 1.0, pitch = 1.0 })\n  local v = sound.start(s, { volume = 1.0, pitch = 1.0, loop = false })\n  sound.pitch(v, 1.25)\n  sound.volume(v, 0.5)\n  sound.stop(v)   -- or sound.stop() to stop all voices",
         "setting" => "setting — persistent per-script values\n\n  setting()              sorted list of keys\n  setting(key)           value, or nil when missing\n  setting(key, value)    store a value; nil removes the key\n\n  Values: true/false, finite numbers, strings, and nested tables.\n  Functions, userdata, threads, cycles, and NaN/Inf are rejected.\n\n  Each script has its own file:\n    ~/.crayon/settings/<hash>.toml\n  The hash comes from the normalized script path; the untitled\n  editor script uses the <console> file. Moving or renaming a script starts a new file.\n\n  .crayon examples:\n    setting volume 0.7\n    volume = setting(\"volume\")\n\n  Lua example:\n    setting(\"window\", { width = 800, height = 600, grid = true })\n    local cfg = setting(\"window\")\n    setting(\"window\", nil)   -- remove",
-        "editor" | "console" => "Crayon editor (back of the page)\n\n  ESC              flip the page; leaving the editor runs the script\n  File menu        New Crayon, New Lua, Open, Save, Save As, Close Window\n  Insert menu      color picker, color by name, language/API snippets\n  Cmd/Ctrl+,       open Settings (macOS)\n  Cmd/Ctrl+S       save the current script\n  Cmd/Ctrl+Z       undo (add Shift to redo)\n  Cmd/Ctrl+C/V/X   copy, paste, cut\n  Cmd/Ctrl+A       select all\n  Arrows/Home/End/PageUp/PageDown move; Shift extends the selection\n  Mouse            click to place the caret, drag to select, wheel to scroll\n\n  When a run fails the page flips back to the editor, the line is tinted,\n  and the error appears in a panel below that line. Errors without a line\n  appear in a panel at the bottom. Unsaved edits are offered for saving\n  before New, Open, or Close Window.\n\nThe editor authors one script at a time and runs the flat .crayon API.\n  .crayon runs in a restricted environment: io, os, load, loadfile,\n  dofile, require, package, and debug are not available.\n  (Ordinary .lua scripts still have the full Lua standard library.)",
-        "gamepad" => "gamepad — controllers\n\n  gp(\"a\")              true while a button is held\n  gpdown(\"a\")          true on the step pressed\n  gpup(\"a\")            true on the step released\n  gpaxis(\"leftx\")      axis value from -1 to 1\n  gpconnected()        true when a controller is connected\n\n  buttons: a b x y start select mode lt lt2 rt rt2\n           lthumb rthumb left right up down\n  axes: leftx lefty rightx righty lt rt\n\n  Triggers may arrive as buttons (lt/rt) or as axes;\n  checking both is the most portable option.\n\n  Example:\n    if gpconnected() then\n      local mx = gpaxis(\"leftx\")\n      if gpdown(\"a\") then fire() end\n    end",
+        "editor" | "console" => "Crayon editor (back of the page)\n\n  ESC              close Find if open; otherwise flip the page\n                   (leaving the editor runs the script)\n  File menu        New Crayon, New Lua, Open, Save, Save As, Close Window\n  Edit menu        Select All, Find\n  Insert menu      color picker, color by name, language/API snippets\n  Cmd/Ctrl+,       open Settings (macOS)\n  Cmd/Ctrl+S       save the current script\n  Cmd/Ctrl+Z       undo (add Shift to redo)\n  Cmd/Ctrl+C/V/X   copy, paste, cut\n  Cmd/Ctrl+A       select all\n  Cmd/Ctrl+F       find; Enter next, Shift+Enter previous, Esc closes\n  Arrows/Home/End/PageUp/PageDown move; Shift extends the selection\n  Mouse            click to place the caret, drag to select, wheel to scroll\n\n  When a run fails the page flips back to the editor, the line is tinted,\n  and the error appears in a panel below that line. Errors without a line\n  appear in a panel at the bottom. Unsaved edits are offered for saving\n  before New, Open, or Close Window.\n\nThe editor authors one script at a time and runs the flat .crayon API.\n  .crayon runs in a restricted environment: io, os, load, loadfile,\n  dofile, require, package, and debug are not available.\n  (Ordinary .lua scripts still have the full Lua standard library.)",
+        "gamepad" => "gamepad — controllers\n\n  gp(\"abutton\")        true while a button is held\n  gpdown(\"abutton\")    true on the step pressed\n  gpup(\"abutton\")      true on the step released\n  gpaxis(\"leftx\")      axis value from -1 to 1\n  gpconnected()        true when a controller is connected\n\n  buttons: abutton bbutton xbutton ybutton cbutton zbutton\n           start select mode lt lt2 rt rt2\n           lthumb rthumb left right up down\n  axes: leftx lefty rightx righty lt rt\n\n  Triggers may arrive as buttons (lt/rt) or as axes;\n  checking both is the most portable option.\n\n  Example:\n    if gpconnected() then\n      local mx = gpaxis(\"leftx\")\n      if gpdown(\"abutton\") then fire() end\n    end",
         "window" => "Window and screen\n\n  window.width() / window.height()\n    Client area in physical pixels.\n  window.scale()\n    DPI scale factor (2.0 on a Retina display).\n  window.focused()\n    True while the drawing window has keyboard focus.\n  screen.width() / screen.height()\n    Primary monitor size in logical points.\n  mouse()\n    Cursor position in canvas pixels.\n  mouse.window()\n    Cursor position in window pixels.\n  canvas.w() / canvas.h()\n    Canvas resolution, which can differ from the window size.",
         _ => return None,
     };
@@ -190,7 +192,7 @@ DRAWING
   fullcircle(cx,cy,r[,color])              solid circle
   fullarc(cx,cy,r,a0,a1[,color])           solid pie slice
   fullpolygon(x1,y1, x2,y2, ...[,color])   solid polygon
-  flood_fill(x,y)        fill matching area with the pen color
+  floodfill(x,y)        fill matching area with the pen color
   clear([color])         wipe the page, optionally tinted
 
 PEN
@@ -205,20 +207,20 @@ TEXT
   (text.* is Lua-only; drawtext is the whole text API here)
 
 FLIPBOOK
-  flip_on([fps])   flip()   flip_off()   fps(n)
+  flipon([fps])   flip()   flipoff()   fps(n)
 
 AUDIO
   playmusic("song.mid")   playsound("pop.wav")
-  playnote(C4[, seconds])
+  playnote(C4[, seconds[, volume]])
 
 INPUT
   key(name)   keydown(name)   keyup(name)
-  mouse_down(button)   mouse_click(button)
+  mousedown(button)   mouseclick(button)
   gp(name)   gpdown(name)   gpup(name)   gpaxis(name)   gpconnected()
 
 OUTPUT & SETTINGS
   print(value)            write a line to the terminal (not shown in the window)
-  save_png("out.png")
+  savepng("out.png")
   setting()   setting(key)   setting(key, value)
 
 HELP
@@ -229,18 +231,42 @@ Only the flat API is available here. Table APIs (text.*, music.*, sound.*,
 canvas.*, menu.*, window.*, screen.*, mouse()) are Lua-only.
 "##;
 
-/// Localized flat `.crayon` reference, falling back to English.
+/// Localized flat `.crayon` reference, falling back to English, with an
+/// appendix listing per-script custom `-- translate` spellings.
 pub fn crayon_help_text_for(locale: &crate::i18n::LocaleData) -> String {
-    locale
+    let mut text = locale
         .help_flat
         .clone()
-        .unwrap_or_else(|| CRAYON_HELP_TEXT.to_string())
+        .unwrap_or_else(|| CRAYON_HELP_TEXT.to_string());
+    if locale.is_english() {
+        let mut custom: Vec<(&str, &str)> = Vec::new();
+        for (canonical, word) in locale.keyword_local.iter().chain(&locale.command_local) {
+            if canonical != word {
+                custom.push((canonical.as_str(), word.as_str()));
+            }
+        }
+        custom.sort_unstable();
+        custom.dedup();
+        if !custom.is_empty() {
+            text.push_str("\n\nCUSTOM WORDS\n");
+            for (canonical, word) in custom {
+                text.push_str(&format!("  {canonical} -> {word}\n"));
+            }
+        }
+    }
+    text
+}
+
+fn lua_only_topics() -> &'static [&'static str] {
+    crate::lang_spec::version(crate::i18n::script_version())
+        .map(|spec| spec.lua_only_help_topics)
+        .unwrap_or(crate::lang_spec::LUA_ONLY_HELP_TOPICS)
 }
 
 /// Topic lookup for the editor. Topics that only document Lua's table-style
 /// APIs are hidden because `.crayon` cannot call those tables.
 pub fn crayon_help_topic_text(topic: &str) -> Option<&'static str> {
-    if crate::lang_spec::LUA_ONLY_HELP_TOPICS.contains(&topic) {
+    if lua_only_topics().contains(&topic) {
         return None;
     }
     help_topic_text(topic)
@@ -250,7 +276,7 @@ pub fn crayon_help_topic_text(topic: &str) -> Option<&'static str> {
 /// canonical topic names.
 pub fn crayon_help_topic_text_for(locale: &crate::i18n::LocaleData, topic: &str) -> Option<String> {
     let canonical = locale.canonical_topic(topic).unwrap_or(topic);
-    if crate::lang_spec::LUA_ONLY_HELP_TOPICS.contains(&canonical) {
+    if lua_only_topics().contains(&canonical) {
         return None;
     }
     if let Some(topic) = locale.help_topics.get(canonical) {
@@ -262,6 +288,18 @@ pub fn crayon_help_topic_text_for(locale: &crate::i18n::LocaleData, topic: &str)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn custom_words_appear_in_flat_help() {
+        let locales = crate::i18n::LocaleRegistry::embedded();
+        let mut locale = (*locales.english()).clone();
+        locale
+            .command_local
+            .insert("circle".to_string(), "cercle".to_string());
+        let help = crayon_help_text_for(&locale);
+        assert!(help.contains("CUSTOM WORDS"), "{help}");
+        assert!(help.contains("circle -> cercle"), "{help}");
+    }
 
     #[test]
     fn editor_help_is_flat_api_only() {
@@ -283,6 +321,17 @@ mod tests {
                 crayon_help_topic_text(flat_topic).is_some(),
                 "{flat_topic} should be available in editor help"
             );
+        }
+    }
+
+    #[test]
+    fn renamed_command_topics_resolve() {
+        for topic in ["floodfill", "flipon", "flipoff", "savepng"] {
+            assert!(help_topic_text(topic).is_some(), "{topic}");
+            assert!(crayon_help_topic_text(topic).is_some(), "{topic}");
+        }
+        for old in ["flood_fill", "flip_on", "flip_off", "save_png"] {
+            assert!(help_topic_text(old).is_none(), "{old}");
         }
     }
 }

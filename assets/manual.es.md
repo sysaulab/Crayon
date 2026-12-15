@@ -15,13 +15,17 @@ Un programa es como una receta. Cada línea le dice a Crayon que haga una cosa. 
 Prueba esto en el editor y luego pulsa ESC:
 
 ```crayon
--- locale es
+-- version 1
+-- translate clear limpiar
+-- translate fullcircle círculolleno
+-- translate pen lápiz
+
 limpiar skyblue
 lápiz yellow
-círculo_lleno 800 300 100
+círculolleno 800 300 100
 ```
 
-`limpiar` llena la página. `lápiz` elige un color. `círculo_lleno` dibuja un círculo relleno.
+`limpiar` llena la página. `lápiz` elige un color. `círculolleno` dibuja un círculo relleno.
 
 ## 2. Formas
 
@@ -31,27 +35,31 @@ Crayon tiene comandos de dibujo sencillos. Casi todos usan coordenadas en píxel
 |---|---|
 | `línea x1 y1 x2 y2` | Una línea recta |
 | `círculo cx cy r` | El contorno de un círculo |
-| `círculo_lleno cx cy r` | Un círculo relleno |
+| `círculolleno cx cy r` | Un círculo relleno |
 | `rectángulo x y w h` | El contorno de un rectángulo |
-| `rectángulo_lleno x y w h` | Un rectángulo relleno |
+| `rectángulolleno x y w h` | Un rectángulo relleno |
 | `polígono x1 y1 x2 y2 ...` | Un contorno cerrado |
-| `polígono_lleno x1 y1 x2 y2 ...` | Una forma rellena |
+| `polígonolleno x1 y1 x2 y2 ...` | Una forma rellena |
 | `punto x y` | Un punto sólido |
 | `mancha x y` | Un punto tenue |
 
 Aquí tienes una casa sencilla:
 
 ```crayon
--- locale es
+-- version 1
+-- translate fullpolygon polígonolleno
+-- translate fullrectangle rectángulolleno
+-- translate pen lápiz
+
 lápiz brown
-rectángulo_lleno 550 600 400 300
+rectángulolleno 550 600 400 300
 lápiz red
-polígono_lleno 520 600 750 420 980 600
+polígonolleno 520 600 750 420 980 600
 lápiz black
-rectángulo_lleno 700 760 100 140
+rectángulolleno 700 760 100 140
 lápiz lightyellow
-rectángulo_lleno 590 670 80 80
-rectángulo_lleno 830 670 80 80
+rectángulolleno 590 670 80 80
+rectángulolleno 830 670 80 80
 ```
 
 ## 3. Colores
@@ -59,11 +67,15 @@ rectángulo_lleno 830 670 80 80
 Usa nombres de colores X11 como `red`, `skyblue`, `lightyellow` o `light goldenrod yellow`. Los nombres de varias palabras necesitan comillas. También puedes usar colores hexadecimales: `#f00` es rojo y `#FF0000` es el mismo rojo.
 
 ```crayon
--- locale es
+-- version 1
+-- translate fullcircle círculolleno
+-- translate line línea
+-- translate pen lápiz
+
 lápiz "light goldenrod yellow"
 línea 100 100 500 500
 lápiz #2a9d8f
-círculo_lleno 800 600 120
+círculolleno 800 600 120
 ```
 
 ## 4. Variables y matemáticas
@@ -71,18 +83,24 @@ círculo_lleno 800 600 120
 Una **variable** guarda un valor para usarlo más tarde. Así las imágenes son más fáciles de cambiar. Los nombres de variables también pueden ser en español, como `centro_x` o `radio`; Crayon los muestra tal cual en los errores.
 
 ```crayon
--- locale es
+-- version 1
+-- translate fullcircle círculolleno
+-- translate pen lápiz
+
 centro_x = 800
 centro_y = 600
 radio = 120
 lápiz orange
-círculo_lleno centro_x centro_y radio
+círculolleno centro_x centro_y radio
 ```
 
 Puedes hacer cálculos con `+`, `-`, `*` y `/`:
 
 ```crayon
--- locale es
+-- version 1
+-- translate line línea
+-- translate pen lápiz
+
 left = 300
 right = left + 500
 lápiz blue
@@ -94,14 +112,21 @@ línea left 900 right 900
 `si` ejecuta algunas líneas solo cuando algo es verdadero. `sino` ejecuta otras líneas en caso contrario. `fin` cierra el `si`.
 
 ```crayon
--- locale es
+-- version 1
+-- translate drawtext dibujartexto
+-- translate else sino
+-- translate end fin
+-- translate if si
+-- translate pen lápiz
+-- translate then entonces
+
 score = 7
 si score > 5 entonces
   lápiz green
-  dibujar_texto "¡Bien hecho!"
+  dibujartexto "¡Bien hecho!"
 sino
   lápiz red
-  dibujar_texto "Inténtalo otra vez"
+  dibujartexto "Inténtalo otra vez"
 fin
 ```
 
@@ -110,11 +135,19 @@ fin
 Un `bucle` repite las líneas de dentro hasta que algo lo detiene. `romper` sale del bucle. `fin` cierra el bucle.
 
 ```crayon
--- locale es
+-- version 1
+-- translate break romper
+-- translate end fin
+-- translate fullcircle círculolleno
+-- translate if si
+-- translate loop bucle
+-- translate pen lápiz
+-- translate then entonces
+
 lápiz blue
 x = 100
 bucle
-  círculo_lleno x 300 20
+  círculolleno x 300 20
   x = x + 60
   si x > 1000 entonces
     romper
@@ -124,23 +157,35 @@ fin
 
 ## 7. Animación con girar
 
-Crayon puede mostrar fotogramas como un libro animado. `animación` inicia la animación. Cada vez que llamas a `girar`, Crayon muestra el dibujo actual y espera al siguiente fotograma. `parar_animación` la detiene.
+Crayon puede mostrar fotogramas como un libro animado. `animación` inicia la animación. Cada vez que llamas a `girar`, Crayon muestra el dibujo actual y espera al siguiente fotograma. `pararanimación` la detiene.
 
 ```crayon
--- locale es
+-- version 1
+-- translate break romper
+-- translate clear limpiar
+-- translate end fin
+-- translate flip girar
+-- translate flipoff pararanimación
+-- translate flipon animación
+-- translate fullcircle círculolleno
+-- translate if si
+-- translate loop bucle
+-- translate pen lápiz
+-- translate then entonces
+
 animación 30
 frame = 0
 bucle
   limpiar skyblue
   lápiz yellow
-  círculo_lleno 200 + frame * 8 300 80
+  círculolleno 200 + frame * 8 300 80
   frame = frame + 1
   si frame > 100 entonces
     romper
   fin
   girar
 fin
-parar_animación
+pararanimación
 ```
 
 El número que sigue a `animación` es la velocidad: 30 fotogramas por segundo.
@@ -150,7 +195,21 @@ El número que sigue a `animación` es la velocidad: 30 fotogramas por segundo.
 Ahora vamos a juntarlo todo. Este programa dibuja una casa, un sol y tres personas. El sol se mueve por el cielo y las personas saludan.
 
 ```crayon
--- locale es
+-- version 1
+-- translate clear limpiar
+-- translate else sino
+-- translate end fin
+-- translate flip girar
+-- translate flipon animación
+-- translate fullcircle círculolleno
+-- translate fullpolygon polígonolleno
+-- translate fullrectangle rectángulolleno
+-- translate if si
+-- translate line línea
+-- translate loop bucle
+-- translate pen lápiz
+-- translate then entonces
+
 animación 30
 frame = 0
 sunx = 250
@@ -160,7 +219,7 @@ bucle
 
   -- sol y rayos
   lápiz yellow
-  círculo_lleno sunx 240 90
+  círculolleno sunx 240 90
   línea sunx - 140 240 sunx - 100 240
   línea sunx + 100 240 sunx + 140 240
   línea sunx 100 sunx 140
@@ -172,34 +231,34 @@ bucle
 
   -- suelo
   lápiz green
-  rectángulo_lleno 0 900 1600 300
+  rectángulolleno 0 900 1600 300
 
   -- casa
   lápiz brown
-  rectángulo_lleno 550 600 400 300
+  rectángulolleno 550 600 400 300
   lápiz red
-  polígono_lleno 520 600 750 420 980 600
+  polígonolleno 520 600 750 420 980 600
   lápiz black
-  rectángulo_lleno 700 760 100 140
+  rectángulolleno 700 760 100 140
   lápiz lightyellow
-  rectángulo_lleno 590 670 80 80
-  rectángulo_lleno 830 670 80 80
+  rectángulolleno 590 670 80 80
+  rectángulolleno 830 670 80 80
 
   -- personas
   wave = frame % 20
 
   lápiz black
-  círculo_lleno 1120 760 35
+  círculolleno 1120 760 35
   línea 1120 795 1120 910
   línea 1120 910 1090 990
   línea 1120 910 1150 990
 
-  círculo_lleno 1320 740 35
+  círculolleno 1320 740 35
   línea 1320 775 1320 900
   línea 1320 900 1290 980
   línea 1320 900 1350 980
 
-  círculo_lleno 1220 850 25
+  círculolleno 1220 850 25
   línea 1220 875 1220 960
   línea 1220 960 1200 1010
   línea 1220 960 1240 1010
@@ -231,21 +290,28 @@ El sol se mueve porque `sunx` cambia en cada fotograma. Los brazos cambian porqu
 
 ## 9. Texto
 
-`dibujar_texto` escribe texto en el cursor y pasa a la línea siguiente:
+`dibujartexto` escribe texto en el cursor y pasa a la línea siguiente:
 
 ```crayon
--- locale es
+-- version 1
+-- translate drawtext dibujartexto
+-- translate pen lápiz
+
 lápiz black
-dibujar_texto "¡Hola!"
-dibujar_texto "Crayon también sabe escribir."
+dibujartexto "¡Hola!"
+dibujartexto "Crayon también sabe escribir."
 ```
 
-Los estilos de texto son palabras como `negrita`, `itálica`, `subrayado`, `fina`, `regular`, `semi_negrita`, `extra_negrita`, `negra`, `condensada` y `expandida`.
+Los estilos de texto son palabras como `negrita`, `itálica`, `subrayado`, `fina`, `regular`, `seminegrita`, `extranegrita`, `negra`, `condensada` y `expandida`.
 
 ```crayon
--- locale es
-dibujar_texto "Una gran noticia" negrita
-dibujar_texto "Una nota tranquila" itálica
+-- version 1
+-- translate bold negrita
+-- translate drawtext dibujartexto
+-- translate italic itálica
+
+dibujartexto "Una gran noticia" negrita
+dibujartexto "Una nota tranquila" itálica
 ```
 
 ## 10. Cuando algo sale mal

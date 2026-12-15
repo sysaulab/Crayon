@@ -134,22 +134,26 @@ You can check if someone is pressing a key or clicking the mouse to control char
 
 ### Mouse Controls
 
-* `mousex` and `mousey` tell you where the mouse pointer is right now.
-* `mousedown` is `true` while you hold the mouse button down.
+* `mousedown("left")` is `true` while you hold the left mouse button.
+* `mouseclick("left")` is `true` on the step you click.
+* `mouse()` returns the pointer's `x, y` in canvas pixels (handy in `.lua`
+  scripts).
 
-### Mini-Project: Magic Finger-Painter
+### Mini-Project: Magic Button
 
-Move your mouse around and hold the button down to draw!
+Hold the left mouse button to draw glowing rings.
 
 ```crayon
 clear "black"
 pen "spring green"
+flipon 30
 
--- Whenever you hold the mouse button, stamp a glowing circle!
-if mousedown then
-  fullcircle mousex mousey 18
+loop
+  if mousedown "left" then
+    fullcircle 800 600 18
+  end
+  flip
 end
-
 ```
 
 ---
@@ -201,7 +205,7 @@ keys = setting
 | Write text on screen | `drawtext "Hi!" 200 200 40` |
 | Save a score or name | `setting "highscore" 500` |
 | Load a saved value | `score = setting "highscore"` |
-| Save a picture file | `save_png "my_art.png"` |
+| Save a picture file | `savepng "my_art.png"` |
 
 ---
 

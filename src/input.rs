@@ -241,12 +241,12 @@ fn normalize_mouse(s: &str) -> String {
 
 fn button_name(btn: Button) -> String {
     match btn {
-        Button::South => "a".into(),
-        Button::East => "b".into(),
-        Button::West => "x".into(),
-        Button::North => "y".into(),
-        Button::C => "c".into(),
-        Button::Z => "z".into(),
+        Button::South => "abutton".into(),
+        Button::East => "bbutton".into(),
+        Button::West => "xbutton".into(),
+        Button::North => "ybutton".into(),
+        Button::C => "cbutton".into(),
+        Button::Z => "zbutton".into(),
         Button::LeftTrigger => "lt".into(),
         Button::LeftTrigger2 => "lt2".into(),
         Button::RightTrigger => "rt".into(),

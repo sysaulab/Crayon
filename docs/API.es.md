@@ -10,7 +10,7 @@ Cada documento vive en su propia ventana, y cada ventana es una hoja de papel. E
 - Sin script, Crayon abre una ventana en el dorso del editor con un pequeño programa de inicio.
 - Nuevo Crayon, Nuevo Lua, Abrir… y los documentos de Finder/`open` abren cada uno una ventana nueva; abrir un archivo que ya está abierto enfoca su ventana.
 - Solo la ventana enfocada ejecuta Lua, anima, reproduce audio y hace parpadear el cursor. Las ventanas sin foco se congelan en su último fotograma y su audio se detiene; se reanudan al recibir el foco. Los menús creados por scripts siguen a la ventana enfocada. En su lugar, la opción de Ajustes **Seguir ejecutando sin foco** permite que todas las ventanas se ejecuten mientras Crayon es la aplicación activa (la entrada y los menús siguen enfocados).
-- **Crayon > Ajustes…** (Cmd+,) abre un panel nativo que se guarda automáticamente: textura del papel, mando, salida de audio, tamaño del texto del editor, comportamiento de las ventanas en segundo plano y volúmenes generales de música y efectos de sonido. Los cambios se aplican de inmediato a todas las ventanas abiertas y se guardan en `~/.crayon/preferences.toml`. El papel predeterminado se llama **Papel** en Ajustes, pero se guarda como `subtle`; `--paper` anula la elección guardada durante un inicio.
+- **Crayon > Ajustes…** (Cmd+,) abre un panel nativo que se guarda automáticamente: textura del papel, mando, salida de audio, tamaño del texto del editor, comportamiento de las ventanas en segundo plano y volúmenes generales de música y efectos de sonido. Los cambios se aplican de inmediato a todas las ventanas abiertas y se guardan en `~/Library/Application Support/Crayon/preferences.toml`. El papel predeterminado se llama **Papel** en Ajustes, pero se guarda como `subtle`; `--paper` anula la elección guardada durante un inicio.
 - Cada ventana tiene su propio editor (números de línea, colores de sintaxis, selección, deshacer/rehacer, cursor) y sus propios ajustes. El editor trabaja con un archivo a la vez; no hay pestañas.
 - Guardar/Guardar como afectan a la ventana enfocada. Cerrar ventana ofrece guardar las ediciones de esa ventana y luego la cierra. En macOS la aplicación sigue en ejecución sin ventanas (Dock/Nuevo/Abrir vuelve a abrir una); otras plataformas se cierran con la última ventana. Salir pregunta por cada ventana modificada y se cancela si eliges Cancelar.
 - Cuando una ejecución falla, esa ventana vuelve a su editor, la línea de código culpable se resalta y la explicación aparece en un panel de tamaño completo justo debajo de esa línea. Los errores sin línea de origen aparecen en un panel en la parte inferior. Los errores de compilación te dejan en el editor en vez de girar a un dibujo en blanco.
@@ -29,14 +29,14 @@ En macOS, **Ayuda > Manual de Crayon** abre una guía Markdown desplazable en su
 Los scripts `.crayon` eligen un idioma con un comentario de encabezado en la primera línea no vacía:
 
 ```crayon
--- locale fr
+-- version 1
 ```
 
 El idioma elegido es estricto: solo se aceptan las palabras clave y los nombres de comando planos de ese idioma. Los nombres canónicos en inglés (`pen`, `line`, `if`, `end`, ...) producen un error de compilación que indica la palabra localizada. Los archivos sin directiva se comportan exactamente como antes (inglés). Los scripts `.lua` siguen siendo solo en inglés: no hay globales de Lua localizadas, y la ayuda y los errores de Lua siguen en inglés.
 
-Los idiomas integrados son `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` y `fi`. Los scripts localizados siguen generando Lua canónico, así que las tablas de la API y el comportamiento de Lua no cambian. Los nombres de teclas, botones/ejes del mando, botones del ratón y estilos de texto se aceptan en el idioma del script (`touche espace`, `dessiner_texte "..." gras`); los colores y los nombres de notas siguen en inglés canónico. La ayuda plana de `.crayon` y los errores de la API siguen el idioma del documento.
+Los idiomas integrados son `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` y `fi`. Los scripts localizados siguen generando Lua canónico, así que las tablas de la API y el comportamiento de Lua no cambian. Los nombres de teclas, botones/ejes del mando, botones del ratón y estilos de texto se aceptan en el idioma del script (`touche espace`, `dessinertexte "..." gras`); los colores y los nombres de notas siguen en inglés canónico. La ayuda plana de `.crayon` y los errores de la API siguen el idioma del documento.
 
-El idioma de la interfaz de la aplicación sigue el idioma del sistema macOS y se puede seleccionar en Ajustes (**Idioma**) o anular para un inicio con `--locale fr`. Los documentos nuevos de Crayon usan el idioma de la aplicación para su directiva y su programa de inicio. Los archivos de idioma están integrados y se pueden ampliar o reemplazar en `~/.crayon/locales/*.toml`; consulta [LOCALIZATION.md](LOCALIZATION.md).
+El idioma de la interfaz de la aplicación sigue el idioma del sistema macOS y se puede seleccionar en Ajustes (**Idioma**) o anular para un inicio con `--locale fr`. Los documentos nuevos de Crayon usan el idioma de la aplicación para su directiva y su programa de inicio. Los archivos de idioma están integrados y se pueden ampliar o reemplazar en `~/Library/Application Support/Crayon/locales/*.toml`; consulta [LOCALIZATION.md](LOCALIZATION.md).
 
 ## Errores
 
@@ -67,7 +67,7 @@ Las coordenadas de dibujo y los radios deben ser finitos y estar dentro de ±1e9
 - `dot(x, y, color?)` — un punto sólido con la opacidad estándar de Crayon (85 %), usando el ancho del lápiz actual. `color` es opcional.
 - `plot(x, y, color?)` — alias de `dot` (se conserva por compatibilidad).
 - `blot(x, y)` — una marca tenue de la brocha con el lápiz actual. Repítela para crear tus propios trazos texturizados; `line`, `circle` y `arc` se construyen a partir de secuencias de estas. (Este era el comportamiento antiguo de `plot`.)
-- `flood_fill(x, y)` — rellena la región contigua.
+- `floodfill(x, y)` — rellena la región contigua.
 - `clear([color])` — borra la página actual y, opcionalmente, la rellena con un color.
 
 ## Lápiz
@@ -114,9 +114,9 @@ Prioridad de color: un `color` de la tabla de opciones, luego un color posiciona
 
 ## Páginas (libro animado)
 
-- `flip_on(fps)` — activa el modo de libro animado con doble búfer.
+- `flipon(fps)` — activa el modo de libro animado con doble búfer.
 - `flip()` — intercambia los búferes y cede hasta el siguiente fotograma.
-- `flip_off()` — desactiva el modo de libro animado.
+- `flipoff()` — desactiva el modo de libro animado.
 
 ## Lienzo
 
@@ -131,8 +131,8 @@ Prioridad de color: un `color` de la tabla de opciones, luego un color posiciona
 - `keyup(name)` — verdadero en el paso en que se suelta.
 - `mouse()` — devuelve `x, y` en coordenadas del lienzo.
 - `mouse.window()` — devuelve `x, y` en píxeles de la ventana.
-- `mouse_down(btn)` — verdadero mientras está pulsado (`left`, `right`, `middle`).
-- `mouse_click(btn)` — verdadero en el paso en que se hace clic.
+- `mousedown(btn)` — verdadero mientras está pulsado (`left`, `right`, `middle`).
+- `mouseclick(btn)` — verdadero en el paso en que se hace clic.
 
 Nombres de teclas: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC está reservado para girar la página y no se entrega a los scripts.
 
@@ -146,7 +146,7 @@ Nombres de teclas: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `
 
 ## Ajustes
 
-Cada script tiene un archivo TOML persistente en `~/.crayon/settings/<hash>.toml`, donde el hash se deriva de la ruta normalizada del script. El script sin título/del editor usa el contexto `<console>`. Mover o renombrar un script inicia un archivo de ajustes nuevo.
+Cada script tiene un archivo TOML persistente en `~/Library/Application Support/Crayon/settings/<hash>.toml`, donde el hash se deriva de la ruta normalizada del script. El script sin título/del editor usa el contexto `<console>`. Mover o renombrar un script inicia un archivo de ajustes nuevo.
 
 - `setting()` — devuelve un arreglo ordenado de claves de nivel superior.
 - `setting(key)` — devuelve el valor, o `nil` si falta la clave.
@@ -173,7 +173,7 @@ El archivo de ajustes es TOML editable por el usuario. Un archivo mal formado se
 
 ### Preferencias de la aplicación (macOS)
 
-**Crayon > Ajustes…** (Cmd+,) abre un panel nativo que guarda en cada cambio, sin botones Aceptar/Cancelar. Las preferencias son de toda la aplicación (no por script) y viven en `~/.crayon/preferences.toml`:
+**Crayon > Ajustes…** (Cmd+,) abre un panel nativo que guarda en cada cambio, sin botones Aceptar/Cancelar. Las preferencias son de toda la aplicación (no por script) y viven en `~/Library/Application Support/Crayon/preferences.toml`:
 
 - **Papel** selecciona la textura predeterminada. Internamente y en la línea de comandos, el valor claro predeterminado sigue siendo `subtle`; **Pergamino** es `parchment` y **Blanco liso** es `none`. Un flag `--paper` explícito anula el valor guardado solo para ese inicio.
 - **Mando** elige **Cualquier mando** (el primer mando conectado) o un modelo concreto. Si no está disponible, Crayon usa el primer mando conectado.
@@ -243,20 +243,32 @@ Los callbacks se ejecutan desde el bucle principal, fuera del renderizado y fuer
 
 En Linux/BSD, Crayon compila `muda` sin GTK; las llamadas a menús se aceptan pero no tienen efecto visible.
 
+## Rutas de archivos
+
+Cinco llamadas aceptan una ruta de archivo: `savepng(path)`, `music.load(path)`, `sound.load(path)`, `playmusic(path)` y la forma de ruta de `playsound(id or path)`. Una ruta absoluta se usa tal cual. Una ruta relativa se resuelve respecto al directorio del script en ejecución —la carpeta que contiene el archivo del script—, no respecto al directorio de trabajo actual de Crayon. La unión es puramente léxica: Crayon no expande `~`, no normaliza `..`, no comprueba que el archivo exista ni restringe el acceso a una jaula de seguridad.
+
+Existe un directorio de script siempre que el script tenga un archivo: uno pasado en la línea de comandos, abierto desde el Finder o con `open`, o abierto o guardado en el editor. Crayon canonicaliza la ruta del script cuando puede (si no, conserva la ruta tal como se escribió), así que un script con enlace simbólico se resuelve desde la carpeta del archivo real. Un documento sin título y la entrada estándar (stdin) no tienen archivo de script, así que las rutas relativas se quedan como están y el sistema operativo las resuelve respecto al directorio de trabajo del proceso, que depende de cómo se lanzó Crayon (un lanzamiento desde el Finder o el Dock suele usar `/`). Guardar como da una ruta al búfer sin título, así que las ejecuciones posteriores se resuelven junto al archivo guardado. El archivo de ajustes por script en `~/Library/Application Support/Crayon/settings/<hash>.toml` no tiene relación con la resolución de rutas y no cambia.
+
+Los scripts `.crayon` no tienen `io`, `os`, `package`, `load`, `loadfile`, `dofile` ni `require`; `savepng`, `playmusic` y `playsound` son su único acceso al sistema de archivos, y siguen las reglas anteriores. Los scripts `.lua` tienen las variables globales reales. `dofile` y `loadfile` están envueltos para resolver los nombres relativos como las cinco llamadas anteriores. `package.path` lleva como prefijo `<scriptdir>/?.lua;<scriptdir>/?/init.lua;`, así que `require` busca junto al script antes de recurrir a `./?.lua` relativo al directorio actual y a las rutas del sistema; `package.cpath` no se modifica. Las demás funciones básicas — `io.open`, `io.lines`, `os.remove`, `os.rename` y el resto de `io` y `os` — no se ajustan y siguen siendo relativas al directorio de trabajo del proceso.
+
+Por ejemplo, `music.load("sounds/theme.mid")` en `/Users/me/art/game.lua` abre `/Users/me/art/sounds/theme.mid`; la misma llamada desde un búfer sin título o la entrada estándar abre `sounds/theme.mid` respecto al directorio de trabajo del proceso. Usa una ruta absoluta cuando el resultado no deba depender de cómo se lanzó el script.
+
 ## Música (MIDI mediante SoundFont)
 
-- `music.load(path)` — carga una canción `.mid`.
+- `music.load(path)` — carga una canción `.mid`. Las rutas relativas se resuelven junto al script; consulta la sección Rutas de archivos.
 - `music.play()` — inicia la reproducción.
 - `music.pause()` — pausa la reproducción.
 - `music.stop()` — detiene la reproducción.
 - `music.loop(enabled)` — activa o desactiva la repetición.
 - `music.tempo(n)` — fija el multiplicador de tempo.
-- `music.volume(v)` — fija el volumen.
+- `music.volume(v)` — fija el volumen de `0` a `2` (por defecto `0.7`); los valores fuera de ese rango se limitan. El volumen musical maestro de Ajustes escala el resultado.
 - `music.playing()` — verdadero mientras se reproduce.
+
+La música se pausa automáticamente cuando la ventana pierde el foco (con «Seguir ejecutando sin foco» desactivado) o cuando Crayon se desactiva, y se reanuda desde la misma posición al recuperar el foco. Un `music.pause()` explícito sigue en pausa. Con esa preferencia desactivada, al pasar el foco entre dos ventanas de documento se sigue deteniendo el audio de la ventana anterior en lugar de reanudarlo, y los efectos de sonido se detienen siempre que la música se pausa de esta forma. Si no se puede abrir ningún dispositivo de salida de audio, `music.load` y `music.play` siguen teniendo éxito en silencio; `music.playing()` permanece entonces en falso.
 
 ## Sonido (muestras y voces)
 
-- `sound.load(path)` — carga un sonido; devuelve un id.
+- `sound.load(path)` — carga un sonido; devuelve un id. Las rutas relativas se resuelven junto al script; consulta la sección Rutas de archivos.
 - `sound.play(id, opts?)` — reproduce una vez. `opts`: `{ volume, pitch }`.
 - `sound.start(id, opts?)` — inicia una voz; devuelve el id de la voz. `opts`: `{ volume, pitch, loop }`.
 - `sound.pitch(voice_id, pitch)` — ajusta la relación de tono de una voz en ejecución.
@@ -265,13 +277,13 @@ En Linux/BSD, Crayon compila `muda` sin GTK; las llamadas a menús se aceptan pe
 
 ## Comodidades (para niños)
 
-- `playmusic(path)` — carga y reproduce un archivo de música.
-- `playsound(id or path)` — reproduce un id de sonido o carga y reproduce un archivo.
-- `playnote(note, duration?)` — reproduce una nota (número en Hz o nombre como "C4"); duración predeterminada 0,3 s.
+- `playmusic(path)` — carga y reproduce un archivo de música. Las rutas relativas se resuelven junto al script; consulta la sección Rutas de archivos.
+- `playsound(id or path)` — reproduce un id de sonido o carga y reproduce un archivo. Cuando se da una ruta, se resuelve junto al script; consulta la sección Rutas de archivos.
+- `playnote(note, duration?, volume?)` — reproduce una nota (número en Hz o nombre como "C4"); duración predeterminada 0,3 s, volumen predeterminado 1,0 (0–1).
 
 ## Mando
 
-- `gp(name)` — verdadero mientras está pulsado. Botones: `a`, `b`, `x`, `y`, `start`, `select`, `mode`, `lt`, `lt2`, `rt`, `rt2`, `lthumb`, `rthumb`, `up`, `down`, `left`, `right`.
+- `gp(name)` — verdadero mientras está pulsado. Botones: `abutton`, `bbutton`, `xbutton`, `ybutton`, `cbutton`, `zbutton`, `start`, `select`, `mode`, `lt`, `lt2`, `rt`, `rt2`, `lthumb`, `rthumb`, `up`, `down`, `left`, `right`.
 - `gpdown(name)` — verdadero en el paso en que se pulsa.
 - `gpup(name)` — verdadero en el paso en que se suelta.
 - `gpaxis(name)` — valor del eje en -1..1. Ejes: `leftx`, `lefty`, `rightx`, `righty`, `lt`, `rt`.
@@ -281,6 +293,6 @@ Los gatillos pueden llegar como botones (`lt`/`rt`) o como ejes según el contro
 
 ## Salida
 
-- `save_png(path)` — guarda la página actual como PNG. Captura el búfer que se está dibujando activamente; llama después de componer una página y antes de `flip()`.
+- `savepng(path)` — guarda la página actual como PNG. Captura el búfer que se está dibujando activamente; llama después de componer una página y antes de `flip()`. Las rutas relativas se resuelven junto al script; consulta la sección Rutas de archivos.
 - `fps(n)` — fija la velocidad de fotogramas del libro animado.
 - `help(topic)` — muestra la ayuda. Solo imprime temas planos de `.crayon`; los lanzamientos desde la línea de comandos escriben en la terminal, mientras que la ventana no muestra la salida normal. Los temas exclusivos de Lua (`menu`, `music`, `sound`, `window`, `text`, `reset`) se informan como errores.

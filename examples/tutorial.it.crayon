@@ -1,4 +1,98 @@
--- locale it
+-- version 1
+-- translate and e
+-- translate arc arco
+-- translate backspace cancella
+-- translate black nerissimo
+-- translate blot macchia
+-- translate bold grassetto
+-- translate break interrompi
+-- translate circle cerchio
+-- translate clear pulisci
+-- translate condensed condensato
+-- translate continue continua
+-- translate do fai
+-- translate dot punto
+-- translate down giù
+-- translate drawtext disegnatesto
+-- translate else altrimenti
+-- translate elseif altrimentise
+-- translate end fine
+-- translate enter invio
+-- translate escape esc
+-- translate expanded espanso
+-- translate false falso
+-- translate flip gira
+-- translate flipoff fermaanimazione
+-- translate flipon animazione
+-- translate floodfill riempi
+-- translate for per
+-- translate fps ips
+-- translate fullarc arcopieno
+-- translate fullcircle cerchiopieno
+-- translate fullpolygon poligonopieno
+-- translate fullrectangle rettangolopieno
+-- translate function funzione
+-- translate gp controller
+-- translate gpaxis controllerasse
+-- translate gpconnected controllerconnesso
+-- translate gpdown controllerpremuto
+-- translate gpup controllerlasciato
+-- translate heavy extragrassetto
+-- translate help aiuto
+-- translate if se
+-- translate italic corsivo
+-- translate key tasto
+-- translate keydown tastopremuto
+-- translate keyup tastolasciato
+-- translate left sinistra
+-- translate leftx assesinistrox
+-- translate lefty assesinistroy
+-- translate light leggero
+-- translate line linea
+-- translate local locale
+-- translate loop ciclo
+-- translate lt grillettosinistro
+-- translate lt2 grillettosinistro2
+-- translate lthumb levasinistra
+-- translate medium medio
+-- translate middle centro
+-- translate mouseclick mouseclic
+-- translate mousedown mousepremuto
+-- translate nil nullo
+-- translate normal normale
+-- translate not non
+-- translate or o
+-- translate pen penna
+-- translate playmusic suonamusica
+-- translate playnote suonanota
+-- translate playsound riproducisuono
+-- translate polygon poligono
+-- translate print stampa
+-- translate rectangle rettangolo
+-- translate regular regolare
+-- translate repeat ripeti
+-- translate return ritorna
+-- translate right destra
+-- translate rightx assedestrox
+-- translate righty assedestroy
+-- translate rt grillettodestro
+-- translate rt2 grillettodestro2
+-- translate rthumb levadestra
+-- translate savepng salvapng
+-- translate select seleziona
+-- translate semibold semigrassetto
+-- translate setting impostazione
+-- translate shift maiuscole
+-- translate space spazio
+-- translate start avvia
+-- translate then allora
+-- translate thickness spessore
+-- translate thin sottile
+-- translate true vero
+-- translate underline sottolineato
+-- translate until finoa
+-- translate up su
+-- translate while mentre
 
 -- =============================================================================
 -- Tutorial Crayon
@@ -34,41 +128,42 @@ ciclo
     -- ── Il sole ────────────────────────────────────────────────────────
     -- `penna` sceglie il colore usato da tutto ciò che viene disegnato dopo.
     penna yellow
-    -- `cerchio_pieno cx cy r` disegna un disco PIENO centrato in (cx, cy).
-    cerchio_pieno 1400 120 80
+    -- `cerchiopieno cx cy r` disegna un disco PIENO centrato in (cx, cy).
+    cerchiopieno 1400 120 80
 
     -- ── L'albero ───────────────────────────────────────────────────────
     penna sienna                          -- un marrone per il tronco
-    rettangolo_pieno 220 700 60 220       -- tronco: x, y, larghezza, altezza
+    rettangolopieno 220 700 60 240       -- tronco: x, y, larghezza, altezza
     penna forestgreen                     -- un verde per le foglie
-    cerchio_pieno 250 640 90              -- tre ciuffi di foglie
-    cerchio_pieno 200 700 70
-    cerchio_pieno 300 700 70
+    cerchiopieno 250 640 90              -- tre ciuffi di foglie
+    cerchiopieno 200 700 70
+    cerchiopieno 300 700 70
 
     -- ── La casa ───────────────────────────────────────────────────────
     penna white
-    rettangolo_pieno 700 700 320 240      -- i muri
+    rettangolopieno 700 700 320 240      -- i muri
     penna firebrick
-    -- `poligono_pieno x1 y1 x2 y2 ...` riempie una forma attraverso i suoi vertici.
-    poligono_pieno 680 700 1020 700 850 560 -- un tetto triangolare
+    -- `poligonopieno x1 y1 x2 y2 ...` riempie una forma attraverso i suoi vertici.
+    poligonopieno 640 700 1080 700 850 560 -- un tetto triangolare
     penna saddlebrown
-    rettangolo_pieno 820 820 80 120       -- la porta
+    rettangolopieno 820 820 80 120       -- la porta
     penna lightblue
-    rettangolo_pieno 740 740 60 60        -- una finestra
+    rettangolopieno 740 740 60 60        -- una finestra
+    rettangolopieno 915 740 60 60        -- una finestra
 
     -- ── Il terreno ─────────────────────────────────────────────────────
     penna limegreen
-    rettangolo_pieno 0 940 1600 260       -- l'erba in fondo
+    rettangolopieno 0 940 1600 260       -- l'erba in fondo
 
     -- ── L'auto in movimento ───────────────────────────────────────────
     -- L'auto è fatta di pochi rettangoli e due cerchi, tutti posizionati con
     -- `car_x`, quindi muovere `car_x` muove tutta l'auto.
     penna red
-    rettangolo_pieno car_x 880 220 60            -- la carrozzeria
-    rettangolo_pieno (car_x + 30) 840 120 40     -- l'abitacolo
+    rettangolopieno car_x 880 220 60            -- la carrozzeria
+    rettangolopieno (car_x + 30) 840 120 40     -- l'abitacolo
     penna black
-    cerchio_pieno (car_x + 40) 940 30            -- la ruota anteriore
-    cerchio_pieno (car_x + 180) 940 30           -- la ruota posteriore
+    cerchiopieno (car_x + 40) 940 30            -- la ruota anteriore
+    cerchiopieno (car_x + 180) 940 30           -- la ruota posteriore
 
     -- Muovi l'auto a destra e riportala a sinistra quando esce dalla pagina
     -- (la pagina è larga 1600).
@@ -77,10 +172,10 @@ ciclo
         car_x = -300
     fine
 
-    -- `disegna_testo` scrive una riga di testo. Poiché `pulisci` ha azzerato il
+    -- `disegnatesto` scrive una riga di testo. Poiché `pulisci` ha azzerato il
     -- cursore del testo, questo titolo resta in alto a sinistra a ogni fotogramma.
     penna darkblue
-    disegna_testo "La Mia Casa Crayon" grassetto
+    disegnatesto "La Mia Casa Crayon" grassetto
 
     -- `gira` è la fine del fotogramma: mostra ciò che hai disegnato e aspetta il
     -- prossimo. Ogni ciclo di animazione deve finire con `gira`.

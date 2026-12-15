@@ -1,3 +1,4 @@
+-- version 1
 -- solitaire.lua — Klondike solitaire for Crayon
 -- Drag a card (or a valid sequence) onto a destination, or click a card and
 -- then click where it should go. Double-click sends a card to the best place.
@@ -7,7 +8,7 @@
 -- buffer and presented with flip(), so a dragged stack can be redrawn every
 -- frame above the board without leaving trails.
 
-flip_on(60)
+flipon(60)
 math.randomseed(os.time())
 
 -- ─── Constants ──────────────────────────────────────────────────────────
@@ -288,7 +289,7 @@ load_best()
 
 local best_item = nil
 local sound_item, music_item, draw1_item, draw3_item = nil, nil, nil, nil
-local volume_items = {}
+local sound_volume_items, music_volume_items = {}, {}
 local VOLUME_PRESETS = { 0.25, 0.5, 0.75, 1.0 }
 local refresh_menu_checks = nil
 
@@ -326,8 +327,8 @@ local function load_first_sound(paths)
   return nil
 end
 
-local click_sound = load_first_sound({ "click sound.wav", "examples/click sound.wav" })
-local pop_sound = load_first_sound({ "pop.wav", "examples/pop.wav" })
+local click_sound = load_first_sound({ "solitaire.click.wav" })
+local pop_sound = load_first_sound({ "solitaire.pop.wav" })
 
 local function play_effect(id, pitch, volume)
   if not sound_enabled or not id then return end
@@ -353,7 +354,7 @@ local function play_invalid()
   play_effect(click_sound, 0.62, sound_volume * 0.8)
 end
 
-local MUSIC_PATHS = { "examples/my song.mid", "my song.mid", "assets/demo.mid" }
+local MUSIC_PATHS = { "solitaire.mid" }
 local music_loaded = false
 
 local function ensure_music()
@@ -406,8 +407,14 @@ local function set_music(enabled)
   end
 end
 
-local function set_volume(value)
+local function set_sound_volume(value)
   sound_volume = value
+  save_options()
+  if refresh_menu_checks then refresh_menu_checks() end
+  play_click()
+end
+
+local function set_music_volume(value)
   music_volume = value
   save_options()
   apply_music_volume()
@@ -420,11 +427,11 @@ refresh_menu_checks = function()
   if music_item then pcall(menu.set_checked, music_item, music_enabled) end
   if draw1_item then pcall(menu.set_checked, draw1_item, draw_count == 1) end
   if draw3_item then pcall(menu.set_checked, draw3_item, draw_count == 3) end
-  for i, item in ipairs(volume_items) do
-    local preset = VOLUME_PRESETS[i]
-    pcall(menu.set_checked, item,
-      math.abs(sound_volume - preset) < 0.01 and
-      math.abs(music_volume - preset) < 0.01)
+  for i, item in ipairs(sound_volume_items) do
+    pcall(menu.set_checked, item, math.abs(sound_volume - VOLUME_PRESETS[i]) < 0.01)
+  end
+  for i, item in ipairs(music_volume_items) do
+    pcall(menu.set_checked, item, math.abs(music_volume - VOLUME_PRESETS[i]) < 0.01)
   end
   update_best_item()
 end
@@ -997,7 +1004,7 @@ local function update_drag()
     return
   end
 
-  local down = mouse_down("left")
+  local down = mousedown("left")
   local mx, my = mouse()
   if down then
     if not drag.active then
@@ -1448,14 +1455,19 @@ local function create_menus()
     checked = music_enabled,
     on_click = function() set_music(not music_enabled) end,
   })
-  local volume = menu.submenu(audio, "Volume")
-  volume_items = {}
+  local sound_volume_menu = menu.submenu(audio, "Sound volume")
+  local music_volume_menu = menu.submenu(audio, "Music volume")
+  sound_volume_items, music_volume_items = {}, {}
   for i = 1, #VOLUME_PRESETS do
     local preset = VOLUME_PRESETS[i]
-    volume_items[i] = menu.item(volume, string.format("%d%%", math.floor(preset * 100 + 0.5)), {
-      checked = math.abs(sound_volume - preset) < 0.01
-        and math.abs(music_volume - preset) < 0.01,
-      on_click = function() set_volume(preset) end,
+    local label = string.format("%d%%", math.floor(preset * 100 + 0.5))
+    sound_volume_items[i] = menu.item(sound_volume_menu, label, {
+      checked = math.abs(sound_volume - preset) < 0.01,
+      on_click = function() set_sound_volume(preset) end,
+    })
+    music_volume_items[i] = menu.item(music_volume_menu, label, {
+      checked = math.abs(music_volume - preset) < 0.01,
+      on_click = function() set_music_volume(preset) end,
     })
   end
   refresh_menu_checks()
@@ -1485,7 +1497,7 @@ while true do
     if keydown("r") then new_game() end
     if keydown("space") and not (drag and drag.active) then draw_stock() end
 
-    if mouse_click("left") then
+    if mouseclick("left") then
       handle_click()
     end
     update_drag()

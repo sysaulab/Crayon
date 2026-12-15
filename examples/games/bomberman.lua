@@ -1,8 +1,9 @@
+-- version 1
 -- bomberman.lua — Crayon Blast: a grid-based bomb-'em-up
 -- Arrows / WASD move, Space drops a bomb, P pauses, R restarts.
 -- Blow up every foe to clear the area. Gamepad: D-pad + A/B.
 
-flip_on(60)
+flipon(60)
 
 -- ─── Tunables ───────────────────────────────────────────────────────────
 local COLS, ROWS       = 15, 13
@@ -637,7 +638,7 @@ local function update(dt)
   if keydown("r") then
     return "restart"
   end
-  if keydown("space") or gpdown("a") or gpdown("b") then
+  if keydown("space") or gpdown("abutton") or gpdown("bbutton") then
     place_bomb()
   end
 
@@ -1000,7 +1001,7 @@ local function next_level()
 end
 
 local function start_pressed()
-  return keydown("space") or keydown("enter") or gpdown("a") or gpdown("start")
+  return keydown("space") or keydown("enter") or gpdown("abutton") or gpdown("start")
 end
 
 -- ─── Main Loop ──────────────────────────────────────────────────────────

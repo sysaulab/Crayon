@@ -1,3 +1,4 @@
+-- version 1
 -- Native menu demo (the menu API is Lua-only).
 -- Run with: cargo run -- examples/menu.lua
 

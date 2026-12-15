@@ -15,13 +15,17 @@ Ein Programm ist wie ein Rezept. Jede Zeile sagt Crayon, was zu tun ist. Die Rei
 Probiere das im Editor aus und drücke dann ESC:
 
 ```crayon
--- locale de
+-- version 1
+-- translate clear leeren
+-- translate fullcircle gefüllterkreis
+-- translate pen stift
+
 leeren skyblue
 stift yellow
-gefüllter_kreis 800 300 100
+gefüllterkreis 800 300 100
 ```
 
-`leeren` füllt die Seite. `stift` wählt eine Farbe. `gefüllter_kreis` zeichnet einen gefüllten Kreis.
+`leeren` füllt die Seite. `stift` wählt eine Farbe. `gefüllterkreis` zeichnet einen gefüllten Kreis.
 
 ## 2. Formen
 
@@ -31,27 +35,31 @@ Crayon hat einfache Zeichenbefehle. Die meisten erwarten Koordinaten in Pixeln. 
 |---|---|
 | `linie x1 y1 x2 y2` | Eine gerade Linie |
 | `kreis cx cy r` | Einen Kreisumriss |
-| `gefüllter_kreis cx cy r` | Einen gefüllten Kreis |
+| `gefüllterkreis cx cy r` | Einen gefüllten Kreis |
 | `rechteck x y b h` | Einen Rechteckumriss |
-| `gefülltes_rechteck x y b h` | Ein gefülltes Rechteck |
+| `gefülltesrechteck x y b h` | Ein gefülltes Rechteck |
 | `vieleck x1 y1 x2 y2 ...` | Einen geschlossenen Umriss |
-| `gefülltes_vieleck x1 y1 x2 y2 ...` | Eine gefüllte Form |
+| `gefülltesvieleck x1 y1 x2 y2 ...` | Eine gefüllte Form |
 | `punkt x y` | Einen festen Punkt |
 | `fleck x y` | Einen schwachen Farbfleck |
 
 Hier ist ein einfaches Haus:
 
 ```crayon
--- locale de
+-- version 1
+-- translate fullpolygon gefülltesvieleck
+-- translate fullrectangle gefülltesrechteck
+-- translate pen stift
+
 stift brown
-gefülltes_rechteck 550 600 400 300
+gefülltesrechteck 550 600 400 300
 stift red
-gefülltes_vieleck 520 600 750 420 980 600
+gefülltesvieleck 520 600 750 420 980 600
 stift black
-gefülltes_rechteck 700 760 100 140
+gefülltesrechteck 700 760 100 140
 stift lightyellow
-gefülltes_rechteck 590 670 80 80
-gefülltes_rechteck 830 670 80 80
+gefülltesrechteck 590 670 80 80
+gefülltesrechteck 830 670 80 80
 ```
 
 ## 3. Farben
@@ -59,11 +67,15 @@ gefülltes_rechteck 830 670 80 80
 Verwende X11-Farbnamen wie `red`, `skyblue`, `lightyellow` oder `light goldenrod yellow`. Namen aus mehreren Wörtern brauchen Anführungszeichen. Du kannst auch Hex-Farben verwenden: `#f00` ist Rot und `#FF0000` ist dasselbe Rot.
 
 ```crayon
--- locale de
+-- version 1
+-- translate fullcircle gefüllterkreis
+-- translate line linie
+-- translate pen stift
+
 stift "light goldenrod yellow"
 linie 100 100 500 500
 stift #2a9d8f
-gefüllter_kreis 800 600 120
+gefüllterkreis 800 600 120
 ```
 
 ## 4. Variablen und Mathematik
@@ -71,18 +83,24 @@ gefüllter_kreis 800 600 120
 Eine **Variable** speichert einen Wert, damit du ihn später verwenden kannst. Das macht Bilder leichter änderbar. Variablennamen dürfen auch deutsch sein, wie `mitte_x` oder `radius`; Crayon zeigt sie in Fehlern unverändert.
 
 ```crayon
--- locale de
+-- version 1
+-- translate fullcircle gefüllterkreis
+-- translate pen stift
+
 mitte_x = 800
 mitte_y = 600
 radius = 120
 stift orange
-gefüllter_kreis mitte_x mitte_y radius
+gefüllterkreis mitte_x mitte_y radius
 ```
 
 Du kannst mit `+`, `-`, `*` und `/` rechnen:
 
 ```crayon
--- locale de
+-- version 1
+-- translate line linie
+-- translate pen stift
+
 anfang = 300
 schluss = anfang + 500
 stift blue
@@ -94,14 +112,21 @@ linie anfang 900 schluss 900
 `wenn` führt einige Zeilen nur aus, wenn etwas wahr ist. `sonst` führt andernfalls andere Zeilen aus. `ende` schließt das `wenn`.
 
 ```crayon
--- locale de
+-- version 1
+-- translate drawtext textschreiben
+-- translate else sonst
+-- translate end ende
+-- translate if wenn
+-- translate pen stift
+-- translate then dann
+
 punkte = 7
 wenn punkte > 5 dann
   stift green
-  text_schreiben "Gut gemacht!"
+  textschreiben "Gut gemacht!"
 sonst
   stift red
-  text_schreiben "Versuch es noch einmal"
+  textschreiben "Versuch es noch einmal"
 ende
 ```
 
@@ -110,11 +135,19 @@ ende
 Eine `schleife` wiederholt die Zeilen in ihrem Inneren, bis etwas sie stoppt. `abbrechen` verlässt die Schleife. `ende` schließt die Schleife.
 
 ```crayon
--- locale de
+-- version 1
+-- translate break abbrechen
+-- translate end ende
+-- translate fullcircle gefüllterkreis
+-- translate if wenn
+-- translate loop schleife
+-- translate pen stift
+-- translate then dann
+
 stift blue
 x = 100
 schleife
-  gefüllter_kreis x 300 20
+  gefüllterkreis x 300 20
   x = x + 60
   wenn x > 1000 dann
     abbrechen
@@ -124,34 +157,60 @@ ende
 
 ## 7. Animation mit Drehen
 
-Crayon kann Bilder wie in einem Daumenkino zeigen. `animation` startet das Daumenkino. Jedes Mal, wenn du `drehen` aufrufst, zeigt Crayon die aktuelle Zeichnung und wartet auf das nächste Bild. `animation_aus` stoppt.
+Crayon kann Bilder wie in einem Daumenkino zeigen. `animationan` startet das Daumenkino. Jedes Mal, wenn du `drehen` aufrufst, zeigt Crayon die aktuelle Zeichnung und wartet auf das nächste Bild. `animationaus` stoppt.
 
 ```crayon
--- locale de
-animation_an 30
+-- version 1
+-- translate break abbrechen
+-- translate clear leeren
+-- translate end ende
+-- translate flip drehen
+-- translate flipoff animationaus
+-- translate flipon animationan
+-- translate fullcircle gefüllterkreis
+-- translate if wenn
+-- translate loop schleife
+-- translate pen stift
+-- translate then dann
+
+animationan 30
 bild = 0
 schleife
   leeren skyblue
   stift yellow
-  gefüllter_kreis 200 + bild * 8 300 80
+  gefüllterkreis 200 + bild * 8 300 80
   bild = bild + 1
   wenn bild > 100 dann
     abbrechen
   ende
   drehen
 ende
-animation_aus
+animationaus
 ```
 
-Die Zahl nach `animation` ist die Bildrate: 30 Bilder pro Sekunde.
+Die Zahl nach `animationan` ist die Bildrate: 30 Bilder pro Sekunde.
 
 ## 8. Eine ganze Szene: Haus, Sonne und Familie
 
 Jetzt setzen wir alles zusammen. Dieses Programm zeichnet ein Haus, eine Sonne und drei Menschen. Die Sonne wandert über den Himmel und die Menschen winken.
 
 ```crayon
--- locale de
-animation_an 30
+-- version 1
+-- translate clear leeren
+-- translate else sonst
+-- translate end ende
+-- translate flip drehen
+-- translate flipon animationan
+-- translate fullcircle gefüllterkreis
+-- translate fullpolygon gefülltesvieleck
+-- translate fullrectangle gefülltesrechteck
+-- translate if wenn
+-- translate line linie
+-- translate loop schleife
+-- translate pen stift
+-- translate then dann
+
+animationan 30
 bild = 0
 sonne_x = 250
 
@@ -160,7 +219,7 @@ schleife
 
   -- Sonne und Strahlen
   stift yellow
-  gefüllter_kreis sonne_x 240 90
+  gefüllterkreis sonne_x 240 90
   linie sonne_x - 140 240 sonne_x - 100 240
   linie sonne_x + 100 240 sonne_x + 140 240
   linie sonne_x 100 sonne_x 140
@@ -172,34 +231,34 @@ schleife
 
   -- Boden
   stift green
-  gefülltes_rechteck 0 900 1600 300
+  gefülltesrechteck 0 900 1600 300
 
   -- Haus
   stift brown
-  gefülltes_rechteck 550 600 400 300
+  gefülltesrechteck 550 600 400 300
   stift red
-  gefülltes_vieleck 520 600 750 420 980 600
+  gefülltesvieleck 520 600 750 420 980 600
   stift black
-  gefülltes_rechteck 700 760 100 140
+  gefülltesrechteck 700 760 100 140
   stift lightyellow
-  gefülltes_rechteck 590 670 80 80
-  gefülltes_rechteck 830 670 80 80
+  gefülltesrechteck 590 670 80 80
+  gefülltesrechteck 830 670 80 80
 
   -- Menschen
   welle = bild % 20
 
   stift black
-  gefüllter_kreis 1120 760 35
+  gefüllterkreis 1120 760 35
   linie 1120 795 1120 910
   linie 1120 910 1090 990
   linie 1120 910 1150 990
 
-  gefüllter_kreis 1320 740 35
+  gefüllterkreis 1320 740 35
   linie 1320 775 1320 900
   linie 1320 900 1290 980
   linie 1320 900 1350 980
 
-  gefüllter_kreis 1220 850 25
+  gefüllterkreis 1220 850 25
   linie 1220 875 1220 960
   linie 1220 960 1200 1010
   linie 1220 960 1240 1010
@@ -231,21 +290,28 @@ Die Sonne bewegt sich, weil sich `sonne_x` in jedem Bild ändert. Die Arme ände
 
 ## 9. Text
 
-`text_schreiben` schreibt Text an der Cursorposition und rückt in die nächste Zeile vor:
+`textschreiben` schreibt Text an der Cursorposition und rückt in die nächste Zeile vor:
 
 ```crayon
--- locale de
+-- version 1
+-- translate drawtext textschreiben
+-- translate pen stift
+
 stift black
-text_schreiben "Hallo!"
-text_schreiben "Crayon kann auch schreiben."
+textschreiben "Hallo!"
+textschreiben "Crayon kann auch schreiben."
 ```
 
 Textstile sind Wörter wie `fett`, `kursiv`, `unterstrichen`, `dünn`, `regulär`, `extrafett`, `schwarz`, `schmal` und `breit`.
 
 ```crayon
--- locale de
-text_schreiben "Tolle Neuigkeit" fett
-text_schreiben "Eine leise Notiz" kursiv
+-- version 1
+-- translate bold fett
+-- translate drawtext textschreiben
+-- translate italic kursiv
+
+textschreiben "Tolle Neuigkeit" fett
+textschreiben "Eine leise Notiz" kursiv
 ```
 
 ## 10. Wenn etwas schiefgeht

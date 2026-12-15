@@ -347,13 +347,21 @@ mod tests {
             let blocks = fences(manual_text(&locale));
             assert!(blocks.len() >= 10, "{code}");
             for (index, block) in blocks.iter().enumerate() {
-                if code != "en" {
-                    assert!(
-                        block.trim_start().starts_with(&format!("-- locale {code}")),
-                        "{code} block {index} is missing its directive"
-                    );
-                }
-                crate::crayon_lang::transpile(block, registry, None).unwrap_or_else(|error| {
+                // Manual code blocks may still carry the legacy `-- locale`
+                // header; force that locale for the documentation check.
+                let (source, forced) = if code != "en" {
+                    let marker = format!("-- locale {code}");
+                    if block.trim_start().starts_with(&marker) {
+                        let mut lines = block.lines();
+                        lines.next();
+                        (lines.collect::<Vec<_>>().join("\n"), Some(code))
+                    } else {
+                        (block.to_string(), None)
+                    }
+                } else {
+                    (block.to_string(), None)
+                };
+                crate::crayon_lang::transpile(&source, registry, forced).unwrap_or_else(|error| {
                     panic!("{code} block {index} does not transpile: {}", error.message)
                 });
             }
@@ -363,15 +371,27 @@ mod tests {
     #[test]
     fn localized_references_preserve_the_english_code_blocks() {
         let registry = LocaleRegistry::embedded();
-        let english = fences(reference_text(&registry.english()));
+        let english_text = reference_text(&registry.english());
+        let english = fences(&english_text);
         assert!(english.len() >= 7);
         for code in [
             "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
         ] {
             let locale = registry.resolve(code).expect("locale");
             let translated = reference_text(&locale);
-            assert_ne!(translated, reference_text(&registry.english()), "{code}");
-            assert_eq!(fences(translated), english, "{code}");
+            assert_ne!(translated, english_text, "{code}");
+            // The localization/version example is intentionally per-script;
+            // the remaining API snippets stay canonical English.
+            let api_blocks = |text: &str| -> Vec<String> {
+                fences(text)
+                    .into_iter()
+                    .filter(|block| {
+                        let trimmed = block.trim_start();
+                        !trimmed.starts_with("-- version") && !trimmed.contains("-- translate")
+                    })
+                    .collect()
+            };
+            assert_eq!(api_blocks(&translated), api_blocks(&english_text), "{code}");
             assert!(crate::markdown::parse(translated).len() > 20, "{code}");
         }
     }

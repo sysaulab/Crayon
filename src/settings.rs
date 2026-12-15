@@ -1,6 +1,6 @@
 //! Per-script persistent settings, stored as TOML.
 //!
-//! Each script gets its own file under `~/.crayon/settings/<hash>.toml`, where
+//! Each script gets its own file under `~/Library/Application Support/Crayon/settings/<hash>.toml`, where
 //! the hash is derived from the script's normalized path. Interactive commands
 //! use the same store under the `<console>` context (the untitled editor script).
 
@@ -138,33 +138,59 @@ impl SettingsStore {
 }
 
 fn settings_dir() -> Option<PathBuf> {
-    home_dir().map(|home| home.join(".crayon").join("settings"))
-}
-
-pub(crate) fn home_dir() -> Option<PathBuf> {
-    let var = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
-    var("HOME")
-        .map(PathBuf::from)
-        .or_else(|| var("USERPROFILE").map(PathBuf::from))
-        .or_else(|| {
-            let drive = var("HOMEDRIVE")?;
-            let path = var("HOMEPATH")?;
-            let mut home = PathBuf::from(drive);
-            home.push(path);
-            Some(home)
-        })
+    crate::storage::settings_dir()
 }
 
 /// Stable filename for a script path or the untitled editor script.
 fn file_name(context: Option<&str>) -> String {
+    file_name_for(context.map(std::path::Path::new))
+}
+
+fn file_name_for(context: Option<&std::path::Path>) -> String {
     let bytes = match context {
         Some(path) => fs::canonicalize(path)
             .ok()
             .map(|path| path.as_os_str().as_encoded_bytes().to_vec())
-            .unwrap_or_else(|| path.as_bytes().to_vec()),
+            .unwrap_or_else(|| path.as_os_str().as_encoded_bytes().to_vec()),
         None => b"<console>".to_vec(),
     };
     format!("{:016x}.toml", fnv1a64(&bytes))
+}
+
+/// The settings file for a script path (or `None` for the untitled script).
+pub(crate) fn settings_path_for(context: Option<&std::path::Path>) -> Option<PathBuf> {
+    settings_dir().map(|dir| dir.join(file_name_for(context)))
+}
+
+/// Move a per-script settings file. Missing sources are a successful no-op.
+pub(crate) fn move_settings_file(
+    old: &std::path::Path,
+    new: &std::path::Path,
+) -> std::io::Result<()> {
+    if old == new || !old.exists() {
+        return Ok(());
+    }
+    if new.exists() {
+        fs::remove_file(new)?;
+    }
+    match fs::rename(old, new) {
+        Ok(()) => Ok(()),
+        Err(_) => {
+            // Cross-device or Windows rename restrictions.
+            fs::copy(old, new)?;
+            fs::remove_file(old)?;
+            Ok(())
+        }
+    }
+}
+
+/// Remove a per-script settings file. Missing files are ignored.
+pub(crate) fn remove_settings_file(path: &std::path::Path) -> std::io::Result<()> {
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
 }
 
 pub(crate) fn read_capped(path: &Path) -> std::io::Result<String> {
@@ -560,6 +586,36 @@ mod tests {
         let reloaded = SettingsStore::load_with_dir(Some("/tmp/script.lua"), Some(dir.clone()));
         assert!(reloaded.get("volume").is_none());
 
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn settings_files_move_and_remove_without_touching_the_home() {
+        let dir = std::env::temp_dir().join(format!(
+            "crayon-settings-move-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let old = dir.join("old.toml");
+        let new = dir.join("new.toml");
+        fs::write(&old, "volume = 0.5\n").unwrap();
+        fs::write(&new, "stale = true\n").unwrap();
+
+        move_settings_file(&old, &new).expect("move settings");
+        assert!(!old.exists());
+        assert_eq!(fs::read_to_string(&new).unwrap(), "volume = 0.5\n");
+
+        // A missing source is a no-op (the script may never have had settings).
+        move_settings_file(&dir.join("missing.toml"), &new).expect("missing source");
+
+        remove_settings_file(&new).expect("remove settings");
+        assert!(!new.exists());
+        remove_settings_file(&new).expect("remove missing settings");
         let _ = fs::remove_dir_all(dir);
     }
 

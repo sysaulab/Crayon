@@ -1,3 +1,5 @@
+-- version 1
+
 -- =============================================================================
 -- Crayon Tutorial
 --
@@ -13,9 +15,9 @@
 -- drawing (press ESC) to see what happens.
 -- =============================================================================
 
--- `flip_on` turns on the animation. The number is how many frames to draw each
+-- `flipon` turns on the animation. The number is how many frames to draw each
 -- second. Without it, the program would just draw once and stop.
-flip_on 30
+flipon 30
 
 -- Variables remember values. Here we set the starting position of the car and
 -- the bird. They will change every frame.
@@ -35,11 +37,9 @@ loop
     -- `fullcircle cx cy r` draws a SOLID disc centered at (cx, cy).
     fullcircle 1400 120 80
 
-
-
     -- ── The tree ────────────────────────────────────────────────────────
     pen sienna                           -- a brown for the trunk
-    fullrectangle 220 700 60 220         -- trunk: x, y, width, height
+    fullrectangle 220 700 60 240         -- trunk: x, y, width, height
     pen forestgreen                      -- a green for the leaves
     fullcircle 250 640 90                -- three blobs of leaves
     fullcircle 200 700 70
@@ -50,11 +50,12 @@ loop
     fullrectangle 700 700 320 240        -- the walls
     pen firebrick
     -- `fullpolygon x1 y1 x2 y2 ...` fills a shape through its corner points.
-    fullpolygon 680 700 1020 700 850 560 -- a triangular roof
+    fullpolygon 640 700 1080 700 850 560 -- a triangular roof
     pen saddlebrown
     fullrectangle 820 820 80 120         -- the door
     pen lightblue
     fullrectangle 740 740 60 60          -- a window
+    fullrectangle 915 740 60 60          -- a window
 
     -- ── The ground ──────────────────────────────────────────────────────
     pen limegreen

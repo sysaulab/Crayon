@@ -38,6 +38,11 @@ pub enum UserEvent {
     PreferencesChanged(PreferencesChange),
     /// The native Settings window was closed.
     SettingsClosed,
+    /// A welcome-window action was chosen.
+    Welcome(crate::welcome::WelcomeAction),
+    /// The welcome window was closed.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    WelcomeClosed,
     /// The macOS color picker committed an RGB color.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     ColorPicked {
@@ -70,6 +75,10 @@ pub enum AppAction {
     Open,
     Save,
     SaveAs,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    Share,
+    Rename,
+    Delete,
     CloseWindow,
     #[cfg_attr(target_os = "macos", allow(dead_code))]
     Quit,
@@ -78,6 +87,8 @@ pub enum AppAction {
     Reference,
     ToggleTelemetry,
     Tutorial,
+    SelectAll,
+    Find,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     InsertColorPicker,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -134,6 +145,10 @@ enum MenuSlot {
     Open,
     Save,
     SaveAs,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    Share,
+    Rename,
+    Delete,
     CloseWindow,
     #[cfg_attr(target_os = "macos", allow(dead_code))]
     Quit,
@@ -149,6 +164,9 @@ enum MenuSlot {
     Telemetry,
     Games,
     Tutorial,
+    Edit,
+    SelectAll,
+    Find,
     Insert,
     ColorPicker,
     ColorByName,
@@ -178,6 +196,15 @@ impl BuiltinHandle {
             item.set_checked(on);
         }
     }
+
+    fn set_enabled(&self, enabled: bool) {
+        match self {
+            Self::Submenu(menu) => menu.set_enabled(enabled),
+            Self::Item(item) => item.set_enabled(enabled),
+            Self::Check(item) => item.set_enabled(enabled),
+            Self::Predefined(_) => {}
+        }
+    }
 }
 
 fn builtin_label(slot: MenuSlot, locale: &LocaleData) -> String {
@@ -188,6 +215,9 @@ fn builtin_label(slot: MenuSlot, locale: &LocaleData) -> String {
         MenuSlot::Open => locale.app_text("menu.open"),
         MenuSlot::Save => locale.app_text("menu.save"),
         MenuSlot::SaveAs => locale.app_text("menu.save_as"),
+        MenuSlot::Share => locale.app_text("menu.share"),
+        MenuSlot::Rename => locale.app_text("menu.rename"),
+        MenuSlot::Delete => locale.app_text("menu.delete"),
         MenuSlot::CloseWindow => locale.app_text("menu.close_window"),
         MenuSlot::Quit => locale.app_text("menu.quit"),
         MenuSlot::Settings => locale.app_text("menu.settings"),
@@ -202,6 +232,9 @@ fn builtin_label(slot: MenuSlot, locale: &LocaleData) -> String {
         MenuSlot::Telemetry => locale.app_text("menu.telemetry"),
         MenuSlot::Games => locale.app_text("menu.games"),
         MenuSlot::Tutorial => locale.app_text("menu.tutorial"),
+        MenuSlot::Edit => locale.app_text("menu.edit"),
+        MenuSlot::SelectAll => locale.app_text("menu.select_all"),
+        MenuSlot::Find => locale.app_text("menu.find"),
         MenuSlot::Insert => locale.app_text("menu.insert"),
         MenuSlot::ColorPicker => locale.app_text("menu.color_picker"),
         MenuSlot::ColorByName => locale.app_text("menu.color_by_name"),
@@ -244,6 +277,8 @@ pub struct MenuManager {
     insert_menus: Option<InsertMenus>,
     insert_language: Language,
     insert_locale: Arc<LocaleData>,
+    insert_version: u32,
+    insert_revision: u64,
     locale: Arc<LocaleData>,
     editor_builtin: Vec<(MenuSlot, BuiltinHandle)>,
     runner_builtin: Vec<(MenuSlot, BuiltinHandle)>,
@@ -282,6 +317,8 @@ impl MenuManager {
             insert_menus: None,
             insert_language: Language::Crayon,
             insert_locale: Arc::new(LocaleData::english()),
+            insert_version: crate::lang_spec::DEFAULT_API_VERSION,
+            insert_revision: 0,
             locale: Arc::new(LocaleData::english()),
             editor_builtin: Vec::new(),
             runner_builtin: Vec::new(),
@@ -308,11 +345,54 @@ impl MenuManager {
         }
     }
 
+    /// Enable or disable the File menu's Share/Rename/Delete items.
+    pub fn set_document_actions_enabled(&mut self, rename: bool, delete: bool, share: bool) {
+        for (slot, handle) in self.editor_builtin.iter() {
+            match slot {
+                MenuSlot::Share => handle.set_enabled(share),
+                MenuSlot::Rename => handle.set_enabled(rename),
+                MenuSlot::Delete => handle.set_enabled(delete),
+                _ => {}
+            }
+        }
+    }
+
     /// Rebuild the translated labels of the built-in File/app menu items.
     pub fn apply_language(&mut self, locale: Arc<LocaleData>) {
         self.locale = locale;
         for (slot, handle) in self.editor_builtin.iter().chain(self.runner_builtin.iter()) {
             handle.set_text(&builtin_label(*slot, &self.locale));
+        }
+    }
+
+    /// Re-scan the games directory and rebuild the File > Games submenu, so
+    /// the menu reflects the current directory contents (non-recursive)
+    /// without needing to restart the app.
+    pub fn refresh_games(&mut self) {
+        if self.editor_root.is_none() {
+            return;
+        }
+        let Some(submenu) = self.editor_builtin.iter().find_map(|(slot, handle)| {
+            if *slot != MenuSlot::Games {
+                return None;
+            }
+            match handle {
+                BuiltinHandle::Submenu(menu) => Some(menu.clone()),
+                _ => None,
+            }
+        }) else {
+            return;
+        };
+        for _ in 0..submenu.items().len() {
+            let _ = submenu.remove_at(0);
+        }
+        self.games_by_id.clear();
+        for (n, (label, path)) in crate::list_games().iter().enumerate() {
+            let id = MenuId::new(format!("crayon.w{}.game.{n}", self.key));
+            let item = MenuItem::with_id(id.clone(), label, true, None);
+            if submenu.append(&item).is_ok() {
+                self.games_by_id.insert(id, path.clone());
+            }
         }
     }
 
@@ -429,6 +509,14 @@ impl MenuManager {
         .map_err(|e| format!("could not create the File menu: {e}"))?;
 
         if self.key != 0 {
+            add_edit_menu(
+                &root,
+                &mut self.app_by_id,
+                self.key,
+                &self.locale,
+                &mut self.editor_builtin,
+            )
+            .map_err(|e| format!("could not create the Edit menu: {e}"))?;
             self.build_insert_menu(&root)
                 .map_err(|e| format!("could not create the Insert menu: {e}"))?;
         }
@@ -532,12 +620,24 @@ impl MenuManager {
     /// Update the Language/API menu items when the document language or its
     /// script locale directive changes. The color items (on macOS) are
     /// unaffected. Returns true when the submenus were rebuilt.
-    pub fn set_insert_context(&mut self, language: Language, locale: Arc<LocaleData>) -> bool {
-        if self.insert_language == language && self.insert_locale.code == locale.code {
+    pub fn set_insert_context(
+        &mut self,
+        language: Language,
+        locale: Arc<LocaleData>,
+        version: u32,
+        revision: u64,
+    ) -> bool {
+        if self.insert_language == language
+            && self.insert_locale.code == locale.code
+            && self.insert_version == version
+            && self.insert_revision == revision
+        {
             return false;
         }
         self.insert_language = language;
         self.insert_locale = locale;
+        self.insert_version = version;
+        self.insert_revision = revision;
         let Some(menus) = self.insert_menus.clone() else {
             return false;
         };
@@ -968,6 +1068,40 @@ fn remove_item(submenu: &Submenu, item: &MenuItemKind) -> muda::Result<()> {
     }
 }
 
+/// The editor-only Edit menu: Select All and Find.
+fn add_edit_menu(
+    root: &Menu,
+    app_by_id: &mut HashMap<MenuId, AppAction>,
+    key: u64,
+    locale: &LocaleData,
+    builtin: &mut Vec<(MenuSlot, BuiltinHandle)>,
+) -> muda::Result<()> {
+    let edit = Submenu::new(locale.app_text("menu.edit"), true);
+    builtin.push((MenuSlot::Edit, BuiltinHandle::Submenu(edit.clone())));
+
+    for (slot, slug, accelerator, action) in [
+        (
+            MenuSlot::SelectAll,
+            "select_all",
+            "CmdOrCtrl+A",
+            AppAction::SelectAll,
+        ),
+        (MenuSlot::Find, "find", "CmdOrCtrl+F", AppAction::Find),
+    ] {
+        let id = MenuId::new(format!("crayon.w{key}.app.{slug}"));
+        let item = MenuItem::with_id(
+            id.clone(),
+            builtin_label(slot, locale),
+            true,
+            accelerator.parse::<Accelerator>().ok(),
+        );
+        edit.append(&item)?;
+        builtin.push((slot, BuiltinHandle::Item(item)));
+        app_by_id.insert(id, action);
+    }
+    root.append(&edit)
+}
+
 /// A standard Help menu holding the built-in manual and API reference.
 fn add_help_menu(
     root: &Menu,
@@ -1072,35 +1206,68 @@ fn add_app_file_menu(
     file.append(&PredefinedMenuItem::separator())?;
 
     if document_actions {
-        for (slot, slug, accelerator, action, separator_after) in [
+        #[allow(clippy::type_complexity)]
+        let mut items: Vec<(MenuSlot, &str, Option<&str>, AppAction, bool, bool)> = vec![
             (
                 MenuSlot::Save,
                 "save",
-                "CmdOrCtrl+S",
+                Some("CmdOrCtrl+S"),
                 AppAction::Save,
+                true,
                 false,
             ),
             (
                 MenuSlot::SaveAs,
                 "save_as",
-                "CmdOrCtrl+Shift+S",
+                Some("CmdOrCtrl+Shift+S"),
                 AppAction::SaveAs,
+                true,
+                false,
+            ),
+        ];
+        #[cfg(target_os = "macos")]
+        items.push((
+            MenuSlot::Share,
+            "share",
+            None,
+            AppAction::Share,
+            false,
+            false,
+        ));
+        items.extend([
+            (
+                MenuSlot::Rename,
+                "rename",
+                None,
+                AppAction::Rename,
+                false,
+                false,
+            ),
+            (
+                MenuSlot::Delete,
+                "delete",
+                None,
+                AppAction::Delete,
+                false,
                 true,
             ),
             (
                 MenuSlot::CloseWindow,
                 "close",
-                "CmdOrCtrl+W",
+                Some("CmdOrCtrl+W"),
                 AppAction::CloseWindow,
+                true,
                 false,
             ),
-        ] {
+        ]);
+
+        for (slot, slug, accelerator, action, enabled, separator_after) in items {
             let id = MenuId::new(format!("crayon.w{key}.app.{slug}"));
             let item = MenuItem::with_id(
                 id.clone(),
                 builtin_label(slot, locale),
-                true,
-                accelerator.parse::<Accelerator>().ok(),
+                enabled,
+                accelerator.and_then(|value| value.parse::<Accelerator>().ok()),
             );
             file.append(&item)?;
             builtin.push((slot, BuiltinHandle::Item(item)));
@@ -1262,6 +1429,76 @@ mod tests {
         assert_eq!(builtin_label(MenuSlot::File, &ru), "Файл");
         assert_eq!(builtin_label(MenuSlot::Insert, &ru), "Вставка");
         assert_eq!(builtin_label(MenuSlot::Language, &ru), "Язык");
+    }
+
+    #[test]
+    fn edit_menu_labels_are_localized() {
+        let registry = crate::i18n::LocaleRegistry::embedded();
+        let en = registry.english();
+        assert_eq!(builtin_label(MenuSlot::Edit, &en), "Edit");
+        assert_eq!(builtin_label(MenuSlot::SelectAll, &en), "Select All");
+        assert_eq!(builtin_label(MenuSlot::Find, &en), "Find…");
+
+        let fr = registry.resolve("fr").expect("french");
+        assert_eq!(builtin_label(MenuSlot::Edit, &fr), "Édition");
+        assert_eq!(builtin_label(MenuSlot::SelectAll, &fr), "Tout sélectionner");
+        assert_eq!(builtin_label(MenuSlot::Find, &fr), "Rechercher…");
+    }
+
+    #[test]
+    fn rename_and_delete_labels_and_actions_route() {
+        let registry = crate::i18n::LocaleRegistry::embedded();
+        let en = registry.english();
+        assert_eq!(builtin_label(MenuSlot::Rename, &en), "Rename…");
+        assert_eq!(builtin_label(MenuSlot::Delete, &en), "Delete…");
+        let fr = registry.resolve("fr").expect("french");
+        assert_eq!(builtin_label(MenuSlot::Rename, &fr), "Renommer…");
+        assert_eq!(builtin_label(MenuSlot::Delete, &fr), "Supprimer…");
+
+        let mut manager = MenuManager::new(None, 5);
+        let rename = MenuId::new("crayon.w5.app.rename");
+        let delete = MenuId::new("crayon.w5.app.delete");
+        manager.app_by_id.insert(rename.clone(), AppAction::Rename);
+        manager.app_by_id.insert(delete.clone(), AppAction::Delete);
+        manager.queue_event(&MenuEvent { id: rename });
+        manager.queue_event(&MenuEvent { id: delete });
+        assert_eq!(
+            manager.drain_app_actions(),
+            vec![AppAction::Rename, AppAction::Delete]
+        );
+    }
+
+    #[test]
+    fn share_label_and_action_route() {
+        let registry = crate::i18n::LocaleRegistry::embedded();
+        let en = registry.english();
+        assert_eq!(builtin_label(MenuSlot::Share, &en), "Share…");
+        let fr = registry.resolve("fr").expect("french");
+        assert_eq!(builtin_label(MenuSlot::Share, &fr), "Partager…");
+
+        let mut manager = MenuManager::new(None, 5);
+        let share = MenuId::new("crayon.w5.app.share");
+        manager.app_by_id.insert(share.clone(), AppAction::Share);
+        manager.queue_event(&MenuEvent { id: share });
+        assert_eq!(manager.drain_app_actions(), vec![AppAction::Share]);
+    }
+
+    #[test]
+    fn edit_actions_route_to_app_actions() {
+        let mut manager = MenuManager::new(None, 5);
+        let select = MenuId::new("crayon.w5.app.select_all");
+        let find = MenuId::new("crayon.w5.app.find");
+        manager
+            .app_by_id
+            .insert(select.clone(), AppAction::SelectAll);
+        manager.app_by_id.insert(find.clone(), AppAction::Find);
+
+        manager.queue_event(&MenuEvent { id: select });
+        manager.queue_event(&MenuEvent { id: find });
+        assert_eq!(
+            manager.drain_app_actions(),
+            vec![AppAction::SelectAll, AppAction::Find]
+        );
     }
 
     #[test]

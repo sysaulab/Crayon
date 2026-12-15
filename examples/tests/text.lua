@@ -1,5 +1,6 @@
+-- version 1
 -- text.lua — advanced text.* API and variable-font axes
-flip_on(30)
+flipon(30)
 clear()
 pen("black")
 
@@ -28,4 +29,4 @@ text.draw(label, (canvas.w() - w) / 2, canvas.h() - h - 40,
           { size = 24, color = "crimson" })
 
 flip()
-flip_off()
+flipoff()

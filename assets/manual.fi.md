@@ -15,13 +15,17 @@ Ohjelma on kuin resepti. Jokainen rivi kertoo Crayonille, mitä tehdä. Järjest
 Kokeile tätä editorissa ja paina sitten ESC:
 
 ```crayon
--- locale fi
+-- version 1
+-- translate clear tyhjennä
+-- translate fullcircle ympyrätäytetty
+-- translate pen kynä
+
 tyhjennä skyblue
 kynä yellow
-ympyrä_täytetty 800 300 100
+ympyrätäytetty 800 300 100
 ```
 
-`tyhjennä` täyttää sivun. `kynä` valitsee värin. `ympyrä_täytetty` piirtää täytetyn ympyrän.
+`tyhjennä` täyttää sivun. `kynä` valitsee värin. `ympyrätäytetty` piirtää täytetyn ympyrän.
 
 ## 2. Muodot
 
@@ -31,27 +35,31 @@ Crayonissa on yksinkertaisia piirtokäskyjä. Useimmat ottavat koordinaatteja pi
 |---|---|
 | `viiva x1 y1 x2 y2` | Suora viiva |
 | `ympyrä cx cy r` | Ympyrän ääriviiva |
-| `ympyrä_täytetty cx cy r` | Täytetty ympyrä |
+| `ympyrätäytetty cx cy r` | Täytetty ympyrä |
 | `suorakaide x y w h` | Suorakaiteen ääriviiva |
-| `suorakaide_täytetty x y w h` | Täytetty suorakaide |
+| `suorakaidetäytetty x y w h` | Täytetty suorakaide |
 | `monikulmio x1 y1 x2 y2 ...` | Suljettu ääriviiva |
-| `monikulmio_täytetty x1 y1 x2 y2 ...` | Täytetty muoto |
+| `monikulmiotäytetty x1 y1 x2 y2 ...` | Täytetty muoto |
 | `piste x y` | Yksi kiinteä piste |
 | `tahra x y` | Yksi vaalea piste |
 
 Tässä on yksinkertainen talo:
 
 ```crayon
--- locale fi
+-- version 1
+-- translate fullpolygon monikulmiotäytetty
+-- translate fullrectangle suorakaidetäytetty
+-- translate pen kynä
+
 kynä brown
-suorakaide_täytetty 550 600 400 300
+suorakaidetäytetty 550 600 400 300
 kynä red
-monikulmio_täytetty 520 600 750 420 980 600
+monikulmiotäytetty 520 600 750 420 980 600
 kynä black
-suorakaide_täytetty 700 760 100 140
+suorakaidetäytetty 700 760 100 140
 kynä lightyellow
-suorakaide_täytetty 590 670 80 80
-suorakaide_täytetty 830 670 80 80
+suorakaidetäytetty 590 670 80 80
+suorakaidetäytetty 830 670 80 80
 ```
 
 ## 3. Värit
@@ -59,11 +67,15 @@ suorakaide_täytetty 830 670 80 80
 Käytä X11-värinimiä, kuten `red`, `skyblue`, `lightyellow` tai `light goldenrod yellow`. Moniosaiset nimet tarvitsevat lainausmerkit. Voit käyttää myös heksavärejä: `#f00` on punainen ja `#FF0000` on sama punainen.
 
 ```crayon
--- locale fi
+-- version 1
+-- translate fullcircle ympyrätäytetty
+-- translate line viiva
+-- translate pen kynä
+
 kynä "light goldenrod yellow"
 viiva 100 100 500 500
 kynä #2a9d8f
-ympyrä_täytetty 800 600 120
+ympyrätäytetty 800 600 120
 ```
 
 ## 4. Muuttujat ja matematiikka
@@ -71,18 +83,24 @@ ympyrä_täytetty 800 600 120
 **Muuttuja** tallentaa arvon, jotta voit käyttää sitä myöhemmin. Se tekee kuvien muuttamisesta helpompaa.
 
 ```crayon
--- locale fi
+-- version 1
+-- translate fullcircle ympyrätäytetty
+-- translate pen kynä
+
 cx = 800
 cy = 600
 r = 120
 kynä orange
-ympyrä_täytetty cx cy r
+ympyrätäytetty cx cy r
 ```
 
 Voit laskea merkinnöillä `+`, `-`, `*` ja `/`:
 
 ```crayon
--- locale fi
+-- version 1
+-- translate line viiva
+-- translate pen kynä
+
 left = 300
 right = left + 500
 kynä blue
@@ -94,14 +112,21 @@ viiva left 900 right 900
 `jos` suorittaa joitakin rivejä vain, kun jokin on tosi. `muuten` suorittaa muita rivejä. `loppu` sulkee `jos`-lohkon.
 
 ```crayon
--- locale fi
+-- version 1
+-- translate drawtext kirjoitateksti
+-- translate else muuten
+-- translate end loppu
+-- translate if jos
+-- translate pen kynä
+-- translate then niin
+
 score = 7
 jos score > 5 niin
   kynä green
-  kirjoita_teksti "Hienoa työtä!"
+  kirjoitateksti "Hienoa työtä!"
 muuten
   kynä red
-  kirjoita_teksti "Yritä uudelleen"
+  kirjoitateksti "Yritä uudelleen"
 loppu
 ```
 
@@ -110,11 +135,19 @@ loppu
 `silmukka` toistaa sisällään olevat rivit, kunnes jokin pysäyttää sen. `katkaise` poistuu silmukasta. `loppu` sulkee silmukan.
 
 ```crayon
--- locale fi
+-- version 1
+-- translate break katkaise
+-- translate end loppu
+-- translate fullcircle ympyrätäytetty
+-- translate if jos
+-- translate loop silmukka
+-- translate pen kynä
+-- translate then niin
+
 kynä blue
 x = 100
 silmukka
-  ympyrä_täytetty x 300 20
+  ympyrätäytetty x 300 20
   x = x + 60
   jos x > 1000 niin
     katkaise
@@ -124,23 +157,35 @@ loppu
 
 ## 7. Animaatio käännöllä
 
-Crayon voi näyttää ruutuja kuin flippikirja. `animaatio` käynnistää flippikirjan. Joka kerta kun kutsut `käännä`, Crayon näyttää nykyisen piirustuksen ja odottaa seuraavaa ruutua. `animaatio_pois` pysäyttää sen.
+Crayon voi näyttää ruutuja kuin flippikirja. `animaatio` käynnistää flippikirjan. Joka kerta kun kutsut `käännä`, Crayon näyttää nykyisen piirustuksen ja odottaa seuraavaa ruutua. `animaatiopois` pysäyttää sen.
 
 ```crayon
--- locale fi
+-- version 1
+-- translate break katkaise
+-- translate clear tyhjennä
+-- translate end loppu
+-- translate flip käännä
+-- translate flipoff animaatiopois
+-- translate flipon animaatio
+-- translate fullcircle ympyrätäytetty
+-- translate if jos
+-- translate loop silmukka
+-- translate pen kynä
+-- translate then niin
+
 animaatio 30
 frame = 0
 silmukka
   tyhjennä skyblue
   kynä yellow
-  ympyrä_täytetty 200 + frame * 8 300 80
+  ympyrätäytetty 200 + frame * 8 300 80
   frame = frame + 1
   jos frame > 100 niin
     katkaise
   loppu
   käännä
 loppu
-animaatio_pois
+animaatiopois
 ```
 
 Luku `animaatio`-komennon jälkeen on ruutunopeus: 30 ruutua sekunnissa.
@@ -150,7 +195,21 @@ Luku `animaatio`-komennon jälkeen on ruutunopeus: 30 ruutua sekunnissa.
 Nyt laitetaan kaikki yhteen. Tämä ohjelma piirtää talon, auringon ja kolme ihmistä. Aurinko liikkuu taivaan poikki ja ihmiset vilkuttavat.
 
 ```crayon
--- locale fi
+-- version 1
+-- translate clear tyhjennä
+-- translate else muuten
+-- translate end loppu
+-- translate flip käännä
+-- translate flipon animaatio
+-- translate fullcircle ympyrätäytetty
+-- translate fullpolygon monikulmiotäytetty
+-- translate fullrectangle suorakaidetäytetty
+-- translate if jos
+-- translate line viiva
+-- translate loop silmukka
+-- translate pen kynä
+-- translate then niin
+
 animaatio 30
 frame = 0
 sunx = 250
@@ -160,7 +219,7 @@ silmukka
 
   -- aurinko ja säteet
   kynä yellow
-  ympyrä_täytetty sunx 240 90
+  ympyrätäytetty sunx 240 90
   viiva sunx - 140 240 sunx - 100 240
   viiva sunx + 100 240 sunx + 140 240
   viiva sunx 100 sunx 140
@@ -172,34 +231,34 @@ silmukka
 
   -- maa
   kynä green
-  suorakaide_täytetty 0 900 1600 300
+  suorakaidetäytetty 0 900 1600 300
 
   -- talo
   kynä brown
-  suorakaide_täytetty 550 600 400 300
+  suorakaidetäytetty 550 600 400 300
   kynä red
-  monikulmio_täytetty 520 600 750 420 980 600
+  monikulmiotäytetty 520 600 750 420 980 600
   kynä black
-  suorakaide_täytetty 700 760 100 140
+  suorakaidetäytetty 700 760 100 140
   kynä lightyellow
-  suorakaide_täytetty 590 670 80 80
-  suorakaide_täytetty 830 670 80 80
+  suorakaidetäytetty 590 670 80 80
+  suorakaidetäytetty 830 670 80 80
 
   -- ihmiset
   wave = frame % 20
 
   kynä black
-  ympyrä_täytetty 1120 760 35
+  ympyrätäytetty 1120 760 35
   viiva 1120 795 1120 910
   viiva 1120 910 1090 990
   viiva 1120 910 1150 990
 
-  ympyrä_täytetty 1320 740 35
+  ympyrätäytetty 1320 740 35
   viiva 1320 775 1320 900
   viiva 1320 900 1290 980
   viiva 1320 900 1350 980
 
-  ympyrä_täytetty 1220 850 25
+  ympyrätäytetty 1220 850 25
   viiva 1220 875 1220 960
   viiva 1220 960 1200 1010
   viiva 1220 960 1240 1010
@@ -231,21 +290,28 @@ Aurinko liikkuu, koska `sunx` muuttuu joka ruudulla. Kädet muuttuvat, koska `wa
 
 ## 9. Teksti
 
-`kirjoita_teksti` kirjoittaa tekstiä kohdistimen kohdalle ja siirtyy seuraavalle riville:
+`kirjoitateksti` kirjoittaa tekstiä kohdistimen kohdalle ja siirtyy seuraavalle riville:
 
 ```crayon
--- locale fi
+-- version 1
+-- translate drawtext kirjoitateksti
+-- translate pen kynä
+
 kynä black
-kirjoita_teksti "Hei!"
-kirjoita_teksti "Crayon osaa myös kirjoittaa."
+kirjoitateksti "Hei!"
+kirjoitateksti "Crayon osaa myös kirjoittaa."
 ```
 
 Tekstityylit ovat sanoja, kuten `lihavoitu`, `kursiivi`, `alleviivattu`, `ohut`, `raskas`, `kapea` ja `leveä`.
 
 ```crayon
--- locale fi
-kirjoita_teksti "Iso uutinen" lihavoitu
-kirjoita_teksti "Hiljainen huomautus" kursiivi
+-- version 1
+-- translate bold lihavoitu
+-- translate drawtext kirjoitateksti
+-- translate italic kursiivi
+
+kirjoitateksti "Iso uutinen" lihavoitu
+kirjoitateksti "Hiljainen huomautus" kursiivi
 ```
 
 ## 10. Kun jokin menee pieleen

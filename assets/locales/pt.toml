@@ -10,7 +10,7 @@ continue = "continuar"
 if = "se"
 then = "então"
 else = "senão"
-elseif = "senão_se"
+elseif = "senãose"
 while = "enquanto"
 for = "para"
 in = "em"
@@ -37,31 +37,31 @@ circle = "círculo"
 arc = "arco"
 rectangle = "retângulo"
 polygon = "polígono"
-fullrectangle = "retângulo_preenchido"
-fullpolygon = "polígono_preenchido"
-fullcircle = "círculo_preenchido"
-fullarc = "arco_preenchido"
-flood_fill = "preencher"
-flip_on = "animação"
+fullrectangle = "retângulopreenchido"
+fullpolygon = "polígonopreenchido"
+fullcircle = "círculopreenchido"
+fullarc = "arcopreenchido"
+floodfill = "preencher"
+flipon = "animação"
 flip = "girar"
-flip_off = "parar_animação"
+flipoff = "pararanimação"
 fps = "ips"
 clear = "limpar"
-save_png = "salvar_png"
-drawtext = "desenhar_texto"
-playmusic = "tocar_música"
-playsound = "tocar_som"
-playnote = "tocar_nota"
+savepng = "salvarpng"
+drawtext = "desenhartexto"
+playmusic = "tocarmúsica"
+playsound = "tocarsom"
+playnote = "tocarnota"
 gp = "gamepad"
-gpdown = "gamepad_pressionado"
-gpup = "gamepad_solto"
-gpaxis = "gamepad_eixo"
-gpconnected = "gamepad_conectado"
+gpdown = "gamepadpressionado"
+gpup = "gamepadsolto"
+gpaxis = "gamepadeixo"
+gpconnected = "gamepadconectado"
 key = "tecla"
-keydown = "tecla_pressionada"
-keyup = "tecla_solta"
-mouse_down = "mouse_pressionado"
-mouse_click = "clique_mouse"
+keydown = "teclapressionada"
+keyup = "teclasolta"
+mousedown = "mousepressionado"
+mouseclick = "cliquemouse"
 setting = "configuração"
 help = "ajuda"
 print = "imprimir"
@@ -91,14 +91,14 @@ lt = "lt"
 lt2 = "lt2"
 rt = "rt"
 rt2 = "rt2"
-stick_esquerdo = "lthumb"
-stick_direito = "rthumb"
+stickesquerdo = "lthumb"
+stickdireito = "rthumb"
 
 [values.axes]
-esquerda_x = "leftx"
-esquerda_y = "lefty"
-direita_x = "rightx"
-direita_y = "righty"
+esquerdax = "leftx"
+esquerday = "lefty"
+direitax = "rightx"
+direitay = "righty"
 
 [values.mouse]
 esquerdo = "left"
@@ -127,6 +127,9 @@ new_lua = "Novo Lua"
 open = "Abrir…"
 save = "Salvar"
 save_as = "Salvar como…"
+share = "Partilhar…"
+rename = "Renomear…"
+delete = "Eliminar…"
 close_window = "Fechar janela"
 quit = "Sair"
 about = "Sobre {app}"
@@ -141,12 +144,35 @@ reference = "Referência da API Lua"
 telemetry = "Telemetria"
 games = "Jogos"
 tutorial = "Tutorial"
+edit = "Editar"
+select_all = "Selecionar tudo"
+find = "Localizar…"
 show_hide = "Mostrar/Ocultar"
 insert = "Inserir"
 color_picker = "Seletor de cor…"
 color_by_name = "Cor por nome…"
 language = "Idioma"
 api = "API"
+
+[app.find]
+placeholder = "Digite para localizar"
+hint = "Enter próximo · Esc fechar"
+no_matches = "Nenhum resultado"
+count = "{current} de {total}"
+
+[app.welcome]
+subtitle = "Desenhe imagens com código."
+play = "Jogar"
+no_games = "Nenhum jogo encontrado"
+your_scripts = "Seus scripts"
+included = "Incluídos"
+no_scripts = "Ainda não há scripts"
+copy_hint = "Editar um script incluído guarda uma cópia que pode alterar."
+copy_failed = "Não foi possível copiar «{path}»: {detail}"
+open_in_finder = "Abrir no Finder"
+open_folder = "Abrir pasta"
+open_failed = "Não foi possível abrir a pasta: {detail}"
+
 
 [app.picker]
 title = "Seletor de cor"
@@ -184,6 +210,8 @@ empty_hint = "Digite seu programa e pressione ESC para virar a página e execut�
 saved = "salvo {path}"
 save_failed = "não foi possível salvar “{path}”: {detail}"
 no_path = "este script ainda não tem arquivo; use Salvar como"
+rename_hint = "Enter renomear · Esc cancelar"
+renamed = "«{old}» renomeado para «{new}»"
 
 [app.dialogs]
 unsaved_title = "Alterações não salvas"
@@ -195,6 +223,32 @@ open_title = "Abrir um script Crayon"
 open_filter = "Scripts Crayon e Lua"
 audio_title = "Saída de áudio"
 audio_missing = "O dispositivo de áudio “{name}” não está disponível; o padrão do sistema será usado."
+delete_title = "Eliminar script"
+delete_text = "Eliminar «{name}»? Não é possível anular."
+delete_unsaved_text = "Eliminar «{name}»? As alterações não guardadas serão perdidas. Não é possível anular."
+share_save_text = "Guardar as alterações em {name} antes de partilhar?"
+
+[app.file]
+untitled = "Este script ainda não tem ficheiro."
+not_user = "Só é possível renomear ou eliminar scripts na pasta Crayon."
+bundled = "Os scripts incluídos são só de leitura; guarde primeiro uma cópia."
+read_only = "Este script é só de leitura."
+name_empty = "Introduza um nome de ficheiro."
+name_invalid = "Esse nome de ficheiro não é válido."
+name_invalid_char = "Um nome de ficheiro não pode conter «{char}»."
+name_reserved = "Esse nome está reservado no Windows."
+name_trailing = "Um nome de ficheiro não pode terminar com um ponto ou espaço."
+name_stem = "Introduza um nome antes da extensão."
+name_dotted_lua = "Um nome .lua não pode conter pontos antes da extensão."
+name_exists = "«{name}» já existe."
+name_open = "«{name}» já está aberto noutra janela."
+rename_failed = "Não foi possível renomear «{name}»: {detail}"
+delete_failed = "Não foi possível eliminar «{name}»: {detail}"
+settings_warning = "Não foi possível atualizar as definições do script: {detail}"
+
+[app.share]
+not_user = "Só é possível partilhar scripts editáveis na pasta Crayon."
+failed = "Não foi possível partilhar o script: {detail}"
 
 [app.warnings]
 read_failed = "Não foi possível ler o script “{path}”: {detail}"
@@ -218,8 +272,6 @@ audio_unavailable = "o dispositivo de áudio “{requested}” não está dispon
 "locale.duplicate" = "o idioma “{origin}” repete a palavra “{word}”"
 "locale.collision" = "o idioma “{origin}” reutiliza a palavra “{word}”"
 "locale.value_collision" = "o idioma “{origin}” usa a palavra reservada “{word}” como valor de argumento"
-"transpile.unknown_locale" = "idioma desconhecido “{code}”"
-"transpile.malformed_directive" = "diretiva de idioma inválida (esperado: -- locale pt)"
 "transpile.english_keyword" = "a palavra-chave inglesa “{word}” não é permitida aqui; use “{suggestion}”"
 "transpile.english_command" = "o comando inglês “{word}” não é permitido aqui; use “{suggestion}”"
 "transpile.unknown_word" = "palavra desconhecida “{word}”; você quis dizer “{suggestion}”?"
@@ -267,11 +319,11 @@ audio_unavailable = "o dispositivo de áudio “{requested}” não está dispon
 "setting.key_utf8" = "a chave deve ser UTF-8 válido"
 "setting.key_missing" = "a chave está faltando (use configuração(chave) ou configuração(chave, valor))"
 "setting.key_type" = "a chave deve ser uma string (recebido: {got})"
-"api.save_png.write" = "não foi possível escrever “{path}”: {detail}"
-"api.save_png.saved" = "salvo {path}"
+"api.savepng.write" = "não foi possível escrever “{path}”: {detail}"
+"api.savepng.saved" = "salvo {path}"
 "api.canvas.too_large" = "a largura e a altura devem ser no máximo {limit} (recebido: {width}x{height})"
-"api.drawtext.missing" = "o texto está faltando (use desenhar_texto(texto, atributos?, cor?))"
-"api.drawtext.too_many" = "argumentos demais (use desenhar_texto(texto, atributos?, cor?))"
+"api.drawtext.missing" = "o texto está faltando (use desenhartexto(texto, atributos?, cor?))"
+"api.drawtext.too_many" = "argumentos demais (use desenhartexto(texto, atributos?, cor?))"
 "api.path.string" = "o caminho deve ser uma string (recebido: {got})"
 "api.music.loop_bool" = "o argumento 1 (enabled) deve ser um booleano (recebido: {got})"
 "api.sound.value" = "era esperado um id de som ou um caminho de arquivo (recebido: {got})"
@@ -314,10 +366,10 @@ DESENHO
   polígono(x1,y1, x2,y2, ...)              contorno fechado
   ponto(x,y[,cor])       um ponto sólido
   mancha(x,y)             uma marca clara
-  retângulo_preenchido(x,y,w,h)                  retângulo sólido
-  círculo_preenchido(cx,cy,r[,cor])              disco preenchido
-  arco_preenchido(cx,cy,r,a0,a1[,cor])           setor preenchido
-  polígono_preenchido(x1,y1, x2,y2, ...[,cor])   polígono sólido
+  retângulopreenchido(x,y,w,h)                  retângulo sólido
+  círculopreenchido(cx,cy,r[,cor])              disco preenchido
+  arcopreenchido(cx,cy,r,a0,a1[,cor])           setor preenchido
+  polígonopreenchido(x1,y1, x2,y2, ...[,cor])   polígono sólido
   preencher(x,y)           preenche a área com a cor da caneta
   limpar([cor])            limpa a página, opcionalmente tingida
 
@@ -327,26 +379,26 @@ CANETA
   cores: nomes X11 em inglês (red, skyblue, ...) ou #f00 / #FF0000
 
 TEXTO
-  desenhar_texto("olá"[, estilo[, cor]])
+  desenhartexto("olá"[, estilo[, cor]])
   estilos: negrito itálico fino leve regular normal médio seminegrito
            pesado preto condensado expandido sublinhado
 
 ANIMAÇÃO
-  animação([ips])   girar()   parar_animação()   ips(n)
+  animação([ips])   girar()   pararanimação()   ips(n)
 
 ÁUDIO
-  tocar_música("canção.mid")   tocar_som("pop.wav")
-  tocar_nota(C4[, segundos])
+  tocarmúsica("canção.mid")   tocarsom("pop.wav")
+  tocarnota(C4[, segundos[, volume]])
 
 ENTRADAS
-  tecla(nome)   tecla_pressionada(nome)   tecla_solta(nome)
-  mouse_pressionado(botão)   clique_mouse(botão)
-  gamepad(nome)   gamepad_pressionado(nome)   gamepad_solto(nome)
-  gamepad_eixo(nome)   gamepad_conectado()
+  tecla(nome)   teclapressionada(nome)   teclasolta(nome)
+  mousepressionado(botão)   cliquemouse(botão)
+  gamepad(nome)   gamepadpressionado(nome)   gamepadsolto(nome)
+  gamepadeixo(nome)   gamepadconectado()
 
 SAÍDA E CONFIGURAÇÕES
   imprimir(valor)        escreve uma linha na saída
-  salvar_png("saída.png")
+  salvarpng("saída.png")
   configuração()   configuração(chave)   configuração(chave, valor)
 
 AJUDA
@@ -391,10 +443,10 @@ caneta(cor[, largura])
 """
 
 [help.topics.drawtext]
-name = "desenhar_texto"
+name = "desenhartexto"
 aliases = []
 text = """
-desenhar_texto(texto[, estilo[, cor]])
+desenhartexto(texto[, estilo[, cor]])
   Escreve texto na posição do cursor de texto. Os estilos são palavras
   como negrito, itálico e sublinhado.
 """
@@ -403,7 +455,7 @@ desenhar_texto(texto[, estilo[, cor]])
 name = "tecla"
 aliases = []
 text = """
-tecla(nome) / tecla_pressionada(nome) / tecla_solta(nome)
+tecla(nome) / teclapressionada(nome) / teclasolta(nome)
   Verifica se uma tecla está pressionada, acabou de ser pressionada ou solta.
   Nomes: esquerda, direita, cima, baixo, espaço, enter, escape, tab, ...
 """

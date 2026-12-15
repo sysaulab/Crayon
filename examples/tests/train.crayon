@@ -1,9 +1,11 @@
+-- version 1
+
 -- train.crayon — a little steam train rolling through the hills
 --
 -- Press SPACE to toot the whistle.
 -- Try changing the numbers and colors to see what happens!
 
-flip_on 30
+flipon 30
 
 -- The train starts off the left side of the paper.
 x = -700

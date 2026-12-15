@@ -26,13 +26,32 @@ result on the front.
 - **Crayon > Settings…** (Cmd+,) opens a native auto-saving pane: paper
   texture, gamepad, audio output, editor text size, background-window
   behaviour, and master music/sound-effect volumes. Changes apply to all open
-  windows immediately and persist in `~/.crayon/preferences.toml`. The
+  windows immediately and persist in `~/Library/Application Support/Crayon/preferences.toml`. The
   default paper is labelled **Paper** in Settings but is stored as `subtle`;
   `--paper` overrides the saved choice for one launch.
 - Each window has its own editor (line numbers, syntax colours, selection,
   undo/redo, caret) and settings. The editor authors one file at a time; there
-  are no tabs.
-- Save/Save As target the focused window. Close Window offers to save that
+  are no tabs. **New Crayon** and **New Lua** create a uniquely named file in
+  `~/Documents/Crayon` (`untitled.crayon`, `untitled-2.crayon`, …) before the
+  editor opens, so a new document already has a path. On launch with no
+  document, Crayon shows a resizable welcome window with New/Open/Settings,
+  **Open in Finder** (which opens the user scripts folder; labelled **Open
+  Folder** on Windows and Linux), and
+  two columns: **Your scripts** (`Documents/Crayon`) and **Included** (bundled
+  games, the tutorial, and the Lua API Reference). On macOS, writable
+  user-script rows also have a share icon that opens the system share sheet.
+  Included scripts are
+  read-only; editing one copies it and its `<name>.*` assets into
+  `Documents/Crayon` before the editor switches to the copy.
+- Save/Save As target the focused window. Share… (macOS) opens the system share
+  sheet for a writable user script with the script and its `<script>.*` assets,
+  asking to save first when the buffer is modified. Rename… opens a docked prompt with
+  the file name selected (Enter renames, Esc cancels); a `.crayon`↔`.lua`
+  change switches the editor language. Delete… confirms, removes the script
+  and its per-script settings, then closes the window. These commands only apply
+  to writable scripts in `Documents/Crayon` and are disabled otherwise; sibling
+  assets (`<script>.mid`, `<script>.gui.lua`, …) are left in place. Close
+  Window offers to save that
   window's edits, then closes it. On macOS the app remains running with no
   windows (Dock/New/Open reopens one); other platforms quit with the last
   window. Quit prompts for every modified window and aborts on Cancel.
@@ -51,7 +70,7 @@ line appear below that line, and all other errors appear in a bottom panel.
 
 The editor's **Insert** menu offers a color picker and a searchable X11 color
 palette (both macOS-only), plus language constructs and drawing/text API
-snippets. Snippets follow the document's language and script locale, replace the
+snippets. Snippets follow the document's language and script vocabulary, replace the
 selection, and undo in one step.
 
 ## Manual
@@ -61,28 +80,44 @@ window. It introduces programming, explains the `.crayon` language with tables
 and examples, and builds an animated house-and-family scene. The manual window
 can be closed with Cmd+W; the document windows stay open.
 
-## Localization
+## API versioning and localization
 
-`.crayon` scripts choose a language with a header comment on the first
-non-empty line:
+`.crayon` scripts may declare a leading header block:
 
 ```crayon
--- locale fr
+-- version 1
+-- translate if si
+-- translate fullcircle cercleplein
 ```
 
-The selected locale is strict: only that language's keywords and flat command
-names are accepted. English canonical names (`pen`, `line`, `if`, `end`, ...)
-produce a compile error naming the localized word. Files without a directive
-behave exactly as before (English). `.lua` scripts remain English-only: there
-are no localized Lua globals, and Lua help and errors stay English.
+`-- version <n>` freezes the API surface. Version 1 is the current API; no
+version means version 1; unknown versions are compile errors. Version 1 uses the
+current new names (`floodfill`, `flipon`, `flipoff`, `savepng`, `mousedown`,
+`mouseclick`) and the named gamepad face buttons (`abutton`, `bbutton`,
+`xbutton`, `ybutton`, `cbutton`, `zbutton`); the old underscore spellings and
+the single-letter button names are not aliases. The documented
+`plot`/`rect`/`fullrect` aliases remain part of v1. The version manifest covers
+the flat commands, keywords, namespace tables, safe libraries, base functions,
+and argument-value words.
 
-Embedded locales are `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`,
-`sv`, `da`, and `fi`. Localized
-scripts still emit canonical Lua, so the API tables and Lua behavior do not
-change. Key names, gamepad buttons/axes, mouse buttons, and text styles are
-accepted in the script language (`touche espace`, `dessiner_texte "..." gras`);
-colors and note names stay canonical English. The flat `.crayon` help and API
-errors follow the document's locale.
+`-- translate <canonical> <word>` defines a per-script custom spelling for a
+keyword, primary command, or argument-value word. Custom words are single
+tokens (NFC, lowercase, no whitespace or punctuation), are reserved from
+variable names, and replace the English canonical for that concept;
+untranslated concepts stay English. The built-in locale files are the app UI's
+translations and the source the editor uses to generate translate blocks.
+`-- locale` has been removed; a header containing it is a migration error.
+
+`.lua` scripts recognize only `-- version`; `-- translate` and `-- locale` are
+ordinary comments. `.lua` keeps the real globals, wrapped in a version-aware
+proxy that reports removed API names; it remains English-only for code words.
+
+Embedded UI locales are `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`,
+`sv`, `da`, and `fi`. Localized `.crayon` scripts still emit canonical Lua, so
+the API tables and Lua behavior do not change. Key names, gamepad buttons/axes,
+mouse buttons, and text styles can be customized with `-- translate`; colors and
+note names stay canonical English. The flat `.crayon` help and API errors follow
+the script's custom vocabulary.
 
 `.crayon` variable names may use non-ASCII characters (for example Cyrillic
 `счёт`). The transpiler replaces them with stable internal `_cz_…` names and
@@ -91,9 +126,10 @@ scripts are unchanged.
 
 The app UI language follows the macOS system language and can be selected in
 Settings (**Language**) or overridden for a launch with `--locale fr`. New
-Crayon documents use the app language for their directive and starter. Locale
-files are embedded and may be extended or overridden in
-`~/.crayon/locales/*.toml`; see [LOCALIZATION.md](LOCALIZATION.md).
+Crayon documents use the app language to generate `-- version 1` and a
+translate block for the localized starter. Locale files are embedded and may be
+extended or overridden in
+`~/Library/Application Support/Crayon/locales/*.toml`; see [LOCALIZATION.md](LOCALIZATION.md).
 
 ## Errors
 
@@ -139,7 +175,7 @@ app; they simply draw their visible portion.
 - `blot(x, y)` — one faint brush stamp with the current pen. Repeat it to
   build your own textured strokes; `line`, `circle` and `arc` are built from
   sequences of these. (This was `plot`'s old behavior.)
-- `flood_fill(x, y)` — fill contiguous region.
+- `floodfill(x, y)` — fill contiguous region.
 - `clear([color])` — clear the current page, optionally filling it with a color.
 
 ## Pen
@@ -215,9 +251,9 @@ then a persistent `text.attributes{ color = ... }`, then the active pen color.
 
 ## Pages (flipbook)
 
-- `flip_on(fps)` — enable double-buffered flipbook mode.
+- `flipon(fps)` — enable double-buffered flipbook mode.
 - `flip()` — swap buffers and yield until next frame.
-- `flip_off()` — disable flipbook mode.
+- `flipoff()` — disable flipbook mode.
 
 ## Canvas
 
@@ -234,8 +270,8 @@ then a persistent `text.attributes{ color = ... }`, then the active pen color.
 - `keyup(name)` — true on the step released.
 - `mouse()` — returns `x, y` in canvas coordinates.
 - `mouse.window()` — returns `x, y` in window pixels.
-- `mouse_down(btn)` — true while held (`left`, `right`, `middle`).
-- `mouse_click(btn)` — true on the step clicked.
+- `mousedown(btn)` — true while held (`left`, `right`, `middle`).
+- `mouseclick(btn)` — true on the step clicked.
 
 Key names: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC is reserved for flipping the page and is not delivered to scripts.
 
@@ -252,7 +288,7 @@ Key names: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, 
 ## Settings
 
 Each script gets a persistent TOML file at
-`~/.crayon/settings/<hash>.toml`, where the hash is derived from the normalized
+`~/Library/Application Support/Crayon/settings/<hash>.toml`, where the hash is derived from the normalized
 script path. The untitled/editor script uses the `<console>` context. Moving or
 renaming a script starts a new settings file.
 
@@ -287,7 +323,7 @@ rewrites the file in normalized TOML form (comments are not preserved).
 
 **Crayon > Settings…** (Cmd+,) opens one native pane that saves on every
 change, with no OK/Cancel buttons. Preferences are app-wide (not per script)
-and live in `~/.crayon/preferences.toml`:
+and live in `~/Library/Application Support/Crayon/preferences.toml`:
 
 - **Paper** selects the default texture. Internally and on the command line
   the light default remains `subtle`; **Parchment** is `parchment` and
@@ -386,20 +422,83 @@ starts a fresh scene.
 On Linux/BSD, Crayon builds `muda` without GTK; menu calls are accepted but
 have no visible effect.
 
+## File paths
+
+Five calls take a file path: `savepng(path)`, `music.load(path)`,
+`sound.load(path)`, `playmusic(path)`, and the path form of
+`playsound(id or path)`. Absolute paths are used exactly as written. Relative
+paths resolve against the running script's directory — the folder containing
+the script file — not against Crayon's current working directory. The join is
+lexical: Crayon does not expand `~`, normalize `..`, check that the file
+exists, or confine access to a sandbox.
+
+A script directory exists whenever the script has a file: one passed on the
+command line, opened from Finder or `open`, or opened or saved in the editor.
+Crayon canonicalizes the script path when it can (falling back to the path as
+written), so a symlinked script resolves from the real file's folder. A new
+document already has a path in `~/Documents/Crayon`. An untitled document
+(only when file creation fails) and piped stdin have no script file, so
+relative paths stay as written and the operating system resolves them against
+the process working directory, which depends on how Crayon was launched (a
+Finder or Dock launch typically uses `/`). Save As gives an untitled buffer a
+path, so later runs resolve beside the saved file. The per-script settings file
+at `~/Library/Application Support/Crayon/settings/<hash>.toml` is unrelated to
+path resolution and is unchanged. The App Store build runs in the macOS App
+Sandbox. New scripts and their sibling assets live in the app's
+`Documents/Crayon` folder (`~/Documents/Crayon`, or the container's Documents
+folder in the App Sandbox); Crayon's own data lives in `~/Library/Application Support/Crayon`. Open and
+Save use the system file panels, which grant access to the file you pick
+through the user-selected read/write entitlement. A script opened from outside
+the container can read that file, but relative assets beside it (music, sounds,
+images) may not be readable unless their folder was also granted. Bundled games
+and the tutorial live in the app bundle and have all their assets available. On
+Windows the app data folder is `%APPDATA%\Crayon`; on Linux it is
+`$XDG_DATA_HOME/crayon` (or `~/.local/share/crayon`).
+
+`.crayon` scripts have no `io`, `os`, `package`, `load`, `loadfile`, `dofile`,
+or `require`; `savepng`, `playmusic`, and `playsound` are their only
+filesystem access, and they follow the rules above. `.lua` scripts get the real
+globals. `dofile` and `loadfile` are wrapped to resolve relative names like the
+five calls above. `package.path` is prefixed with
+`<scriptdir>/?.lua;<scriptdir>/?/init.lua;`, so `require` looks beside the
+script before falling back to the CWD-relative `./?.lua` and the system paths;
+`package.cpath` is untouched. The other core functions — `io.open`,
+`io.lines`, `os.remove`, `os.rename`, and the rest of `io` and `os` — are not
+adjusted and remain relative to the process working directory.
+
+For example, `music.load("sounds/theme.mid")` in `/Users/me/art/game.lua`
+opens `/Users/me/art/sounds/theme.mid`; the same call from an untitled buffer
+or piped stdin opens `sounds/theme.mid` relative to the process working
+directory. Use an absolute path when the result must not depend on how the
+script was launched.
+
 ## Music (MIDI via SoundFont)
 
-- `music.load(path)` — load a `.mid` song.
+- `music.load(path)` — load a `.mid` song. Relative paths resolve next to the
+  script; see the File paths section.
 - `music.play()` — start playback.
 - `music.pause()` — pause playback.
 - `music.stop()` — stop playback.
 - `music.loop(enabled)` — toggle looping.
 - `music.tempo(n)` — set tempo multiplier.
-- `music.volume(v)` — set volume.
+- `music.volume(v)` — set volume from `0` to `2` (default `0.7`); values
+  outside that range are clamped. The Settings master music volume scales the
+  result.
 - `music.playing()` — true while playing.
+
+Music pauses automatically when the window loses focus (with "Keep running
+when unfocused" off) or when Crayon is deactivated, and resumes from the same
+position when focus returns. An explicit `music.pause()` stays paused. With
+that preference off, moving focus between two document windows still stops the
+previous window's audio rather than resuming it, and sound effects stop
+whenever music is paused this way. If no audio output device can be opened,
+`music.load` and `music.play` still succeed silently; `music.playing()` then
+stays false.
 
 ## Sound (samples and voices)
 
-- `sound.load(path)` — load a sound; returns an id.
+- `sound.load(path)` — load a sound; returns an id. Relative paths resolve next
+  to the script; see the File paths section.
 - `sound.play(id, opts?)` — play once. `opts`: `{ volume, pitch }`.
 - `sound.start(id, opts?)` — start a voice; returns voice id. `opts`: `{ volume, pitch, loop }`.
 - `sound.pitch(voice_id, pitch)` — adjust pitch ratio of a running voice.
@@ -408,15 +507,18 @@ have no visible effect.
 
 ## Convenience (kid-friendly)
 
-- `playmusic(path)` — load and play a music file.
-- `playsound(id or path)` — play a sound id or load+play a file.
-- `playnote(note, duration?)` — play a note (number Hz or name like "C4"); default duration 0.3s.
+- `playmusic(path)` — load and play a music file. Relative paths resolve next
+  to the script; see the File paths section.
+- `playsound(id or path)` — play a sound id or load+play a file. When given a
+  path, relative paths resolve next to the script; see the File paths section.
+- `playnote(note, duration?, volume?)` — play a note (number Hz or name like
+  "C4"); duration defaults to 0.3s, volume is `0` to `1` and defaults to `1.0`.
 
 ## Gamepad
 
-- `gp(name)` — true while held. Buttons: `a`, `b`, `x`, `y`, `start`,
-  `select`, `mode`, `lt`, `lt2`, `rt`, `rt2`, `lthumb`, `rthumb`, `up`,
-  `down`, `left`, `right`.
+- `gp(name)` — true while held. Buttons: `abutton`, `bbutton`, `xbutton`,
+  `ybutton`, `cbutton`, `zbutton`, `start`, `select`, `mode`, `lt`, `lt2`,
+  `rt`, `rt2`, `lthumb`, `rthumb`, `up`, `down`, `left`, `right`.
 - `gpdown(name)` — true on the step pressed.
 - `gpup(name)` — true on the step released.
 - `gpaxis(name)` — axis value in -1..1. Axes: `leftx`, `lefty`, `rightx`,
@@ -428,7 +530,9 @@ controller and platform; checking both is the portable option.
 
 ## Output
 
-- `save_png(path)` — save current page as PNG. Captures the buffer being actively drawn to; call after composing a page and before `flip()`.
+- `savepng(path)` — save current page as PNG. Captures the buffer being actively
+  drawn to; call after composing a page and before `flip()`. Relative paths
+  resolve next to the script; see the File paths section.
 - `fps(n)` — set flipbook frame rate.
 - `help(topic)` — show help. Prints only flat `.crayon` topics; command-line
   launches print to the terminal, while the window does not display normal

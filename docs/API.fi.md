@@ -10,7 +10,7 @@ Jokainen asiakirja elää omassa ikkunassaan, ja jokainen ikkuna on yksi paperia
 - Ilman skriptiä Crayon avaa yhden ikkunan editorin takapuolelle pienen aloitusohjelman kanssa.
 - Uusi Crayon, Uusi Lua, Avaa… ja Finderin/`open`-komennon asiakirjat avaavat kukin uuden ikkunan; jos tiedosto on jo auki, sen ikkuna saa kohdistuksen.
 - Vain kohdistettu ikkuna suorittaa Luaa, animoi, toistaa ääntä ja vilkuttaa kohdistinta. Kohdistamattomat ikkunat pysähtyvät viimeiseen ruutuunsa ja niiden ääni pysähtyy; ne jatkavat, kun ne saavat kohdistuksen. Skriptin luomat valikot seuraavat kohdistettua ikkunaa. Asetus **Jatka käyntiä ilman kohdistusta** antaa sen sijaan kaikkien ikkunoiden käydä, kun Crayon on aktiivinen sovellus (syöte ja valikot pysyvät kohdistettuina).
-- **Crayon > Asetukset…** (Cmd+,) avaa natiivin automaattisesti tallentavan paneelin: paperin tekstuuri, ohjain, äänilähtö, editorin tekstin koko, taustalla olevien ikkunoiden toiminta sekä musiikin ja äänitehosteiden kokonaisvoimakkuus. Muutokset tulevat heti voimaan kaikissa avoimissa ikkunoissa ja tallentuvat tiedostoon `~/.crayon/preferences.toml`. Oletuspaperin nimi on Asetuksissa **Paperi**, mutta se tallennetaan arvolla `subtle`; `--paper` ohittaa tallennetun valinnan yhden käynnistyksen ajaksi.
+- **Crayon > Asetukset…** (Cmd+,) avaa natiivin automaattisesti tallentavan paneelin: paperin tekstuuri, ohjain, äänilähtö, editorin tekstin koko, taustalla olevien ikkunoiden toiminta sekä musiikin ja äänitehosteiden kokonaisvoimakkuus. Muutokset tulevat heti voimaan kaikissa avoimissa ikkunoissa ja tallentuvat tiedostoon `~/Library/Application Support/Crayon/preferences.toml`. Oletuspaperin nimi on Asetuksissa **Paperi**, mutta se tallennetaan arvolla `subtle`; `--paper` ohittaa tallennetun valinnan yhden käynnistyksen ajaksi.
 - Jokaisella ikkunalla on oma editorinsa (rivinumerot, syntaksin värit, valinta, kumoa/tee uudelleen, kohdistin) ja omat asetuksensa. Editori käsittelee yhtä tiedostoa kerrallaan; välilehtiä ei ole.
 - Tallenna/Tallenna nimellä kohdistuu kohdistettuun ikkunaan. Sulje ikkuna tarjoaa kyseisen ikkunan muutosten tallentamista ja sulkee sen sitten. macOS:ssä sovellus jatkaa ilman ikkunoita (Dock/Uusi/Avaa avaa yhden uudelleen); muilla alustoilla sovellus sulkeutuu viimeisen ikkunan mukana. Lopeta kysyy jokaisesta muutetusta ikkunasta ja keskeyttää, jos valitaan Peruuta.
 - Kun suoritus epäonnistuu, kyseinen ikkuna kääntyy takaisin editoriinsa ja virheellinen lähderivi sävytetään; selitys näkyy täysikokoisessa paneelissa suoraan rivin alla. Virheet, joilla ei ole lähderiviä, näkyvät alareunaan kiinnitetyssä paneelissa. Kääntövirheet pitävät sinut editorissa sen sijaan, että sivu kääntyisi tyhjään piirustukseen.
@@ -29,16 +29,16 @@ macOS:ssä **Ohje > Crayon-käsikirja** avaa vieritettävän Markdown-oppaan oma
 `.crayon`-skriptit valitsevat kielen otsikkokommentilla ensimmäisellä ei-tyhjällä rivillä:
 
 ```crayon
--- locale fr
+-- version 1
 ```
 
 Valittu kieli on tiukka: vain kyseisen kielen avainsanat ja tasaiset komennon nimet hyväksytään. Englanninkieliset kanoniset nimet (`pen`, `line`, `if`, `end`, ...) tuottavat käännösvirheen, joka nimeää lokalisoidun sanan. Ilman direktiiviä olevat tiedostot toimivat täsmälleen kuten ennen (englanti). `.lua`-skriptit pysyvät vain englanninkielisinä: lokalisoituja Lua-globaaleja ei ole, ja Lua-ohje ja -virheet pysyvät englanninkielisinä.
 
-Sisäänrakennetut kielet ovat `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` ja `fi`. Lokalisoidut skriptit tuottavat edelleen kanonista Luaa, joten API-taulukot ja Luan toiminta eivät muutu. Avainten nimet, ohjaimen painikkeet/akselit, hiiren painikkeet ja tekstityylit hyväksytään skriptin kielellä (`näppäin väli`, `kirjoita_teksti "..." lihavoitu`); värit ja nuottien nimet pysyvät kanonisena englantiina. Tasainen `.crayon`-ohje ja API-virheet noudattavat asiakirjan kieltä.
+Sisäänrakennetut kielet ovat `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` ja `fi`. Lokalisoidut skriptit tuottavat edelleen kanonista Luaa, joten API-taulukot ja Luan toiminta eivät muutu. Avainten nimet, ohjaimen painikkeet/akselit, hiiren painikkeet ja tekstityylit hyväksytään skriptin kielellä (`näppäin väli`, `kirjoitateksti "..." lihavoitu`); värit ja nuottien nimet pysyvät kanonisena englantiina. Tasainen `.crayon`-ohje ja API-virheet noudattavat asiakirjan kieltä.
 
 `.crayon`-muuttujien nimet voivat sisältää muita kuin ASCII-merkkejä (esimerkiksi kyrillinen `счёт`). Kääntäjä korvaa ne vakaina sisäisinä `_cz_…`-niminä ja palauttaa alkuperäisen kirjoitusasun virheilmoituksiin; ASCII-nimet ja `.lua`-skriptit pysyvät ennallaan.
 
-Sovelluksen käyttöliittymän kieli seuraa macOS:n järjestelmäkieltä, ja sen voi valita Asetuksista (**Kieli**) tai ohittaa käynnistyksessä valitsimella `--locale fr`. Uudet Crayon-asiakirjat käyttävät sovelluksen kieltä direktiivissään ja aloitusohjelmassaan. Kielitiedostot ovat sisäänrakennettuja, ja niitä voi laajentaa tai ohittaa kansiossa `~/.crayon/locales/*.toml`; katso [LOCALIZATION.md](LOCALIZATION.md).
+Sovelluksen käyttöliittymän kieli seuraa macOS:n järjestelmäkieltä, ja sen voi valita Asetuksista (**Kieli**) tai ohittaa käynnistyksessä valitsimella `--locale fr`. Uudet Crayon-asiakirjat käyttävät sovelluksen kieltä direktiivissään ja aloitusohjelmassaan. Kielitiedostot ovat sisäänrakennettuja, ja niitä voi laajentaa tai ohittaa kansiossa `~/Library/Application Support/Crayon/locales/*.toml`; katso [LOCALIZATION.md](LOCALIZATION.md).
 
 ## Virheet
 
@@ -69,7 +69,7 @@ Piirtokoordinaattien ja säteiden täytyy olla äärellisiä ja välillä ±1e9.
 - `dot(x, y, color?)` — yksi kiinteä piste tavallisella väriliidun peittävyydellä (85 %) nykyistä kynän leveyttä käyttäen. `color` on valinnainen.
 - `plot(x, y, color?)` — `dot`-komennon alias (säilytetty yhteensopivuuden vuoksi).
 - `blot(x, y)` — yksi vaalea kynänjälki nykyisellä kynällä. Toista se rakentaaksesi omia teksturoituja vetoja; `line`, `circle` ja `arc` rakentuvat näiden sarjoista. (Tämä oli `plot`-komennon vanha toiminta.)
-- `flood_fill(x, y)` — täytä yhtenäinen alue.
+- `floodfill(x, y)` — täytä yhtenäinen alue.
 - `clear([color])` — tyhjennä nykyinen sivu ja täytä se halutessasi värillä.
 
 ## Kynä
@@ -108,7 +108,7 @@ Asetustaulukko:
 }
 ```
 
-Tyyliavainsanat merkkijonoina: `bold`, `italic`, `thin`, `light`, `regular`/`normal`, `medium`, `semibold`, `heavy`, `black` (paino 900), `condensed`, `expanded`, `underline`. Useita voi yhdistää yhteen merkkijonoon, esim. `"bold italic"`. Koska `black` on tyyliavainsana, kirjoita `#000000`, kun tarkoitat väriä muuten monitulkintaisessa kaksiparametrisessa `kirjoita_teksti`-kutsussa. Mustan painon lokalisoidut aliakset (suomi `musta`, ranska `noir`, espanja `negra`, italia `nerissimo`, saksa `schwarz`, venäjä `чёрный`) noudattavat samaa sääntöä.
+Tyyliavainsanat merkkijonoina: `bold`, `italic`, `thin`, `light`, `regular`/`normal`, `medium`, `semibold`, `heavy`, `black` (paino 900), `condensed`, `expanded`, `underline`. Useita voi yhdistää yhteen merkkijonoon, esim. `"bold italic"`. Koska `black` on tyyliavainsana, kirjoita `#000000`, kun tarkoitat väriä muuten monitulkintaisessa kaksiparametrisessa `kirjoitateksti`-kutsussa. Mustan painon lokalisoidut aliakset (suomi `musta`, ranska `noir`, espanja `negra`, italia `nerissimo`, saksa `schwarz`, venäjä `чёрный`) noudattavat samaa sääntöä.
 
 Värin prioriteetti: asetustaulukon `color`, sitten nimenomainen sijaintiväri, sitten pysyvä `text.attributes{ color = ... }` ja lopuksi aktiivisen kynän väri.
 
@@ -116,9 +116,9 @@ Värin prioriteetti: asetustaulukon `color`, sitten nimenomainen sijaintiväri, 
 
 ## Sivut (flippikirja)
 
-- `flip_on(fps)` — ota kaksipuskuroitu flippikirjatila käyttöön.
+- `flipon(fps)` — ota kaksipuskuroitu flippikirjatila käyttöön.
 - `flip()` — vaihda puskurit ja odota seuraavaa ruutua.
-- `flip_off()` — poista flippikirjatila käytöstä.
+- `flipoff()` — poista flippikirjatila käytöstä.
 
 ## Piirtoalue
 
@@ -133,8 +133,8 @@ Värin prioriteetti: asetustaulukon `color`, sitten nimenomainen sijaintiväri, 
 - `keyup(name)` — tosi askeleella, jolla se vapautettiin.
 - `mouse()` — palauttaa `x, y` piirtoalueen koordinaatteina.
 - `mouse.window()` — palauttaa `x, y` ikkunan pikseleinä.
-- `mouse_down(btn)` — tosi, kun sitä pidetään painettuna (`left`, `right`, `middle`).
-- `mouse_click(btn)` — tosi askeleella, jolla sitä klikattiin.
+- `mousedown(btn)` — tosi, kun sitä pidetään painettuna (`left`, `right`, `middle`).
+- `mouseclick(btn)` — tosi askeleella, jolla sitä klikattiin.
 
 Näppäinten nimet: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC on varattu sivun kääntämiselle, eikä sitä välitetä skripteille.
 
@@ -148,7 +148,7 @@ Näppäinten nimet: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, 
 
 ## Asetukset
 
-Jokainen skripti saa pysyvän TOML-tiedoston osoitteessa `~/.crayon/settings/<hash>.toml`, jossa hash johdetaan normalisoidusta skriptipolusta. Nimettömänä/editorissa oleva skripti käyttää `<console>`-kontekstia. Skriptin siirtäminen tai uudelleennimeäminen aloittaa uuden asetustiedoston.
+Jokainen skripti saa pysyvän TOML-tiedoston osoitteessa `~/Library/Application Support/Crayon/settings/<hash>.toml`, jossa hash johdetaan normalisoidusta skriptipolusta. Nimettömänä/editorissa oleva skripti käyttää `<console>`-kontekstia. Skriptin siirtäminen tai uudelleennimeäminen aloittaa uuden asetustiedoston.
 
 - `setting()` — palauttaa lajitellun taulukon ylimmän tason avaimista.
 - `setting(key)` — palauttaa arvon tai `nil`, kun avain puuttuu.
@@ -175,7 +175,7 @@ Asetustiedosto on käyttäjän muokattavissa olevaa TOML:ia. Virheellinen tiedos
 
 ### Sovelluksen asetukset (macOS)
 
-**Crayon > Asetukset…** (Cmd+,) avaa yhden natiivin paneelin, joka tallentaa jokaisesta muutoksesta ilman OK/Peruuta-painikkeita. Asetukset ovat sovelluskohtaisia (eivät skriptikohtaisia), ja ne sijaitsevat tiedostossa `~/.crayon/preferences.toml`:
+**Crayon > Asetukset…** (Cmd+,) avaa yhden natiivin paneelin, joka tallentaa jokaisesta muutoksesta ilman OK/Peruuta-painikkeita. Asetukset ovat sovelluskohtaisia (eivät skriptikohtaisia), ja ne sijaitsevat tiedostossa `~/Library/Application Support/Crayon/preferences.toml`:
 
 - **Paperi** valitsee oletustekstuurin. Sisäisesti ja komentorivillä vaalea oletus on edelleen `subtle`; **Pergamentti** on `parchment` ja **Valkoinen** on `none`. Nimenomainen `--paper`-valitsin ohittaa tallennetun arvon vain kyseisen käynnistyksen ajan.
 - **Ohjain** valitsee **Mikä tahansa ohjain** (ensimmäinen yhdistetty ohjain) tai tietyn mallin. Jos se ei ole saatavilla, Crayon käyttää ensimmäistä yhdistettyä ohjainta.
@@ -245,20 +245,32 @@ Takaisinkutsut suoritetaan pääsilmukasta, renderöinnin ja natiivin valikkoseu
 
 Linux/BSD:llä Crayon rakentaa `muda`n ilman GTK:ta; valikkokutsut hyväksytään, mutta niillä ei ole näkyvää vaikutusta.
 
+## Tiedostopolut
+
+Viisi kutsua ottaa tiedostopolun: `savepng(path)`, `music.load(path)`, `sound.load(path)`, `playmusic(path)` ja `playsound(id or path)` -kutsun polkumuoto. Absoluuttinen polku käytetään sellaisenaan. Suhteellinen polku ratkaistaan käynnissä olevan skriptin hakemistosta — hakemistosta, joka sisältää skriptitiedoston — eikä Crayonin nykyisestä työhakemistosta. Yhdistäminen on puhtaasti leksikaalista: Crayon ei laajenna `~`-merkintää, ei normalisoi `..`-merkintää, ei tarkista, onko tiedosto olemassa, eikä rajoita pääsyä hiekkalaatikkoon.
+
+Skriptihakemisto on olemassa aina, kun skriptillä on tiedosto: komentoriviltä annettu, Finderista tai `open`-komennolla avattu taikka editorissa avattu tai tallennettu. Crayon kanonisoi skriptin polun, kun se voi (muuten polku säilyy kirjoitetussa muodossa), joten symbolisella linkillä varustettu skripti ratkaistaan todellisen tiedoston hakemistosta. Nimettömällä asiakirjalla ja vakiosyötteellä (stdin) ei ole skriptitiedostoa, joten suhteelliset polut pysyvät kirjoitetussa muodossa ja käyttöjärjestelmä ratkaisee ne prosessin työhakemistosta, joka riippuu siitä, miten Crayon käynnistettiin (Finder- tai Dock-käynnistys käyttää yleensä polkua `/`). Tallenna nimellä antaa nimettömälle puskurille polun, joten myöhemmät ajot ratkaistaan tallennetun tiedoston vierestä. Skriptikohtainen asetustiedosto sijainnissa `~/Library/Application Support/Crayon/settings/<hash>.toml` ei liity polkujen ratkaisemiseen eikä muutu.
+
+`.crayon`-skripteillä ei ole `io`, `os`, `package`, `load`, `loadfile`, `dofile` eikä `require`; `savepng`, `playmusic` ja `playsound` ovat niiden ainoa pääsy tiedostojärjestelmään, ja ne noudattavat yllä olevia sääntöjä. `.lua`-skriptit saavat todelliset globaalit. `dofile` ja `loadfile` on kääritty ratkaisemaan suhteelliset nimet kuten viisi yllä olevaa kutsua. `package.path`-arvon eteen lisätään `<scriptdir>/?.lua;<scriptdir>/?/init.lua;`, joten `require` etsii skriptin vierestä ennen kuin se palaa CWD-suhteelliseen `./?.lua`-polkuun ja järjestelmäpolkuihin; `package.cpath` pysyy muuttumattomana. Muut ydinfunktiot — `io.open`, `io.lines`, `os.remove`, `os.rename` ja loput `io`- ja `os`-kirjastoista — eivät mukaudu ja pysyvät suhteellisina prosessin työhakemistoon.
+
+Esimerkiksi `music.load("sounds/theme.mid")` tiedostossa `/Users/me/art/game.lua` avaa tiedoston `/Users/me/art/sounds/theme.mid`; sama kutsu nimettömästä puskurista tai vakiosyötteestä avaa tiedoston `sounds/theme.mid` suhteessa prosessin työhakemistoon. Käytä absoluuttista polkua, kun tuloksen ei pidä riippua siitä, miten skripti käynnistettiin.
+
 ## Musiikki (MIDI SoundFontin kautta)
 
-- `music.load(path)` — lataa `.mid`-kappale.
+- `music.load(path)` — lataa `.mid`-kappale. Suhteelliset polut ratkaistaan skriptin vieressä; katso Tiedostopolut-osio.
 - `music.play()` — aloita toisto.
 - `music.pause()` — keskeytä toisto.
 - `music.stop()` — pysäytä toisto.
 - `music.loop(enabled)` — kytke silmukka päälle/pois.
 - `music.tempo(n)` — aseta tempon kerroin.
-- `music.volume(v)` — aseta voimakkuus.
+- `music.volume(v)` — aseta äänenvoimakkuus välille `0`–`2` (oletus `0.7`); välin ulkopuoliset arvot rajataan. Asetusten musiikin päävoimakkuus skaalaa tulosta.
 - `music.playing()` — tosi toiston aikana.
+
+Musiikki pysähtyy automaattisesti, kun ikkuna menettää kohdistuksen (kun ”Jatka käyntiä ilman kohdistusta” on pois päältä) tai kun Crayon deaktivoidaan, ja jatkuu samasta kohdasta, kun kohdistus palaa. Erillinen `music.pause()` pysyy pysäytettynä. Kun asetus on pois päältä, kohdistuksen siirtäminen kahden asiakirjaikkunan välillä pysäyttää edelleen edellisen ikkunan äänen sen jatkamisen sijaan, ja äänitehosteet pysähtyvät, kun musiikki keskeytetään tällä tavalla. Jos äänilähtölaitetta ei voi avata, `music.load` ja `music.play` onnistuvat silti äänettömästi; `music.playing()` jää silloin epätodeksi.
 
 ## Ääni (näytteet ja äänet)
 
-- `sound.load(path)` — lataa ääni; palauttaa id:n.
+- `sound.load(path)` — lataa ääni; palauttaa id:n. Suhteelliset polut ratkaistaan skriptin vieressä; katso Tiedostopolut-osio.
 - `sound.play(id, opts?)` — toista kerran. `opts`: `{ volume, pitch }`.
 - `sound.start(id, opts?)` — aloita ääni; palauttaa äänen id:n. `opts`: `{ volume, pitch, loop }`.
 - `sound.pitch(voice_id, pitch)` — säädä käynnissä olevan äänen sävelkorkeussuhdetta.
@@ -267,13 +279,13 @@ Linux/BSD:llä Crayon rakentaa `muda`n ilman GTK:ta; valikkokutsut hyväksytää
 
 ## Kätevät toiminnot (lapsiystävälliset)
 
-- `playmusic(path)` — lataa ja toista musiikkitiedosto.
-- `playsound(id or path)` — toista äänen id tai lataa ja toista tiedosto.
-- `playnote(note, duration?)` — toista nuotti (luku hertseinä tai nimi kuten "C4"); oletuskesto 0,3 s.
+- `playmusic(path)` — lataa ja toista musiikkitiedosto. Suhteelliset polut ratkaistaan skriptin vieressä; katso Tiedostopolut-osio.
+- `playsound(id or path)` — toista äänen id tai lataa ja toista tiedosto. Kun polku annetaan, se ratkaistaan skriptin vieressä; katso Tiedostopolut-osio.
+- `playnote(note, duration?, volume?)` — toista nuotti (luku hertseinä tai nimi kuten "C4"); oletuskesto 0,3 s ja oletusäänenvoimakkuus 1,0 (0–1).
 
 ## Ohjain
 
-- `gp(name)` — tosi, kun sitä pidetään painettuna. Painikkeet: `a`, `b`, `x`, `y`, `start`, `select`, `mode`, `lt`, `lt2`, `rt`, `rt2`, `lthumb`, `rthumb`, `up`, `down`, `left`, `right`.
+- `gp(name)` — tosi, kun sitä pidetään painettuna. Painikkeet: `abutton`, `bbutton`, `xbutton`, `ybutton`, `cbutton`, `zbutton`, `start`, `select`, `mode`, `lt`, `lt2`, `rt`, `rt2`, `lthumb`, `rthumb`, `up`, `down`, `left`, `right`.
 - `gpdown(name)` — tosi askeleella, jolla se painettiin.
 - `gpup(name)` — tosi askeleella, jolla se vapautettiin.
 - `gpaxis(name)` — akselin arvo välillä -1..1. Akselit: `leftx`, `lefty`, `rightx`, `righty`, `lt`, `rt`.
@@ -283,6 +295,6 @@ Liipaisimet voivat saapua painikkeina (`lt`/`rt`) tai akseleina ohjaimesta ja al
 
 ## Tuloste
 
-- `save_png(path)` — tallenna nykyinen sivu PNG:nä. Kaappaa puskurin, johon parhaillaan piirretään; kutsu sivun kokoamisen jälkeen ja ennen `flip()`-kutsua.
+- `savepng(path)` — tallenna nykyinen sivu PNG:nä. Kaappaa puskurin, johon parhaillaan piirretään; kutsu sivun kokoamisen jälkeen ja ennen `flip()`-kutsua. Suhteelliset polut ratkaistaan skriptin vieressä; katso Tiedostopolut-osio.
 - `fps(n)` — aseta flippikirjan ruutunopeus.
 - `help(topic)` — näytä ohje. Tulostaa vain tasaiset `.crayon`-aiheet; komentorivikäynnistys tulostaa terminaaliin, kun taas ikkuna ei näytä tavallista tulostetta. Vain Luassa olevat aiheet (`menu`, `music`, `sound`, `window`, `text`, `reset`) raportoidaan virheinä.

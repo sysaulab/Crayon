@@ -238,6 +238,16 @@ fn decode_sound(bytes: &[u8], label: &str) -> Result<Decoder<std::io::Cursor<Vec
     })
 }
 
+/// Build the MIDI synthesizer at unity master volume. `rustysynth` starts its
+/// synthesizer at 0.5 for headroom, which left MIDI at half the level of
+/// `playnote` and sample playback; Crayon's own script and master volumes
+/// already control the mix, so the renderer must not halve it again.
+fn new_synthesizer(sound_font: &Arc<SoundFont>, settings: &SynthesizerSettings) -> Synthesizer {
+    let mut synth = Synthesizer::new(sound_font, settings).expect("synthesizer");
+    synth.set_master_volume(config::MIDI_MASTER_VOLUME);
+    synth
+}
+
 struct MusicSource {
     sequencer: MidiFileSequencer,
     sample_rate: u32,
@@ -259,7 +269,7 @@ impl MusicSource {
     ) -> Self {
         let mut settings = SynthesizerSettings::new(sample_rate as i32);
         settings.enable_reverb_and_chorus = true;
-        let synth = Synthesizer::new(&sound_font, &settings).expect("synthesizer");
+        let synth = new_synthesizer(&sound_font, &settings);
         let mut sequencer = MidiFileSequencer::new(synth);
         sequencer.play(&midi_file, looping);
 
@@ -359,6 +369,10 @@ struct AudioInner {
     master_sfx_volume: f32,
     device_name: Option<String>,
     music_playing: bool,
+    /// True while the sink was paused because the app/window lost focus.
+    /// A focus pause keeps the sink (and the playback position) so it can
+    /// resume; an explicit `music.pause()` does not set this.
+    focus_paused: bool,
     music_sink: Option<Sink>,
     music_tempo_atomic: Arc<AtomicU32>,
     music_playing_atomic: Arc<AtomicBool>,
@@ -486,6 +500,7 @@ impl AudioEngine {
             samples,
             next_sample_id,
             next_voice_id,
+            focus_paused,
         ) = match previous {
             Some(inner) => (
                 inner.sound_font,
@@ -498,6 +513,7 @@ impl AudioEngine {
                 inner.samples,
                 inner.next_sample_id,
                 inner.next_voice_id,
+                inner.focus_paused,
             ),
             None => (
                 Self::load_sound_font(),
@@ -510,6 +526,7 @@ impl AudioEngine {
                 HashMap::new(),
                 1,
                 1,
+                false,
             ),
         };
         let mut inner = AudioInner {
@@ -524,6 +541,7 @@ impl AudioEngine {
             master_sfx_volume,
             device_name,
             music_playing: false,
+            focus_paused,
             music_sink: None,
             music_tempo_atomic: Arc::new(AtomicU32::new(music_tempo.to_bits())),
             music_playing_atomic: Arc::new(AtomicBool::new(false)),
@@ -614,6 +632,7 @@ impl AudioEngine {
         let Some(inner) = guard.as_mut() else {
             return Ok(());
         };
+        inner.focus_paused = false;
         if inner.music_sink.is_none() {
             Self::rebuild_music_sink(inner)?;
         } else if let Some(sink) = inner.music_sink.as_ref() {
@@ -629,6 +648,8 @@ impl AudioEngine {
         let Some(inner) = guard.as_mut() else {
             return;
         };
+        // An explicit pause outranks a focus pause: refocusing must not undo it.
+        inner.focus_paused = false;
         inner.music_playing = false;
         inner.music_playing_atomic.store(false, Ordering::Relaxed);
         if let Some(sink) = inner.music_sink.as_ref() {
@@ -641,10 +662,60 @@ impl AudioEngine {
         let Some(inner) = guard.as_mut() else {
             return;
         };
+        inner.focus_paused = false;
         inner.music_playing = false;
         inner.music_playing_atomic.store(false, Ordering::Relaxed);
         if let Some(sink) = inner.music_sink.take() {
             sink.stop();
+        }
+    }
+
+    /// Pause music because the app or window lost focus. Returns true when a
+    /// song was actually playing and is now paused; `music_focus_gained()`
+    /// resumes it from the same position. An explicit `music.pause()` does not
+    /// set this state, so refocusing never undoes a script's own pause.
+    pub fn music_focus_lost(&self) -> bool {
+        let mut guard = self.inner.lock().unwrap();
+        let Some(inner) = guard.as_mut() else {
+            return false;
+        };
+        let audible =
+            inner.music_playing && inner.music_sink.as_ref().is_some_and(|sink| !sink.empty());
+        if !audible {
+            return false;
+        }
+        inner.focus_paused = true;
+        inner.music_playing = false;
+        inner.music_playing_atomic.store(false, Ordering::Relaxed);
+        if let Some(sink) = inner.music_sink.as_ref() {
+            sink.pause();
+        }
+        true
+    }
+
+    /// Resume music paused by `music_focus_lost()`, keeping its position.
+    pub fn music_focus_gained(&self) {
+        let mut guard = self.inner.lock().unwrap();
+        let Some(inner) = guard.as_mut() else {
+            return;
+        };
+        if !inner.focus_paused {
+            return;
+        }
+        inner.focus_paused = false;
+        if inner.music_sink.is_some() {
+            inner.music_playing = true;
+            inner.music_playing_atomic.store(true, Ordering::Relaxed);
+            if let Some(sink) = inner.music_sink.as_ref() {
+                sink.play();
+            }
+        } else if inner.loaded_midi.is_some() {
+            // The sink disappeared (for example an output-device rebuild);
+            // start the loaded song again rather than staying silent.
+            inner.music_playing = true;
+            if Self::rebuild_music_sink(inner).is_err() {
+                inner.music_playing = false;
+            }
         }
     }
 
@@ -940,7 +1011,10 @@ impl AudioEngine {
             } else {
                 (1.0 - (t - attack) / (duration - attack)).max(0.0)
             };
-            let v = (t * freq * 2.0 * std::f32::consts::PI).sin() * env * volume;
+            // Amplitude stays at unity here; `volume` is applied once through
+            // the sink below, exactly as sample playback does. Baking it into
+            // the buffer as well would square the requested volume.
+            let v = (t * freq * 2.0 * std::f32::consts::PI).sin() * env;
             samples.push(v);
         }
         let src = rodio::buffer::SamplesBuffer::new(1, sr, samples);
@@ -991,6 +1065,17 @@ mod tests {
     }
 
     #[test]
+    fn midi_synthesizer_renders_at_unity_master_volume() {
+        let font = AudioEngine::load_sound_font().expect("bundled sound font");
+        let settings = SynthesizerSettings::new(config::AUDIO_SAMPLE_RATE as i32);
+        let synth = new_synthesizer(&font, &settings);
+        assert!(
+            (synth.get_master_volume() - 1.0).abs() < 1e-6,
+            "MIDI must render at unity so it is as loud as playnote and samples"
+        );
+    }
+
+    #[test]
     fn device_names_are_trimmed_unique_and_sorted() {
         let names = unique_device_names([
             "  B ".to_string(),
@@ -1005,6 +1090,36 @@ mod tests {
     fn bundled_midi_files_pass_validation() {
         assert!(validate_midi_chunks(include_bytes!("../assets/my song.mid")).is_ok());
         assert!(validate_midi_chunks(include_bytes!("../examples/tests/my song.mid")).is_ok());
+    }
+
+    #[test]
+    fn focus_pauses_and_resumes_music() {
+        let engine = AudioEngine::new_with_output(None);
+        if engine.inner.lock().unwrap().is_none() {
+            // Headless CI with no output device: there is no sink to pause.
+            return;
+        }
+        let midi = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/my song.mid");
+        engine.music_load(midi).expect("load the bundled MIDI");
+        engine.music_volume(0.0); // keep the test silent
+        engine.music_loop(true);
+        engine.music_play().expect("start music");
+        assert!(engine.music_playing(), "music should start");
+
+        assert!(
+            engine.music_focus_lost(),
+            "focus loss should pause a playing song"
+        );
+        assert!(!engine.music_playing(), "paused music reports not playing");
+
+        engine.music_focus_gained();
+        assert!(
+            engine.music_playing(),
+            "focus gain should resume the paused song"
+        );
+
+        engine.music_stop();
+        assert!(!engine.music_playing(), "stop clears playback");
     }
 
     #[test]

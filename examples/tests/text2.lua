@@ -1,7 +1,8 @@
+-- version 1
 -- text_demo.lua — Kinetic typography & variable-font showcase for Crayon
 
 local W, H = canvas.w(), canvas.h()
-flip_on(60)
+flipon(60)
 canvas.speed(0)
 
 local frame = 0
@@ -207,7 +208,7 @@ while true do
     if keydown("q") then
         break
     end
-    if keydown("tab") or mouse_click("left") then
+    if keydown("tab") or mouseclick("left") then
         mode = (mode % #mode_names) + 1
     end
     if keydown("1") then mode = 1 end
@@ -236,4 +237,4 @@ while true do
     flip()
 end
 
-flip_off()
+flipoff()

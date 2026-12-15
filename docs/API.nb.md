@@ -10,7 +10,7 @@ Ethvert dokument bor i sitt eget vindu, og hvert vindu er ett ark papir. Forside
 - Uten noe skript starter Crayon ett vindu på baksiden av editoren med et lite startprogram.
 - Ny Crayon, Ny Lua, Åpne… og dokumenter fra Finder/`open` åpner hvert sitt nye vindu; hvis du åpner en fil som allerede er åpen, fokuseres vinduet i stedet.
 - Bare det fokuserte vinduet kjører Lua, animerer, spiller lyd og blinker tekstmarkøren. Vinduer uten fokus fryser på siste bilde og lyden stopper; de fortsetter når de får fokus. Skriptopprettede menyer følger det fokuserte vinduet. Innstillingen **Fortsett å kjøre uten fokus** lar i stedet hvert vindu kjøre så lenge Crayon er den aktive appen (inndata og menyer holder seg til det fokuserte vinduet).
-- **Crayon > Innstillinger…** (Cmd+,) åpner et nativt panel som lagres automatisk: papirtekstur, spillkontroller, lydutgang, tekststørrelse i editoren, oppførsel for vinduer i bakgrunnen og hovedvolum for musikk og lydeffekter. Endringer gjelder umiddelbart i alle åpne vinduer og lagres i `~/.crayon/preferences.toml`. Standardpapiret heter **Papir** i Innstillinger, men lagres som `subtle`; `--paper` overstyrer det lagrede valget for én kjøring.
+- **Crayon > Innstillinger…** (Cmd+,) åpner et nativt panel som lagres automatisk: papirtekstur, spillkontroller, lydutgang, tekststørrelse i editoren, oppførsel for vinduer i bakgrunnen og hovedvolum for musikk og lydeffekter. Endringer gjelder umiddelbart i alle åpne vinduer og lagres i `~/Library/Application Support/Crayon/preferences.toml`. Standardpapiret heter **Papir** i Innstillinger, men lagres som `subtle`; `--paper` overstyrer det lagrede valget for én kjøring.
 - Hvert vindu har sin egen editor (linjenumre, syntaksfarger, utvalg, angre/gjenta, tekstmarkør) og egne innstillinger. Editoren skriver én fil om gangen; det finnes ingen faner.
 - Lagre/Lagre som gjelder det fokuserte vinduet. Lukk vinduet tilbyr å lagre endringene i det vinduet og lukker det deretter. På macOS fortsetter appen uten vinduer (Dock/Ny/Åpne åpner et nytt); andre plattformer avsluttes med det siste vinduet. Avslutt spør for hvert endrede vindu og avbryter ved Avbryt.
 - Når en kjøring mislykkes, snur det vinduet tilbake til editoren sin, og den aktuelle kildelinjen farges; forklaringen vises i et fullstørrelsespanel rett under linjen. Feil uten kildelinje vises i et panel nederst. Kompileringsfeil holder deg i editoren i stedet for å snu til en tom tegning.
@@ -29,16 +29,16 @@ På macOS åpner **Hjelp > Crayon-håndboken** en rullbar Markdown-veiledning i 
 `.crayon`-skript velger språk med en kommentar på den første ikke tomme linjen:
 
 ```crayon
--- locale fr
+-- version 1
 ```
 
 Det valgte språket er strengt: bare nøkkelordene og de flate kommandonavnene i det språket godtas. Engelske kanoniske navn (`pen`, `line`, `if`, `end`, ...) gir en kompileringsfeil som nevner det lokaliserte ordet. Filer uten et direktiv oppfører seg nøyaktig som før (engelsk). `.lua`-skript forblir engelske: det finnes ingen lokaliserte Lua-globaler, og Lua-hjelp og -feil forblir engelske.
 
-Innebygde språk er `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` og `fi`. Lokaliserte skript sender fortsatt ut kanonisk Lua, så API-tabellene og Lua-oppførselen endres ikke. Nøkkelnavn, spillkontrollerknapper/-akser, museknapper og tekststiler godtas på skriptspråket (`tast mellomrom`, `skriv_tekst "..." fet`); farger og notenavn forblir kanonisk engelsk. Den flate `.crayon`-hjelpen og API-feilene følger dokumentets språk.
+Innebygde språk er `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` og `fi`. Lokaliserte skript sender fortsatt ut kanonisk Lua, så API-tabellene og Lua-oppførselen endres ikke. Nøkkelnavn, spillkontrollerknapper/-akser, museknapper og tekststiler godtas på skriptspråket (`tast mellomrom`, `skrivtekst "..." fet`); farger og notenavn forblir kanonisk engelsk. Den flate `.crayon`-hjelpen og API-feilene følger dokumentets språk.
 
 `.crayon`-variabelnavn kan bruke ikke-ASCII-tegn (for eksempel kyrillisk `счёт`). Transpilatoren erstatter dem med stabile interne `_cz_…`-navn og gjenoppretter den opprinnelige skrivemåten i feilmeldinger; ASCII-navn og `.lua`-skript er uendret.
 
-Appens UI-språk følger macOS-systemets språk og kan velges i Innstillinger (**Språk**) eller overstyres for én kjøring med `--locale fr`. Nye Crayon-dokumenter bruker appspråket for direktivet og startprogrammet sitt. Språkfiler er innebygde og kan utvides eller overstyres i `~/.crayon/locales/*.toml`; se [LOCALIZATION.md](LOCALIZATION.md).
+Appens UI-språk følger macOS-systemets språk og kan velges i Innstillinger (**Språk**) eller overstyres for én kjøring med `--locale fr`. Nye Crayon-dokumenter bruker appspråket for direktivet og startprogrammet sitt. Språkfiler er innebygde og kan utvides eller overstyres i `~/Library/Application Support/Crayon/locales/*.toml`; se [LOCALIZATION.md](LOCALIZATION.md).
 
 ## Feil
 
@@ -69,7 +69,7 @@ Tegnekoordinater og radier må være endelige og innenfor ±1e9. Segmenter og fy
 - `dot(x, y, color?)` — én solid prikk med standard Crayon-dekning (85 %), med gjeldende pennbredde. `color` er valgfri.
 - `plot(x, y, color?)` — alias for `dot` (beholdt for kompatibilitet).
 - `blot(x, y)` — ett svakt penselavtrykk med gjeldende penn. Gjenta det for å bygge egne teksturerte strøk; `line`, `circle` og `arc` er bygget av sekvenser av disse. (Dette var `plot`s gamle oppførsel.)
-- `flood_fill(x, y)` — fyll sammenhengende område.
+- `floodfill(x, y)` — fyll sammenhengende område.
 - `clear([color])` — tøm gjeldende side, eventuelt fylt med en farge.
 
 ## Penn
@@ -116,9 +116,9 @@ Fargeprioritet: en `color` i alternativtabellen, deretter en eksplisitt posisjon
 
 ## Sider (flipbok)
 
-- `flip_on(fps)` — aktiver dobbeltbufret flipbokmodus.
+- `flipon(fps)` — aktiver dobbeltbufret flipbokmodus.
 - `flip()` — bytt buffere og vent til neste bilde.
-- `flip_off()` — deaktiver flipbokmodus.
+- `flipoff()` — deaktiver flipbokmodus.
 
 ## Lerret
 
@@ -133,8 +133,8 @@ Fargeprioritet: en `color` i alternativtabellen, deretter en eksplisitt posisjon
 - `keyup(name)` — sann i trinnet der den slippes.
 - `mouse()` — returnerer `x, y` i lerretkoordinater.
 - `mouse.window()` — returnerer `x, y` i vinduspiksler.
-- `mouse_down(btn)` — sann mens den holdes nede (`left`, `right`, `middle`).
-- `mouse_click(btn)` — sann i trinnet det klikkes.
+- `mousedown(btn)` — sann mens den holdes nede (`left`, `right`, `middle`).
+- `mouseclick(btn)` — sann i trinnet det klikkes.
 
 Tastenavn: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC er reservert for sidesnuingen og sendes ikke til skript.
 
@@ -148,7 +148,7 @@ Tastenavn: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, 
 
 ## Innstillinger
 
-Hvert skript får en varig TOML-fil på `~/.crayon/settings/<hash>.toml`, der hashen er utledet fra den normaliserte skriptbanen. Det uten navn/editor-skriptet bruker konteksten `<console>`. Hvis du flytter eller gir nytt navn til et skript, starter en ny innstillingsfil.
+Hvert skript får en varig TOML-fil på `~/Library/Application Support/Crayon/settings/<hash>.toml`, der hashen er utledet fra den normaliserte skriptbanen. Det uten navn/editor-skriptet bruker konteksten `<console>`. Hvis du flytter eller gir nytt navn til et skript, starter en ny innstillingsfil.
 
 - `setting()` — returnerer en sortert matrise med nøkler på øverste nivå.
 - `setting(key)` — returnerer verdien, eller `nil` når nøkkelen mangler.
@@ -175,7 +175,7 @@ Innstillingsfilen er brukerredigerbar TOML. En ugyldig fil rapporteres ved oppst
 
 ### App-innstillinger (macOS)
 
-**Crayon > Innstillinger…** (Cmd+,) åpner ett nativt panel som lagres ved hver endring, uten OK/Avbryt-knapper. Innstillingene gjelder for hele appen (ikke per skript) og ligger i `~/.crayon/preferences.toml`:
+**Crayon > Innstillinger…** (Cmd+,) åpner ett nativt panel som lagres ved hver endring, uten OK/Avbryt-knapper. Innstillingene gjelder for hele appen (ikke per skript) og ligger i `~/Library/Application Support/Crayon/preferences.toml`:
 
 - **Papir** velger standardteksturen. Internt og på kommandolinjen forblir den lyse standarden `subtle`; **Pergament** er `parchment` og **Hvitt** er `none`. Et eksplisitt `--paper`-flagg overstyrer den lagrede verdien bare for den kjøringen.
 - **Spillkontroller** velger **Enhver spillkontroller** (den første tilkoblede kontrolleren) eller en bestemt modell. Hvis den er utilgjengelig, bruker Crayon den første tilkoblede kontrolleren.
@@ -245,20 +245,32 @@ Tilbakekall kjøres fra hovedløkken, utenfor rendering og utenfor nativ menyspo
 
 På Linux/BSD bygger Crayon `muda` uten GTK; menykall godtas, men har ingen synlig effekt.
 
+## Filbaner
+
+Fem kall tar en filbane: `savepng(path)`, `music.load(path)`, `sound.load(path)`, `playmusic(path)` og banen i `playsound(id or path)`. En absolutt bane brukes uendret. En relativ bane løses mot mappen til skriptet som kjører — mappen som inneholder skriptfilen — og ikke mot Crayons gjeldende arbeidsmappe. Sammenføyningen er rent leksikalsk: Crayon utvider ikke `~`, normaliserer ikke `..`, sjekker ikke om filen finnes og begrenser ikke tilgangen til en sandkasse.
+
+En skriptmappe finnes når skriptet har en fil: en som er gitt på kommandolinjen, åpnet fra Finder eller med `open`, eller åpnet eller lagret i editoren. Crayon kanoniserer skriptbanen når den kan (ellers beholdes banen som skrevet), så et symbolsk lenket skript løses fra mappen til den virkelige filen. Et dokument uten navn og standard inn (stdin) har ingen skriptfil, så relative baner forblir som skrevet og operativsystemet løser dem mot prosessens arbeidsmappe, som avhenger av hvordan Crayon ble startet (en start fra Finder eller Dock bruker vanligvis `/`). Lagre som gir en navnløs buffer en bane, så senere kjøringer løses ved siden av den lagrede filen. Innstillingsfilen per skript i `~/Library/Application Support/Crayon/settings/<hash>.toml` har ingenting med baneløsing å gjøre og endres ikke.
+
+`.crayon`-skript har ikke `io`, `os`, `package`, `load`, `loadfile`, `dofile` eller `require`; `savepng`, `playmusic` og `playsound` er deres eneste tilgang til filsystemet, og de følger reglene over. `.lua`-skript får de ekte globalene. `dofile` og `loadfile` er pakket inn for å løse relative navn som de fem kallene over. `package.path` får prefikset `<scriptdir>/?.lua;<scriptdir>/?/init.lua;`, så `require` ser ved siden av skriptet før den faller tilbake på den arbeidsmapperelative `./?.lua` og systembanene; `package.cpath` er urørt. De andre kjernefunksjonene — `io.open`, `io.lines`, `os.remove`, `os.rename` og resten av `io` og `os` — justeres ikke og forblir relative til prosessens arbeidsmappe.
+
+For eksempel åpner `music.load("sounds/theme.mid")` i `/Users/me/art/game.lua` filen `/Users/me/art/sounds/theme.mid`; det samme kallet fra en navnløs buffer eller standard inn åpner `sounds/theme.mid` relativt til prosessens arbeidsmappe. Bruk en absolutt bane når resultatet ikke skal avhenge av hvordan skriptet ble startet.
+
 ## Musikk (MIDI via SoundFont)
 
-- `music.load(path)` — last en `.mid`-sang.
+- `music.load(path)` — last en `.mid`-sang. Relative baner løses ved siden av skriptet; se avsnittet Filbaner.
 - `music.play()` — start avspilling.
 - `music.pause()` — sett avspillingen på pause.
 - `music.stop()` — stopp avspillingen.
 - `music.loop(enabled)` — slå looping av/på.
 - `music.tempo(n)` — angi tempomultiplikator.
-- `music.volume(v)` — angi volum.
+- `music.volume(v)` — angi volum fra `0` til `2` (standard `0.7`); verdier utenfor området begrenses. Hovedvolumet for musikk i Innstillinger skalerer resultatet.
 - `music.playing()` — sann mens den spiller.
+
+Musikk settes automatisk på pause når vinduet mister fokus (med «Fortsett å kjøre uten fokus» av) eller når Crayon deaktiveres, og fortsetter fra samme posisjon når fokus kommer tilbake. En eksplisitt `music.pause()` forblir pauset. Med den innstillingen av stopper et fokusbytte mellom to dokumentvinduer fortsatt lyden i det forrige vinduet i stedet for å fortsette den, og lydeffekter stopper når musikken settes på pause på denne måten. Hvis ingen lydutgangsenhet kan åpnes, lykkes `music.load` og `music.play` fortsatt i stillhet; `music.playing()` forblir da usann.
 
 ## Lyd (sampler og stemmer)
 
-- `sound.load(path)` — last en lyd; returnerer en id.
+- `sound.load(path)` — last en lyd; returnerer en id. Relative baner løses ved siden av skriptet; se avsnittet Filbaner.
 - `sound.play(id, opts?)` — spill én gang. `opts`: `{ volume, pitch }`.
 - `sound.start(id, opts?)` — start en stemme; returnerer stemme-id. `opts`: `{ volume, pitch, loop }`.
 - `sound.pitch(voice_id, pitch)` — juster tonehøyden til en kjørende stemme.
@@ -267,13 +279,13 @@ På Linux/BSD bygger Crayon `muda` uten GTK; menykall godtas, men har ingen synl
 
 ## Bekvemmelighet (barnevennlig)
 
-- `playmusic(path)` — last og spill en musikkfil.
-- `playsound(id or path)` — spill en lyd-id eller last+spill en fil.
-- `playnote(note, duration?)` — spill en note (tall i Hz eller navn som "C4"); standard varighet 0,3 s.
+- `playmusic(path)` — last og spill en musikkfil. Relative baner løses ved siden av skriptet; se avsnittet Filbaner.
+- `playsound(id or path)` — spill en lyd-id eller last+spill en fil. Når en bane angis, løses den ved siden av skriptet; se avsnittet Filbaner.
+- `playnote(note, duration?, volume?)` — spill en note (tall i Hz eller navn som "C4"); standard varighet 0,3 s, standardvolum 1,0 (0–1).
 
 ## Spillkontroller
 
-- `gp(name)` — sann mens den holdes nede. Knapper: `a`, `b`, `x`, `y`, `start`, `select`, `mode`, `lt`, `lt2`, `rt`, `rt2`, `lthumb`, `rthumb`, `up`, `down`, `left`, `right`.
+- `gp(name)` — sann mens den holdes nede. Knapper: `abutton`, `bbutton`, `xbutton`, `ybutton`, `cbutton`, `zbutton`, `start`, `select`, `mode`, `lt`, `lt2`, `rt`, `rt2`, `lthumb`, `rthumb`, `up`, `down`, `left`, `right`.
 - `gpdown(name)` — sann i trinnet der den trykkes ned.
 - `gpup(name)` — sann i trinnet der den slippes.
 - `gpaxis(name)` — akseverdi i -1..1. Akser: `leftx`, `lefty`, `rightx`, `righty`, `lt`, `rt`.
@@ -283,6 +295,6 @@ Utløsere kan komme som knapper (`lt`/`rt`) eller som akser avhengig av kontroll
 
 ## Utdata
 
-- `save_png(path)` — lagre gjeldende side som PNG. Tar bilde av bufferen som aktivt tegnes; kall etter at en side er ferdig og før `flip()`.
+- `savepng(path)` — lagre gjeldende side som PNG. Tar bilde av bufferen som aktivt tegnes; kall etter at en side er ferdig og før `flip()`. Relative baner løses ved siden av skriptet; se avsnittet Filbaner.
 - `fps(n)` — angi bildefrekvens for flipboken.
 - `help(topic)` — vis hjelp. Skriver bare flate `.crayon`-temaer; kommandolinjekjøringer skriver til terminalen, mens vinduet ikke viser vanlig utdata. Temaer som bare finnes i Lua (`menu`, `music`, `sound`, `window`, `text`, `reset`) rapporteres som feil.

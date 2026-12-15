@@ -1,3 +1,4 @@
+-- version 1
 -- 3d.lua — a Wolfenstein-style raycast environment for Crayon.
 --
 -- Run: cargo run --release -- examples/3d.lua
@@ -13,7 +14,7 @@
 -- chase the player, shoot back, and count toward the kill total. Position and
 -- view toggles persist through the per-script settings file.
 
-flip_on(30)
+flipon(30)
 pcall(function() math.randomseed(os.time()) end)
 
 local DT = 1.0 / 30.0
@@ -1174,7 +1175,7 @@ end
 
 local function handle_global_keys()
   if keydown("m") or gpdown("select") then toggle_minimap() end
-  if keydown("h") or gpdown("y") then show_help = not show_help end
+  if keydown("h") or gpdown("ybutton") then show_help = not show_help end
   if keydown("r") or gpdown("start") then restart_level() end
 end
 
@@ -1313,7 +1314,7 @@ local function update(dt)
 
   local trigger = math.max(gpaxis("rt"), gpaxis("lt")) > 0.5
   if keydown("space")
-    or gpdown("a") or gpdown("b")
+    or gpdown("abutton") or gpdown("bbutton")
     or gpdown("lt") or gpdown("lt2") or gpdown("rt") or gpdown("rt2")
     or (trigger and not gp_prev_trigger) then
     player_shoot()
@@ -1373,7 +1374,7 @@ local function update(dt)
   -- Left-drag mouse look. Crayon has no pointer lock, so this only turns while
   -- the button is held and the cursor is still inside the window.
   local mouse_x = mouse()
-  if last_mouse_x ~= nil and mouse_down("left") then
+  if last_mouse_x ~= nil and mousedown("left") then
     local dx = mouse_x - last_mouse_x
     if math.abs(dx) < 220 then
       player.angle = normalize_angle(player.angle + dx * 0.003)

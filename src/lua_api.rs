@@ -1262,11 +1262,11 @@ fn install_body(
     let pc = pen.clone();
     let pa = pacing.clone();
     globals.set(
-        "flood_fill",
+        "floodfill",
         lua.create_function(move |lua, (x, y): (f64, f64)| {
-            let x = draw_number("flood_fill", "x", x)?;
-            let y = draw_number("flood_fill", "y", y)?;
-            flood_fill_paced(lua, &pg, &pa, &pc, x as i32, y as i32)
+            let x = draw_number("floodfill", "x", x)?;
+            let y = draw_number("floodfill", "y", y)?;
+            floodfill_paced(lua, &pg, &pa, &pc, x as i32, y as i32)
         })?,
     )?;
 
@@ -1274,12 +1274,12 @@ fn install_body(
     let pg = pages.clone();
     let pa = pacing.clone();
     globals.set(
-        "flip_on",
+        "flipon",
         lua.create_function(move |_, fps: Option<u32>| {
             if let Some(n) = fps {
                 pa.set_fps(n);
             }
-            pg.borrow_mut().flip_on();
+            pg.borrow_mut().flipon();
             pa.fast.set(true);
             pa.next_frame.set(None);
             Ok(())
@@ -1305,9 +1305,9 @@ fn install_body(
     let pg = pages.clone();
     let pa = pacing.clone();
     globals.set(
-        "flip_off",
+        "flipoff",
         lua.create_function(move |_, ()| {
-            pg.borrow_mut().flip_off();
+            pg.borrow_mut().flipoff();
             pa.fast.set(false);
             pa.next_frame.set(None);
             Ok(())
@@ -1354,16 +1354,16 @@ fn install_body(
     let dir = script_dir.clone();
     let out = output.clone();
     globals.set(
-        "save_png",
+        "savepng",
         lua.create_function(move |_, path: String| {
             let path = resolve_path(&dir, &path);
             let pm = pg.borrow();
             let c = pm.current_ref();
             let file = File::create(&path).map_err(|e| {
                 api_error(
-                    "save_png",
+                    "savepng",
                     api_msg(
-                        "api.save_png.write",
+                        "api.savepng.write",
                         &[("path", &path), ("detail", &e.to_string())],
                     ),
                 )
@@ -1374,23 +1374,23 @@ fn install_body(
             enc.set_depth(png::BitDepth::Eight);
             let mut writer = enc.write_header().map_err(|e| {
                 api_error(
-                    "save_png",
+                    "savepng",
                     api_msg(
-                        "api.save_png.write",
+                        "api.savepng.write",
                         &[("path", &path), ("detail", &e.to_string())],
                     ),
                 )
             })?;
             writer.write_image_data(&c.pixels).map_err(|e| {
                 api_error(
-                    "save_png",
+                    "savepng",
                     api_msg(
-                        "api.save_png.write",
+                        "api.savepng.write",
                         &[("path", &path), ("detail", &e.to_string())],
                     ),
                 )
             })?;
-            out.line(api_msg("api.save_png.saved", &[("path", &path)]));
+            out.line(api_msg("api.savepng.saved", &[("path", &path)]));
             Ok(())
         })?,
     )?;
@@ -1976,7 +1976,9 @@ fn install_body(
             };
             let dur = opt_arg_number("playnote", &args, 1, "duration")?
                 .unwrap_or(config::DEFAULT_NOTE_DURATION as f64);
-            au.play_note(freq, dur as f32, config::DEFAULT_SOUND_VOLUME);
+            let volume = opt_arg_number("playnote", &args, 2, "volume")?
+                .unwrap_or(config::DEFAULT_SOUND_VOLUME as f64);
+            au.play_note(freq, dur as f32, volume as f32);
             Ok(())
         })?,
     )?;
@@ -2094,13 +2096,13 @@ fn install_body(
 
     let inp = input.clone();
     globals.set(
-        "mouse_down",
+        "mousedown",
         lua.create_function(move |_, name: String| Ok(inp.is_mouse_down(&name)))?,
     )?;
 
     let inp = input.clone();
     globals.set(
-        "mouse_click",
+        "mouseclick",
         lua.create_function(move |_, name: String| Ok(inp.was_mouse_clicked(&name)))?,
     )?;
 
@@ -2326,19 +2328,6 @@ fn install_body(
 
 // ── `.crayon` sandbox ────────────────────────────────────────────────────
 
-/// Globals available to `.crayon` scripts.
-///
-/// `.crayon` is transpiled to Lua and normally runs in this restricted
-/// environment. The standard libraries that can reach the host (`io`, `os`,
-/// `package`, `debug`) and the dynamic-code entry points (`load`, `loadfile`,
-/// `dofile`, `require`) are deliberately absent. `.lua` scripts still run in
-/// the full global environment, because arbitrary code is the point of Lua
-/// scripting in this app.
-const CRAYON_ENV_GLOBALS: &[&str] = crate::lang_spec::FLAT_COMMANDS;
-const CRAYON_ENV_TABLES: &[&str] = crate::lang_spec::CRAYON_ENV_TABLES;
-const CRAYON_ENV_SAFE_LIBS: &[&str] = crate::lang_spec::CRAYON_ENV_SAFE_LIBS;
-const CRAYON_ENV_BASE_FUNCTIONS: &[&str] = crate::lang_spec::CRAYON_ENV_BASE_FUNCTIONS;
-
 fn shallow_copy_table(lua: &Lua, src: &Table) -> mlua::Result<Table> {
     let dst = lua.create_table()?;
     for pair in src.pairs::<Value, Value>() {
@@ -2351,27 +2340,36 @@ fn shallow_copy_table(lua: &Lua, src: &Table) -> mlua::Result<Table> {
     Ok(dst)
 }
 
-/// Build the restricted global environment used for `.crayon` chunks.
-pub fn install_crayon_sandbox(lua: &Lua) -> mlua::Result<Table> {
+/// Build the restricted global environment used for `.crayon` chunks at a
+/// declared API version.
+///
+/// `.crayon` is transpiled to Lua and normally runs in this restricted
+/// environment. The standard libraries that can reach the host (`io`, `os`,
+/// `package`, `debug`) and the dynamic-code entry points (`load`, `loadfile`,
+/// `dofile`, `require`) are deliberately absent. `.lua` scripts still run in
+/// the full global environment, because arbitrary code is the point of Lua
+/// scripting in this app.
+pub fn install_crayon_sandbox(lua: &Lua, version: u32) -> mlua::Result<Table> {
+    let spec = crate::lang_spec::version(version).unwrap_or(&crate::lang_spec::V1);
     let env = lua.create_table()?;
     let globals = lua.globals();
 
-    for name in CRAYON_ENV_GLOBALS {
+    for name in spec.flat_commands {
         env.set(*name, globals.get::<Value>(*name)?)?;
     }
-    for name in CRAYON_ENV_TABLES {
+    for name in spec.env_tables {
         let table: Table = globals.get(*name)?;
         env.set(*name, shallow_copy_table(lua, &table)?)?;
     }
-    for name in CRAYON_ENV_SAFE_LIBS {
+    for name in spec.env_safe_libs {
         let table: Table = globals.get(*name)?;
         env.set(*name, shallow_copy_table(lua, &table)?)?;
     }
-    for name in CRAYON_ENV_BASE_FUNCTIONS {
+    for name in spec.env_base_functions {
         env.set(*name, globals.get::<Value>(*name)?)?;
     }
-    if let Ok(version) = globals.get::<Value>("_VERSION") {
-        env.set("_VERSION", version)?;
+    if let Ok(lua_version) = globals.get::<Value>("_VERSION") {
+        env.set("_VERSION", lua_version)?;
     }
 
     Ok(env)
@@ -2439,7 +2437,7 @@ pub fn draw_line_paced(
     Ok(())
 }
 
-pub fn flood_fill_paced(
+pub fn floodfill_paced(
     _lua: &Lua,
     pages: &Rc<RefCell<PageManager>>,
     pacing: &Rc<PacingState>,
@@ -2563,7 +2561,8 @@ mod tests {
     #[test]
     fn crayon_sandbox_hides_host_libraries() {
         let (lua, _pages) = lua_with_text(40, 40);
-        let env = install_crayon_sandbox(&lua).expect("sandbox");
+        let env =
+            install_crayon_sandbox(&lua, crate::lang_spec::DEFAULT_API_VERSION).expect("sandbox");
         let hidden: mlua::MultiValue = lua
             .load("return io, os, load, loadfile, dofile, require, package, debug, _G")
             .set_environment(env.clone())
@@ -2589,7 +2588,8 @@ mod tests {
     #[test]
     fn transpiled_crayon_cannot_reach_load_or_dofile() {
         let (lua, _pages) = lua_with_text(20, 20);
-        let env = install_crayon_sandbox(&lua).expect("sandbox");
+        let env =
+            install_crayon_sandbox(&lua, crate::lang_spec::DEFAULT_API_VERSION).expect("sandbox");
 
         // The two-step load() attack from the security report.
         let src = "f = load (\"os.execute('echo owned')\")\nf";
@@ -2613,9 +2613,10 @@ mod tests {
     #[test]
     fn sandbox_chunks_can_still_yield_through_flip() {
         let (lua, _pages) = lua_with_text(20, 20);
-        let env = install_crayon_sandbox(&lua).expect("sandbox");
+        let env =
+            install_crayon_sandbox(&lua, crate::lang_spec::DEFAULT_API_VERSION).expect("sandbox");
         let function = lua
-            .load("flip_on(30)\nflip()\nflip_off()\nreturn true")
+            .load("flipon(30)\nflip()\nflipoff()\nreturn true")
             .set_environment(env)
             .into_function()
             .expect("sandbox chunk compiles");
@@ -2750,7 +2751,8 @@ mod tests {
         let (lua, pages, _input) = lua_with_input(1600, 1200);
         let source = include_str!("../examples/smoke.crayon");
         let lua_src = transpile_crayon(source);
-        let env = install_crayon_sandbox(&lua).expect("sandbox");
+        let env =
+            install_crayon_sandbox(&lua, crate::lang_spec::DEFAULT_API_VERSION).expect("sandbox");
         let function = lua
             .load(&lua_src)
             .set_name("smoke.lua")
@@ -2829,6 +2831,33 @@ mod tests {
     }
 
     #[test]
+    fn trail_example_renders_a_frame() {
+        let games = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/games");
+        let (lua, _pages, input) = lua_with_input_in(900, 650, Some(games));
+
+        // Native menus must be built on the main thread; the headless test
+        // cannot. trail guards with `type(menu) ~= "table"`.
+        lua.globals()
+            .set("menu", Value::Nil)
+            .expect("hide the menu API");
+
+        // The script directory makes its music.load("trail.mid") valid; whether
+        // an output device exists is environment-dependent, so only assert that
+        // the frame loop runs.
+        let function = lua
+            .load(include_str!("../examples/games/trail.lua"))
+            .set_name("trail.lua")
+            .into_function()
+            .expect("trail.lua compiles");
+        let thread = lua.create_thread(function).expect("trail thread");
+        for _ in 0..3 {
+            thread.resume::<()>(()).expect("trail renders a frame");
+            input.clear_edges();
+        }
+        assert_eq!(thread.status(), mlua::ThreadStatus::Resumable);
+    }
+
+    #[test]
     fn gorilla_example_compiles() {
         let lua = mlua::Lua::new();
         let src = include_str!("../examples/games/gorilla.lua");
@@ -2845,7 +2874,8 @@ mod tests {
         let (lua, _pages, _input) = lua_with_input(160, 90);
         let source = include_str!("../examples/tests/train.crayon");
         let lua_src = transpile_crayon(source);
-        let env = install_crayon_sandbox(&lua).expect("sandbox");
+        let env =
+            install_crayon_sandbox(&lua, crate::lang_spec::DEFAULT_API_VERSION).expect("sandbox");
         let function = lua
             .load(&lua_src)
             .set_name("train.lua")
@@ -2864,7 +2894,8 @@ mod tests {
         let (lua, pages, _input) = lua_with_input(1600, 1200);
         let source = include_str!("../examples/tests/locomotive.crayon");
         let lua_src = transpile_crayon(source);
-        let env = install_crayon_sandbox(&lua).expect("sandbox");
+        let env =
+            install_crayon_sandbox(&lua, crate::lang_spec::DEFAULT_API_VERSION).expect("sandbox");
         let function = lua
             .load(&lua_src)
             .set_name("locomotive.lua")
@@ -3002,6 +3033,14 @@ mod tests {
         w: u32,
         h: u32,
     ) -> (Lua, Rc<RefCell<PageManager>>, Rc<crate::input::InputState>) {
+        lua_with_input_in(w, h, None)
+    }
+
+    fn lua_with_input_in(
+        w: u32,
+        h: u32,
+        script_dir: Option<PathBuf>,
+    ) -> (Lua, Rc<RefCell<PageManager>>, Rc<crate::input::InputState>) {
         let lua = Lua::new();
         let pages = Rc::new(RefCell::new(PageManager::new(w, h)));
         let pacing = Rc::new(PacingState::new());
@@ -3010,7 +3049,7 @@ mod tests {
         let audio = Rc::new(AudioEngine::new_with_output(None));
         let menu = Rc::new(RefCell::new(MenuManager::new(None, 0)));
         let settings = Rc::new(RefCell::new(crate::settings::SettingsStore::memory()));
-        let script_dir = Rc::new(RefCell::new(None));
+        let script_dir = Rc::new(RefCell::new(script_dir));
         let output = crate::output::Output::windowed();
         install_lua_api(
             &lua,
@@ -3249,6 +3288,11 @@ mod tests {
             assert(not ok6, "playnote accepted an unknown note")
             assert(tostring(err6):find("playnote: unknown note 'loud'", 1, true),
                    tostring(err6))
+
+            local ok7, err7 = pcall(playnote, "C4", 0.1, "loud")
+            assert(not ok7, "playnote accepted a string volume")
+            assert(tostring(err7):find("playnote: argument 3 (volume) must be a number", 1, true),
+                   tostring(err7))
         "#;
         lua.load(script).exec().unwrap();
     }
@@ -3279,7 +3323,11 @@ mod tests {
         let french = crate::i18n::LocaleRegistry::embedded()
             .resolve("fr")
             .expect("french");
-        let _guard = crate::i18n::enter_script(french, crate::i18n::ScriptKind::Crayon);
+        let _guard = crate::i18n::enter_script(
+            french,
+            crate::i18n::ScriptKind::Crayon,
+            crate::lang_spec::DEFAULT_API_VERSION,
+        );
         let error = lua
             .load("pen('blurple')")
             .exec()
@@ -3296,7 +3344,11 @@ mod tests {
         let french = crate::i18n::LocaleRegistry::embedded()
             .resolve("fr")
             .expect("french");
-        let _guard = crate::i18n::enter_script(french, crate::i18n::ScriptKind::Crayon);
+        let _guard = crate::i18n::enter_script(
+            french,
+            crate::i18n::ScriptKind::Crayon,
+            crate::lang_spec::DEFAULT_API_VERSION,
+        );
         input.press_key("left");
         assert!(input.is_key_down("gauche"));
         assert!(input.is_key_down("left"));

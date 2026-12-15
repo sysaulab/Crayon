@@ -15,13 +15,17 @@ Ett program är som ett recept. Varje rad säger åt Crayon att göra en sak. Or
 Prova det här i redigeraren och tryck sedan på ESC:
 
 ```crayon
--- locale sv
+-- version 1
+-- translate clear rensa
+-- translate fullcircle cirkelfylld
+-- translate pen penna
+
 rensa skyblue
 penna yellow
-cirkel_fylld 800 300 100
+cirkelfylld 800 300 100
 ```
 
-`rensa` fyller sidan. `penna` väljer en färg. `cirkel_fylld` ritar en fylld cirkel.
+`rensa` fyller sidan. `penna` väljer en färg. `cirkelfylld` ritar en fylld cirkel.
 
 ## 2. Former
 
@@ -31,27 +35,31 @@ Crayon har enkla ritkommandon. De flesta tar koordinater i pixlar. Duken är **1
 |---|---|
 | `linje x1 y1 x2 y2` | En rak linje |
 | `cirkel cx cy r` | En cirkelkontur |
-| `cirkel_fylld cx cy r` | En fylld cirkel |
+| `cirkelfylld cx cy r` | En fylld cirkel |
 | `rektangel x y w h` | En rektangelkontur |
-| `rektangel_fylld x y w h` | En fylld rektangel |
+| `rektangelfylld x y w h` | En fylld rektangel |
 | `polygon x1 y1 x2 y2 ...` | En sluten kontur |
-| `polygon_fylld x1 y1 x2 y2 ...` | En fylld form |
+| `polygonfylld x1 y1 x2 y2 ...` | En fylld form |
 | `prick x y` | En fast prick |
 | `fläck x y` | En svag fläck |
 
 Här är ett enkelt hus:
 
 ```crayon
--- locale sv
+-- version 1
+-- translate fullpolygon polygonfylld
+-- translate fullrectangle rektangelfylld
+-- translate pen penna
+
 penna brown
-rektangel_fylld 550 600 400 300
+rektangelfylld 550 600 400 300
 penna red
-polygon_fylld 520 600 750 420 980 600
+polygonfylld 520 600 750 420 980 600
 penna black
-rektangel_fylld 700 760 100 140
+rektangelfylld 700 760 100 140
 penna lightyellow
-rektangel_fylld 590 670 80 80
-rektangel_fylld 830 670 80 80
+rektangelfylld 590 670 80 80
+rektangelfylld 830 670 80 80
 ```
 
 ## 3. Färger
@@ -59,11 +67,15 @@ rektangel_fylld 830 670 80 80
 Använd X11-färgnamn som `red`, `skyblue`, `lightyellow` eller `light goldenrod yellow`. Namn med flera ord behöver citattecken. Du kan också använda hexfärger: `#f00` är rött och `#FF0000` är samma röda färg.
 
 ```crayon
--- locale sv
+-- version 1
+-- translate fullcircle cirkelfylld
+-- translate line linje
+-- translate pen penna
+
 penna "light goldenrod yellow"
 linje 100 100 500 500
 penna #2a9d8f
-cirkel_fylld 800 600 120
+cirkelfylld 800 600 120
 ```
 
 ## 4. Variabler och matematik
@@ -71,18 +83,24 @@ cirkel_fylld 800 600 120
 En **variabel** sparar ett värde så att du kan använda det senare. Det gör bilder lättare att ändra.
 
 ```crayon
--- locale sv
+-- version 1
+-- translate fullcircle cirkelfylld
+-- translate pen penna
+
 mitt_x = 800
 mitt_y = 600
 radie = 120
 penna orange
-cirkel_fylld mitt_x mitt_y radie
+cirkelfylld mitt_x mitt_y radie
 ```
 
 Du kan räkna med `+`, `-`, `*` och `/`:
 
 ```crayon
--- locale sv
+-- version 1
+-- translate line linje
+-- translate pen penna
+
 start = 300
 slut_x = start + 500
 penna blue
@@ -94,14 +112,21 @@ linje start 900 slut_x 900
 `om` kör vissa rader bara när något är sant. `annars` kör andra rader när det inte stämmer. `slut` stänger `om`.
 
 ```crayon
--- locale sv
+-- version 1
+-- translate drawtext skrivtext
+-- translate else annars
+-- translate end slut
+-- translate if om
+-- translate pen penna
+-- translate then då
+
 poäng = 7
 om poäng > 5 då
   penna green
-  skriv_text "Bra jobbat!"
+  skrivtext "Bra jobbat!"
 annars
   penna red
-  skriv_text "Försök igen"
+  skrivtext "Försök igen"
 slut
 ```
 
@@ -110,11 +135,19 @@ slut
 En `slinga` upprepar raderna inuti sig tills något stoppar den. `bryt` lämnar slingan. `slut` stänger slingan.
 
 ```crayon
--- locale sv
+-- version 1
+-- translate break bryt
+-- translate end slut
+-- translate fullcircle cirkelfylld
+-- translate if om
+-- translate loop slinga
+-- translate pen penna
+-- translate then då
+
 penna blue
 x = 100
 slinga
-  cirkel_fylld x 300 20
+  cirkelfylld x 300 20
   x = x + 60
   om x > 1000 då
     bryt
@@ -124,23 +157,35 @@ slut
 
 ## 7. Animering med vänd
 
-Crayon kan visa bilder som i en flipbok. `animering` startar flipboken. Varje gång du anropar `vänd` visar Crayon den aktuella teckningen och väntar på nästa bild. `animering_av` stoppar.
+Crayon kan visa bilder som i en flipbok. `animering` startar flipboken. Varje gång du anropar `vänd` visar Crayon den aktuella teckningen och väntar på nästa bild. `animeringav` stoppar.
 
 ```crayon
--- locale sv
+-- version 1
+-- translate break bryt
+-- translate clear rensa
+-- translate end slut
+-- translate flip vänd
+-- translate flipoff animeringav
+-- translate flipon animering
+-- translate fullcircle cirkelfylld
+-- translate if om
+-- translate loop slinga
+-- translate pen penna
+-- translate then då
+
 animering 30
 bild = 0
 slinga
   rensa skyblue
   penna yellow
-  cirkel_fylld 200 + bild * 8 300 80
+  cirkelfylld 200 + bild * 8 300 80
   bild = bild + 1
   om bild > 100 då
     bryt
   slut
   vänd
 slut
-animering_av
+animeringav
 ```
 
 Talet efter `animering` är bildfrekvensen: 30 bilder per sekund.
@@ -150,7 +195,21 @@ Talet efter `animering` är bildfrekvensen: 30 bilder per sekund.
 Nu sätter vi ihop allt. Det här programmet ritar ett hus, en sol och tre personer. Solen rör sig över himlen och personerna vinkar.
 
 ```crayon
--- locale sv
+-- version 1
+-- translate clear rensa
+-- translate else annars
+-- translate end slut
+-- translate flip vänd
+-- translate flipon animering
+-- translate fullcircle cirkelfylld
+-- translate fullpolygon polygonfylld
+-- translate fullrectangle rektangelfylld
+-- translate if om
+-- translate line linje
+-- translate loop slinga
+-- translate pen penna
+-- translate then då
+
 animering 30
 bild = 0
 solx = 250
@@ -160,7 +219,7 @@ slinga
 
   -- sol och strålar
   penna yellow
-  cirkel_fylld solx 240 90
+  cirkelfylld solx 240 90
   linje solx - 140 240 solx - 100 240
   linje solx + 100 240 solx + 140 240
   linje solx 100 solx 140
@@ -172,34 +231,34 @@ slinga
 
   -- marken
   penna green
-  rektangel_fylld 0 900 1600 300
+  rektangelfylld 0 900 1600 300
 
   -- huset
   penna brown
-  rektangel_fylld 550 600 400 300
+  rektangelfylld 550 600 400 300
   penna red
-  polygon_fylld 520 600 750 420 980 600
+  polygonfylld 520 600 750 420 980 600
   penna black
-  rektangel_fylld 700 760 100 140
+  rektangelfylld 700 760 100 140
   penna lightyellow
-  rektangel_fylld 590 670 80 80
-  rektangel_fylld 830 670 80 80
+  rektangelfylld 590 670 80 80
+  rektangelfylld 830 670 80 80
 
   -- människorna
   vink = bild % 20
 
   penna black
-  cirkel_fylld 1120 760 35
+  cirkelfylld 1120 760 35
   linje 1120 795 1120 910
   linje 1120 910 1090 990
   linje 1120 910 1150 990
 
-  cirkel_fylld 1320 740 35
+  cirkelfylld 1320 740 35
   linje 1320 775 1320 900
   linje 1320 900 1290 980
   linje 1320 900 1350 980
 
-  cirkel_fylld 1220 850 25
+  cirkelfylld 1220 850 25
   linje 1220 875 1220 960
   linje 1220 960 1200 1010
   linje 1220 960 1240 1010
@@ -231,21 +290,28 @@ Solen rör sig eftersom `solx` ändras varje bild. Armarna ändras eftersom `vin
 
 ## 9. Text
 
-`skriv_text` skriver text vid markören och går vidare till nästa rad:
+`skrivtext` skriver text vid markören och går vidare till nästa rad:
 
 ```crayon
--- locale sv
+-- version 1
+-- translate drawtext skrivtext
+-- translate pen penna
+
 penna black
-skriv_text "Hej!"
-skriv_text "Crayon kan skriva också."
+skrivtext "Hej!"
+skrivtext "Crayon kan skriva också."
 ```
 
 Textstilar är ord som `fet`, `kursiv`, `understruken`, `tunn`, `tung`, `kondenserad` och `expanderad`.
 
 ```crayon
--- locale sv
-skriv_text "Stor nyhet" fet
-skriv_text "En tyst anteckning" kursiv
+-- version 1
+-- translate bold fet
+-- translate drawtext skrivtext
+-- translate italic kursiv
+
+skrivtext "Stor nyhet" fet
+skrivtext "En tyst anteckning" kursiv
 ```
 
 ## 10. När något går fel

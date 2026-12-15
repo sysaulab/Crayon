@@ -15,7 +15,7 @@ import re
 import sys
 import uuid
 
-DEFAULT_VERSION = "1.0.1"
+DEFAULT_VERSION = "1.1.0"
 UPGRADE_CODE = "B9F1E5A2-3C7D-4E6F-9A8B-1C2D3E4F5A6B"
 ICON = os.path.abspath("assets/crayon.ico")
 

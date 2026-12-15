@@ -74,7 +74,7 @@ impl ApiItem {
             Self::FullRect => "fullrectangle",
             Self::Polygon => "polygon",
             Self::FullPolygon => "fullpolygon",
-            Self::FloodFill => "flood_fill",
+            Self::FloodFill => "floodfill",
             Self::Clear => "clear",
             Self::DrawText => "drawtext",
             Self::TextPrintln => "text_println",
@@ -304,7 +304,7 @@ fn crayon_api_parts(item: ApiItem) -> Option<(&'static str, &'static str)> {
         ApiItem::FullRect => ("fullrectangle", " 100 100 300 200"),
         ApiItem::Polygon => ("polygon", " 100 100 300 100 200 300"),
         ApiItem::FullPolygon => ("fullpolygon", " 100 100 300 100 200 300 coral"),
-        ApiItem::FloodFill => ("flood_fill", " 400 300"),
+        ApiItem::FloodFill => ("floodfill", " 400 300"),
         ApiItem::Clear => ("clear", " white"),
         ApiItem::DrawText => ("drawtext", " \"Hello\" red"),
         _ => return None,
@@ -328,7 +328,7 @@ fn lua_api_name(item: ApiItem) -> Option<&'static str> {
         ApiItem::FullRect => "fullrectangle",
         ApiItem::Polygon => "polygon",
         ApiItem::FullPolygon => "fullpolygon",
-        ApiItem::FloodFill => "flood_fill",
+        ApiItem::FloodFill => "floodfill",
         ApiItem::Clear => "clear",
         ApiItem::DrawText => "drawtext",
         ApiItem::TextPrintln => "text.println",
@@ -372,7 +372,7 @@ pub fn api_snippet(item: ApiItem, language: Language, locale: &LocaleData) -> Sn
             ApiItem::FullRect => "fullrectangle(100, 100, 300, 200)",
             ApiItem::Polygon => "polygon(100, 100, 300, 100, 200, 300)",
             ApiItem::FullPolygon => "fullpolygon(100, 100, 300, 100, 200, 300, \"coral\")",
-            ApiItem::FloodFill => "flood_fill(400, 300)",
+            ApiItem::FloodFill => "floodfill(400, 300)",
             ApiItem::Clear => "clear(\"white\")",
             ApiItem::DrawText => "drawtext(\"Hello\", \"bold\", \"red\")",
             ApiItem::TextPrintln => "text.println(\"Hello\")",
@@ -430,6 +430,18 @@ mod tests {
         (registry, locale)
     }
 
+    /// A self-contained localized snippet: version + translate block + body.
+    fn localized(body: &str, locale: &LocaleData) -> String {
+        let mut source = String::from("-- version 1\n");
+        for line in crate::editor::translate_block(body, locale) {
+            source.push_str(&line);
+            source.push('\n');
+        }
+        source.push('\n');
+        source.push_str(body);
+        source
+    }
+
     #[test]
     fn french_labels_use_localized_commands() {
         let (_registry, en) = english();
@@ -438,7 +450,7 @@ mod tests {
         assert_eq!(api_label(ApiItem::Rect, Language::Crayon, &fr), "rectangle");
         assert_eq!(
             api_label(ApiItem::FullRect, Language::Crayon, &fr),
-            "rectangle_plein"
+            "rectangleplein"
         );
         assert_eq!(
             api_label(ApiItem::FloodFill, Language::Crayon, &fr),
@@ -446,6 +458,14 @@ mod tests {
         );
         assert_eq!(api_label(ApiItem::Circle, Language::Crayon, &en), "circle");
         assert_eq!(api_label(ApiItem::Circle, Language::Lua, &en), "circle");
+        assert_eq!(
+            api_label(ApiItem::FloodFill, Language::Lua, &en),
+            "floodfill"
+        );
+        assert_eq!(
+            api_snippet(ApiItem::FloodFill, Language::Lua, &en).text,
+            "floodfill(400, 300)"
+        );
     }
 
     #[test]
@@ -561,11 +581,11 @@ mod tests {
         assert_eq!(api_label(ApiItem::Circle, Language::Crayon, &ru), "круг");
         assert_eq!(
             api_label(ApiItem::FullRect, Language::Crayon, &ru),
-            "залить_прямоугольник"
+            "залитьпрямоугольник"
         );
         assert_eq!(
             api_label(ApiItem::DrawText, Language::Crayon, &ru),
-            "написать_текст"
+            "написатьтекст"
         );
         assert_eq!(
             language_label(LanguageItem::Loop, Language::Crayon, &ru),
@@ -599,7 +619,7 @@ mod tests {
             let end_word = locale.localized_keyword("end");
             for item in api_items(language) {
                 let snippet = api_snippet(*item, language, &locale);
-                let source = format!("-- locale {code}\n{}", snippet.text);
+                let source = localized(&snippet.text, &locale);
                 assert!(
                     crayon_lang::transpile(&source, registry, None).is_ok(),
                     "{code}: {} does not transpile",
@@ -614,7 +634,7 @@ mod tests {
                     }
                     _ => snippet.text.clone(),
                 };
-                let source = format!("-- locale {code}\n{body}");
+                let source = localized(&body, &locale);
                 assert!(
                     crayon_lang::transpile(&source, registry, None).is_ok(),
                     "{code}: {item:?} does not transpile"
@@ -630,7 +650,7 @@ mod tests {
         let language = Language::Crayon;
         for item in api_items(language) {
             let snippet = api_snippet(*item, language, &ru);
-            let source = format!("-- locale ru\n{}", snippet.text);
+            let source = localized(&snippet.text, &ru);
             assert!(
                 crayon_lang::transpile(&source, registry, None).is_ok(),
                 "{} does not transpile in Russian",
@@ -645,7 +665,7 @@ mod tests {
                 }
                 _ => snippet.text.clone(),
             };
-            let source = format!("-- locale ru\n{body}");
+            let source = localized(&body, &ru);
             assert!(
                 crayon_lang::transpile(&source, registry, None).is_ok(),
                 "{:?} does not transpile in Russian",

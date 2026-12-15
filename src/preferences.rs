@@ -1,7 +1,7 @@
 //! App-wide preferences (the macOS Settings window and startup defaults).
 //!
 //! Stored separately from the per-script `settings.rs` files in
-//! `~/.crayon/preferences.toml`.
+//! `~/Library/Application Support/Crayon/preferences.toml`.
 
 use std::path::{Path, PathBuf};
 
@@ -10,7 +10,6 @@ use crate::i18n::{Diagnostic, LanguagePreference};
 use crate::paper::PaperStyle;
 use crate::settings;
 
-pub const PREFERENCES_FILE: &str = "preferences.toml";
 const MAX_GAMEPAD_NAME: usize = 128;
 const MAX_AUDIO_NAME: usize = 256;
 
@@ -180,7 +179,7 @@ pub enum PreferencesChange {
 }
 
 pub fn preferences_path() -> Option<PathBuf> {
-    settings::home_dir().map(|home| home.join(".crayon").join(PREFERENCES_FILE))
+    crate::storage::preferences_path()
 }
 
 impl Preferences {

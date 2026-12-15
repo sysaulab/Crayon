@@ -1,8 +1,10 @@
+-- version 1
+
 -- locomotive.crayon — a still picture that uses every drawing primitive.
 --
 -- Watch for these calls as you read:
 --   clear  line  circle  arc  dot  plot  blot  rectangle
---   fullrectangle  fullcircle  fullarc  polygon  fullpolygon  flood_fill
+--   fullrectangle  fullcircle  fullarc  polygon  fullpolygon  floodfill
 
 -- ── Sky: clear() wipes the page, fullrectangle paints it blue ──
 clear
@@ -39,11 +41,11 @@ fullpolygon 1080 900 1360 610 1600 900
 pen white
 fullpolygon 870 640 930 540 990 640
 
--- ── Hillside: polygon outline, then flood_fill the inside ──
+-- ── Hillside: polygon outline, then floodfill the inside ──
 pen darkgreen 8
 polygon 0 900 200 680 440 900
 pen darkgreen 4
-flood_fill 220 840
+floodfill 220 840
 
 -- ── Grass: fullrectangle ──
 pen limegreen

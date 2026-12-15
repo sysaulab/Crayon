@@ -1,5 +1,6 @@
+-- version 1
 -- paint.lua — Interactive Crayon paint program with color palette & graphical width picker
-flip_on(60)
+flipon(60)
 
 local W = canvas.w()
 local H = canvas.h()
@@ -143,7 +144,7 @@ while true do
     local bx, by, bw, bh = get_width_bar_rect()
 
     -- Handle left click on toolbar vs canvas
-    if mouse_click("left") then
+    if mouseclick("left") then
         local clicked_swatch = false
         for i = 1, #palette do
             local sx, sy, sw, sh = get_swatch_rect(i)
@@ -165,7 +166,7 @@ while true do
                 points = { { x = mx, y = my } }
             }
         end
-    elseif mouse_down("left") then
+    elseif mousedown("left") then
         if dragging_width then
             local ratio = math.max(0, math.min(1, (mx - bx) / bw))
             set_radius(min_radius + ratio * (max_radius - min_radius))
@@ -186,7 +187,7 @@ while true do
         end
     end
 
-    if mouse_click("right") then
+    if mouseclick("right") then
         strokes = {}
         current = nil
         dragging_width = false

@@ -15,13 +15,17 @@ Um programa é como uma receita. Cada linha diz ao Crayon para fazer uma coisa. 
 Tente isto no editor e pressione ESC:
 
 ```crayon
--- locale pt
+-- version 1
+-- translate clear limpar
+-- translate fullcircle círculopreenchido
+-- translate pen caneta
+
 limpar skyblue
 caneta yellow
-círculo_preenchido 800 300 100
+círculopreenchido 800 300 100
 ```
 
-`limpar` preenche a página. `caneta` escolhe uma cor. `círculo_preenchido` desenha um círculo preenchido.
+`limpar` preenche a página. `caneta` escolhe uma cor. `círculopreenchido` desenha um círculo preenchido.
 
 ## 2. Formas
 
@@ -31,27 +35,31 @@ O Crayon tem comandos de desenho simples. A maioria usa coordenadas em pixels. A
 |---|---|
 | `linha x1 y1 x2 y2` | Uma linha reta |
 | `círculo cx cy r` | O contorno de um círculo |
-| `círculo_preenchido cx cy r` | Um círculo preenchido |
+| `círculopreenchido cx cy r` | Um círculo preenchido |
 | `retângulo x y w h` | O contorno de um retângulo |
-| `retângulo_preenchido x y w h` | Um retângulo preenchido |
+| `retângulopreenchido x y w h` | Um retângulo preenchido |
 | `polígono x1 y1 x2 y2 ...` | Um contorno fechado |
-| `polígono_preenchido x1 y1 x2 y2 ...` | Uma forma preenchida |
+| `polígonopreenchido x1 y1 x2 y2 ...` | Uma forma preenchida |
 | `ponto x y` | Um ponto sólido |
 | `mancha x y` | Um ponto claro |
 
 Aqui está uma casa simples:
 
 ```crayon
--- locale pt
+-- version 1
+-- translate fullpolygon polígonopreenchido
+-- translate fullrectangle retângulopreenchido
+-- translate pen caneta
+
 caneta brown
-retângulo_preenchido 550 600 400 300
+retângulopreenchido 550 600 400 300
 caneta red
-polígono_preenchido 520 600 750 420 980 600
+polígonopreenchido 520 600 750 420 980 600
 caneta black
-retângulo_preenchido 700 760 100 140
+retângulopreenchido 700 760 100 140
 caneta lightyellow
-retângulo_preenchido 590 670 80 80
-retângulo_preenchido 830 670 80 80
+retângulopreenchido 590 670 80 80
+retângulopreenchido 830 670 80 80
 ```
 
 ## 3. Cores
@@ -59,11 +67,15 @@ retângulo_preenchido 830 670 80 80
 Use nomes de cores X11 como `red`, `skyblue`, `lightyellow` ou `light goldenrod yellow`. Nomes com várias palavras precisam de aspas. Você também pode usar cores hexadecimais: `#f00` é vermelho e `#FF0000` é o mesmo vermelho.
 
 ```crayon
--- locale pt
+-- version 1
+-- translate fullcircle círculopreenchido
+-- translate line linha
+-- translate pen caneta
+
 caneta "light goldenrod yellow"
 linha 100 100 500 500
 caneta #2a9d8f
-círculo_preenchido 800 600 120
+círculopreenchido 800 600 120
 ```
 
 ## 4. Variáveis e matemática
@@ -71,18 +83,26 @@ círculo_preenchido 800 600 120
 Uma **variável** guarda um valor para você usar depois. Isso facilita mudar as imagens.
 
 ```crayon
--- locale pt
+-- version 1
+-- translate fullcircle círculopreenchido
+-- translate pen caneta
+
 cx = 800
 cy = 600
 r = 120
 caneta orange
-círculo_preenchido cx cy r
+círculopreenchido cx cy r
 ```
 
 Você pode fazer cálculos com `+`, `-`, `*` e `/`:
 
 ```crayon
--- locale pt
+-- version 1
+-- translate left esquerda
+-- translate line linha
+-- translate pen caneta
+-- translate right direita
+
 esquerda = 300
 direita = esquerda + 500
 caneta blue
@@ -94,14 +114,21 @@ linha esquerda 900 direita 900
 `se` executa algumas linhas apenas quando algo é verdadeiro. `senão` executa linhas diferentes caso contrário. `fim` fecha o `se`.
 
 ```crayon
--- locale pt
+-- version 1
+-- translate drawtext desenhartexto
+-- translate else senão
+-- translate end fim
+-- translate if se
+-- translate pen caneta
+-- translate then então
+
 pontos = 7
 se pontos > 5 então
   caneta green
-  desenhar_texto "Muito bem!"
+  desenhartexto "Muito bem!"
 senão
   caneta red
-  desenhar_texto "Tente de novo"
+  desenhartexto "Tente de novo"
 fim
 ```
 
@@ -110,11 +137,19 @@ fim
 Um `ciclo` repete as linhas dentro dele até algo pará-lo. `parar` sai do ciclo. `fim` fecha o ciclo.
 
 ```crayon
--- locale pt
+-- version 1
+-- translate break parar
+-- translate end fim
+-- translate fullcircle círculopreenchido
+-- translate if se
+-- translate loop ciclo
+-- translate pen caneta
+-- translate then então
+
 caneta blue
 x = 100
 ciclo
-  círculo_preenchido x 300 20
+  círculopreenchido x 300 20
   x = x + 60
   se x > 1000 então
     parar
@@ -124,23 +159,35 @@ fim
 
 ## 7. Animação com girar
 
-O Crayon pode mostrar quadros como um flipbook. `animação` inicia o flipbook. Cada vez que você chama `girar`, o Crayon mostra o desenho atual e espera o próximo quadro. `parar_animação` para.
+O Crayon pode mostrar quadros como um flipbook. `animação` inicia o flipbook. Cada vez que você chama `girar`, o Crayon mostra o desenho atual e espera o próximo quadro. `pararanimação` para.
 
 ```crayon
--- locale pt
+-- version 1
+-- translate break parar
+-- translate clear limpar
+-- translate end fim
+-- translate flip girar
+-- translate flipoff pararanimação
+-- translate flipon animação
+-- translate fullcircle círculopreenchido
+-- translate if se
+-- translate loop ciclo
+-- translate pen caneta
+-- translate then então
+
 animação 30
 quadro = 0
 ciclo
   limpar skyblue
   caneta yellow
-  círculo_preenchido 200 + quadro * 8 300 80
+  círculopreenchido 200 + quadro * 8 300 80
   quadro = quadro + 1
   se quadro > 100 então
     parar
   fim
   girar
 fim
-parar_animação
+pararanimação
 ```
 
 O número depois de `animação` é a taxa de quadros: 30 quadros por segundo.
@@ -150,7 +197,21 @@ O número depois de `animação` é a taxa de quadros: 30 quadros por segundo.
 Agora vamos juntar tudo. Este programa desenha uma casa, um sol e três pessoas. O sol atravessa o céu e as pessoas acenam.
 
 ```crayon
--- locale pt
+-- version 1
+-- translate clear limpar
+-- translate else senão
+-- translate end fim
+-- translate flip girar
+-- translate flipon animação
+-- translate fullcircle círculopreenchido
+-- translate fullpolygon polígonopreenchido
+-- translate fullrectangle retângulopreenchido
+-- translate if se
+-- translate line linha
+-- translate loop ciclo
+-- translate pen caneta
+-- translate then então
+
 animação 30
 quadro = 0
 solx = 250
@@ -160,7 +221,7 @@ ciclo
 
   -- sol e raios
   caneta yellow
-  círculo_preenchido solx 240 90
+  círculopreenchido solx 240 90
   linha solx - 140 240 solx - 100 240
   linha solx + 100 240 solx + 140 240
   linha solx 100 solx 140
@@ -172,34 +233,34 @@ ciclo
 
   -- chão
   caneta green
-  retângulo_preenchido 0 900 1600 300
+  retângulopreenchido 0 900 1600 300
 
   -- casa
   caneta brown
-  retângulo_preenchido 550 600 400 300
+  retângulopreenchido 550 600 400 300
   caneta red
-  polígono_preenchido 520 600 750 420 980 600
+  polígonopreenchido 520 600 750 420 980 600
   caneta black
-  retângulo_preenchido 700 760 100 140
+  retângulopreenchido 700 760 100 140
   caneta lightyellow
-  retângulo_preenchido 590 670 80 80
-  retângulo_preenchido 830 670 80 80
+  retângulopreenchido 590 670 80 80
+  retângulopreenchido 830 670 80 80
 
   -- pessoas
   aceno = quadro % 20
 
   caneta black
-  círculo_preenchido 1120 760 35
+  círculopreenchido 1120 760 35
   linha 1120 795 1120 910
   linha 1120 910 1090 990
   linha 1120 910 1150 990
 
-  círculo_preenchido 1320 740 35
+  círculopreenchido 1320 740 35
   linha 1320 775 1320 900
   linha 1320 900 1290 980
   linha 1320 900 1350 980
 
-  círculo_preenchido 1220 850 25
+  círculopreenchido 1220 850 25
   linha 1220 875 1220 960
   linha 1220 960 1200 1010
   linha 1220 960 1240 1010
@@ -231,21 +292,28 @@ O sol se move porque `solx` muda a cada quadro. Os braços mudam porque `aceno` 
 
 ## 9. Texto
 
-`desenhar_texto` escreve texto no cursor e passa para a linha seguinte:
+`desenhartexto` escreve texto no cursor e passa para a linha seguinte:
 
 ```crayon
--- locale pt
+-- version 1
+-- translate drawtext desenhartexto
+-- translate pen caneta
+
 caneta black
-desenhar_texto "Olá!"
-desenhar_texto "O Crayon também sabe escrever."
+desenhartexto "Olá!"
+desenhartexto "O Crayon também sabe escrever."
 ```
 
 Os estilos de texto são palavras como `negrito`, `itálico`, `sublinhado`, `fino`, `pesado`, `condensado` e `expandido`.
 
 ```crayon
--- locale pt
-desenhar_texto "Grande notícia" negrito
-desenhar_texto "Uma nota discreta" itálico
+-- version 1
+-- translate bold negrito
+-- translate drawtext desenhartexto
+-- translate italic itálico
+
+desenhartexto "Grande notícia" negrito
+desenhartexto "Uma nota discreta" itálico
 ```
 
 ## 10. Quando algo dá errado

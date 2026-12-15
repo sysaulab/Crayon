@@ -1,3 +1,4 @@
+-- version 1
 -- gorilla.lua — QBasic Gorillas, revisited
 --
 -- This version draws the gorillas with arcs instead of rectangles, uses the
@@ -7,7 +8,7 @@
 -- Run smoothly with: cargo run --release -- examples/gorilla.lua
 -- (The debug build works too, but the arc-heavy drawing is slower.)
 
-flip_on(30)
+flipon(30)
 
 -- ─── Constants ───────────────────────────────────────────────────────────
 local GRAVITY      = 9.8      -- Earth default; change it from the Game menu
@@ -298,8 +299,8 @@ local function try_load_sample(paths)
   return nil
 end
 
-SND.click = try_load_sample({ "click sound.wav", "../click sound.wav", "examples/click sound.wav" })
-SND.pop   = try_load_sample({ "pop.wav", "../pop.wav", "examples/pop.wav" })
+SND.click = try_load_sample({ "gorilla.click.wav" })
+SND.pop   = try_load_sample({ "gorilla.pop.wav" })
 
 local function play_effect(name, opts)
   if not sound_on then return end
@@ -318,7 +319,7 @@ end
 
 local function ensure_music()
   if music_ready then return true end
-  for _, path in ipairs({ "examples/my song.mid", "my song.mid", "../my song.mid" }) do
+  for _, path in ipairs({ "gorilla.mid" }) do
     if pcall(music.load, path) then
       music_ready = true
       break
@@ -1285,7 +1286,7 @@ while true do
 
     if not paused then
       if state == "intro" then
-        if keydown("space") or keydown("enter") or mouse_click("left") then
+        if keydown("space") or keydown("enter") or mouseclick("left") then
           start_match()
         end
 
@@ -1302,7 +1303,7 @@ while true do
         if rt_hit > 0 then velocity = math.min(100, velocity + step) end
         if lt_hit > 0 then velocity = math.max(1, velocity - step) end
 
-        if keydown("space") or keydown("f") or mouse_click("left") then
+        if keydown("space") or keydown("f") or mouseclick("left") then
           clear_hold_timers()
           fire_shot()
         end
@@ -1320,7 +1321,7 @@ while true do
         end
 
       elseif state == "gameover" then
-        if keydown("space") or keydown("enter") or mouse_click("left") then
+        if keydown("space") or keydown("enter") or mouseclick("left") then
           state = "intro"
           scores = { 0, 0 }
           game_winner = 0

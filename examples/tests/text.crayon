@@ -1,5 +1,7 @@
+-- version 1
+
 -- text.crayon — flat drawtext terminal demo (advanced API: text.lua)
-flip_on 30
+flipon 30
 clear
 pen black
 
@@ -14,4 +16,4 @@ drawtext "Underlined" underline
 drawtext "Game Over" "bold italic" red
 
 flip
-flip_off
+flipoff

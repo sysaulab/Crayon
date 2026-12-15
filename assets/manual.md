@@ -117,10 +117,10 @@ end
 
 ## 7. Animation with flip
 
-Crayon can show frames like a flipbook. `flip_on` starts the flipbook. Each time you call `flip`, Crayon shows the current drawing and waits for the next frame. `flip_off` stops.
+Crayon can show frames like a flipbook. `flipon` starts the flipbook. Each time you call `flip`, Crayon shows the current drawing and waits for the next frame. `flipoff` stops.
 
 ```crayon
-flip_on 30
+flipon 30
 frame = 0
 loop
   clear skyblue
@@ -132,17 +132,17 @@ loop
   end
   flip
 end
-flip_off
+flipoff
 ```
 
-The number after `flip_on` is the frame rate: 30 frames per second.
+The number after `flipon` is the frame rate: 30 frames per second.
 
 ## 8. A whole scene: house, sun, and family
 
 Now let us put everything together. This program draws a house, a sun, and three people. The sun moves across the sky and the people wave.
 
 ```crayon
-flip_on 30
+flipon 30
 frame = 0
 sunx = 250
 

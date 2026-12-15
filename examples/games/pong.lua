@@ -1,3 +1,4 @@
+-- version 1
 -- =========================================================================
 -- PREMIUM PONG
 -- A single-file, asset-free Pong for the Crayon Lua runtime.
@@ -955,7 +956,7 @@ local function main()
   serve_ball(1)                  -- seed the attract-mode rally
   state.phase = "title"
 
-  flip_on(FPS)
+  flipon(FPS)
 
   while true do
     -- Freeze the clock while paused so wobbles and dashes hold still.

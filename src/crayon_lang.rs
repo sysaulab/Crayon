@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use unicode_normalization::UnicodeNormalization;
 
-use crate::i18n::{english_error, LocaleData, LocaleRegistry};
+use crate::i18n::{english_error, valid_alias, LocaleData, LocaleRegistry, ScriptKind};
 use crate::lang_spec;
 
 fn is_number_literal(tok: &str) -> bool {
@@ -60,6 +60,21 @@ enum Token {
     Number(String), // 400, -12, 3.5
     Str(String),    // already unescaped string content ("..." or foo\ bar)
     Symbol(String), // =, +, -, *, /, ==, ~=, <=, >=, <, >, (, ), ,, .
+}
+
+/// Bare word tokens in source order, ignoring comments, strings, and numbers.
+/// Used by tests that derive a compact `-- translate` block for snippets.
+#[cfg(test)]
+pub fn bare_words(src: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    for line in src.lines() {
+        for token in tokenize_line(line) {
+            if let Token::Word(word) = token {
+                words.push(word);
+            }
+        }
+    }
+    words
 }
 
 /// Tokenizes a single line (after stripping `--` comments outside quotes/escapes).
@@ -386,6 +401,7 @@ impl std::fmt::Display for TranspileError {
 pub struct Transpiled {
     pub lua: String,
     pub locale: Arc<LocaleData>,
+    pub version: u32,
     /// Generated Lua name -> the author's original spelling.
     pub variable_names: HashMap<String, String>,
 }
@@ -396,11 +412,12 @@ impl Transpiled {
     /// use `lua` directly so error lines stay aligned with the `.crayon` file.
     pub fn lua_with_name_header(&self) -> String {
         if self.variable_names.is_empty() {
-            return self.lua.clone();
+            return format!("-- Crayon API version {}.\n\n{}", self.version, self.lua);
         }
         let mut entries: Vec<(&String, &String)> = self.variable_names.iter().collect();
         entries.sort_by(|a, b| a.1.cmp(b.1));
         let mut out = String::new();
+        out.push_str(&format!("-- Crayon API version {}.\n", self.version));
         out.push_str("-- Crayon native variable names (original -> generated Lua name).\n");
         out.push_str("-- Replace each generated name with a unique ASCII identifier if desired.\n");
         out.push_str("-- Use whole-word search and replace so _1/_2 suffixes stay intact.\n");
@@ -413,50 +430,327 @@ impl Transpiled {
     }
 }
 
-/// Resolve the locale from the first non-empty line, which may be
-/// `-- locale fr`. `forced` is used only when there is no directive (stdin).
-fn directive_locale(
-    src: &str,
-    locales: &LocaleRegistry,
-    forced: Option<&str>,
-) -> Result<Arc<LocaleData>, TranspileError> {
+/// Directives parsed from the leading comment block.
+#[derive(Debug, Clone)]
+pub struct ScriptHeader {
+    pub version: u32,
+    translations: Vec<RawTranslation>,
+}
+
+#[derive(Debug, Clone)]
+struct RawTranslation {
+    canonical: String,
+    custom: String,
+    line: usize,
+}
+
+fn directive_error(line: usize, key: &str) -> TranspileError {
+    TranspileError {
+        line,
+        message: english_error(key)
+            .unwrap_or("invalid directive")
+            .to_string(),
+    }
+}
+
+fn fill_error(line: usize, key: &str, args: &[(&str, &str)]) -> TranspileError {
+    let template = english_error(key).unwrap_or("invalid directive");
+    TranspileError {
+        line,
+        message: crate::i18n::fill(template, args),
+    }
+}
+
+fn value_groups(version: u32, word: &str) -> Vec<&'static str> {
+    let Some(spec) = lang_spec::version(version) else {
+        return Vec::new();
+    };
+    let mut groups = Vec::new();
+    if spec.key_names.contains(&word) {
+        groups.push("keys");
+    }
+    if spec.gamepad_buttons.contains(&word) {
+        groups.push("buttons");
+    }
+    if spec.gamepad_axes.contains(&word) {
+        groups.push("axes");
+    }
+    if spec.mouse_buttons.contains(&word) {
+        groups.push("mouse");
+    }
+    if spec.text_styles.contains(&word) {
+        groups.push("styles");
+    }
+    groups
+}
+
+fn value_group_map<'a>(
+    locale: &'a mut LocaleData,
+    group: &str,
+) -> Option<&'a mut HashMap<String, String>> {
+    match group {
+        "keys" => Some(&mut locale.keys),
+        "buttons" => Some(&mut locale.buttons),
+        "axes" => Some(&mut locale.axes),
+        "mouse" => Some(&mut locale.mouse),
+        "styles" => Some(&mut locale.styles),
+        _ => None,
+    }
+}
+
+fn value_word_used(locale: &LocaleData, word: &str) -> bool {
+    locale.value_lookup("keys", word).is_some()
+        || locale.value_lookup("buttons", word).is_some()
+        || locale.value_lookup("axes", word).is_some()
+        || locale.value_lookup("mouse", word).is_some()
+        || locale.value_lookup("styles", word).is_some()
+}
+
+/// Parse the leading comment block. `.crayon` understands `-- version` and
+/// `-- translate`; `.lua` understands only `-- version`. `-- locale` is a
+/// migration error for `.crayon` and an ordinary comment for `.lua`.
+pub fn parse_header(src: &str, kind: ScriptKind) -> Result<ScriptHeader, TranspileError> {
+    let mut version: Option<u32> = None;
+    let mut translations = Vec::new();
+
     for (index, raw_line) in src.lines().enumerate() {
         let trimmed = raw_line.trim_start_matches('\u{feff}').trim();
         if trimmed.is_empty() {
             continue;
         }
+        let Some(comment) = trimmed.strip_prefix("--") else {
+            break;
+        };
+        let words: Vec<&str> = comment.split_whitespace().collect();
+        if words.is_empty() {
+            continue;
+        }
         let line = index + 1;
-        if let Some(comment) = trimmed.strip_prefix("--") {
-            let words: Vec<&str> = comment.split_whitespace().collect();
-            if words
-                .first()
-                .is_some_and(|word| word.eq_ignore_ascii_case("locale"))
-            {
-                if words.len() != 2 {
-                    return Err(TranspileError {
-                        line,
-                        message: english_error("transpile.malformed_directive")
-                            .unwrap_or("invalid language directive")
-                            .to_string(),
-                    });
-                }
-                return locales.resolve(words[1]).ok_or_else(|| TranspileError {
-                    line,
-                    message: crate::i18n::fill(
-                        english_error("transpile.unknown_locale").unwrap_or("unknown locale"),
-                        &[("code", words[1])],
-                    ),
-                });
+        let head = words[0];
+
+        if head.eq_ignore_ascii_case("version") {
+            if words.len() != 2 {
+                return Err(directive_error(line, "transpile.malformed_version"));
             }
+            let number: u32 = words[1]
+                .parse()
+                .map_err(|_| directive_error(line, "transpile.malformed_version"))?;
+            if !lang_spec::is_supported_version(number) {
+                let supported = lang_spec::supported_versions_text();
+                return Err(fill_error(
+                    line,
+                    "transpile.unknown_version",
+                    &[("version", words[1]), ("supported", &supported)],
+                ));
+            }
+            if version.is_some() {
+                return Err(directive_error(line, "transpile.malformed_version"));
+            }
+            version = Some(number);
+            continue;
         }
-        break;
+
+        if kind == ScriptKind::Crayon && head.eq_ignore_ascii_case("translate") {
+            if words.len() != 3 {
+                return Err(directive_error(line, "transpile.malformed_translate"));
+            }
+            translations.push(RawTranslation {
+                canonical: words[1].to_string(),
+                custom: words[2].to_string(),
+                line,
+            });
+            continue;
+        }
+
+        if kind == ScriptKind::Crayon && head.eq_ignore_ascii_case("locale") {
+            return Err(directive_error(line, "transpile.locale_removed"));
+        }
+
+        // Any other comment is part of the header and is ignored.
     }
-    if let Some(code) = forced {
-        if let Some(locale) = locales.resolve(code) {
-            return Ok(locale);
+
+    Ok(ScriptHeader {
+        version: version.unwrap_or(lang_spec::DEFAULT_API_VERSION),
+        translations,
+    })
+}
+
+fn apply_translation(
+    locale: &mut LocaleData,
+    version: u32,
+    translation: &RawTranslation,
+    translated_keywords: &mut HashSet<String>,
+    translated_commands: &mut HashSet<String>,
+    translated_values: &mut HashSet<(String, String)>,
+) -> Result<(), TranspileError> {
+    let canonical = translation.canonical.as_str();
+    let custom = translation.custom.as_str();
+    let line = translation.line;
+
+    // Custom words are single NFC lowercase aliases, matching locale rules.
+    let nfc: String = custom.nfc().collect();
+    if !valid_alias(custom) || nfc != custom || custom != custom.to_lowercase() {
+        return Err(fill_error(
+            line,
+            "transpile.bad_translate_word",
+            &[("word", custom)],
+        ));
+    }
+    if custom == canonical {
+        return Err(fill_error(
+            line,
+            "transpile.translate_collision",
+            &[("word", custom), ("other", canonical)],
+        ));
+    }
+
+    let keyword = lang_spec::is_version_keyword(version, canonical);
+    let command = lang_spec::is_version_primary_command(version, canonical);
+    let groups = value_groups(version, canonical);
+    if !keyword && !command && groups.is_empty() {
+        let error = match closest_known_word(canonical, locale) {
+            Some(suggestion) => fill_error(
+                line,
+                "transpile.unknown_translate",
+                &[("word", canonical), ("suggestion", &suggestion)],
+            ),
+            None => fill_error(
+                line,
+                "transpile.unknown_translate_word",
+                &[("word", canonical)],
+            ),
+        };
+        return Err(error);
+    }
+
+    // A custom spelling cannot reuse any existing keyword, command, or value.
+    let collides = locale.is_reserved(custom)
+        || locale.keyword_canonical.contains_key(custom)
+        || locale.command_canonical.contains_key(custom)
+        || value_word_used(locale, custom)
+        || !value_groups(version, custom).is_empty();
+    if collides {
+        return Err(fill_error(
+            line,
+            "transpile.translate_collision",
+            &[("word", custom), ("other", canonical)],
+        ));
+    }
+
+    if keyword {
+        if !translated_keywords.insert(canonical.to_string()) {
+            return Err(fill_error(
+                line,
+                "transpile.translate_duplicate",
+                &[("canonical", canonical)],
+            ));
+        }
+        locale
+            .keyword_local
+            .insert(canonical.to_string(), custom.to_string());
+        locale
+            .keyword_canonical
+            .insert(custom.to_string(), canonical.to_string());
+        locale
+            .topic_lookup
+            .insert(custom.to_string(), canonical.to_string());
+        return Ok(());
+    }
+
+    if command {
+        if !translated_commands.insert(canonical.to_string()) {
+            return Err(fill_error(
+                line,
+                "transpile.translate_duplicate",
+                &[("canonical", canonical)],
+            ));
+        }
+        locale
+            .command_local
+            .insert(canonical.to_string(), custom.to_string());
+        locale
+            .command_canonical
+            .insert(custom.to_string(), canonical.to_string());
+        locale
+            .topic_lookup
+            .insert(custom.to_string(), canonical.to_string());
+        return Ok(());
+    }
+
+    if !translated_values.insert((canonical.to_string(), custom.to_string())) {
+        return Err(fill_error(
+            line,
+            "transpile.translate_duplicate",
+            &[("canonical", canonical)],
+        ));
+    }
+    for group in groups {
+        if let Some(map) = value_group_map(locale, group) {
+            map.insert(custom.to_string(), canonical.to_string());
         }
     }
-    Ok(locales.english())
+    Ok(())
+}
+
+/// Build the effective script locale: the forced/base locale (English by
+/// default) plus the per-script translations.
+pub fn build_profile(
+    header: ScriptHeader,
+    locales: &LocaleRegistry,
+    forced: Option<&str>,
+) -> Result<(u32, Arc<LocaleData>), TranspileError> {
+    let version = header.version;
+    let base = forced
+        .and_then(|code| locales.resolve(code))
+        .unwrap_or_else(|| locales.english());
+    if header.translations.is_empty() {
+        return Ok((version, base));
+    }
+    let mut locale = (*base).clone();
+    let mut translated_keywords = HashSet::new();
+    let mut translated_commands = HashSet::new();
+    let mut translated_values = HashSet::new();
+    for translation in &header.translations {
+        apply_translation(
+            &mut locale,
+            version,
+            translation,
+            &mut translated_keywords,
+            &mut translated_commands,
+            &mut translated_values,
+        )?;
+    }
+    Ok((version, Arc::new(locale)))
+}
+
+/// Parse only the API version from a `.lua` header. Translation/locale
+/// directives are comments and are ignored.
+pub fn parse_lua_version(src: &str) -> Result<u32, TranspileError> {
+    parse_header(src, ScriptKind::Lua).map(|header| header.version)
+}
+
+/// The number of leading lines occupied by `-- version` / `-- translate`
+/// directives, including blank/comment lines before the last directive. Used
+/// by the editor to fold the directive header visually. Returns `None` when
+/// there is no directive.
+pub fn directive_header_len(src: &str) -> Option<usize> {
+    let mut last = None;
+    for (index, raw_line) in src.lines().enumerate() {
+        let trimmed = raw_line.trim_start_matches('\u{feff}').trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Some(comment) = trimmed.strip_prefix("--") else {
+            break;
+        };
+        let Some(word) = comment.split_whitespace().next() else {
+            continue;
+        };
+        if word.eq_ignore_ascii_case("version") || word.eq_ignore_ascii_case("translate") {
+            last = Some(index);
+        }
+    }
+    last.map(|index| index + 1)
 }
 
 enum Head {
@@ -505,12 +799,10 @@ fn english_alias_error(
     }
 }
 
-/// The canonical command for a legacy English-only alias, if `word` is one.
-fn legacy_alias(word: &str) -> Option<&'static str> {
-    lang_spec::LEGACY_ALIASES
-        .iter()
-        .find(|(alias, _)| *alias == word)
-        .map(|(_, canonical)| *canonical)
+/// The canonical command for a legacy English-only alias, if `word` is one in
+/// the declared API version.
+fn legacy_alias(version: u32, word: &str) -> Option<&'static str> {
+    lang_spec::is_version_legacy_alias(version, word)
 }
 
 /// Optimal string alignment distance (restricted Damerau–Levenshtein) over
@@ -619,17 +911,50 @@ fn unknown_word_error(
     }
 }
 
-fn classify_head(word: &str, locale: &LocaleData, line: usize) -> Result<Head, TranspileError> {
+fn ensure_version_word(
+    version: u32,
+    word: &str,
+    canonical: &str,
+    locale: &LocaleData,
+    line: usize,
+    keyword: bool,
+) -> Result<(), TranspileError> {
+    let available = if keyword {
+        lang_spec::is_version_keyword(version, canonical)
+    } else {
+        lang_spec::is_version_command(version, canonical)
+    };
+    if available {
+        return Ok(());
+    }
+    let version_text = version.to_string();
+    Err(TranspileError {
+        line,
+        message: locale.error(
+            "transpile.unknown_version_command",
+            &[("word", word), ("version", &version_text)],
+        ),
+    })
+}
+
+fn classify_head(
+    word: &str,
+    locale: &LocaleData,
+    version: u32,
+    line: usize,
+) -> Result<Head, TranspileError> {
     if let Some(keyword) = locale.canonical_keyword(word) {
+        ensure_version_word(version, word, keyword, locale, line, true)?;
         return Ok(Head::Keyword(keyword.to_string()));
     }
     if let Some(command) = locale.canonical_command(word) {
+        ensure_version_word(version, word, command, locale, line, false)?;
         return Ok(Head::Command(command.to_string()));
     }
     if let Some(error) = english_keyword_error(locale, word, line) {
         return Err(error);
     }
-    if let Some(canonical) = legacy_alias(word) {
+    if let Some(canonical) = legacy_alias(version, word) {
         return Err(english_alias_error(locale, word, canonical, line));
     }
     if let Some(error) = english_command_error(locale, word, line) {
@@ -660,6 +985,7 @@ fn render_expr(
     scopes: &ScopeStack,
     names: &mut NameMap,
     locale: &LocaleData,
+    version: u32,
     line: usize,
 ) -> Result<String, TranspileError> {
     let mut out = Vec::with_capacity(tokens.len());
@@ -670,6 +996,7 @@ fn render_expr(
             Token::Symbol(sym) => out.push(sym.clone()),
             Token::Word(w) => {
                 if let Some(keyword) = locale.canonical_keyword(w) {
+                    ensure_version_word(version, w, keyword, locale, line, true)?;
                     out.push(keyword.to_string());
                     continue;
                 }
@@ -680,10 +1007,11 @@ fn render_expr(
                     matches!(tokens.get(idx + 1), Some(Token::Symbol(s)) if s == "(");
                 if next_is_paren && !w.contains('.') {
                     if let Some(command) = locale.canonical_command(w) {
+                        ensure_version_word(version, w, command, locale, line, false)?;
                         out.push(command.to_string());
                         continue;
                     }
-                    if let Some(canonical) = legacy_alias(w) {
+                    if let Some(canonical) = legacy_alias(version, w) {
                         return Err(english_alias_error(locale, w, canonical, line));
                     }
                     if let Some(error) = english_command_error(locale, w, line) {
@@ -747,6 +1075,7 @@ fn render_condition(
     scopes: &ScopeStack,
     names: &mut NameMap,
     locale: &LocaleData,
+    version: u32,
     line: usize,
 ) -> Result<String, TranspileError> {
     if tokens.is_empty() {
@@ -758,7 +1087,9 @@ fn render_condition(
     if parts.len() > 1 {
         let mut rendered = Vec::new();
         for part in parts {
-            rendered.push(render_condition(part, scopes, names, locale, line)?);
+            rendered.push(render_condition(
+                part, scopes, names, locale, version, line,
+            )?);
         }
         return Ok(rendered.join(" or "));
     }
@@ -768,7 +1099,9 @@ fn render_condition(
     if parts.len() > 1 {
         let mut rendered = Vec::new();
         for part in parts {
-            rendered.push(render_condition(part, scopes, names, locale, line)?);
+            rendered.push(render_condition(
+                part, scopes, names, locale, version, line,
+            )?);
         }
         return Ok(rendered.join(" and "));
     }
@@ -777,7 +1110,7 @@ fn render_condition(
     if matches!(tokens.first(), Some(Token::Word(w)) if w == not_word) {
         return Ok(format!(
             "not {}",
-            render_condition(&tokens[1..], scopes, names, locale, line)?
+            render_condition(&tokens[1..], scopes, names, locale, version, line)?
         ));
     }
     if let Some(Token::Word(word)) = tokens.first() {
@@ -790,16 +1123,19 @@ fn render_condition(
         let inner = &tokens[1..tokens.len() - 1];
         return Ok(format!(
             "({})",
-            render_condition(inner, scopes, names, locale, line)?
+            render_condition(inner, scopes, names, locale, version, line)?
         ));
     }
 
     if let Some(Token::Word(cmd)) = tokens.first() {
         if locale.canonical_keyword(cmd).is_none() && !scopes.is_local(cmd) && !cmd.contains('.') {
             let canonical = match locale.canonical_command(cmd) {
-                Some(command) => command.to_string(),
+                Some(command) => {
+                    ensure_version_word(version, cmd, command, locale, line, false)?;
+                    command.to_string()
+                }
                 None => {
-                    if let Some(canonical) = legacy_alias(cmd) {
+                    if let Some(canonical) = legacy_alias(version, cmd) {
                         return Err(english_alias_error(locale, cmd, canonical, line));
                     }
                     if let Some(error) = english_command_error(locale, cmd, line) {
@@ -817,13 +1153,13 @@ fn render_condition(
             if is_call_like(rest, locale) {
                 let mut args = Vec::new();
                 for slice in split_call_args(rest) {
-                    args.push(render_expr(slice, scopes, names, locale, line)?);
+                    args.push(render_expr(slice, scopes, names, locale, version, line)?);
                 }
                 return Ok(format!("{canonical}({})", args.join(", ")));
             }
         }
     }
-    render_expr(tokens, scopes, names, locale, line)
+    render_expr(tokens, scopes, names, locale, version, line)
 }
 
 /// True when the whole slice is one balanced `( ... )` group.
@@ -903,12 +1239,14 @@ fn split_call_args(tokens: &[Token]) -> Vec<&[Token]> {
     args
 }
 
+#[allow(clippy::too_many_arguments)] // command, args, scopes, names, locale, version, line, indent
 fn command_call(
     command: &str,
     arg_tokens: &[Token],
     scopes: &ScopeStack,
     names: &mut NameMap,
     locale: &LocaleData,
+    version: u32,
     line: usize,
     indent: &str,
 ) -> Result<String, TranspileError> {
@@ -918,7 +1256,7 @@ fn command_call(
     }
     let mut rendered_args = Vec::new();
     for slice in split_call_args(arg_tokens) {
-        rendered_args.push(render_expr(slice, scopes, names, locale, line)?);
+        rendered_args.push(render_expr(slice, scopes, names, locale, version, line)?);
     }
     Ok(format!(
         "{}{}({})",
@@ -934,7 +1272,8 @@ pub fn transpile(
     locales: &LocaleRegistry,
     forced: Option<&str>,
 ) -> Result<Transpiled, TranspileError> {
-    let locale = directive_locale(src, locales, forced)?;
+    let header = parse_header(src, ScriptKind::Crayon)?;
+    let (version, locale) = build_profile(header, locales, forced)?;
     let mut scopes = ScopeStack::new();
     let mut names = NameMap::new(collect_reserved_lua_names(src));
     let mut block_kinds: Vec<&'static str> = Vec::new();
@@ -951,11 +1290,13 @@ pub fn transpile(
         }
 
         let Some(Token::Word(first_word)) = tokens.first() else {
-            output_lines.push(render_expr(&tokens, &scopes, &mut names, &locale, line)?);
+            output_lines.push(render_expr(
+                &tokens, &scopes, &mut names, &locale, version, line,
+            )?);
             continue;
         };
         let word = first_word.clone();
-        let head = classify_head(&word, &locale, line)?;
+        let head = classify_head(&word, &locale, version, line)?;
         let is_assignment = matches!(tokens.get(1), Some(Token::Symbol(s)) if s == "=");
 
         match head {
@@ -987,8 +1328,14 @@ pub fn transpile(
                         if matches!(cond_tokens.last(), Some(Token::Word(t)) if t == then_word) {
                             cond_tokens = &cond_tokens[..cond_tokens.len() - 1];
                         }
-                        let cond =
-                            render_condition(cond_tokens, &scopes, &mut names, &locale, line)?;
+                        let cond = render_condition(
+                            cond_tokens,
+                            &scopes,
+                            &mut names,
+                            &locale,
+                            version,
+                            line,
+                        )?;
                         output_lines.push(format!("{}if {} then", indent, cond));
                     }
                     "elseif" => {
@@ -999,8 +1346,14 @@ pub fn transpile(
                         if matches!(cond_tokens.last(), Some(Token::Word(t)) if t == then_word) {
                             cond_tokens = &cond_tokens[..cond_tokens.len() - 1];
                         }
-                        let cond =
-                            render_condition(cond_tokens, &scopes, &mut names, &locale, line)?;
+                        let cond = render_condition(
+                            cond_tokens,
+                            &scopes,
+                            &mut names,
+                            &locale,
+                            version,
+                            line,
+                        )?;
                         output_lines.push(format!("{}elseif {} then", indent, cond));
                     }
                     "else" if tokens.len() == 1 => {
@@ -1021,8 +1374,9 @@ pub fn transpile(
                         None => output_lines.push(format!("{}end", indent)),
                     },
                     _ => {
-                        output_lines
-                            .push(render_expr(&tokens, &scopes, &mut names, &locale, line)?);
+                        output_lines.push(render_expr(
+                            &tokens, &scopes, &mut names, &locale, version, line,
+                        )?);
                     }
                 }
             }
@@ -1030,7 +1384,8 @@ pub fn transpile(
                 if is_assignment {
                     if locale.is_english() && is_identifier(&word) && !lang_spec::is_keyword(&word)
                     {
-                        let rhs = render_expr(&tokens[2..], &scopes, &mut names, &locale, line)?;
+                        let rhs =
+                            render_expr(&tokens[2..], &scopes, &mut names, &locale, version, line)?;
                         scopes.declare_local(&word);
                         output_lines.push(format!("{}{} = {}", indent, names.declare(&word), rhs));
                     } else {
@@ -1043,6 +1398,7 @@ pub fn transpile(
                         &scopes,
                         &mut names,
                         &locale,
+                        version,
                         line,
                         &indent,
                     )?);
@@ -1056,7 +1412,8 @@ pub fn transpile(
                     && is_identifier(&other)
                     && takes_identifier(&other, &locale)
                 {
-                    let rhs = render_expr(&tokens[2..], &scopes, &mut names, &locale, line)?;
+                    let rhs =
+                        render_expr(&tokens[2..], &scopes, &mut names, &locale, version, line)?;
                     scopes.declare_local(&other);
                     output_lines.push(format!("{}{} = {}", indent, names.declare(&other), rhs));
                 } else if is_assignment && !locale.is_english() && locale.is_reserved(&other) {
@@ -1073,6 +1430,7 @@ pub fn transpile(
                         &scopes,
                         &mut names,
                         &locale,
+                        version,
                         line,
                         &indent,
                     )?);
@@ -1084,18 +1442,38 @@ pub fn transpile(
     Ok(Transpiled {
         lua: output_lines.join("\n"),
         locale,
+        version,
         variable_names: names.into_reverse(),
     })
 }
 
 /// True when `src` contains no unfinished `loop` or `if` block, in the
 /// document's locale.
+pub fn source_profile(
+    src: &str,
+    locales: &LocaleRegistry,
+    forced: Option<&str>,
+) -> (u32, Arc<LocaleData>) {
+    match parse_header(src, ScriptKind::Crayon)
+        .and_then(|header| build_profile(header, locales, forced))
+    {
+        Ok(profile) => profile,
+        Err(_) => (lang_spec::DEFAULT_API_VERSION, locales.english()),
+    }
+}
+
 pub fn source_locale(src: &str, locales: &LocaleRegistry) -> Arc<LocaleData> {
-    directive_locale(src, locales, None).unwrap_or_else(|_| locales.english())
+    source_profile(src, locales, None).1
+}
+
+pub fn source_version(src: &str, locales: &LocaleRegistry) -> u32 {
+    source_profile(src, locales, None).0
 }
 
 pub fn is_complete(src: &str, locales: &LocaleRegistry, forced: Option<&str>) -> bool {
-    let Ok(locale) = directive_locale(src, locales, forced) else {
+    let Ok((_, locale)) = parse_header(src, ScriptKind::Crayon)
+        .and_then(|header| build_profile(header, locales, forced))
+    else {
         return true;
     };
     let mut depth = 0i32;
@@ -1120,6 +1498,67 @@ pub fn is_complete(src: &str, locales: &LocaleRegistry, forced: Option<&str>) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Test shim for the pre-v1 `-- locale` fixtures. It replaces the legacy
+    /// line with a blank line (preserving line numbers) and forces that base
+    /// locale. Production scripts use `-- translate` instead.
+    fn transpile(
+        src: &str,
+        locales: &LocaleRegistry,
+        forced: Option<&str>,
+    ) -> Result<Transpiled, TranspileError> {
+        if forced.is_some() {
+            return super::transpile(src, locales, forced);
+        }
+        let (cleaned, code) = strip_legacy_locale(src);
+        super::transpile(&cleaned, locales, code.as_deref())
+    }
+
+    #[test]
+    fn directive_header_len_covers_only_the_leading_directives() {
+        let src = "\u{feff}-- version 1\n\n-- translate if si\n-- My picture\n-- translate do faire\n-- prose stays visible\n\npen red\n-- translate later\n";
+        assert_eq!(directive_header_len(src), Some(5));
+
+        assert_eq!(directive_header_len("pen red\n-- translate if si\n"), None);
+        assert_eq!(
+            directive_header_len("-- a comment\n-- version 1\ncode"),
+            Some(2)
+        );
+        assert_eq!(directive_header_len(""), None);
+        assert_eq!(
+            directive_header_len("-- version one\n-- body\n"),
+            Some(1),
+            "a version-valued comment still counts as a directive"
+        );
+    }
+
+    fn is_complete(src: &str, locales: &LocaleRegistry, forced: Option<&str>) -> bool {
+        if forced.is_some() {
+            return super::is_complete(src, locales, forced);
+        }
+        let (cleaned, code) = strip_legacy_locale(src);
+        super::is_complete(&cleaned, locales, code.as_deref())
+    }
+
+    fn strip_legacy_locale(src: &str) -> (String, Option<String>) {
+        let mut code = None;
+        let mut lines = Vec::new();
+        for line in src.lines() {
+            let trimmed = line.trim();
+            if code.is_none() {
+                if let Some(rest) = trimmed.strip_prefix("-- locale ") {
+                    let rest = rest.trim();
+                    if !rest.is_empty() {
+                        code = Some(rest.to_string());
+                        lines.push("");
+                        continue;
+                    }
+                }
+            }
+            lines.push(line);
+        }
+        (lines.join("\n"), code)
+    }
 
     fn tr(src: &str) -> String {
         transpile(src, LocaleRegistry::embedded(), None)
@@ -1235,7 +1674,7 @@ loop
     playsound clip.xyz
     pen music.play
     tag = a.b
-    save_png out.png
+    savepng out.png
 end
 ";
         let lua = tr(src);
@@ -1259,7 +1698,7 @@ end
         assert!(lua.contains("playsound(\"clip.xyz\")"), "{lua}");
         assert!(lua.contains("pen(\"music.play\")"), "{lua}");
         assert!(lua.contains("tag = \"a.b\""), "{lua}");
-        assert!(lua.contains("save_png(\"out.png\")"), "{lua}");
+        assert!(lua.contains("savepng(\"out.png\")"), "{lua}");
         assert!(!lua.contains("\"key\""), "{lua}");
 
         // The generated code must be valid Lua.
@@ -1353,7 +1792,7 @@ end
 
     #[test]
     fn transpiles_a_strict_french_script() {
-        let src = "-- locale fr\ncrayon #e63946 8\ncercle 800 600 220\nsi vrai\ndessiner_texte \"Bonjour\" gras\nfin\n";
+        let src = "-- locale fr\ncrayon #e63946 8\ncercle 800 600 220\nsi vrai\ndessinertexte \"Bonjour\" gras\nfin\n";
         let transpiled = transpile(src, LocaleRegistry::embedded(), None).expect("french");
         let lua = transpiled.lua;
         assert_eq!(transpiled.locale.code, "fr");
@@ -1442,21 +1881,143 @@ end
     #[test]
     fn directive_errors_are_reported() {
         let locales = LocaleRegistry::embedded();
-        let error = transpile("-- locale xx_XX\n", locales, None).expect_err("unknown locale");
+        // `-- locale` is removed and must be migrated.
+        let error = super::transpile("-- locale fr\npen red\n", locales, None)
+            .expect_err("removed locale directive");
         assert_eq!(error.line, 1);
-        let error = transpile("-- locale\n", locales, None).expect_err("malformed");
+        assert!(error.message.contains("-- locale"), "{}", error.message);
+        // Unknown and malformed versions.
+        let error = super::transpile("-- version 99\npen red\n", locales, None)
+            .expect_err("unknown version");
         assert_eq!(error.line, 1);
-        // A directive that is not on the first non-empty line is just a comment.
-        let lua = transpile("-- note\n-- locale fr\npen red\n", locales, None)
+        let error = super::transpile("-- version\npen red\n", locales, None)
+            .expect_err("malformed version");
+        assert_eq!(error.line, 1);
+        // Unknown translate canonical.
+        let error = super::transpile("-- translate penx crayon\n", locales, None)
+            .expect_err("unknown translate");
+        assert_eq!(error.line, 1);
+        // A directive-looking comment after code is just a comment.
+        let lua = super::transpile("-- note\npen red\n", locales, None)
             .expect("english document")
             .lua;
         assert!(lua.contains("pen(\"red\")"), "{lua}");
     }
 
     #[test]
+    fn version_directive_defaults_to_v1() {
+        let locales = LocaleRegistry::embedded();
+        let explicit =
+            super::transpile("-- version 1\npen red\n", locales, None).expect("explicit v1");
+        assert_eq!(explicit.version, 1);
+        let implicit = super::transpile("pen red\n", locales, None).expect("default v1");
+        assert_eq!(implicit.version, 1);
+    }
+
+    #[test]
+    fn custom_translations_canonicalize_keywords_and_commands() {
+        let lua = super::transpile(
+            "-- version 1\n\
+             -- translate if si\n\
+             -- translate end fin\n\
+             -- translate fullcircle cercleplein\n\
+             si true\n  cercleplein 1 2 3\nfin\n",
+            LocaleRegistry::embedded(),
+            None,
+        )
+        .expect("custom translations")
+        .lua;
+        assert!(lua.contains("if true then"), "{lua}");
+        assert!(lua.contains("fullcircle(1, 2, 3)"), "{lua}");
+        assert!(lua.contains("end"), "{lua}");
+    }
+
+    #[test]
+    fn translated_english_words_are_rejected() {
+        let error = super::transpile(
+            "-- version 1\n-- translate if si\nif vrai\nfin\n",
+            LocaleRegistry::embedded(),
+            None,
+        )
+        .expect_err("English if must be rejected");
+        assert!(error.message.contains("si"), "{}", error.message);
+    }
+
+    #[test]
+    fn duplicate_and_colliding_translations_are_rejected() {
+        let locales = LocaleRegistry::embedded();
+        let error = super::transpile("-- translate if si\n-- translate if si\n", locales, None)
+            .expect_err("duplicate translation");
+        assert_eq!(error.line, 2);
+        let error = super::transpile("-- translate if si\n-- translate loop si\n", locales, None)
+            .expect_err("colliding translation");
+        assert_eq!(error.line, 2);
+    }
+
+    #[test]
+    fn multiple_value_spellings_for_one_canonical_are_allowed() {
+        let transpiled = super::transpile(
+            "-- version 1\n\
+             -- translate left esquerda\n\
+             -- translate left esquerdo\n\
+             -- translate right direita\n",
+            LocaleRegistry::embedded(),
+            None,
+        )
+        .expect("value spellings");
+        assert_eq!(
+            transpiled.locale.value_lookup("keys", "esquerda"),
+            Some("left")
+        );
+        assert_eq!(
+            transpiled.locale.value_lookup("mouse", "esquerdo"),
+            Some("left")
+        );
+        assert_eq!(
+            transpiled.locale.value_lookup("keys", "direita"),
+            Some("right")
+        );
+    }
+
+    #[test]
+    fn duplicate_value_translation_is_rejected() {
+        let error = super::transpile(
+            "-- translate left esquerda\n-- translate left esquerda\n",
+            LocaleRegistry::embedded(),
+            None,
+        )
+        .expect_err("duplicate value translation");
+        assert_eq!(error.line, 2);
+    }
+
+    #[test]
+    fn lua_version_parsing_ignores_translate_and_locale() {
+        assert_eq!(
+            super::parse_lua_version("-- version 1\n-- translate if si\nprint('x')\n").unwrap(),
+            1
+        );
+        assert_eq!(
+            super::parse_lua_version("-- translate if si\nprint('x')\n").unwrap(),
+            1
+        );
+        assert_eq!(
+            super::parse_lua_version("-- version 1\n-- locale fr\n").unwrap(),
+            1
+        );
+        assert!(super::parse_lua_version("-- version 99\n").is_err());
+    }
+
+    #[test]
+    fn removed_underscore_names_suggest_the_new_names() {
+        let error = super::transpile("flood_fill 1 2\n", LocaleRegistry::embedded(), None)
+            .expect_err("removed name");
+        assert!(error.message.contains("floodfill"), "{}", error.message);
+    }
+
+    #[test]
     fn zero_arg_commands_work_in_conditions() {
         let lua = transpile(
-            "-- locale fr\nsi manette_connectée alors\n  cercle 1 2 3\nfin\n",
+            "-- locale fr\nsi manetteconnectée alors\n  cercle 1 2 3\nfin\n",
             LocaleRegistry::embedded(),
             None,
         )
@@ -1587,7 +2148,7 @@ end
 
     #[test]
     fn russian_strings_and_comments_are_left_untouched() {
-        let lua = tr("-- locale ru\n-- счёт привет\nнаписать_текст \"счёт\"\n");
+        let lua = tr("-- locale ru\n-- счёт привет\nнаписатьтекст \"счёт\"\n");
         assert!(lua.contains("-- счёт привет"), "{lua}");
         assert!(lua.contains("drawtext(\"счёт\")"), "{lua}");
         assert!(!lua.contains("_cz_"), "{lua}");
@@ -1674,7 +2235,7 @@ end
     }
 
     #[test]
-    fn accented_and_underscored_localized_vocabulary_transpiles() {
+    fn accented_localized_vocabulary_transpiles() {
         let cases = [
             (
                 "fr",
@@ -1683,23 +2244,23 @@ end
             ),
             (
                 "es",
-                "lápiz red\ncírculo_lleno 1 2 3\n",
+                "lápiz red\ncírculolleno 1 2 3\n",
                 "fullcircle(1, 2, 3)",
             ),
             (
                 "it",
-                "rettangolo_pieno 1 2 3 4\n",
+                "rettangolopieno 1 2 3 4\n",
                 "fullrectangle(1, 2, 3, 4)",
             ),
             (
                 "de",
-                "gefülltes_rechteck 1 2 3 4\n",
+                "gefülltesrechteck 1 2 3 4\n",
                 "fullrectangle(1, 2, 3, 4)",
             ),
             (
                 "ru",
-                "если клик_мыши левая тогда\n  круг 1 2 3\nконец\n",
-                "mouse_click(\"левая\")",
+                "если кликмыши левая тогда\n  круг 1 2 3\nконец\n",
+                "mouseclick(\"левая\")",
             ),
         ];
         for (code, body, expected) in cases {
@@ -1722,7 +2283,11 @@ end
         .expect("russian");
         let exported = transpiled.lua_with_name_header();
         assert!(
-            exported.starts_with("-- Crayon native variable names"),
+            exported.starts_with("-- Crayon API version 1.\n"),
+            "{exported}"
+        );
+        assert!(
+            exported.contains("-- Crayon native variable names"),
             "{exported}"
         );
         for (generated, original) in &transpiled.variable_names {
@@ -1744,8 +2309,73 @@ end
     }
 
     #[test]
-    fn exported_header_is_omitted_for_ascii_scripts() {
+    fn ascii_export_has_only_the_version_header() {
         let transpiled = transpile("cx = 1\n", LocaleRegistry::embedded(), None).expect("english");
-        assert_eq!(transpiled.lua_with_name_header(), transpiled.lua);
+        let exported = transpiled.lua_with_name_header();
+        assert!(
+            exported.starts_with("-- Crayon API version 1.\n\n"),
+            "{exported}"
+        );
+        assert!(exported.ends_with(&transpiled.lua), "{exported}");
+    }
+
+    #[test]
+    fn localized_tutorials_carry_the_full_vocabulary() {
+        let registry = LocaleRegistry::embedded();
+        let tutorials = [
+            ("en", include_str!("../examples/tutorial.en.crayon")),
+            ("fr", include_str!("../examples/tutorial.fr.crayon")),
+            ("da", include_str!("../examples/tutorial.da.crayon")),
+            ("de", include_str!("../examples/tutorial.de.crayon")),
+            ("es", include_str!("../examples/tutorial.es.crayon")),
+            ("fi", include_str!("../examples/tutorial.fi.crayon")),
+            ("it", include_str!("../examples/tutorial.it.crayon")),
+            ("nb", include_str!("../examples/tutorial.nb.crayon")),
+            ("nl", include_str!("../examples/tutorial.nl.crayon")),
+            ("pt", include_str!("../examples/tutorial.pt.crayon")),
+            ("ru", include_str!("../examples/tutorial.ru.crayon")),
+            ("sv", include_str!("../examples/tutorial.sv.crayon")),
+        ];
+        for (code, source) in tutorials {
+            let locale = registry.resolve(code).expect("locale");
+            let expected: std::collections::BTreeSet<String> =
+                crate::editor::full_translate_block(&locale)
+                    .into_iter()
+                    .collect();
+            let actual: std::collections::BTreeSet<String> = source
+                .lines()
+                .take_while(|line| {
+                    let trimmed = line.trim_start();
+                    trimmed.starts_with("--") || trimmed.is_empty()
+                })
+                .filter_map(|line| line.trim().strip_prefix("-- translate "))
+                .map(|rest| format!("-- translate {rest}"))
+                .collect();
+            assert_eq!(actual, expected, "{code}");
+        }
+    }
+
+    #[test]
+    fn every_localized_tutorial_transpiles() {
+        let registry = LocaleRegistry::embedded();
+        let tutorials = [
+            ("en", include_str!("../examples/tutorial.en.crayon")),
+            ("fr", include_str!("../examples/tutorial.fr.crayon")),
+            ("da", include_str!("../examples/tutorial.da.crayon")),
+            ("de", include_str!("../examples/tutorial.de.crayon")),
+            ("es", include_str!("../examples/tutorial.es.crayon")),
+            ("fi", include_str!("../examples/tutorial.fi.crayon")),
+            ("it", include_str!("../examples/tutorial.it.crayon")),
+            ("nb", include_str!("../examples/tutorial.nb.crayon")),
+            ("nl", include_str!("../examples/tutorial.nl.crayon")),
+            ("pt", include_str!("../examples/tutorial.pt.crayon")),
+            ("ru", include_str!("../examples/tutorial.ru.crayon")),
+            ("sv", include_str!("../examples/tutorial.sv.crayon")),
+        ];
+        for (code, source) in tutorials {
+            transpile(source, registry, None).unwrap_or_else(|error| {
+                panic!("{code} tutorial does not transpile: {}", error.message)
+            });
+        }
     }
 }

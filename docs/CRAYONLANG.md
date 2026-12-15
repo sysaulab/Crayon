@@ -30,7 +30,7 @@ Any word containing a dot that is not a number is always a string:
 pen blue
 playmusic my\ song.mid   -- backslashes escape spaces in filenames
 playsound pop.wav
-save_png out.png
+savepng out.png
 ```
 
 ## Variables And Math
@@ -161,7 +161,7 @@ See `API.md` for the full color table and override options.
 
 ```crayon
 -- draw a small flower
-flip_on 30
+flipon 30
 cx = 400
 cy = 300
 loop
@@ -179,27 +179,45 @@ end
 
 ## Localization
 
-A `.crayon` file can choose a language on its first non-empty line:
+A `.crayon` file can define its own vocabulary in the leading comment block:
 
 ```crayon
--- locale fr
+-- version 1
+-- translate if si
+-- translate circle cercle
+-- translate pen crayon
+
 crayon #e63946 8
+cercle 800 600 220
 ```
 
-With `fr`, use the French vocabulary below. The language is strict: English
-keywords and command names are rejected with an error that names the French
-word. Files without a directive use English. Localized keywords and command
-names are reserved and cannot be variables; value words are not reserved and
-may also be used as variable names.
+`-- version 1` selects the frozen API (no version means version 1; unknown
+versions are errors). `-- translate <canonical> <word>` gives a keyword, primary
+command, or argument-value word a single-token custom spelling. Custom names
+are NFC, lowercase, and cannot contain whitespace or punctuation; they are
+reserved and cannot be variables. Once a concept is translated, its English
+canonical name is rejected with an error that names the custom word;
+untranslated concepts stay English. The header may contain other comments and
+blank lines and ends at the first code line. `-- locale` has been removed; a
+file containing it is a migration error. `.lua` recognizes only `-- version`;
+its global API is version-gated by a proxy environment, and
+`-- translate`/`-- locale` are ordinary comments.
+
+The French vocabulary below is the built-in UI locale and a convenient source
+for `-- translate` lines. The localized tutorials and every new localized
+document carry the **complete** vocabulary block; the partial example above is
+the minimum a script needs. A canonical value can have several custom spellings
+(for example Portuguese `left` → `esquerda` for keys and `esquerdo` for the
+mouse); each maps to the same value.
 
 | English | `fr` | English | `fr` |
 |---|---|---|---|
 | loop | boucle | end | fin |
 | if | si | then | alors |
-| else | sinon | elseif | sinon_si |
-| while | tant_que | for | pour |
+| else | sinon | elseif | sinonsi |
+| while | tantque | for | pour |
 | in | dans | do | faire |
-| repeat | répéter | until | jusqu_à |
+| repeat | répéter | until | jusquà |
 | function | fonction | return | retourner |
 | local | local | true | vrai |
 | false | faux | nil | nul |
@@ -213,37 +231,37 @@ may also be used as variable names.
 | line | ligne | dot | point |
 | blot | tache | circle | cercle |
 | arc | arc | rectangle | rectangle |
-| polygon | polygone | fullrectangle | rectangle_plein |
-| fullpolygon | polygone_plein | fullcircle | cercle_plein |
-| fullarc | arc_plein | flood_fill | remplir |
-| flip_on | animation | flip | tourner |
-| flip_off | arrêt_animation | fps | ips |
-| clear | effacer | save_png | enregistrer_png |
-| drawtext | dessiner_texte | playmusic | jouer_musique |
-| playsound | jouer_son | playnote | jouer_note |
-| gp | manette | gpdown | bouton_manette_enfoncé |
-| gpup | bouton_manette_lâché | gpaxis | manette_axe |
-| gpconnected | manette_connectée | key | touche |
-| keydown | touche_enfoncée | keyup | touche_lâchée |
-| mouse_down | souris_bouton_enfoncé | mouse_click | souris_clic |
+| polygon | polygone | fullrectangle | rectangleplein |
+| fullpolygon | polygoneplein | fullcircle | cercleplein |
+| fullarc | arcplein | floodfill | remplir |
+| flipon | animation | flip | tourner |
+| flipoff | arrêtanimation | fps | ips |
+| clear | effacer | savepng | enregistrerpng |
+| drawtext | dessinertexte | playmusic | jouermusique |
+| playsound | jouerson | playnote | jouernote |
+| gp | manette | gpdown | boutonmanetteenfoncé |
+| gpup | boutonmanettelâché | gpaxis | manetteaxe |
+| gpconnected | manetteconnectée | key | touche |
+| keydown | toucheenfoncée | keyup | touchelâchée |
+| mousedown | sourisboutonenfoncé | mouseclick | sourisclic |
 | setting | réglage | help | aide |
 | print | afficher | | |
 
 Fixed argument words are accepted in French too: `touche espace`, `touche
-gauche`, `manette_axe gauche_x`, and text styles such as `dessiner_texte "Bonjour"
+gauche`, `manetteaxe gauchex`, and text styles such as `dessinertexte "Bonjour"
 gras`. Colors and note names remain canonical English (`red`, `#e63946`,
 `C4`); the French starter uses a hex color.
 
-Russian (`ru`) uses this vocabulary:
+The Russian built-in vocabulary is:
 
 | English | `ru` | English | `ru` |
 |---|---|---|---|
 | loop | цикл | end | конец |
 | if | если | then | тогда |
-| else | иначе | elseif | иначе_если |
+| else | иначе | elseif | иначеесли |
 | while | пока | for | для |
 | in | в | do | делать |
-| repeat | повторять | until | пока_не |
+| repeat | повторять | until | покане |
 | function | функция | return | вернуть |
 | local | локальный | true | истина |
 | false | ложь | nil | ничто |
@@ -257,24 +275,27 @@ Russian (`ru`) uses this vocabulary:
 | line | линия | dot | точка |
 | blot | пятно | circle | круг |
 | arc | дуга | rectangle | прямоугольник |
-| polygon | многоугольник | fullrectangle | залить_прямоугольник |
-| fullpolygon | залить_многоугольник | fullcircle | залить_круг |
-| fullarc | залить_сектор | flood_fill | заливка |
-| flip_on | анимация | flip | перевернуть |
-| flip_off | стоп_анимация | fps | кадры |
-| clear | очистить | save_png | сохранить_png |
-| drawtext | написать_текст | playmusic | играть_музыку |
-| playsound | играть_звук | playnote | играть_ноту |
-| gp | геймпад | gpdown | кнопка_геймпада_нажата |
-| gpup | кнопка_геймпада_отпущена | gpaxis | ось_геймпада |
-| gpconnected | геймпад_подключён | key | клавиша |
-| keydown | клавиша_нажата | keyup | клавиша_отпущена |
-| mouse_down | кнопка_мыши_нажата | mouse_click | клик_мыши |
+| polygon | многоугольник | fullrectangle | залитьпрямоугольник |
+| fullpolygon | залитьмногоугольник | fullcircle | залитькруг |
+| fullarc | залитьсектор | floodfill | заливка |
+| flipon | анимация | flip | перевернуть |
+| flipoff | стопанимация | fps | кадры |
+| clear | очистить | savepng | сохранитьpng |
+| drawtext | написатьтекст | playmusic | игратьмузыку |
+| playsound | игратьзвук | playnote | игратьноту |
+| gp | геймпад | gpdown | кнопкагеймпаданажата |
+| gpup | кнопкагеймпадаотпущена | gpaxis | осьгеймпада |
+| gpconnected | геймпадподключён | key | клавиша |
+| keydown | клавишанажата | keyup | клавишаотпущена |
+| mousedown | кнопкамышинажата | mouseclick | кликмыши |
 | setting | настройка | help | помощь |
 | print | напечатать | | |
 
 ```crayon
--- locale ru
+-- version 1
+-- translate circle круг
+-- translate pen карандаш
+
 карандаш #e63946 8
 круг 800 600 220
 ```
@@ -284,44 +305,17 @@ error mentioning it shows `счёт`, not the internal name.
 
 Spanish (`es`), Italian (`it`), German (`de`), Russian (`ru`), Dutch (`nl`),
 Portuguese (`pt`), Norwegian Bokmål (`nb`), Swedish (`sv`), Danish (`da`), and
-Finnish (`fi`) are also embedded. Use the matching directive, for example:
+Finnish (`fi`) are also embedded. The editor generates a translate block and a
+localized starter when you create a document; the vocabulary tables below are
+the reference. For example, Spanish:
 
 ```crayon
--- locale es
+-- version 1
+-- translate circle círculo
+-- translate pen lápiz
+
 lápiz #e63946 8
 círculo 800 600 220
-
--- locale it
-penna #e63946 8
-cerchio 800 600 220
-
--- locale de
-stift #e63946 8
-kreis 800 600 220
-
--- locale nl
-pen #e63946 8
-cirkel 800 600 220
-
--- locale pt
-caneta #e63946 8
-círculo 800 600 220
-
--- locale nb
-penn #e63946 8
-sirkel 800 600 220
-
--- locale sv
-penna #e63946 8
-cirkel 800 600 220
-
--- locale da
-pen #e63946 8
-cirkel 800 600 220
-
--- locale fi
-kynä #e63946 8
-ympyrä 800 600 220
 ```
 
 Each locale's full keyword and command vocabulary is in

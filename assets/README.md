@@ -41,7 +41,7 @@ license and attribution.
 `en.toml`, `fr.toml`, `es.toml`, `it.toml`, `de.toml`, `ru.toml`, `nl.toml`, `pt.toml`, `nb.toml`, `sv.toml`, `da.toml`, and `fi.toml` are embedded in the binary with `include_str!`.
 They define the `.crayon` keywords/commands/values, app strings, flat help,
 error templates, and starters. `en` is the fallback. Users can override or add
-locales in `~/.crayon/locales/`; see `docs/LOCALIZATION.md`.
+locales in `~/Library/Application Support/Crayon/locales/`; see `docs/LOCALIZATION.md`.
 
 
 ## Manual (`manual.md`)

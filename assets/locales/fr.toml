@@ -10,13 +10,13 @@ continue = "continuer"
 if = "si"
 then = "alors"
 else = "sinon"
-elseif = "sinon_si"
-while = "tant_que"
+elseif = "sinonsi"
+while = "tantque"
 for = "pour"
 in = "dans"
 do = "faire"
 repeat = "répéter"
-until = "jusqu_à"
+until = "jusquà"
 function = "fonction"
 return = "retourner"
 local = "local"
@@ -37,31 +37,31 @@ circle = "cercle"
 arc = "arc"
 rectangle = "rectangle"
 polygon = "polygone"
-fullrectangle = "rectangle_plein"
-fullpolygon = "polygone_plein"
-fullcircle = "cercle_plein"
-fullarc = "arc_plein"
-flood_fill = "remplir"
-flip_on = "animation"
+fullrectangle = "rectangleplein"
+fullpolygon = "polygoneplein"
+fullcircle = "cercleplein"
+fullarc = "arcplein"
+floodfill = "remplir"
+flipon = "animation"
 flip = "tourner"
-flip_off = "arrêt_animation"
+flipoff = "arrêtanimation"
 fps = "ips"
 clear = "effacer"
-save_png = "enregistrer_png"
-drawtext = "dessiner_texte"
-playmusic = "jouer_musique"
-playsound = "jouer_son"
-playnote = "jouer_note"
+savepng = "enregistrerpng"
+drawtext = "dessinertexte"
+playmusic = "jouermusique"
+playsound = "jouerson"
+playnote = "jouernote"
 gp = "manette"
-gpdown = "bouton_manette_enfoncé"
-gpup = "bouton_manette_lâché"
-gpaxis = "manette_axe"
-gpconnected = "manette_connectée"
+gpdown = "boutonmanetteenfoncé"
+gpup = "boutonmanettelâché"
+gpaxis = "manetteaxe"
+gpconnected = "manetteconnectée"
 key = "touche"
-keydown = "touche_enfoncée"
-keyup = "touche_lâchée"
-mouse_down = "souris_bouton_enfoncé"
-mouse_click = "souris_clic"
+keydown = "toucheenfoncée"
+keyup = "touchelâchée"
+mousedown = "sourisboutonenfoncé"
+mouseclick = "sourisclic"
 setting = "réglage"
 help = "aide"
 print = "afficher"
@@ -75,7 +75,7 @@ droite = "right"
 haut = "up"
 bas = "down"
 tabulation = "tab"
-"retour_arrière" = "backspace"
+"retourarrière" = "backspace"
 maj = "shift"
 "contrôle" = "ctrl"
 alt = "alt"
@@ -87,18 +87,18 @@ haut = "up"
 bas = "down"
 "démarrer" = "start"
 "sélection" = "select"
-"gâchette_gauche" = "lt"
-"gâchette_gauche2" = "lt2"
-"gâchette_droite" = "rt"
-"gâchette_droite2" = "rt2"
-pouce_gauche = "lthumb"
-pouce_droit = "rthumb"
+"gâchettegauche" = "lt"
+"gâchettegauche2" = "lt2"
+"gâchettedroite" = "rt"
+"gâchettedroite2" = "rt2"
+poucegauche = "lthumb"
+poucedroit = "rthumb"
 
 [values.axes]
-gauche_x = "leftx"
-gauche_y = "lefty"
-droite_x = "rightx"
-droite_y = "righty"
+gauchex = "leftx"
+gauchey = "lefty"
+droitex = "rightx"
+droitey = "righty"
 
 [values.mouse]
 gauche = "left"
@@ -114,8 +114,8 @@ mince = "thin"
 "régulier" = "regular"
 normal = "normal"
 moyen = "medium"
-demi_gras = "semibold"
-"très_gras" = "heavy"
+demigras = "semibold"
+"trèsgras" = "heavy"
 "condensé" = "condensed"
 "étendu" = "expanded"
 
@@ -127,6 +127,9 @@ new_lua = "Nouveau Lua"
 open = "Ouvrir…"
 save = "Enregistrer"
 save_as = "Enregistrer sous…"
+share = "Partager…"
+rename = "Renommer…"
+delete = "Supprimer…"
 close_window = "Fermer la fenêtre"
 quit = "Quitter"
 about = "À propos de {app}"
@@ -141,12 +144,35 @@ reference = "Référence de l'API Lua"
 telemetry = "Télémétrie"
 games = "Jeux"
 tutorial = "Tutoriel"
+edit = "Édition"
+select_all = "Tout sélectionner"
+find = "Rechercher…"
 show_hide = "Afficher/Masquer"
 insert = "Insertion"
 color_picker = "Sélecteur de couleur…"
 color_by_name = "Couleur par nom…"
 language = "Langage"
 api = "API"
+
+[app.find]
+placeholder = "Tapez pour rechercher"
+hint = "Entrée suivant · Échap fermer"
+no_matches = "Aucun résultat"
+count = "{current} sur {total}"
+
+[app.welcome]
+subtitle = "Dessine des images avec du code."
+play = "Jouer"
+no_games = "Aucun jeu trouvé"
+your_scripts = "Vos scripts"
+included = "Inclus"
+no_scripts = "Aucun script pour l'instant"
+copy_hint = "Modifier un script inclus en crée une copie que vous pouvez modifier."
+copy_failed = "Impossible de copier « {path} » : {detail}"
+open_in_finder = "Ouvrir dans le Finder"
+open_folder = "Ouvrir le dossier"
+open_failed = "Impossible d'ouvrir le dossier : {detail}"
+
 
 [app.picker]
 title = "Sélecteur de couleur"
@@ -184,6 +210,8 @@ empty_hint = "Tape ton programme, puis appuie sur ÉCHAP pour retourner la page 
 saved = "enregistré {path}"
 save_failed = "impossible d'enregistrer « {path} » : {detail}"
 no_path = "ce script n'a pas encore de fichier ; utilise Enregistrer sous"
+rename_hint = "Entrée renommer · Échap annuler"
+renamed = "« {old} » renommé en « {new} »"
 
 [app.dialogs]
 unsaved_title = "Modifications non enregistrées"
@@ -195,6 +223,32 @@ open_title = "Ouvrir un script Crayon"
 open_filter = "Scripts Crayon et Lua"
 audio_title = "Sortie audio"
 audio_missing = "Le périphérique audio « {name} » est indisponible ; le réglage du système sera utilisé."
+delete_title = "Supprimer le script"
+delete_text = "Supprimer « {name} » ? Cette action est irréversible."
+delete_unsaved_text = "Supprimer « {name} » ? Les modifications non enregistrées seront perdues. Cette action est irréversible."
+share_save_text = "Enregistrer les modifications à {name} avant de partager ?"
+
+[app.file]
+untitled = "Ce script n'a pas encore de fichier."
+not_user = "Seuls les scripts du dossier Crayon peuvent être renommés ou supprimés."
+bundled = "Les scripts inclus sont en lecture seule ; enregistrez d'abord une copie."
+read_only = "Ce script est en lecture seule."
+name_empty = "Entrez un nom de fichier."
+name_invalid = "Ce nom de fichier n'est pas valide."
+name_invalid_char = "Un nom de fichier ne peut pas contenir « {char} »."
+name_reserved = "Ce nom est réservé sous Windows."
+name_trailing = "Un nom de fichier ne peut pas se terminer par un point ou une espace."
+name_stem = "Entrez un nom avant l'extension."
+name_dotted_lua = "Un nom .lua ne peut pas contenir de points avant l'extension."
+name_exists = "« {name} » existe déjà."
+name_open = "« {name} » est déjà ouvert dans une autre fenêtre."
+rename_failed = "Impossible de renommer « {name} » : {detail}"
+delete_failed = "Impossible de supprimer « {name} » : {detail}"
+settings_warning = "Impossible de mettre à jour les réglages du script : {detail}"
+
+[app.share]
+not_user = "Seuls les scripts modifiables du dossier Crayon peuvent être partagés."
+failed = "Impossible de partager le script : {detail}"
 
 [app.warnings]
 read_failed = "Impossible de lire le script « {path} » : {detail}"
@@ -218,8 +272,6 @@ audio_unavailable = "le périphérique audio « {requested} » est indisponible 
 "locale.duplicate" = "la langue « {origin} » répète le mot « {word} »"
 "locale.collision" = "la langue « {origin} » réutilise le mot « {word} »"
 "locale.value_collision" = "la langue « {origin} » utilise le mot réservé « {word} » comme valeur d'argument"
-"transpile.unknown_locale" = "langue inconnue « {code} »"
-"transpile.malformed_directive" = "directive de langue invalide (attendu : -- locale fr)"
 "transpile.english_keyword" = "le mot-clé anglais « {word} » n'est pas permis ici ; utilise « {suggestion} »"
 "transpile.english_command" = "la commande anglaise « {word} » n'est pas permise ici ; utilise « {suggestion} »"
 "transpile.unknown_word" = "mot inconnu « {word} » ; vouliez-vous dire « {suggestion} » ?"
@@ -267,11 +319,11 @@ audio_unavailable = "le périphérique audio « {requested} » est indisponible 
 "setting.key_utf8" = "la clé doit être un UTF-8 valide"
 "setting.key_missing" = "la clé est manquante (utilise réglage(clé) ou réglage(clé, valeur))"
 "setting.key_type" = "la clé doit être une chaîne (reçu : {got})"
-"api.save_png.write" = "impossible d'écrire « {path} » : {detail}"
-"api.save_png.saved" = "enregistré {path}"
+"api.savepng.write" = "impossible d'écrire « {path} » : {detail}"
+"api.savepng.saved" = "enregistré {path}"
 "api.canvas.too_large" = "la largeur et la hauteur doivent être au plus {limit} (reçu : {width}x{height})"
-"api.drawtext.missing" = "le texte est manquant (utilise dessiner_texte(texte, attributs?, couleur?))"
-"api.drawtext.too_many" = "trop d'arguments (utilise dessiner_texte(texte, attributs?, couleur?))"
+"api.drawtext.missing" = "le texte est manquant (utilise dessinertexte(texte, attributs?, couleur?))"
+"api.drawtext.too_many" = "trop d'arguments (utilise dessinertexte(texte, attributs?, couleur?))"
 "api.path.string" = "le chemin doit être une chaîne (reçu : {got})"
 "api.music.loop_bool" = "l'argument 1 (enabled) doit être un booléen (reçu : {got})"
 "api.sound.value" = "un identifiant de son ou un chemin de fichier était attendu (reçu : {got})"
@@ -314,10 +366,10 @@ DESSIN
   polygone(x1,y1, x2,y2, ...)              contour fermé
   point(x,y[,couleur])   un point solide
   tache(x,y)             une marque pâle
-  rectangle_plein(x,y,w,h)                  rectangle solide
-  cercle_plein(cx,cy,r[,couleur])           disque plein
-  arc_plein(cx,cy,r,a0,a1[,couleur])        secteur plein
-  polygone_plein(x1,y1, x2,y2, ...[,couleur])  polygone solide
+  rectangleplein(x,y,w,h)                  rectangle solide
+  cercleplein(cx,cy,r[,couleur])           disque plein
+  arcplein(cx,cy,r,a0,a1[,couleur])        secteur plein
+  polygoneplein(x1,y1, x2,y2, ...[,couleur])  polygone solide
   remplir(x,y)           remplit la zone de la couleur du crayon
   effacer([couleur])     efface la page, optionnellement teintée
 
@@ -327,26 +379,26 @@ CRAYON
   couleurs : noms X11 en anglais (red, skyblue, ...) ou #f00 / #FF0000
 
 TEXTE
-  dessiner_texte("bonjour"[, style[, couleur]])
-  styles : gras italique mince léger régulier normal moyen demi_gras
-           très_gras noir condensé étendu souligné
+  dessinertexte("bonjour"[, style[, couleur]])
+  styles : gras italique mince léger régulier normal moyen demigras
+           trèsgras noir condensé étendu souligné
 
 ANIMATION
-  animation([ips])   tourner()   arrêt_animation()   ips(n)
+  animation([ips])   tourner()   arrêtanimation()   ips(n)
 
 AUDIO
-  jouer_musique("chanson.mid")   jouer_son("pop.wav")
-  jouer_note(C4[, secondes])
+  jouermusique("chanson.mid")   jouerson("pop.wav")
+  jouernote(C4[, secondes[, volume]])
 
 ENTRÉES
-  touche(nom)   touche_enfoncée(nom)   touche_lâchée(nom)
-  souris_bouton_enfoncé(bouton)   souris_clic(bouton)
-  manette(nom)   bouton_manette_enfoncé(nom)   bouton_manette_lâché(nom)
-  manette_axe(nom)   manette_connectée()
+  touche(nom)   toucheenfoncée(nom)   touchelâchée(nom)
+  sourisboutonenfoncé(bouton)   sourisclic(bouton)
+  manette(nom)   boutonmanetteenfoncé(nom)   boutonmanettelâché(nom)
+  manetteaxe(nom)   manetteconnectée()
 
 SORTIE ET RÉGLAGES
   afficher(valeur)       écrit une ligne dans la sortie
-  enregistrer_png("sortie.png")
+  enregistrerpng("sortie.png")
   réglage()   réglage(clé)   réglage(clé, valeur)
 
 AIDE
@@ -391,10 +443,10 @@ crayon(couleur[, largeur])
 """
 
 [help.topics.drawtext]
-name = "dessiner_texte"
+name = "dessinertexte"
 aliases = []
 text = """
-dessiner_texte(texte[, style[, couleur]])
+dessinertexte(texte[, style[, couleur]])
   Écrit du texte à la position du curseur de texte. Les styles sont des
   mots comme gras, italique, souligné.
 """
@@ -403,7 +455,7 @@ dessiner_texte(texte[, style[, couleur]])
 name = "touche"
 aliases = []
 text = """
-touche(nom) / touche_enfoncée(nom) / touche_lâchée(nom)
+touche(nom) / toucheenfoncée(nom) / touchelâchée(nom)
   Vérifie si une touche est enfoncée, vient d'être enfoncée ou relâchée.
   Noms : gauche, droite, haut, bas, espace, entrée, échap, tabulation, ...
 """

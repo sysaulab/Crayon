@@ -1,4 +1,86 @@
--- locale da
+-- version 1
+-- translate and og
+-- translate arc bue
+-- translate black sort
+-- translate blot plet
+-- translate bold fed
+-- translate break bryd
+-- translate circle cirkel
+-- translate clear ryd
+-- translate condensed kondenseret
+-- translate continue fortsæt
+-- translate do gør
+-- translate dot prik
+-- translate down ned
+-- translate drawtext skrivtekst
+-- translate else ellers
+-- translate elseif ellershvis
+-- translate end slut
+-- translate expanded udvidet
+-- translate false falsk
+-- translate flip drej
+-- translate flipoff animationfra
+-- translate flipon animation
+-- translate floodfill fyld
+-- translate fps ips
+-- translate fullarc buefyldt
+-- translate fullcircle cirkelfyldt
+-- translate fullpolygon polygonfyldt
+-- translate fullrectangle rektangelfyldt
+-- translate function funktion
+-- translate gp gamepad
+-- translate gpaxis gamepadakse
+-- translate gpconnected gamepadforbundet
+-- translate gpdown gamepadned
+-- translate gpup gamepadop
+-- translate heavy tung
+-- translate help hjælp
+-- translate if hvis
+-- translate in i
+-- translate italic kursiv
+-- translate key tast
+-- translate keydown tastned
+-- translate keyup tastop
+-- translate left venstre
+-- translate leftx venstrex
+-- translate lefty venstrey
+-- translate light let
+-- translate line linje
+-- translate local lokal
+-- translate loop løkke
+-- translate lthumb venstrestik
+-- translate medium mellem
+-- translate middle midten
+-- translate mouseclick musklik
+-- translate mousedown musned
+-- translate nil intet
+-- translate not ikke
+-- translate or eller
+-- translate playmusic spilmusik
+-- translate playnote spilnode
+-- translate playsound spillyd
+-- translate print udskriv
+-- translate rectangle rektangel
+-- translate regular almindelig
+-- translate repeat gentag
+-- translate return returner
+-- translate right højre
+-- translate rightx højrex
+-- translate righty højrey
+-- translate rthumb højrestik
+-- translate savepng gempng
+-- translate select vælg
+-- translate semibold halvfed
+-- translate setting indstilling
+-- translate space mellemrum
+-- translate then så
+-- translate thickness tykkelse
+-- translate thin tynd
+-- translate true sand
+-- translate underline understreget
+-- translate until indtil
+-- translate up op
+-- translate while mens
 
 -- =============================================================================
 -- Crayon-vejledning
@@ -33,41 +115,42 @@ løkke
     -- ── Solen ─────────────────────────────────────────────────────────
     -- `pen` vælger den farve, alt efterfølgende tegnes med.
     pen yellow
-    -- `cirkel_fyldt cx cy r` tegner en FYLDT skive med centrum i (cx, cy).
-    cirkel_fyldt 1400 120 80
+    -- `cirkelfyldt cx cy r` tegner en FYLDT skive med centrum i (cx, cy).
+    cirkelfyldt 1400 120 80
 
     -- ── Træet ─────────────────────────────────────────────────────────
     pen sienna                          -- en brun farve til stammen
-    rektangel_fyldt 220 700 60 220       -- stamme: x, y, bredde, højde
+    rektangelfyldt 220 700 60 240       -- stamme: x, y, bredde, højde
     pen forestgreen                     -- en grøn farve til bladene
-    cirkel_fyldt 250 640 90              -- tre bladklumper
-    cirkel_fyldt 200 700 70
-    cirkel_fyldt 300 700 70
+    cirkelfyldt 250 640 90              -- tre bladklumper
+    cirkelfyldt 200 700 70
+    cirkelfyldt 300 700 70
 
     -- ── Huset ─────────────────────────────────────────────────────────
     pen white
-    rektangel_fyldt 700 700 320 240      -- væggene
+    rektangelfyldt 700 700 320 240      -- væggene
     pen firebrick
-    -- `polygon_fyldt x1 y1 x2 y2 ...` fylder en form gennem dens hjørnepunkter.
-    polygon_fyldt 680 700 1020 700 850 560 -- et trekantet tag
+    -- `polygonfyldt x1 y1 x2 y2 ...` fylder en form gennem dens hjørnepunkter.
+    polygonfyldt 640 700 1080 700 850 560 -- et trekantet tag
     pen saddlebrown
-    rektangel_fyldt 820 820 80 120       -- døren
+    rektangelfyldt 820 820 80 120       -- døren
     pen lightblue
-    rektangel_fyldt 740 740 60 60        -- et vindue
+    rektangelfyldt 740 740 60 60        -- et vindue
+    rektangelfyldt 915 740 60 60        -- et vindue
 
     -- ── Jorden ─────────────────────────────────────────────────────────
     pen limegreen
-    rektangel_fyldt 0 940 1600 260       -- græs nederst på siden
+    rektangelfyldt 0 940 1600 260       -- græs nederst på siden
 
     -- ── Den kørende bil ──────────────────────────────────────────────
     -- Bilen består af nogle rektangler og to cirkler, alle placeret med `car_x`,
     -- så `car_x` flytter hele bilen.
     pen red
-    rektangel_fyldt car_x 880 220 60            -- karrosseriet
-    rektangel_fyldt (car_x + 30) 840 120 40     -- førerhuset
+    rektangelfyldt car_x 880 220 60            -- karrosseriet
+    rektangelfyldt (car_x + 30) 840 120 40     -- førerhuset
     pen black
-    cirkel_fyldt (car_x + 40) 940 30            -- forhjulet
-    cirkel_fyldt (car_x + 180) 940 30           -- baghjulet
+    cirkelfyldt (car_x + 40) 940 30            -- forhjulet
+    cirkelfyldt (car_x + 180) 940 30           -- baghjulet
 
     -- Flyt bilen mod højre, og sæt den tilbage til venstre, når den er kørt ud
     -- af siden (siden er 1600 bred).
@@ -76,10 +159,10 @@ løkke
         car_x = -300
     slut
 
-    -- `skriv_tekst` skriver én tekstlinje. Fordi `ryd` nulstillede tekstmarkøren,
+    -- `skrivtekst` skriver én tekstlinje. Fordi `ryd` nulstillede tekstmarkøren,
     -- bliver denne titel stående øverst til venstre i hvert billede.
     pen darkblue
-    skriv_tekst "Mit Crayon-hus" fed
+    skrivtekst "Mit Crayon-hus" fed
 
     -- `drej` er slutningen på billedet: vis det tegnede og vent på det næste.
     -- Hver animationsløkke bør slutte med `drej`.

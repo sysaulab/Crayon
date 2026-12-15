@@ -10,7 +10,7 @@ Elk document leeft in zijn eigen venster, en elk venster is een vel papier. De v
 - Zonder script opent Crayon één venster op de achterkant van de editor met een klein startprogramma.
 - Nieuw Crayon, Nieuw Lua, Openen… en documenten via Finder/`open` openen elk een nieuw venster; een bestand dat al open is, brengt eerder zijn venster naar voren.
 - Alleen het venster met focus voert Lua uit, animeert, speelt audio en laat zijn cursor knipperen. Vensters zonder focus bevriezen op hun laatste beeld en hun audio stopt; ze hervatten wanneer ze focus krijgen. Door scripts gemaakte menu's volgen het venster met focus. De instelling **Blijf draaien zonder focus** laat elk venster juist draaien zolang Crayon de actieve app is (invoer en menu's blijven op focus gericht).
-- **Crayon > Instellingen…** (Cmd+,) opent een native paneel dat automatisch bewaart: papiertextuur, gamepad, audio-uitvoer, tekstgrootte van de editor, gedrag van achtergrondvensters en de hoofdvolumes voor muziek en geluidseffecten. Wijzigingen gelden meteen voor alle open vensters en blijven bewaard in `~/.crayon/preferences.toml`. Het standaardpapier heet **Papier** in Instellingen, maar wordt opgeslagen als `subtle`; `--paper` overschrijft de bewaarde keuze voor één start.
+- **Crayon > Instellingen…** (Cmd+,) opent een native paneel dat automatisch bewaart: papiertextuur, gamepad, audio-uitvoer, tekstgrootte van de editor, gedrag van achtergrondvensters en de hoofdvolumes voor muziek en geluidseffecten. Wijzigingen gelden meteen voor alle open vensters en blijven bewaard in `~/Library/Application Support/Crayon/preferences.toml`. Het standaardpapier heet **Papier** in Instellingen, maar wordt opgeslagen als `subtle`; `--paper` overschrijft de bewaarde keuze voor één start.
 - Elk venster heeft zijn eigen editor (regelnummers, syntaxiskleuren, selectie, ongedaan maken/opnieuw, cursor) en instellingen. De editor bewerkt één bestand tegelijk; er zijn geen tabbladen.
 - Bewaren/Bewaren als richten zich op het venster met focus. Venster sluiten biedt aan de wijzigingen van dat venster te bewaren en sluit het daarna. Op macOS blijft de app draaien zonder vensters (Dock/Nieuw/Openen opent er weer een); andere platformen sluiten met het laatste venster. Afsluiten vraagt bevestiging voor elk gewijzigd venster en stopt bij Annuleren.
 - Als een uitvoering mislukt, draait dat venster terug naar zijn editor en wordt de foutieve bronregel getint; de uitleg verschijnt in een paneel op volledige grootte direct onder die regel. Fouten zonder bronregel verschijnen in een paneel onderaan. Compilatiefouten houden je in de editor in plaats van naar een lege tekening te draaien.
@@ -29,16 +29,16 @@ Op macOS opent **Help > Crayon-handleiding** een scrollbare Markdown-gids in een
 `.crayon`-scripts kiezen een taal met een commentaarregel op de eerste niet-lege regel:
 
 ```crayon
--- locale fr
+-- version 1
 ```
 
 De gekozen taal is strikt: alleen de sleutelwoorden en platte opdrachtnamen van die taal worden geaccepteerd. Engelse canonieke namen (`pen`, `line`, `if`, `end`, ...) geven een compilatiefout die het gelokaliseerde woord noemt. Bestanden zonder richtlijn gedragen zich precies zoals voorheen (Engels). `.lua`-scripts blijven alleen Engels: er zijn geen gelokaliseerde Lua-globalen, en Lua-hulp en -fouten blijven Engels.
 
-De ingebouwde talen zijn `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` en `fi`. Gelokaliseerde scripts zenden nog steeds canonieke Lua uit, dus de API-tabellen en het gedrag van Lua veranderen niet. Toetsnamen, gamepadknoppen/-assen, muisknoppen en tekststijlen worden in de scripttaal geaccepteerd (`toets spatie`, `tekst_tekenen "..." vet`); kleuren en notennamen blijven canoniek Engels. De platte `.crayon`-hulp en API-fouten volgen de taal van het document.
+De ingebouwde talen zijn `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` en `fi`. Gelokaliseerde scripts zenden nog steeds canonieke Lua uit, dus de API-tabellen en het gedrag van Lua veranderen niet. Toetsnamen, gamepadknoppen/-assen, muisknoppen en tekststijlen worden in de scripttaal geaccepteerd (`toets spatie`, `teksttekenen "..." vet`); kleuren en notennamen blijven canoniek Engels. De platte `.crayon`-hulp en API-fouten volgen de taal van het document.
 
 `.crayon`-variabelenamen mogen niet-ASCII-tekens bevatten (bijvoorbeeld Cyrillisch `счёт`). De transpiler vervangt ze door stabiele interne `_cz_…`-namen en herstelt de oorspronkelijke spelling in foutmeldingen; ASCII-namen en `.lua`-scripts blijven ongewijzigd.
 
-De UI-taal van de app volgt de systeemtaal van macOS en kan in Instellingen worden gekozen (**Taal**) of voor één start worden overschreven met `--locale fr`. Nieuwe Crayon-documenten gebruiken de app-taal voor hun richtlijn en startprogramma. Taalbestanden zijn ingebouwd en kunnen worden uitgebreid of overschreven in `~/.crayon/locales/*.toml`; zie [LOCALIZATION.md](LOCALIZATION.md).
+De UI-taal van de app volgt de systeemtaal van macOS en kan in Instellingen worden gekozen (**Taal**) of voor één start worden overschreven met `--locale fr`. Nieuwe Crayon-documenten gebruiken de app-taal voor hun richtlijn en startprogramma. Taalbestanden zijn ingebouwd en kunnen worden uitgebreid of overschreven in `~/Library/Application Support/Crayon/locales/*.toml`; zie [LOCALIZATION.md](LOCALIZATION.md).
 
 ## Fouten
 
@@ -69,7 +69,7 @@ Tekencoördinaten en stralen moeten eindig en binnen ±1e9 zijn. Segmenten en ge
 - `dot(x, y, color?)` — één solide stip met de standaard crayonopaciteit (85%), met de huidige penbreedte. `color` is optioneel.
 - `plot(x, y, color?)` — alias voor `dot` (behouden voor compatibiliteit).
 - `blot(x, y)` — één vage kwaststempel met de huidige pen. Herhaal hem om je eigen getextureerde streken op te bouwen; `line`, `circle` en `arc` bestaan uit reeksen van zulke stempels. (Dit was het oude gedrag van `plot`.)
-- `flood_fill(x, y)` — vult het aaneengesloten gebied.
+- `floodfill(x, y)` — vult het aaneengesloten gebied.
 - `clear([color])` — wist de huidige pagina, optioneel gevuld met een kleur.
 
 ## Pen
@@ -116,9 +116,9 @@ Kleurprioriteit: een `color` in de optietabel, dan een expliciete positionele kl
 
 ## Pagina's (flipboek)
 
-- `flip_on(fps)` — schakelt de dubbelgebufferde flipboekmodus in.
+- `flipon(fps)` — schakelt de dubbelgebufferde flipboekmodus in.
 - `flip()` — wisselt de buffers en wacht tot het volgende beeld.
-- `flip_off()` — schakelt de flipboekmodus uit.
+- `flipoff()` — schakelt de flipboekmodus uit.
 
 ## Doek
 
@@ -133,8 +133,8 @@ Kleurprioriteit: een `color` in de optietabel, dan een expliciete positionele kl
 - `keyup(name)` — waar op de stap waarin de toets werd losgelaten.
 - `mouse()` — retourneert `x, y` in doekcoördinaten.
 - `mouse.window()` — retourneert `x, y` in vensterpixels.
-- `mouse_down(btn)` — waar zolang de knop ingedrukt is (`left`, `right`, `middle`).
-- `mouse_click(btn)` — waar op de stap waarin op de knop werd geklikt.
+- `mousedown(btn)` — waar zolang de knop ingedrukt is (`left`, `right`, `middle`).
+- `mouseclick(btn)` — waar op de stap waarin op de knop werd geklikt.
 
 Toetsnamen: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC is gereserveerd voor het omdraaien van de pagina en wordt niet aan scripts gegeven.
 
@@ -148,7 +148,7 @@ Toetsnamen: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`,
 
 ## Instellingen
 
-Elk script krijgt een blijvend TOML-bestand op `~/.crayon/settings/<hash>.toml`, waarbij de hash van het genormaliseerde scriptpad is afgeleid. Het script zonder titel/van de editor gebruikt de context `<console>`. Een script verplaatsen of hernoemen begint een nieuw instellingenbestand.
+Elk script krijgt een blijvend TOML-bestand op `~/Library/Application Support/Crayon/settings/<hash>.toml`, waarbij de hash van het genormaliseerde scriptpad is afgeleid. Het script zonder titel/van de editor gebruikt de context `<console>`. Een script verplaatsen of hernoemen begint een nieuw instellingenbestand.
 
 - `setting()` — retourneert een gesorteerde array van sleutels op het hoogste niveau.
 - `setting(key)` — retourneert de waarde, of `nil` wanneer de sleutel ontbreekt.
@@ -175,7 +175,7 @@ Het instellingenbestand is door de gebruiker bewerkbare TOML. Een misvormd besta
 
 ### App-voorkeuren (macOS)
 
-**Crayon > Instellingen…** (Cmd+,) opent één native paneel dat bij elke wijziging bewaart, zonder knoppen OK/Annuleren. Voorkeuren gelden voor de hele app (niet per script) en staan in `~/.crayon/preferences.toml`:
+**Crayon > Instellingen…** (Cmd+,) opent één native paneel dat bij elke wijziging bewaart, zonder knoppen OK/Annuleren. Voorkeuren gelden voor de hele app (niet per script) en staan in `~/Library/Application Support/Crayon/preferences.toml`:
 
 - **Papier** kiest de standaardtextuur. Intern en op de opdrachtregel blijft de lichte standaard `subtle`; **Perkament** is `parchment` en **Effen wit** is `none`. Een expliciete `--paper`-vlag overschrijft de bewaarde waarde alleen voor die start.
 - **Gamepad** kiest **Elke gamepad** (de eerste aangesloten controller) of een specifiek model. Als die niet beschikbaar is, gebruikt Crayon de eerste aangesloten controller.
@@ -245,20 +245,32 @@ Callbacks draaien vanuit de hoofdlus, buiten het renderen en buiten de native me
 
 Op Linux/BSD bouwt Crayon `muda` zonder GTK; menu-aanroepen worden geaccepteerd maar hebben geen zichtbaar effect.
 
+## Bestandspaden
+
+Vijf aanroepen nemen een bestandspad: `savepng(path)`, `music.load(path)`, `sound.load(path)`, `playmusic(path)` en de padvorm van `playsound(id or path)`. Een absoluut pad wordt ongewijzigd gebruikt. Een relatief pad wordt opgelost ten opzichte van de map van het draaiende script — de map met het scriptbestand — en niet ten opzichte van de huidige werkmap van Crayon. Het samenvoegen is puur lexicaal: Crayon breidt `~` niet uit, normaliseert `..` niet, controleert niet of het bestand bestaat en beperkt de toegang niet tot een sandbox.
+
+Een scriptmap bestaat zodra het script een bestand heeft: een dat op de opdrachtregel is meegegeven, vanuit Finder of met `open` is geopend, of in de editor is geopend of opgeslagen. Crayon canonicaliseert het scriptpad wanneer dat kan (anders blijft het pad zoals geschreven), zodat een symbolisch gekoppeld script vanuit de map van het echte bestand wordt opgelost. Een naamloos document en standaardinvoer (stdin) hebben geen scriptbestand, dus relatieve paden blijven zoals geschreven en het besturingssysteem lost ze op ten opzichte van de werkmap van het proces, die afhangt van hoe Crayon is gestart (een start via Finder of Dock gebruikt meestal `/`). Opslaan als geeft een naamloze buffer een pad, zodat latere runs naast het opgeslagen bestand worden opgelost. Het instellingenbestand per script op `~/Library/Application Support/Crayon/settings/<hash>.toml` staat los van padresolutie en verandert niet.
+
+`.crayon`-scripts hebben geen `io`, `os`, `package`, `load`, `loadfile`, `dofile` of `require`; `savepng`, `playmusic` en `playsound` zijn hun enige toegang tot het bestandssysteem, en ze volgen de bovenstaande regels. `.lua`-scripts krijgen de echte globale variabelen. `dofile` en `loadfile` zijn omhuld om relatieve namen op te lossen zoals de vijf aanroepen hierboven. `package.path` krijgt het voorvoegsel `<scriptdir>/?.lua;<scriptdir>/?/init.lua;`, zodat `require` eerst naast het script zoekt en dan terugvalt op het werkmaprelatieve `./?.lua` en de systeempaden; `package.cpath` blijft ongewijzigd. De overige kernfuncties — `io.open`, `io.lines`, `os.remove`, `os.rename` en de rest van `io` en `os` — worden niet aangepast en blijven relatief ten opzichte van de werkmap van het proces.
+
+Bijvoorbeeld: `music.load("sounds/theme.mid")` in `/Users/me/art/game.lua` opent `/Users/me/art/sounds/theme.mid`; dezelfde aanroep vanuit een naamloze buffer of standaardinvoer opent `sounds/theme.mid` ten opzichte van de werkmap van het proces. Gebruik een absoluut pad wanneer het resultaat niet mag afhangen van hoe het script is gestart.
+
 ## Muziek (MIDI via SoundFont)
 
-- `music.load(path)` — laadt een `.mid`-lied.
+- `music.load(path)` — laadt een `.mid`-lied. Relatieve paden worden naast het script opgelost; zie het gedeelte Bestandspaden.
 - `music.play()` — start de weergave.
 - `music.pause()` — pauzeert de weergave.
 - `music.stop()` — stopt de weergave.
 - `music.loop(enabled)` — schakelt herhalen in of uit.
 - `music.tempo(n)` — stelt de tempovermenigvuldiger in.
-- `music.volume(v)` — stelt het volume in.
+- `music.volume(v)` — stelt het volume in van `0` tot `2` (standaard `0.7`); waarden buiten dat bereik worden begrensd. Het algemene muziekvolume in Instellingen schaalt het resultaat.
 - `music.playing()` — waar zolang er wordt afgespeeld.
+
+Muziek pauzeert automatisch wanneer het venster de focus verliest (met „Blijf draaien zonder focus“ uit) of wanneer Crayon wordt gedeactiveerd, en gaat bij terugkeer van de focus verder vanaf dezelfde positie. Een expliciete `music.pause()` blijft gepauzeerd. Met die voorkeur uit stopt het wisselen van focus tussen twee documentvensters nog steeds de audio van het vorige venster in plaats van die te hervatten, en geluidseffecten stoppen wanneer de muziek op deze manier wordt gepauzeerd. Als er geen audio-uitvoerapparaat kan worden geopend, slagen `music.load` en `music.play` nog steeds stilzwijgend; `music.playing()` blijft dan onwaar.
 
 ## Geluid (samples en stemmen)
 
-- `sound.load(path)` — laadt een geluid; retourneert een id.
+- `sound.load(path)` — laadt een geluid; retourneert een id. Relatieve paden worden naast het script opgelost; zie het gedeelte Bestandspaden.
 - `sound.play(id, opts?)` — speelt één keer. `opts`: `{ volume, pitch }`.
 - `sound.start(id, opts?)` — start een stem; retourneert een stem-id. `opts`: `{ volume, pitch, loop }`.
 - `sound.pitch(voice_id, pitch)` — past de toonhoogteverhouding van een lopende stem aan.
@@ -267,13 +279,13 @@ Op Linux/BSD bouwt Crayon `muda` zonder GTK; menu-aanroepen worden geaccepteerd 
 
 ## Gemak (kindvriendelijk)
 
-- `playmusic(path)` — laadt en speelt een muziekbestand.
-- `playsound(id or path)` — speelt een geluids-id of laadt en speelt een bestand.
-- `playnote(note, duration?)` — speelt een noot (getal in Hz of naam zoals "C4"); standaardduur 0,3 s.
+- `playmusic(path)` — laadt en speelt een muziekbestand. Relatieve paden worden naast het script opgelost; zie het gedeelte Bestandspaden.
+- `playsound(id or path)` — speelt een geluids-id of laadt en speelt een bestand. Als een pad wordt opgegeven, wordt het naast het script opgelost; zie het gedeelte Bestandspaden.
+- `playnote(note, duration?, volume?)` — speelt een noot (getal in Hz of naam zoals "C4"); standaardduur 0,3 s, standaardvolume 1,0 (0–1).
 
 ## Gamepad
 
-- `gp(name)` — waar zolang de knop ingedrukt is. Knoppen: `a`, `b`, `x`, `y`, `start`, `select`, `mode`, `lt`, `lt2`, `rt`, `rt2`, `lthumb`, `rthumb`, `up`, `down`, `left`, `right`.
+- `gp(name)` — waar zolang de knop ingedrukt is. Knoppen: `abutton`, `bbutton`, `xbutton`, `ybutton`, `cbutton`, `zbutton`, `start`, `select`, `mode`, `lt`, `lt2`, `rt`, `rt2`, `lthumb`, `rthumb`, `up`, `down`, `left`, `right`.
 - `gpdown(name)` — waar op de stap waarin de knop werd ingedrukt.
 - `gpup(name)` — waar op de stap waarin de knop werd losgelaten.
 - `gpaxis(name)` — aswaarde in -1..1. Assen: `leftx`, `lefty`, `rightx`, `righty`, `lt`, `rt`.
@@ -283,6 +295,6 @@ Triggers kunnen als knoppen (`lt`/`rt`) of als assen aankomen, afhankelijk van d
 
 ## Uitvoer
 
-- `save_png(path)` — bewaart de huidige pagina als PNG. Legt de buffer vast waarnaar actief wordt getekend; roep dit aan nadat je een pagina hebt samengesteld en vóór `flip()`.
+- `savepng(path)` — bewaart de huidige pagina als PNG. Legt de buffer vast waarnaar actief wordt getekend; roep dit aan nadat je een pagina hebt samengesteld en vóór `flip()`. Relatieve paden worden naast het script opgelost; zie het gedeelte Bestandspaden.
 - `fps(n)` — stelt de beeldsnelheid van het flipboek in.
 - `help(topic)` — toont hulp. Drukt alleen platte `.crayon`-onderwerpen af; opdrachtregelstarts schrijven naar de terminal, terwijl het venster normale uitvoer niet toont. Onderwerpen die alleen in Lua bestaan (`menu`, `music`, `sound`, `window`, `text`, `reset`) worden als fouten gemeld.

@@ -76,7 +76,7 @@ pub const PEN_OPACITY: f64 = 0.85;
 pub const DOT_OPACITY: f32 = 0.85;
 
 /// Opacity (0.0..=1.0) of filled shapes (`fullrectangle`, `fullcircle`,
-/// `fullarc`, `flood_fill`). 1.0 means fully opaque.
+/// `fullarc`, `floodfill`). 1.0 means fully opaque.
 pub const FILL_OPACITY: f32 = 1.0;
 
 /// Width, in pixels, of the brush's soft edge.
@@ -258,6 +258,10 @@ pub const EDITOR_SMALL_FONT_SIZE: f32 = 19.0;
 pub const EDITOR_MARGIN: f32 = 24.0;
 /// Height of the title strip at the top.
 pub const EDITOR_HEADER_HEIGHT: f32 = 56.0;
+/// Minimum leading directive block length that is foldable.
+pub const EDITOR_HEADER_FOLD_MIN_LINES: usize = 3;
+/// Height of the in-editor Find bar under the header.
+pub const EDITOR_FIND_BAR_HEIGHT: f32 = 40.0;
 /// Page inset below the code area (or the bottom error panel).
 pub const EDITOR_BOTTOM_INSET: f32 = 8.0;
 /// Gap between the code area and the bottom error panel.
@@ -318,6 +322,12 @@ pub const DEFAULT_MUSIC_VOLUME: f32 = 0.7;
 pub const DEFAULT_MUSIC_LOOP: bool = true;
 pub const DEFAULT_MUSIC_TEMPO: f32 = 1.0;
 
+/// MIDI renderer master volume. `rustysynth` defaults its synthesizer to 0.5
+/// for headroom, which made songs play at half the level of `playnote` and
+/// samples even at 100% volume. Crayon applies its own script and master
+/// volumes on top of the rendered signal, so the synth renders at unity.
+pub const MIDI_MASTER_VOLUME: f32 = 1.0;
+
 /// Tempo multiplier range for MIDI playback.
 pub const MIN_TEMPO: f32 = 0.25;
 pub const MAX_TEMPO: f32 = 4.0;
@@ -348,8 +358,7 @@ pub const DEFAULT_NOTE_DURATION: f32 = 0.3;
 /// Attack time, in seconds, for the `playnote` envelope.
 pub const NOTE_ATTACK: f32 = 0.01;
 
-/// Maximum amplitude of the generated `playnote` waveform (values above 1.0
-/// would clip).
+/// Maximum `playnote` volume (values above 1.0 would clip).
 pub const MAX_NOTE_VOLUME: f32 = 1.0;
 
 /// Concert A (Hz), MIDI note number of A4, and the octave used when a note
@@ -374,7 +383,7 @@ pub const ARC_SEGMENTS_PER_RADIUS: f64 = 4.0;
 pub const MIN_ARC_SEGMENTS: f64 = 8.0;
 pub const MAX_ARC_SEGMENTS: f64 = 256.0;
 
-/// Colour distance tolerance (per channel sum) for `flood_fill`.
+/// Colour distance tolerance (per channel sum) for `floodfill`.
 pub const FLOOD_FILL_TOLERANCE: i32 = 40;
 
 /// Largest magnitude accepted for drawing coordinates and radii. Anything

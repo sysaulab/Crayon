@@ -7,7 +7,7 @@
   <key>CFBundleExecutable</key>
   <string>crayon</string>
   <key>CFBundleIdentifier</key>
-  <string>org.sylvainsaucier.crayon</string>
+  <string>com.example.crayon</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleLocalizations</key>
@@ -17,6 +17,13 @@
     <string>es</string>
     <string>it</string>
     <string>de</string>
+    <string>ru</string>
+    <string>nl</string>
+    <string>pt</string>
+    <string>nb</string>
+    <string>sv</string>
+    <string>da</string>
+    <string>fi</string>
   </array>
   <key>CFBundleName</key>
   <string>Crayon</string>
@@ -27,13 +34,27 @@
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.0.0</string>
+  <string>1.1.0</string>
   <key>CFBundleVersion</key>
-  <string>1.0.0</string>
+  <string>1.1.0</string>
+  <key>CFBundleSupportedPlatforms</key>
+  <array>
+    <string>MacOSX</string>
+  </array>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.education</string>
   <key>LSMinimumSystemVersion</key>
   <string>12.0</string>
+  <key>LSMultipleInstancesProhibited</key>
+  <true/>
+  <key>NSPrincipalClass</key>
+  <string>NSApplication</string>
   <key>NSHighResolutionCapable</key>
   <true/>
+  <key>NSHumanReadableCopyright</key>
+  <string>Copyright © 2026 Sylvain Saucier</string>
+  <key>ITSAppUsesNonExemptEncryption</key>
+  <false/>
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>
@@ -45,7 +66,7 @@
       <string>Owner</string>
       <key>LSItemContentTypes</key>
       <array>
-        <string>org.sylvainsaucier.crayon.script</string>
+        <string>com.example.crayon.script</string>
       </array>
       <key>CFBundleTypeExtensions</key>
       <array>
@@ -69,7 +90,7 @@
   <array>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>org.sylvainsaucier.crayon.script</string>
+      <string>com.example.crayon.script</string>
       <key>UTTypeDescription</key>
       <string>Crayon Script</string>
       <key>UTTypeConformsTo</key>

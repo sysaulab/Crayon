@@ -106,7 +106,7 @@ impl PageManager {
 
     // ── Flipbook (double buffering) ──
 
-    pub fn flip_on(&mut self) {
+    pub fn flipon(&mut self) {
         if self.flip_mode {
             return;
         }
@@ -146,7 +146,7 @@ impl PageManager {
         self.dirty = true;
     }
 
-    pub fn flip_off(&mut self) {
+    pub fn flipoff(&mut self) {
         if !self.flip_mode {
             return;
         }

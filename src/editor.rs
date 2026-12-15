@@ -46,6 +46,10 @@ const ERROR_TEXT: [u8; 3] = [176, 34, 28];
 const ERROR_PANEL_BG: [u8; 3] = [255, 238, 232];
 const SCROLLBAR_TRACK: [u8; 3] = [232, 229, 220];
 const SCROLLBAR_THUMB: [u8; 3] = [178, 173, 161];
+const FIND_BAR_BG: [u8; 3] = [246, 243, 234];
+const FIND_MATCH: [u8; 3] = [255, 240, 170];
+const FIND_MATCH_ACTIVE: [u8; 3] = [255, 199, 92];
+const FOLDED_HEADER_BG: [u8; 3] = [246, 243, 234];
 
 const STARTER: &str = "\
 -- My Crayon picture!
@@ -56,6 +60,7 @@ circle 800 600 220
 ";
 
 const LUA_STARTER: &str = "\
+-- version 1
 -- My Crayon picture (Lua)
 -- Press ESC to flip the page and run it.
 
@@ -63,7 +68,7 @@ pen(\"red\", 8)
 circle(800, 600, 220)
 ";
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Language {
     Crayon,
     Lua,
@@ -126,6 +131,47 @@ struct Snapshot {
     anchor: Option<Pos>,
 }
 
+/// One case-insensitive substring match, in Unicode scalar columns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct FindMatch {
+    line: usize,
+    start: usize,
+    end: usize,
+}
+
+/// Editor caret/selection/scroll to restore when a matchless Find closes.
+#[derive(Clone, Copy)]
+struct FindOrigin {
+    cursor: Pos,
+    anchor: Option<Pos>,
+    scroll: f32,
+    scroll_target: f32,
+}
+
+/// State for the in-editor Find bar.
+struct FindState {
+    query: String,
+    /// Sorted by (line, start) and non-overlapping.
+    matches: Vec<FindMatch>,
+    active: usize,
+    origin: FindOrigin,
+    /// Caret or selection start when Find opened.
+    search_from: Pos,
+    /// A prefilled query is conceptually selected: the next edit replaces it.
+    replace_on_type: bool,
+}
+
+/// State for the in-editor Rename prompt.
+struct RenameState {
+    input: String,
+    /// The prefilled name is selected; the next edit replaces it.
+    replace_on_type: bool,
+    /// Localized validation/file-operation message shown in the bar.
+    error: Option<String>,
+    /// Enter was pressed; waiting for the App to perform the file operation.
+    committing: bool,
+}
+
 /// An eased scroll between two pixel offsets.
 #[derive(Clone, Copy)]
 struct ScrollAnim {
@@ -146,9 +192,9 @@ struct Scrollbar {
 
 /// A wrapped, full-size error panel inserted under the failing line.
 struct PanelLayout {
-    /// 0-based line the panel follows.
-    anchor: usize,
-    /// Content-space top of the panel, `(anchor + 1) * line_step`.
+    /// 0-based display row the panel follows.
+    anchor_row: usize,
+    /// Content-space top of the panel, `(anchor_row + 1) * line_step`.
     top: f32,
     /// `2 * pad_y + lines.len() * line_step`.
     height: f32,
@@ -180,6 +226,63 @@ struct PanelScrollbar {
     max_scroll: f32,
 }
 
+/// Docked Find bar geometry under the header.
+#[derive(Clone, Copy)]
+struct FindBar {
+    top: f32,
+    height: f32,
+}
+
+/// A folded leading directive header: the hidden prefix is replaced by one
+/// summary display row.
+#[derive(Clone, Copy, Debug, Default)]
+struct HeaderFold {
+    active: bool,
+    hidden: usize,
+}
+
+impl HeaderFold {
+    fn rows(&self, total: usize) -> usize {
+        if self.active {
+            total.saturating_sub(self.hidden) + 1
+        } else {
+            total
+        }
+    }
+
+    fn summary(&self, row: usize) -> bool {
+        self.active && row == 0
+    }
+
+    fn row_to_line(&self, row: usize, total: usize) -> Option<usize> {
+        if self.active {
+            if row == 0 {
+                None
+            } else {
+                let line = self.hidden + row - 1;
+                (line < total).then_some(line)
+            }
+        } else {
+            (row < total).then_some(row)
+        }
+    }
+
+    fn line_to_row(&self, line: usize, total: usize) -> Option<usize> {
+        if line >= total {
+            return None;
+        }
+        if self.active {
+            if line < self.hidden {
+                None
+            } else {
+                Some(line - self.hidden + 1)
+            }
+        } else {
+            Some(line)
+        }
+    }
+}
+
 struct Geo {
     margin: f32,
     header: f32,
@@ -200,6 +303,14 @@ struct Geo {
     panel: Option<PanelLayout>,
     /// Bottom-docked panel for errors not shown inline.
     global_panel: Option<BottomPanel>,
+    /// Docked Find bar, when Find is open.
+    find_bar: Option<FindBar>,
+    /// Folded leading directive header for this frame.
+    fold: HeaderFold,
+    /// Number of display rows (buffer lines minus hidden lines, plus summary).
+    rows: usize,
+    /// Hit rectangle for the header fold toggle in the chrome.
+    header_toggle: Option<(f32, f32, f32, f32)>,
 }
 
 impl Geo {
@@ -207,29 +318,29 @@ impl Geo {
         self.panel.as_ref().map_or(0.0, |panel| panel.height)
     }
 
-    /// Content-space height of all rows plus the inline panel.
-    fn content_height(&self, line_count: usize) -> f32 {
-        line_count as f32 * self.line_step + self.panel_height()
+    /// Content-space height of all display rows plus the inline panel.
+    fn content_height(&self, rows: usize) -> f32 {
+        rows as f32 * self.line_step + self.panel_height()
     }
 
-    /// Content-space top of line `line`, before scrolling. Lines after the
-    /// error panel are shifted down by its height.
-    fn line_top(&self, line: usize) -> f32 {
+    /// Content-space top of display row `row`, before scrolling. Rows after
+    /// the error panel are shifted down by its height.
+    fn line_top(&self, row: usize) -> f32 {
         let shift = match &self.panel {
-            Some(panel) if line > panel.anchor => panel.height,
+            Some(panel) if row > panel.anchor_row => panel.height,
             _ => 0.0,
         };
-        line as f32 * self.line_step + shift
+        row as f32 * self.line_step + shift
     }
 
-    /// Map a content-space y back to a line. The panel band maps to the line
-    /// that follows the error line, which keeps selection drags continuous.
-    fn line_at_offset(&self, offset: f32, line_count: usize) -> usize {
-        let last = line_count.saturating_sub(1);
+    /// Map a content-space y back to a display row. The panel band maps to the
+    /// row that follows the error row, which keeps selection drags continuous.
+    fn line_at_offset(&self, offset: f32, rows: usize) -> usize {
+        let last = rows.saturating_sub(1);
         let offset = offset.max(0.0);
         if let Some(panel) = &self.panel {
             if offset >= panel.top && offset < panel.top + panel.height {
-                return (panel.anchor + 1).min(last);
+                return (panel.anchor_row + 1).min(last);
             }
             if offset >= panel.top + panel.height {
                 return (((offset - panel.height) / self.line_step).floor() as usize).min(last);
@@ -239,20 +350,104 @@ impl Geo {
     }
 }
 
-fn starter_source(locale: &LocaleData) -> String {
+/// Derive compact `-- translate` lines for the localized words used by a
+/// snippet body. New starters use the complete [`full_translate_block`].
+#[cfg(test)]
+pub(crate) fn translate_block(body: &str, locale: &LocaleData) -> Vec<String> {
     if locale.is_english() {
-        return STARTER.to_string();
+        return Vec::new();
     }
-    let mut out = format!("-- locale {}\n", locale.code);
-    if let Some(body) = &locale.starter {
-        out.push_str(body.trim_start_matches('\n'));
-        if !out.ends_with('\n') {
-            out.push('\n');
+    let mut entries: std::collections::BTreeSet<(String, String)> =
+        std::collections::BTreeSet::new();
+    for word in crate::crayon_lang::bare_words(body) {
+        if let Some(canonical) = locale.canonical_keyword(&word) {
+            if canonical != word {
+                entries.insert((canonical.to_string(), word.clone()));
+            }
         }
+        if let Some(canonical) = locale.canonical_command(&word) {
+            if canonical != word {
+                entries.insert((canonical.to_string(), word.clone()));
+            }
+        }
+        for group in ["keys", "buttons", "axes", "mouse", "styles"] {
+            if let Some(canonical) = locale.value_lookup(group, &word) {
+                if canonical != word {
+                    entries.insert((canonical.to_string(), word.clone()));
+                }
+            }
+        }
+    }
+    entries
+        .into_iter()
+        .map(|(canonical, word)| format!("-- translate {canonical} {word}"))
+        .collect()
+}
+
+/// The complete v1 vocabulary for a locale. Used by new localized scripts so
+/// every translated word is available immediately.
+pub(crate) fn full_translate_block(locale: &LocaleData) -> Vec<String> {
+    if locale.is_english() {
+        return Vec::new();
+    }
+    let mut entries: std::collections::BTreeSet<(String, String)> =
+        std::collections::BTreeSet::new();
+    for (canonical, word) in &locale.keyword_local {
+        if canonical != word {
+            entries.insert((canonical.clone(), word.clone()));
+        }
+    }
+    for (canonical, word) in &locale.command_local {
+        if canonical != word {
+            entries.insert((canonical.clone(), word.clone()));
+        }
+    }
+    for map in [
+        &locale.keys,
+        &locale.buttons,
+        &locale.axes,
+        &locale.mouse,
+        &locale.styles,
+    ] {
+        for (word, canonical) in map {
+            if canonical != word {
+                entries.insert((canonical.clone(), word.clone()));
+            }
+        }
+    }
+    entries
+        .into_iter()
+        .map(|(canonical, word)| format!("-- translate {canonical} {word}"))
+        .collect()
+}
+
+fn starter_source(locale: &LocaleData) -> String {
+    let body = if locale.is_english() {
+        STARTER.to_string()
+    } else if let Some(body) = &locale.starter {
+        body.trim_start_matches('\n').to_string()
     } else {
-        out.push_str(&format!("-- {}\n", locale.app_text("editor.empty_hint")));
+        format!("-- {}\n", locale.app_text("editor.empty_hint"))
+    };
+    let mut out = String::from("-- version 1\n");
+    for line in full_translate_block(locale) {
+        out.push_str(&line);
+        out.push('\n');
+    }
+    out.push('\n');
+    out.push_str(&body);
+    if !out.ends_with('\n') {
+        out.push('\n');
     }
     out
+}
+
+/// The starter program written into a newly created script file.
+pub fn new_file_source(language: Language, locale: &LocaleData) -> String {
+    match language {
+        Language::Crayon => starter_source(locale),
+        Language::Lua => LUA_STARTER.to_string(),
+    }
 }
 
 pub struct Editor {
@@ -275,6 +470,12 @@ pub struct Editor {
     /// While dragging the bottom panel's scrollbar, the pointer's grab offset.
     panel_drag: Option<f32>,
     preferred_col: Option<usize>,
+    /// Open in-editor Find session (Cmd/Ctrl+F).
+    find: Option<FindState>,
+    /// Open in-editor Rename prompt.
+    rename: Option<RenameState>,
+    /// A validated new name waiting for the App to apply it.
+    pending_rename: Option<String>,
     undo: Vec<Snapshot>,
     redo: Vec<Snapshot>,
     clipboard: Option<Clipboard>,
@@ -295,6 +496,9 @@ pub struct Editor {
     ui_locale: Arc<LocaleData>,
     /// The buffer differs from the file on disk (or was never saved).
     modified: bool,
+    /// A bundled script could not be copied for editing; do not retry on every
+    /// keystroke (Save retries).
+    copy_failed: bool,
     mouse_selecting: bool,
     /// Rapid-press counter driving double/triple-click selection.
     click_count: u32,
@@ -303,6 +507,10 @@ pub struct Editor {
     ime_composing: bool,
     error_line: Option<usize>,
     error_message: Option<String>,
+    /// Leading `-- version`/`-- translate` prefix length, when foldable.
+    header_len: usize,
+    /// Whether that directive prefix is folded into one summary row.
+    header_collapsed: bool,
 }
 
 impl Editor {
@@ -329,6 +537,9 @@ impl Editor {
             panel_scroll: 0.0,
             panel_drag: None,
             preferred_col: None,
+            find: None,
+            rename: None,
+            pending_rename: None,
             undo: Vec::new(),
             redo: Vec::new(),
             clipboard: Clipboard::new().ok(),
@@ -346,6 +557,7 @@ impl Editor {
             locales,
             ui_locale,
             modified: false,
+            copy_failed: false,
             mouse_selecting: false,
             click_count: 0,
             last_click: None,
@@ -353,8 +565,11 @@ impl Editor {
             ime_composing: false,
             error_line: None,
             error_message: None,
+            header_len: 0,
+            header_collapsed: false,
         };
         editor.poll_errors();
+        editor.initialize_header_fold();
         editor.reset_blink();
         editor
     }
@@ -373,17 +588,141 @@ impl Editor {
         self.dirty = true;
     }
 
+    /// The leading comment block (blank/comment lines before the first code
+    /// line), which carries `-- version` and `-- translate` directives.
+    fn header_source(&self) -> String {
+        let mut source = String::new();
+        for line in &self.lines {
+            let trimmed = line.trim_start_matches('\u{feff}').trim();
+            if trimmed.is_empty() {
+                source.push('\n');
+                continue;
+            }
+            if !trimmed.starts_with("--") {
+                break;
+            }
+            source.push_str(line);
+            source.push('\n');
+        }
+        source
+    }
+
+    fn refresh_header_len(&mut self) {
+        self.header_len = if self.language.is_crayon() {
+            crate::crayon_lang::directive_header_len(&self.header_source()).unwrap_or(0)
+        } else {
+            0
+        };
+    }
+
+    fn header_fold_active(&self) -> bool {
+        self.language.is_crayon()
+            && self.header_len >= config::EDITOR_HEADER_FOLD_MIN_LINES
+            && self.header_len < self.lines.len()
+    }
+
+    fn header_fold(&self) -> HeaderFold {
+        if self.header_fold_active() && self.header_collapsed {
+            HeaderFold {
+                active: true,
+                hidden: self.header_len,
+            }
+        } else {
+            HeaderFold::default()
+        }
+    }
+
+    /// Load the per-file fold preference and keep the initial caret visible.
+    fn initialize_header_fold(&mut self) {
+        self.refresh_header_len();
+        self.header_collapsed = crate::editor_state::get(self.path.as_deref())
+            .unwrap_or(self.header_len >= config::EDITOR_HEADER_FOLD_MIN_LINES);
+        if self.header_collapsed && self.header_fold_active() && self.cursor.line < self.header_len
+        {
+            let line = self.header_len.min(self.lines.len().saturating_sub(1));
+            self.cursor = Pos { line, col: 0 };
+            self.anchor = None;
+            self.preferred_col = None;
+        }
+    }
+
+    fn ensure_header_expanded_for(&mut self, line: usize) {
+        if self.header_fold_active() && self.header_collapsed && line < self.header_len {
+            self.set_header_collapsed(false, false);
+        }
+    }
+
+    /// Expand/collapse the directive header. `persist` is true only for explicit
+    /// user toggles; automatic expansion must not overwrite the saved choice.
+    fn set_header_collapsed(&mut self, collapsed: bool, persist: bool) {
+        if !self.header_fold_active() {
+            self.header_collapsed = false;
+            return;
+        }
+        if collapsed {
+            // Never hide an inline error that points into the header.
+            if self.error_line.is_some_and(|line| line < self.header_len) {
+                return;
+            }
+            if self.cursor.line < self.header_len {
+                let line = self.header_len.min(self.lines.len().saturating_sub(1));
+                self.cursor = Pos { line, col: 0 };
+                self.anchor = None;
+                self.preferred_col = None;
+            }
+            if self
+                .anchor
+                .is_some_and(|anchor| anchor.line < self.header_len)
+            {
+                self.anchor = None;
+            }
+        }
+        if self.header_collapsed != collapsed {
+            self.header_collapsed = collapsed;
+            self.follow_cursor = true;
+        }
+        if persist {
+            crate::editor_state::set(self.path.as_deref(), collapsed);
+        }
+        self.dirty = true;
+        self.reset_blink();
+    }
+
+    fn toggle_header_fold(&mut self) {
+        if !self.header_fold_active() {
+            return;
+        }
+        self.set_header_collapsed(!self.header_collapsed, true);
+    }
+
     pub fn script_locale(&self) -> Arc<LocaleData> {
         // `.lua` is always English-only; a comment there is not a directive.
         if !self.language.is_crayon() {
             return self.locales.english();
         }
-        // The directive is the first non-empty line; avoid joining the whole
-        // buffer on every redraw.
-        match self.lines.iter().find(|line| !line.trim().is_empty()) {
-            Some(first) => crate::crayon_lang::source_locale(first, &self.locales),
-            None => self.locales.english(),
+        crate::crayon_lang::source_locale(&self.header_source(), &self.locales)
+    }
+
+    pub fn script_version(&self) -> u32 {
+        let header = self.header_source();
+        if self.language.is_crayon() {
+            crate::crayon_lang::source_version(&header, &self.locales)
+        } else {
+            crate::crayon_lang::parse_lua_version(&header)
+                .unwrap_or(crate::lang_spec::DEFAULT_API_VERSION)
         }
+    }
+
+    /// A stable revision of the directive header, so the Insert menu rebuilds
+    /// when `-- version`/`-- translate` changes even if the base locale code
+    /// stays English.
+    pub fn profile_revision(&self) -> u64 {
+        let mut bytes = self.header_source().into_bytes();
+        bytes.push(match self.language {
+            Language::Crayon => 0,
+            Language::Lua => 1,
+        });
+        crate::hash::fnv1a64(&bytes)
     }
 
     pub fn display_name(&self) -> String {
@@ -401,6 +740,15 @@ impl Editor {
 
     pub fn path(&self) -> Option<&str> {
         self.path.as_deref()
+    }
+
+    /// The file-name component of the authored path, if any.
+    pub fn file_name(&self) -> Option<String> {
+        self.path.as_deref().and_then(|path| {
+            std::path::Path::new(path)
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+        })
     }
 
     pub fn language(&self) -> Language {
@@ -429,6 +777,9 @@ impl Editor {
         self.panel_scroll = 0.0;
         self.panel_drag = None;
         self.preferred_col = None;
+        self.find = None;
+        self.rename = None;
+        self.pending_rename = None;
         self.undo.clear();
         self.redo.clear();
         self.error_line = None;
@@ -436,7 +787,9 @@ impl Editor {
         self.global_error = None;
         self.seen_error_seq = self.output.error_watermark();
         self.modified = false;
+        self.copy_failed = false;
         self.dirty = true;
+        self.initialize_header_fold();
         self.reset_blink();
     }
 
@@ -448,6 +801,7 @@ impl Editor {
         };
         self.load(None, &source);
         self.language = language;
+        self.initialize_header_fold();
         self.modified = false;
         self.dirty = true;
     }
@@ -520,6 +874,7 @@ impl Editor {
                 let index = line
                     .saturating_sub(1)
                     .min(self.lines.len().saturating_sub(1));
+                self.ensure_header_expanded_for(index);
                 self.error_line = Some(index);
                 self.cursor = Pos {
                     line: index,
@@ -646,6 +1001,42 @@ impl Editor {
         };
     }
 
+    /// Copy a bundled script and its prefixed sibling assets into
+    /// Documents/Crayon before it is edited or saved. The in-memory buffer,
+    /// undo history, and modified flag are preserved.
+    fn ensure_authored_copy(&mut self, retry: bool) -> bool {
+        let Some(path) = self.path.clone() else {
+            return true;
+        };
+        if !crate::storage::is_included_script(std::path::Path::new(&path)) {
+            self.copy_failed = false;
+            return true;
+        }
+        if self.copy_failed && !retry {
+            return false;
+        }
+        match crate::storage::copy_included_script(std::path::Path::new(&path)) {
+            Ok(copy) => {
+                let copy = copy.to_string_lossy().into_owned();
+                self.language = Language::from_path(Some(&copy));
+                self.path = Some(copy);
+                self.copy_failed = false;
+                self.refresh_header_len();
+                self.dirty = true;
+                true
+            }
+            Err(error) => {
+                self.copy_failed = true;
+                self.output.error(fill(
+                    &self.ui_locale.app_text("welcome.copy_failed"),
+                    &[("path", &path), ("detail", &error)],
+                ));
+                self.poll_errors();
+                false
+            }
+        }
+    }
+
     fn after_edit(&mut self) {
         self.error_line = None;
         self.error_message = None;
@@ -658,6 +1049,9 @@ impl Editor {
         self.reset_blink();
         self.follow_cursor = true;
         self.preferred_col = None;
+        self.refresh_header_len();
+        self.ensure_header_expanded_for(self.cursor.line);
+        self.ensure_authored_copy(false);
     }
 
     // ── Geometry and rendering ───────────────────────────────────────────
@@ -706,21 +1100,37 @@ impl Editor {
             digits.max(4.0)
         };
         let gutter = (advance * digits + 20.0).max(56.0);
-        let code_top = header + 10.0;
+        let bar_open = self.find.is_some() || self.rename.is_some();
+        let find_bar = bar_open.then_some(FindBar {
+            top: header,
+            height: config::EDITOR_FIND_BAR_HEIGHT,
+        });
+        let code_top = header + find_bar.map_or(0.0, |bar| bar.height) + 10.0;
         let text_x = margin + gutter;
         let text_left = text_x - 4.0;
         let text_right = (width - config::EDITOR_SCROLLBAR_LANE).max(text_left + 1.0);
         let max_w = (text_right - text_x).max(1.0);
         // The bottom panel reserves a lane for its own scrollbar.
         let global_w = (text_right - text_x - config::EDITOR_SCROLLBAR_LANE).max(1.0);
+        // An inline error must never be hidden by a folded header.
+        if let Some(line) = self.error_line {
+            if self.header_fold_active() && self.header_collapsed && line < self.header_len {
+                self.set_header_collapsed(false, false);
+            }
+        }
+        let fold = self.header_fold();
+        let rows = fold.rows(self.lines.len());
         let panel = if let Some(line) = self.error_line {
-            let anchor = line.min(self.lines.len().saturating_sub(1));
+            let line = line.min(self.lines.len().saturating_sub(1));
+            let anchor_row = fold
+                .line_to_row(line, self.lines.len())
+                .unwrap_or_else(|| line.min(rows.saturating_sub(1)));
             let message = self.error_message.clone().unwrap_or_default();
             let wrapped = wrap_panel_message(&mut self.text, &message, max_w, &attrs);
             let height = config::EDITOR_ERROR_PANEL_PAD_Y * 2.0 + wrapped.len() as f32 * line_step;
             Some(PanelLayout {
-                anchor,
-                top: (anchor + 1) as f32 * line_step,
+                anchor_row,
+                top: (anchor_row + 1) as f32 * line_step,
                 height,
                 lines: wrapped,
             })
@@ -774,6 +1184,21 @@ impl Editor {
             )
         };
         let visible = (((code_bottom - code_top) / line_step).floor() as usize).max(1);
+        // The chrome fold marker sits just after the `vN` label.
+        let header_toggle = self.header_fold_active().then(|| {
+            let mut title_attrs = attrs.clone();
+            title_attrs.size = 24.0;
+            title_attrs.weight = 700.0;
+            let title_w = self.text.advance(&self.display_name(), &title_attrs);
+            let mut version_attrs = small.clone();
+            version_attrs.weight = 700.0;
+            let version_w = self
+                .text
+                .advance(&format!("v{}", self.script_version()), &version_attrs);
+            let x = margin + title_w + 10.0 + version_w + 8.0;
+            let w = advance * 1.5;
+            (x, 0.0, x + w, header)
+        });
         Geo {
             margin,
             header,
@@ -791,12 +1216,16 @@ impl Editor {
             small_step,
             panel,
             global_panel,
+            find_bar,
+            fold,
+            rows,
+            header_toggle,
         }
     }
 
     fn max_scroll_px(&self, geo: &Geo) -> f32 {
         let view_h = (geo.code_bottom - geo.code_top).max(1.0);
-        (geo.content_height(self.lines.len()) - view_h).max(0.0)
+        (geo.content_height(geo.rows) - view_h).max(0.0)
     }
 
     /// Move the view toward `target`, easing short distances and snapping
@@ -853,10 +1282,13 @@ impl Editor {
         let max = self.max_scroll_px(geo);
         let view_h = (geo.code_bottom - geo.code_top).max(1.0);
         let margin = (geo.line_step * 0.5).min(view_h * 0.2);
-        let top = geo.line_top(self.cursor.line);
+        let Some(row) = geo.fold.line_to_row(self.cursor.line, self.lines.len()) else {
+            return;
+        };
+        let top = geo.line_top(row);
         let mut bottom = top + geo.line_step;
         if let Some(panel) = &geo.panel {
-            if self.cursor.line == panel.anchor {
+            if row == panel.anchor_row {
                 bottom = panel.top + panel.height;
             }
         }
@@ -878,7 +1310,7 @@ impl Editor {
 
     fn scrollbar_geometry(&self, geo: &Geo) -> Option<Scrollbar> {
         let code_h = (geo.code_bottom - geo.code_top).max(1.0);
-        let content_h = geo.content_height(self.lines.len());
+        let content_h = geo.content_height(geo.rows);
         if content_h <= code_h + 0.5 {
             return None;
         }
@@ -978,11 +1410,11 @@ impl Editor {
             geo.code_bottom as i32,
         );
 
-        let first = geo.line_at_offset(self.scroll, self.lines.len());
+        let first = geo.line_at_offset(self.scroll, geo.rows);
         let script_locale = self.script_locale();
-        let mut idx = first;
-        while idx < self.lines.len() {
-            let y = geo.code_top + geo.line_top(idx) - self.scroll;
+        let mut row = first;
+        while row < geo.rows {
+            let y = geo.code_top + geo.line_top(row) - self.scroll;
             if y >= geo.code_bottom {
                 break;
             }
@@ -991,9 +1423,19 @@ impl Editor {
             let row_bottom = (y + geo.line_step).min(geo.code_bottom);
             let row_h = row_bottom - row_top;
             if row_h <= 0.0 {
-                idx += 1;
+                row += 1;
                 continue;
             }
+
+            if geo.fold.summary(row) {
+                self.draw_folded_header(&geo, row_top, row_bottom, text_y);
+                row += 1;
+                continue;
+            }
+            let Some(idx) = geo.fold.row_to_line(row, self.lines.len()) else {
+                row += 1;
+                continue;
+            };
 
             let error_here = self.error_line == Some(idx);
             if error_here {
@@ -1035,6 +1477,8 @@ impl Editor {
                 }
             }
 
+            self.draw_find_highlights(&geo, idx, y);
+
             let line = self.lines[idx].clone();
             let number = (idx + 1).to_string();
             let number_w = number.chars().count() as f32 * geo.advance;
@@ -1071,20 +1515,27 @@ impl Editor {
                     clip,
                 );
             }
-            idx += 1;
+            row += 1;
         }
 
         self.draw_error_panel(&geo);
 
         // Caret.
         if self.caret_visible {
-            let y = geo.code_top + geo.line_top(self.cursor.line) - self.scroll;
-            let top = (y + geo.line_step * 0.12).max(geo.code_top);
-            let bottom = (y + geo.line_step * 0.88).min(geo.code_bottom);
-            let x = geo.text_x + self.cursor.col as f32 * geo.advance;
-            if bottom > top && x < geo.width - config::EDITOR_SCROLLBAR_INSET {
-                self.canvas
-                    .fill_rect(x as i32 - 1, top as i32, 3, (bottom - top) as i32, CARET);
+            if let Some(row) = geo.fold.line_to_row(self.cursor.line, self.lines.len()) {
+                let y = geo.code_top + geo.line_top(row) - self.scroll;
+                let top = (y + geo.line_step * 0.12).max(geo.code_top);
+                let bottom = (y + geo.line_step * 0.88).min(geo.code_bottom);
+                let x = geo.text_x + self.cursor.col as f32 * geo.advance;
+                if bottom > top && x < geo.width - config::EDITOR_SCROLLBAR_INSET {
+                    self.canvas.fill_rect(
+                        x as i32 - 1,
+                        top as i32,
+                        3,
+                        (bottom - top) as i32,
+                        CARET,
+                    );
+                }
             }
         }
 
@@ -1107,6 +1558,53 @@ impl Editor {
 
         self.draw_header(&geo);
         self.draw_global_panel(&geo);
+        if self.find.is_some() {
+            self.draw_find_bar(&geo);
+        } else {
+            self.draw_rename_bar(&geo);
+        }
+    }
+
+    /// Draw the one-row summary that replaces a folded directive header.
+    fn draw_folded_header(&mut self, geo: &Geo, row_top: f32, row_bottom: f32, text_y: f32) {
+        let text_left = geo.text_x - 4.0;
+        let text_w = (geo.text_right - text_left).max(1.0);
+        self.canvas.fill_rect(
+            text_left as i32,
+            row_top as i32,
+            text_w as i32,
+            (row_bottom - row_top) as i32,
+            FOLDED_HEADER_BG,
+        );
+        let size = 4.0;
+        let triangle_y = text_y + (geo.line_step - (2.0 * size - 1.0)) * 0.5 - 2.0;
+        draw_triangle_right(
+            &mut self.canvas,
+            geo.text_x,
+            triangle_y,
+            size,
+            LINE_NO_CURRENT,
+        );
+        let count = self.header_len.to_string();
+        let label = fill(
+            &self.ui_locale.app_text("editor.header_folded"),
+            &[("count", &count)],
+        );
+        let clip = (
+            geo.text_x as i32 - 2,
+            row_top as i32,
+            geo.text_right as i32,
+            row_bottom as i32,
+        );
+        self.text.draw_clipped(
+            &mut self.canvas,
+            &label,
+            geo.text_x + size * 2.0 + 6.0,
+            text_y,
+            &geo.attrs,
+            COMMENT,
+            clip,
+        );
     }
 
     /// Draw the full-size error panel under the failing line. Rows after the
@@ -1172,6 +1670,7 @@ impl Editor {
         let mut title_attrs = geo.attrs.clone();
         title_attrs.size = 24.0;
         title_attrs.weight = 700.0;
+        let title_w = self.text.advance(&title, &title_attrs);
         self.text.draw(
             &mut self.canvas,
             &title,
@@ -1180,6 +1679,27 @@ impl Editor {
             &title_attrs,
             HEADER_TEXT,
         );
+
+        let version = format!("v{}", self.script_version());
+        let mut version_attrs = geo.small.clone();
+        version_attrs.weight = 700.0;
+        self.text.draw(
+            &mut self.canvas,
+            &version,
+            geo.margin + title_w + 10.0,
+            y + 4.0,
+            &version_attrs,
+            HEADER_HINT,
+        );
+        if let Some((x0, _y0, _x1, _y1)) = geo.header_toggle {
+            let size = 4.0;
+            let marker_y = y + (geo.small_step - (2.0 * size - 1.0)) * 0.5 + 3.0;
+            if self.header_collapsed {
+                draw_triangle_right(&mut self.canvas, x0 + 2.0, marker_y, size, HEADER_HINT);
+            } else {
+                draw_triangle_down(&mut self.canvas, x0 + 2.0, marker_y, size, HEADER_HINT);
+            }
+        }
 
         let line = (self.cursor.line + 1).to_string();
         let col = (self.cursor.col + 1).to_string();
@@ -1264,6 +1784,241 @@ impl Editor {
         }
     }
 
+    /// Paint every Find match on one row; the active match gets a stronger
+    /// color so it stays distinct even when it is also selected.
+    fn draw_find_highlights(&mut self, geo: &Geo, idx: usize, y: f32) {
+        let matches: Vec<(usize, usize, bool)> = match self.find.as_ref() {
+            Some(find) => {
+                let lo = find.matches.partition_point(|m| m.line < idx);
+                let hi = find.matches.partition_point(|m| m.line <= idx);
+                find.matches[lo..hi]
+                    .iter()
+                    .enumerate()
+                    .map(|(offset, m)| (m.start, m.end, lo + offset == find.active))
+                    .collect()
+            }
+            None => return,
+        };
+        for (start, end, is_active) in matches {
+            if end <= start {
+                continue;
+            }
+            let top = (y + geo.line_step * 0.08).max(geo.code_top);
+            let bottom = (y + geo.line_step * 0.92).min(geo.code_bottom);
+            if bottom <= top {
+                continue;
+            }
+            let color = if is_active {
+                FIND_MATCH_ACTIVE
+            } else {
+                FIND_MATCH
+            };
+            self.canvas.fill_rect(
+                (geo.text_x + start as f32 * geo.advance) as i32,
+                top as i32,
+                ((end - start) as f32 * geo.advance) as i32,
+                (bottom - top) as i32,
+                color,
+            );
+        }
+    }
+
+    fn draw_find_bar(&mut self, geo: &Geo) {
+        let Some(bar) = geo.find_bar else {
+            return;
+        };
+        let Some((query, active, total, selected)) = self.find.as_ref().map(|find| {
+            (
+                find.query.clone(),
+                find.active,
+                find.matches.len(),
+                find.replace_on_type && !find.query.is_empty(),
+            )
+        }) else {
+            return;
+        };
+
+        let width = geo.width as i32;
+        self.canvas
+            .fill_rect(0, bar.top as i32, width, bar.height as i32, FIND_BAR_BG);
+        self.canvas
+            .fill_rect(0, (bar.top + bar.height - 2.0) as i32, width, 2, RULE);
+
+        let left = geo.margin;
+        let right = geo.width - geo.margin;
+        let y = bar.top + (bar.height - geo.small_step) * 0.5 + 2.0;
+
+        let status = if query.is_empty() {
+            self.ui_locale.app_text("find.hint")
+        } else if total == 0 {
+            self.ui_locale.app_text("find.no_matches")
+        } else {
+            let current = (active + 1).to_string();
+            let total = total.to_string();
+            fill(
+                &self.ui_locale.app_text("find.count"),
+                &[("current", &current), ("total", &total)],
+            )
+        };
+        let status_color = if !query.is_empty() && total == 0 {
+            ERROR_TEXT
+        } else {
+            HEADER_HINT
+        };
+        let status_w = self.text.advance(&status, &geo.small);
+        let query_right = (right - status_w - 16.0).max(left + 1.0);
+        let clip = (
+            left as i32,
+            bar.top as i32,
+            query_right as i32,
+            (bar.top + bar.height) as i32,
+        );
+
+        let caret_x = if query.is_empty() {
+            self.text.draw_clipped(
+                &mut self.canvas,
+                &self.ui_locale.app_text("find.placeholder"),
+                left + 4.0,
+                y,
+                &geo.small,
+                LINE_NO,
+                clip,
+            );
+            left
+        } else {
+            let max_w = (query_right - left - 2.0).max(1.0);
+            let (display, display_w) = trim_to_width(&mut self.text, &query, max_w, &geo.small);
+            if selected {
+                self.canvas.fill_rect(
+                    left as i32,
+                    (bar.top + bar.height * 0.18) as i32,
+                    display_w as i32,
+                    (bar.height * 0.64) as i32,
+                    SELECTION,
+                );
+            }
+            self.text
+                .draw_clipped(&mut self.canvas, &display, left, y, &geo.small, TEXT, clip)
+        };
+
+        if self.caret_visible {
+            let top = bar.top + bar.height * 0.2;
+            let bottom = bar.top + bar.height * 0.8;
+            self.canvas.fill_rect(
+                caret_x as i32 - 1,
+                top as i32,
+                3,
+                (bottom - top) as i32,
+                CARET,
+            );
+        }
+
+        let status_x = right - status_w;
+        self.text.draw_clipped(
+            &mut self.canvas,
+            &status,
+            status_x,
+            y,
+            &geo.small,
+            status_color,
+            (
+                status_x as i32,
+                bar.top as i32,
+                right as i32,
+                (bar.top + bar.height) as i32,
+            ),
+        );
+    }
+
+    /// Draw the docked Rename prompt (same slot as Find).
+    fn draw_rename_bar(&mut self, geo: &Geo) {
+        let Some(bar) = geo.find_bar else {
+            return;
+        };
+        let Some((input, selected, error)) = self.rename.as_ref().map(|rename| {
+            (
+                rename.input.clone(),
+                rename.replace_on_type && !rename.input.is_empty(),
+                rename.error.clone(),
+            )
+        }) else {
+            return;
+        };
+
+        let width = geo.width as i32;
+        self.canvas
+            .fill_rect(0, bar.top as i32, width, bar.height as i32, FIND_BAR_BG);
+        self.canvas
+            .fill_rect(0, (bar.top + bar.height - 2.0) as i32, width, 2, RULE);
+
+        let left = geo.margin;
+        let right = geo.width - geo.margin;
+        let y = bar.top + (bar.height - geo.small_step) * 0.5 + 2.0;
+
+        let status = error
+            .clone()
+            .unwrap_or_else(|| self.ui_locale.app_text("editor.rename_hint"));
+        let status_color = if error.is_some() {
+            ERROR_TEXT
+        } else {
+            HEADER_HINT
+        };
+        let status_w = self.text.advance(&status, &geo.small);
+        let query_right = (right - status_w - 16.0).max(left + 1.0);
+        let clip = (
+            left as i32,
+            bar.top as i32,
+            query_right as i32,
+            (bar.top + bar.height) as i32,
+        );
+
+        let caret_x = if input.is_empty() {
+            left
+        } else {
+            let max_w = (query_right - left - 2.0).max(1.0);
+            let (display, display_w) = trim_to_width(&mut self.text, &input, max_w, &geo.small);
+            if selected {
+                self.canvas.fill_rect(
+                    left as i32,
+                    (bar.top + bar.height * 0.18) as i32,
+                    display_w as i32,
+                    (bar.height * 0.64) as i32,
+                    SELECTION,
+                );
+            }
+            self.text
+                .draw_clipped(&mut self.canvas, &display, left, y, &geo.small, TEXT, clip)
+        };
+
+        if self.caret_visible {
+            let top = bar.top + bar.height * 0.2;
+            let bottom = bar.top + bar.height * 0.8;
+            self.canvas.fill_rect(
+                caret_x as i32 - 1,
+                top as i32,
+                3,
+                (bottom - top) as i32,
+                CARET,
+            );
+        }
+
+        let status_x = right - status_w;
+        self.text.draw_clipped(
+            &mut self.canvas,
+            &status,
+            status_x,
+            y,
+            &geo.small,
+            status_color,
+            (
+                status_x as i32,
+                bar.top as i32,
+                right as i32,
+                (bar.top + bar.height) as i32,
+            ),
+        );
+    }
+
     // ── Buffer helpers ──────────────────────────────────────────────────
 
     fn line_len(&self, line: usize) -> usize {
@@ -1344,6 +2099,9 @@ impl Editor {
         self.dirty = true;
         self.reset_blink();
         self.follow_cursor = true;
+        self.refresh_header_len();
+        self.ensure_header_expanded_for(self.cursor.line);
+        self.ensure_authored_copy(false);
     }
 
     fn undo(&mut self) {
@@ -1369,6 +2127,8 @@ impl Editor {
         if snippet.text.is_empty() {
             return false;
         }
+        self.dismiss_find();
+        self.close_rename();
         let start = self
             .selection()
             .map(|(a, _)| a)
@@ -1573,9 +2333,13 @@ impl Editor {
         }
     }
 
-    fn select_all(&mut self) {
+    pub fn select_all(&mut self) {
+        if let Some(find) = self.find.as_mut() {
+            find.replace_on_type = false;
+        }
         self.anchor = Some(Pos { line: 0, col: 0 });
         let last = self.lines.len().saturating_sub(1);
+        self.ensure_header_expanded_for(0);
         self.cursor = Pos {
             line: last,
             col: self.line_len(last),
@@ -1595,6 +2359,7 @@ impl Editor {
             Ok(()) => {
                 self.language = Language::from_path(Some(&path));
                 self.path = Some(path.clone());
+                self.refresh_header_len();
                 self.modified = false;
                 self.output.line(fill(
                     &self.ui_locale.app_text("editor.saved"),
@@ -1615,6 +2380,9 @@ impl Editor {
     }
 
     pub fn save(&mut self) -> bool {
+        if !self.ensure_authored_copy(true) {
+            return false;
+        }
         let Some(path) = self.path.clone() else {
             self.output.error(self.ui_locale.app_text("editor.no_path"));
             self.poll_errors();
@@ -1647,6 +2415,7 @@ impl Editor {
     // ── Caret movement ──────────────────────────────────────────────────
 
     fn move_to(&mut self, pos: Pos, extend: bool) {
+        self.ensure_header_expanded_for(pos.line);
         if extend {
             if self.anchor.is_none() {
                 self.anchor = Some(self.cursor);
@@ -1687,10 +2456,22 @@ impl Editor {
 
     fn move_vertical(&mut self, delta: i32, extend: bool) {
         let col = self.preferred_col.unwrap_or(self.cursor.col);
-        let line = if delta < 0 {
-            self.cursor.line.saturating_sub((-delta) as usize)
+        let fold = self.header_fold();
+        let total = self.lines.len();
+        let row = fold.line_to_row(self.cursor.line, total).unwrap_or(0);
+        let rows = fold.rows(total);
+        let target_row = if delta < 0 {
+            row.saturating_sub((-delta) as usize)
         } else {
-            (self.cursor.line + delta as usize).min(self.lines.len().saturating_sub(1))
+            (row + delta as usize).min(rows.saturating_sub(1))
+        };
+        let line = if fold.summary(target_row) {
+            // Moving up out of the body opens the header under the caret.
+            self.set_header_collapsed(false, false);
+            fold.hidden.saturating_sub(1)
+        } else {
+            fold.row_to_line(target_row, total)
+                .unwrap_or_else(|| total.saturating_sub(1))
         };
         let pos = Pos {
             line,
@@ -1743,6 +2524,372 @@ impl Editor {
         self.move_to(Pos { line, col }, extend);
     }
 
+    // ── Find ────────────────────────────────────────────────────────────
+
+    /// Open the Find bar, keeping the current query when already open.
+    pub fn open_find(&mut self) {
+        if self.find.is_some() {
+            return;
+        }
+        self.close_rename();
+        let origin = FindOrigin {
+            cursor: self.cursor,
+            anchor: self.anchor,
+            scroll: self.scroll,
+            scroll_target: self.scroll_target,
+        };
+        let selection = self.selection().filter(|(a, b)| a.line == b.line);
+        let (query, search_from, replace_on_type) = if let Some((a, _)) = selection {
+            (self.selected_text().unwrap_or_default(), a, true)
+        } else {
+            (String::new(), self.cursor, false)
+        };
+        self.find = Some(FindState {
+            query: query.clone(),
+            matches: Vec::new(),
+            active: 0,
+            origin,
+            search_from,
+            replace_on_type,
+        });
+        self.preferred_col = None;
+        self.follow_cursor = true;
+        self.dirty = true;
+        self.reset_blink();
+        if !query.is_empty() {
+            self.recompute_find(search_from);
+        }
+    }
+
+    /// Drop the Find session without restoring the origin.
+    pub fn dismiss_find(&mut self) {
+        if self.find.take().is_some() {
+            self.dirty = true;
+        }
+    }
+
+    /// Close Find. With matches, the active match stays selected; otherwise the
+    /// caret, selection, and scroll return where they were.
+    pub fn close_find(&mut self) -> bool {
+        let Some(find) = self.find.take() else {
+            return false;
+        };
+        if find.matches.is_empty() {
+            self.cursor = self.clamp_pos(find.origin.cursor);
+            self.anchor = find.origin.anchor.map(|pos| self.clamp_pos(pos));
+            self.scroll = find.origin.scroll;
+            self.scroll_target = find.origin.scroll_target;
+            self.scroll_anim = None;
+        }
+        self.preferred_col = None;
+        self.follow_cursor = true;
+        self.dirty = true;
+        self.reset_blink();
+        true
+    }
+
+    fn find_prefer_pos(&self) -> Pos {
+        self.find
+            .as_ref()
+            .and_then(|find| {
+                find.matches.get(find.active).map(|m| Pos {
+                    line: m.line,
+                    col: m.start,
+                })
+            })
+            .or_else(|| self.find.as_ref().map(|find| find.search_from))
+            .unwrap_or(self.cursor)
+    }
+
+    #[cfg(test)]
+    fn set_find_query(&mut self, query: String) {
+        {
+            let Some(find) = self.find.as_mut() else {
+                return;
+            };
+            find.query = query;
+        }
+        let prefer = self.find_prefer_pos();
+        self.recompute_find(prefer);
+    }
+
+    fn append_find_query(&mut self, text: &str) {
+        let text: String = text.chars().filter(|c| *c != '\n' && *c != '\r').collect();
+        if text.is_empty() {
+            return;
+        }
+        {
+            let Some(find) = self.find.as_mut() else {
+                return;
+            };
+            if find.replace_on_type {
+                find.query.clear();
+                find.replace_on_type = false;
+            }
+            find.query.push_str(&text);
+        }
+        let prefer = self.find_prefer_pos();
+        self.recompute_find(prefer);
+    }
+
+    fn backspace_find_query(&mut self) {
+        {
+            let Some(find) = self.find.as_mut() else {
+                return;
+            };
+            if find.replace_on_type {
+                find.query.clear();
+                find.replace_on_type = false;
+            } else {
+                find.query.pop();
+            }
+        }
+        let prefer = self.find_prefer_pos();
+        self.recompute_find(prefer);
+    }
+
+    fn recompute_find(&mut self, prefer: Pos) {
+        let matches = match self.find.as_ref() {
+            Some(find) => find_matches(&self.lines, &find.query),
+            None => return,
+        };
+        let active = matches
+            .iter()
+            .position(|m| (m.line, m.start) >= (prefer.line, prefer.col))
+            .unwrap_or(0);
+        let Some(find) = self.find.as_mut() else {
+            return;
+        };
+        find.matches = matches;
+        find.active = active;
+        let matched = find.matches.get(find.active).copied();
+        if let Some(m) = matched {
+            self.ensure_header_expanded_for(m.line);
+            self.anchor = Some(Pos {
+                line: m.line,
+                col: m.start,
+            });
+            self.cursor = Pos {
+                line: m.line,
+                col: m.end,
+            };
+            self.preferred_col = None;
+            self.follow_cursor = true;
+        }
+        self.dirty = true;
+        self.reset_blink();
+    }
+
+    fn find_next(&mut self, delta: i32) {
+        let Some(find) = self.find.as_mut() else {
+            return;
+        };
+        if find.matches.is_empty() {
+            return;
+        }
+        let len = find.matches.len() as i32;
+        find.active = ((find.active as i32 + delta).rem_euclid(len)) as usize;
+        find.replace_on_type = false;
+        let m = find.matches[find.active];
+        self.ensure_header_expanded_for(m.line);
+        self.anchor = Some(Pos {
+            line: m.line,
+            col: m.start,
+        });
+        self.cursor = Pos {
+            line: m.line,
+            col: m.end,
+        };
+        self.preferred_col = None;
+        self.follow_cursor = true;
+        self.dirty = true;
+        self.reset_blink();
+    }
+
+    // ── Rename ──────────────────────────────────────────────────────────
+
+    /// Open the docked Rename prompt with the current file name selected.
+    pub fn open_rename(&mut self) -> bool {
+        let Some(file_name) = self.file_name() else {
+            return false;
+        };
+        self.close_find();
+        self.pending_rename = None;
+        self.rename = Some(RenameState {
+            input: file_name,
+            replace_on_type: true,
+            error: None,
+            committing: false,
+        });
+        self.preferred_col = None;
+        self.dirty = true;
+        self.reset_blink();
+        true
+    }
+
+    pub fn close_rename(&mut self) -> bool {
+        let had_rename = self.rename.take().is_some();
+        let had_pending = self.pending_rename.take().is_some();
+        let had = had_rename || had_pending;
+        if had {
+            self.dirty = true;
+            self.reset_blink();
+        }
+        had
+    }
+
+    pub fn take_pending_rename(&mut self) -> Option<String> {
+        self.pending_rename.take()
+    }
+
+    pub fn rename_failed(&mut self, error: crate::file_ops::FileOpError) {
+        let message = error.message(&self.ui_locale);
+        if let Some(rename) = self.rename.as_mut() {
+            rename.error = Some(message);
+            rename.committing = false;
+            self.dirty = true;
+            self.reset_blink();
+        }
+    }
+
+    /// Point the buffer at a renamed file without touching its contents,
+    /// undo history, or modified flag.
+    pub fn renamed_to(&mut self, path: String) {
+        self.language = Language::from_path(Some(&path));
+        self.path = Some(path);
+        self.rename = None;
+        self.pending_rename = None;
+        self.copy_failed = false;
+        self.refresh_header_len();
+        self.dirty = true;
+        self.reset_blink();
+    }
+
+    fn handle_rename_key(
+        &mut self,
+        event: &winit::event::KeyEvent,
+        _shift: bool,
+        primary: bool,
+    ) -> bool {
+        if primary {
+            if let Key::Character(chars) = &event.logical_key {
+                if chars.eq_ignore_ascii_case("a") {
+                    if let Some(rename) = self.rename.as_mut() {
+                        rename.replace_on_type = true;
+                    }
+                    self.dirty = true;
+                    self.reset_blink();
+                }
+            }
+            return true;
+        }
+        match &event.logical_key {
+            Key::Named(NamedKey::Escape) => {
+                if !event.repeat {
+                    self.close_rename();
+                }
+                true
+            }
+            Key::Named(NamedKey::Enter) => {
+                if !event.repeat {
+                    self.try_commit_rename();
+                }
+                true
+            }
+            Key::Named(NamedKey::Backspace) => {
+                self.backspace_rename_input();
+                true
+            }
+            Key::Named(NamedKey::Space) => {
+                self.append_rename_input(" ");
+                true
+            }
+            Key::Character(_) => {
+                if !self.modifiers.control_key() && !self.modifiers.super_key() {
+                    if let Some(text) = &event.text {
+                        self.append_rename_input(text);
+                    }
+                }
+                true
+            }
+            _ => true,
+        }
+    }
+
+    fn try_commit_rename(&mut self) {
+        let Some((input, committing)) = self
+            .rename
+            .as_ref()
+            .map(|rename| (rename.input.clone(), rename.committing))
+        else {
+            return;
+        };
+        if committing {
+            return;
+        }
+        let Some(current) = self.file_name() else {
+            return;
+        };
+        match crate::file_ops::normalize_new_name(&current, &input) {
+            Ok(name) => {
+                if let Some(rename) = self.rename.as_mut() {
+                    rename.committing = true;
+                    rename.error = None;
+                }
+                self.pending_rename = Some(name);
+                self.dirty = true;
+            }
+            Err(error) => {
+                let message = error.message(&self.ui_locale);
+                if let Some(rename) = self.rename.as_mut() {
+                    rename.error = Some(message);
+                }
+                self.dirty = true;
+            }
+        }
+        self.reset_blink();
+    }
+
+    fn append_rename_input(&mut self, text: &str) {
+        let text: String = text
+            .chars()
+            .filter(|ch| *ch != '\n' && *ch != '\r')
+            .collect();
+        if text.is_empty() {
+            return;
+        }
+        if let Some(rename) = self.rename.as_mut() {
+            if rename.committing {
+                return;
+            }
+            if rename.replace_on_type {
+                rename.input.clear();
+                rename.replace_on_type = false;
+            }
+            rename.input.push_str(&text);
+            rename.error = None;
+        }
+        self.dirty = true;
+        self.reset_blink();
+    }
+
+    fn backspace_rename_input(&mut self) {
+        if let Some(rename) = self.rename.as_mut() {
+            if rename.committing {
+                return;
+            }
+            if rename.replace_on_type {
+                rename.input.clear();
+                rename.replace_on_type = false;
+            } else {
+                rename.input.pop();
+            }
+            rename.error = None;
+        }
+        self.dirty = true;
+        self.reset_blink();
+    }
+
     // ── Input ───────────────────────────────────────────────────────────
 
     pub fn handle_event(&mut self, event: &WindowEvent) -> bool {
@@ -1758,7 +2905,13 @@ impl Editor {
             }
             WindowEvent::Ime(Ime::Commit(text)) => {
                 self.ime_composing = false;
-                self.insert_text(text);
+                if self.rename.is_some() {
+                    self.append_rename_input(text);
+                } else if self.find.is_some() {
+                    self.append_find_query(text);
+                } else {
+                    self.insert_text(text);
+                }
                 true
             }
             WindowEvent::Ime(Ime::Disabled) => {
@@ -1778,6 +2931,13 @@ impl Editor {
         let primary = self.modifiers.super_key()
             || (self.modifiers.control_key() && !self.modifiers.alt_key());
 
+        if self.rename.is_some() {
+            return self.handle_rename_key(event, shift, primary);
+        }
+        if self.find.is_some() {
+            return self.handle_find_key(event, shift, primary);
+        }
+
         if primary {
             if let Key::Character(chars) = &event.logical_key {
                 match chars.to_lowercase().as_str() {
@@ -1795,6 +2955,10 @@ impl Editor {
                     }
                     "a" => {
                         self.select_all();
+                        return true;
+                    }
+                    "f" => {
+                        self.open_find();
                         return true;
                     }
                     "z" => {
@@ -1915,6 +3079,63 @@ impl Editor {
         }
     }
 
+    fn handle_find_key(
+        &mut self,
+        event: &winit::event::KeyEvent,
+        shift: bool,
+        primary: bool,
+    ) -> bool {
+        if primary {
+            if let Key::Character(chars) = &event.logical_key {
+                match chars.to_lowercase().as_str() {
+                    "a" => self.select_all(),
+                    "f" => {
+                        // Cmd/Ctrl+F again selects the query for replacement.
+                        if let Some(find) = self.find.as_mut() {
+                            find.replace_on_type = !find.query.is_empty();
+                        }
+                        self.dirty = true;
+                        self.reset_blink();
+                    }
+                    _ => {}
+                }
+            }
+            return true;
+        }
+
+        match &event.logical_key {
+            Key::Named(NamedKey::Escape) => {
+                if !event.repeat {
+                    self.close_find();
+                }
+                true
+            }
+            Key::Named(NamedKey::Enter) => {
+                if !event.repeat {
+                    self.find_next(if shift { -1 } else { 1 });
+                }
+                true
+            }
+            Key::Named(NamedKey::Backspace) => {
+                self.backspace_find_query();
+                true
+            }
+            Key::Named(NamedKey::Space) => {
+                self.append_find_query(" ");
+                true
+            }
+            Key::Character(_) => {
+                if !self.modifiers.control_key() && !self.modifiers.super_key() {
+                    if let Some(text) = &event.text {
+                        self.append_find_query(text);
+                    }
+                }
+                true
+            }
+            _ => true,
+        }
+    }
+
     pub fn mouse_moved(&mut self, x: f32, y: f32) -> bool {
         if let Some(grab) = self.panel_drag {
             let geo = self.geometry();
@@ -1948,7 +3169,16 @@ impl Editor {
         if !self.mouse_selecting {
             return false;
         }
-        let geo = self.geometry();
+        let mut geo = self.geometry();
+        if geo.fold.active && y >= geo.code_top && y <= geo.code_bottom {
+            let content_y = (y - geo.code_top + self.scroll).max(0.0);
+            if geo.line_at_offset(content_y, geo.rows) == 0 {
+                // Dragging into the summary row opens the header and continues
+                // the selection there.
+                self.set_header_collapsed(false, false);
+                geo = self.geometry();
+            }
+        }
         let pos = self.pos_at(&geo, x, y);
         if let Some(anchor) = self.anchor {
             self.cursor = pos;
@@ -1993,6 +3223,18 @@ impl Editor {
             // The panel body is not text; a click there changes nothing.
             return false;
         }
+        if let Some(bar) = geo.find_bar {
+            if y >= bar.top && y < bar.top + bar.height {
+                // The bar is not text; consume the click and keep Find open.
+                return true;
+            }
+        }
+        if let Some((x0, y0, x1, y1)) = geo.header_toggle {
+            if x >= x0 - 2.0 && x <= x1 + 2.0 && y >= y0 && y <= y1 {
+                self.toggle_header_fold();
+                return true;
+            }
+        }
         if y < config::EDITOR_HEADER_HEIGHT || y > geo.code_bottom {
             return false;
         }
@@ -2023,6 +3265,16 @@ impl Editor {
                 return true;
             }
         }
+        if geo.fold.active {
+            let top = geo.code_top + geo.line_top(0) - self.scroll;
+            let bottom = top + geo.line_step;
+            let vis_top = top.max(geo.code_top);
+            let vis_bottom = bottom.min(geo.code_bottom);
+            if vis_bottom > vis_top && y >= vis_top && y < vis_bottom {
+                self.toggle_header_fold();
+                return true;
+            }
+        }
         if let Some(panel) = &geo.panel {
             let band_top = geo.code_top + panel.top - self.scroll;
             let band_bottom = band_top + panel.height;
@@ -2030,6 +3282,13 @@ impl Editor {
                 // The panel is not text; a click there changes nothing.
                 return false;
             }
+        }
+        if self.find.is_some() && y >= geo.code_top && y <= geo.code_bottom {
+            self.find = None;
+            self.dirty = true;
+        }
+        if self.rename.is_some() && y >= geo.code_top && y <= geo.code_bottom {
+            self.close_rename();
         }
         let pos = self.pos_at(&geo, x, y);
         let now = Instant::now();
@@ -2195,7 +3454,11 @@ impl Editor {
 
     fn pos_at(&self, geo: &Geo, x: f32, y: f32) -> Pos {
         let content_y = (y - geo.code_top + self.scroll).max(0.0);
-        let line = geo.line_at_offset(content_y, self.lines.len());
+        let row = geo.line_at_offset(content_y, geo.rows);
+        let line = geo
+            .fold
+            .row_to_line(row, self.lines.len())
+            .unwrap_or_else(|| geo.fold.hidden.min(self.lines.len().saturating_sub(1)));
         let chars = self.line_len(line);
         let col = ((x - geo.text_x) / geo.advance).round().max(0.0) as usize;
         Pos {
@@ -2203,6 +3466,97 @@ impl Editor {
             col: col.min(chars),
         }
     }
+}
+
+/// A right-pointing solid triangle `2 * size - 1` pixels tall.
+fn draw_triangle_right(canvas: &mut CrayonCanvas, x: f32, y: f32, size: f32, color: [u8; 3]) {
+    let size = size.round().max(1.0) as i32;
+    let height = 2 * size - 1;
+    for i in 0..size {
+        canvas.fill_rect(
+            x.round() as i32 + i,
+            y.round() as i32 + i,
+            1,
+            height - 2 * i,
+            color,
+        );
+    }
+}
+
+/// A down-pointing solid triangle `2 * size - 1` pixels wide.
+fn draw_triangle_down(canvas: &mut CrayonCanvas, x: f32, y: f32, size: f32, color: [u8; 3]) {
+    let size = size.round().max(1.0) as i32;
+    let width = 2 * size - 1;
+    for i in 0..size {
+        canvas.fill_rect(
+            x.round() as i32 + i,
+            y.round() as i32 + i,
+            width - 2 * i,
+            1,
+            color,
+        );
+    }
+}
+
+/// Case-insensitive for ASCII, exact for every other scalar.
+fn find_char_eq(a: char, b: char) -> bool {
+    a == b || a.eq_ignore_ascii_case(&b)
+}
+
+/// All non-overlapping substring matches, in scalar columns.
+fn find_matches(lines: &[String], query: &str) -> Vec<FindMatch> {
+    let needle: Vec<char> = query.chars().collect();
+    if needle.is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for (line_index, line) in lines.iter().enumerate() {
+        let hay: Vec<char> = line.chars().collect();
+        if hay.len() < needle.len() {
+            continue;
+        }
+        let mut at = 0;
+        while at + needle.len() <= hay.len() {
+            if hay[at..at + needle.len()]
+                .iter()
+                .zip(&needle)
+                .all(|(a, b)| find_char_eq(*a, *b))
+            {
+                out.push(FindMatch {
+                    line: line_index,
+                    start: at,
+                    end: at + needle.len(),
+                });
+                at += needle.len();
+            } else {
+                at += 1;
+            }
+        }
+    }
+    out
+}
+
+/// The longest suffix of `source` that fits `max_w`, plus its width.
+fn trim_to_width(
+    text: &mut TextEngine,
+    source: &str,
+    max_w: f32,
+    attrs: &TextAttributes,
+) -> (String, f32) {
+    let chars: Vec<char> = source.chars().collect();
+    let mut start = chars.len();
+    let mut width = 0.0;
+    let mut buf = [0u8; 4];
+    while start > 0 {
+        let ch = chars[start - 1];
+        let w = text.advance(ch.encode_utf8(&mut buf), attrs);
+        if width + w > max_w {
+            break;
+        }
+        width += w;
+        start -= 1;
+    }
+    (chars[start..].iter().collect(), width)
 }
 
 /// Wrap an error message to the code width using the same glyph advances as
@@ -2606,12 +3960,42 @@ mod tests {
             french,
         );
         assert!(
-            editor.lines[0].starts_with("-- locale fr"),
+            editor.lines[0].starts_with("-- version 1"),
             "{:?}",
             editor.lines[0]
         );
         assert!(
+            editor
+                .lines
+                .iter()
+                .any(|line| line == "-- translate circle cercle"),
+            "{:?}",
+            editor.lines
+        );
+        assert!(
+            editor
+                .lines
+                .iter()
+                .any(|line| line == "-- translate pen crayon"),
+            "{:?}",
+            editor.lines
+        );
+        assert!(
+            editor
+                .lines
+                .iter()
+                .any(|line| line == "-- translate line ligne"),
+            "{:?}",
+            editor.lines
+        );
+        assert!(
             editor.lines.iter().any(|line| line.contains("cercle")),
+            "{:?}",
+            editor.lines
+        );
+        assert!(
+            crate::crayon_lang::transpile(&editor.source(), LocaleRegistry::embedded(), None)
+                .is_ok(),
             "{:?}",
             editor.lines
         );
@@ -2639,7 +4023,7 @@ mod tests {
         assert_eq!(tokenize("arrêter", &french).last().unwrap().2, Tok::Keyword);
         assert_eq!(tokenize("lápiz", &spanish).last().unwrap().2, Tok::Command);
         assert_eq!(
-            tokenize("gefülltes_rechteck", &german).last().unwrap().2,
+            tokenize("gefülltesrechteck", &german).last().unwrap().2,
             Tok::Command
         );
     }
@@ -2661,9 +4045,25 @@ mod tests {
         let russian = registry.resolve("ru").expect("russian");
         let editor = Editor::starter(Output::windowed(), registry, russian);
         assert!(
-            editor.lines[0].starts_with("-- locale ru"),
+            editor.lines[0].starts_with("-- version 1"),
             "{:?}",
             editor.lines[0]
+        );
+        assert!(
+            editor
+                .lines
+                .iter()
+                .any(|line| line == "-- translate circle круг"),
+            "{:?}",
+            editor.lines
+        );
+        assert!(
+            editor
+                .lines
+                .iter()
+                .any(|line| line == "-- translate line линия"),
+            "{:?}",
+            editor.lines
         );
         assert!(
             editor.lines.iter().any(|line| line.contains("круг")),
@@ -2688,10 +4088,18 @@ mod tests {
             ("иначе", "    "),
             ("конец", ""),
         ];
+        let header = "\
+-- version 1
+-- translate loop цикл
+-- translate if если
+-- translate then тогда
+-- translate else иначе
+-- translate end конец
+-- translate true истина";
         for (line, expected) in cases {
             let mut editor = Editor::new(
                 None,
-                &format!("-- locale ru\n{line}"),
+                &format!("{header}\n{line}"),
                 Output::windowed(),
                 registry.clone(),
                 russian.clone(),
@@ -3490,5 +4898,483 @@ mod tests {
         assert!(!ed.insert_snippet(&Snippet::new("")));
         assert_eq!(ed.source(), before);
         assert!(ed.undo.is_empty());
+    }
+
+    #[test]
+    fn select_all_selects_the_whole_buffer() {
+        let mut ed = editor();
+        ed.select_all();
+        assert_eq!(
+            ed.selection(),
+            Some((Pos { line: 0, col: 0 }, Pos { line: 1, col: 8 }))
+        );
+    }
+
+    #[test]
+    fn find_matches_ascii_case_insensitively_and_non_ascii_exactly() {
+        let mut ed = editor();
+        ed.lines = vec!["One one ONE Été été".into()];
+        ed.open_find();
+        ed.set_find_query("one".into());
+        let find = ed.find.as_ref().expect("find");
+        assert_eq!(
+            find.matches,
+            vec![
+                FindMatch {
+                    line: 0,
+                    start: 0,
+                    end: 3
+                },
+                FindMatch {
+                    line: 0,
+                    start: 4,
+                    end: 7
+                },
+                FindMatch {
+                    line: 0,
+                    start: 8,
+                    end: 11
+                },
+            ]
+        );
+        ed.set_find_query("Été".into());
+        let find = ed.find.as_ref().expect("find");
+        assert_eq!(find.matches.len(), 1);
+        assert_eq!(
+            find.matches[0],
+            FindMatch {
+                line: 0,
+                start: 12,
+                end: 15
+            }
+        );
+        ed.set_find_query("ÉTÉ".into());
+        assert!(ed.find.as_ref().expect("find").matches.is_empty());
+    }
+
+    #[test]
+    fn find_next_wraps_and_selects_the_active_match() {
+        let mut ed = editor();
+        ed.lines = vec!["foo foo".into(), "foo".into()];
+        ed.open_find();
+        ed.set_find_query("foo".into());
+        assert_eq!(ed.find.as_ref().expect("find").active, 0);
+        ed.find_next(-1);
+        assert_eq!(ed.find.as_ref().expect("find").active, 2);
+        assert_eq!(ed.anchor, Some(Pos { line: 1, col: 0 }));
+        assert_eq!(ed.cursor, Pos { line: 1, col: 3 });
+        ed.find_next(1);
+        assert_eq!(ed.find.as_ref().expect("find").active, 0);
+        assert_eq!(ed.anchor, Some(Pos { line: 0, col: 0 }));
+        assert_eq!(ed.cursor, Pos { line: 0, col: 3 });
+    }
+
+    #[test]
+    fn open_find_prefills_from_a_single_line_selection() {
+        let mut ed = editor();
+        ed.anchor = Some(Pos { line: 0, col: 0 });
+        ed.cursor = Pos { line: 0, col: 4 };
+        ed.open_find();
+        {
+            let find = ed.find.as_ref().expect("find");
+            assert_eq!(find.query, "line");
+            assert_eq!(find.matches.len(), 2);
+            assert_eq!(find.active, 0);
+            assert!(find.replace_on_type);
+        }
+        ed.append_find_query("x");
+        let find = ed.find.as_ref().expect("find");
+        assert_eq!(find.query, "x");
+        assert!(!find.replace_on_type);
+    }
+
+    #[test]
+    fn close_find_keeps_the_active_match_selected() {
+        let mut ed = editor();
+        ed.open_find();
+        ed.set_find_query("line".into());
+        assert!(ed.close_find());
+        assert!(ed.find.is_none());
+        assert_eq!(
+            ed.selection(),
+            Some((Pos { line: 0, col: 0 }, Pos { line: 0, col: 4 }))
+        );
+    }
+
+    #[test]
+    fn close_find_without_matches_restores_the_origin() {
+        let mut ed = editor();
+        ed.cursor = Pos { line: 1, col: 2 };
+        ed.anchor = None;
+        ed.open_find();
+        ed.append_find_query("zzz");
+        assert!(ed.find.as_ref().expect("find").matches.is_empty());
+        ed.cursor = Pos { line: 0, col: 0 };
+        assert!(ed.close_find());
+        assert_eq!(ed.cursor, Pos { line: 1, col: 2 });
+        assert_eq!(ed.anchor, None);
+    }
+
+    #[test]
+    fn find_bar_pushes_the_code_down() {
+        let mut ed = editor();
+        let before = ed.geometry().code_top;
+        ed.open_find();
+        let after = ed.geometry().code_top;
+        assert!((after - before - config::EDITOR_FIND_BAR_HEIGHT).abs() < 0.01);
+    }
+
+    #[test]
+    fn click_in_the_code_closes_find_and_click_on_the_bar_keeps_it() {
+        let mut ed = editor();
+        ed.open_find();
+        let geo = ed.geometry();
+        let bar = geo.find_bar.expect("find bar");
+        ed.mouse_pressed(geo.text_x + 1.0, bar.top + bar.height * 0.5);
+        assert!(ed.find.is_some());
+        ed.mouse_pressed(geo.text_x + 1.0, geo.code_top + 1.0);
+        assert!(ed.find.is_none());
+    }
+
+    #[test]
+    fn find_draws_the_bar_and_match_highlights() {
+        let mut ed = editor();
+        ed.open_find();
+        ed.set_find_query("line".into());
+        assert!(ed.render_if_dirty());
+        assert!(canvas_has(&ed, FIND_BAR_BG));
+        assert!(canvas_has(&ed, FIND_MATCH));
+        assert!(canvas_has(&ed, FIND_MATCH_ACTIVE));
+    }
+
+    fn editor_with_file(name: &str) -> Editor {
+        let dir = std::env::temp_dir().join(format!(
+            "crayon-editor-rename-{}-{}",
+            std::process::id(),
+            name.replace('.', "-")
+        ));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let path = dir.join(name);
+        std::fs::write(&path, "print('hi')\n").expect("write script");
+        let locales = Arc::new(LocaleRegistry::load(None));
+        let english = locales.english();
+        Editor::new(
+            Some(path.to_string_lossy().into_owned()),
+            "print('hi')\n",
+            Output::windowed(),
+            locales,
+            english,
+        )
+    }
+
+    #[test]
+    fn rename_prompt_prefills_the_name_and_replaces_on_type() {
+        let mut ed = editor_with_file("old.crayon");
+        ed.open_find();
+        assert!(ed.open_rename());
+        assert!(ed.find.is_none(), "rename closes find");
+        {
+            let rename = ed.rename.as_ref().expect("rename");
+            assert_eq!(rename.input, "old.crayon");
+            assert!(rename.replace_on_type);
+        }
+        ed.append_rename_input("x");
+        let rename = ed.rename.as_ref().expect("rename");
+        assert_eq!(rename.input, "x");
+        assert!(!rename.replace_on_type);
+        ed.backspace_rename_input();
+        assert_eq!(ed.rename.as_ref().expect("rename").input, "");
+        assert!(ed.close_rename());
+        assert!(ed.rename.is_none());
+    }
+
+    #[test]
+    fn rename_enter_commits_once_then_waits_for_the_result() {
+        let mut ed = editor_with_file("old.crayon");
+        ed.open_rename();
+        ed.append_rename_input("new");
+        ed.try_commit_rename();
+        assert_eq!(ed.take_pending_rename().as_deref(), Some("new.crayon"));
+        assert!(ed.rename.as_ref().expect("rename").committing);
+        // A double Enter must not queue the rename twice.
+        ed.try_commit_rename();
+        assert_eq!(ed.take_pending_rename(), None);
+    }
+
+    #[test]
+    fn rename_invalid_name_keeps_the_prompt_and_shows_an_error() {
+        let mut ed = editor_with_file("old.crayon");
+        ed.open_rename();
+        ed.append_rename_input("a/b");
+        ed.try_commit_rename();
+        let rename = ed.rename.as_ref().expect("rename");
+        assert!(!rename.committing);
+        assert!(rename.error.is_some());
+        assert_eq!(ed.take_pending_rename(), None);
+    }
+
+    #[test]
+    fn renamed_to_preserves_the_buffer_and_switches_language() {
+        let mut ed = editor_with_file("old.crayon");
+        ed.push_undo();
+        ed.insert_text("x");
+        assert!(ed.is_modified());
+        let lines = ed.lines.clone();
+        ed.renamed_to("/tmp/renamed.lua".into());
+        assert_eq!(ed.path(), Some("/tmp/renamed.lua"));
+        assert!(matches!(ed.language(), Language::Lua));
+        assert_eq!(ed.lines, lines);
+        assert!(ed.is_modified());
+        assert!(ed.rename.is_none());
+        ed.undo();
+        assert_ne!(ed.lines, lines);
+    }
+
+    #[test]
+    fn rename_bar_shares_the_find_slot_and_code_clicks_close_it() {
+        let mut ed = editor_with_file("old.crayon");
+        let before = ed.geometry().code_top;
+        ed.open_rename();
+        let geo = ed.geometry();
+        let bar = geo.find_bar.expect("rename bar");
+        assert!((geo.code_top - before - config::EDITOR_FIND_BAR_HEIGHT).abs() < 0.01);
+        ed.mouse_pressed(geo.text_x + 1.0, bar.top + bar.height * 0.5);
+        assert!(ed.rename.is_some());
+        ed.mouse_pressed(geo.text_x + 1.0, geo.code_top + 1.0);
+        assert!(ed.rename.is_none());
+    }
+
+    // ── Folded directive header ─────────────────────────────────────────
+
+    /// A `.crayon` buffer with `directives` leading directive lines (a version
+    /// plus translations), followed by a prose comment and one body line.
+    fn folded_editor(directives: usize) -> Editor {
+        let mut source = String::from("-- version 1\n");
+        for i in 1..directives {
+            source.push_str(&format!("-- translate word{i} mot{i}\n"));
+        }
+        source.push_str("-- body comment\nbody line\n");
+        let locales = Arc::new(LocaleRegistry::load(None));
+        let english = locales.english();
+        Editor::new(None, &source, Output::windowed(), locales, english)
+    }
+
+    #[test]
+    fn long_directive_header_starts_folded_and_maps_rows() {
+        let mut ed = folded_editor(5);
+        assert_eq!(ed.header_len, 5);
+        assert!(ed.header_collapsed);
+        let geo = ed.geometry();
+        assert!(geo.fold.active);
+        assert_eq!(geo.rows, 4, "summary row plus three visible lines");
+        assert!(geo.fold.summary(0));
+        assert_eq!(geo.fold.row_to_line(0, 8), None);
+        assert_eq!(geo.fold.row_to_line(1, 8), Some(5));
+        assert_eq!(geo.fold.row_to_line(2, 8), Some(6));
+        assert_eq!(geo.fold.line_to_row(4, 8), None);
+        // The initial caret is kept out of the hidden header.
+        assert_eq!(ed.cursor.line, 5);
+        // The prose comment after the directives stays visible.
+        assert_eq!(ed.lines[5], "-- body comment");
+    }
+
+    #[test]
+    fn short_headers_and_lua_never_fold() {
+        let mut ed = editor();
+        ed.lines = vec![
+            "-- version 1".into(),
+            "-- translate if si".into(),
+            "pen red".into(),
+        ];
+        ed.refresh_header_len();
+        assert_eq!(ed.header_len, 2);
+        assert!(!ed.header_collapsed);
+        assert!(!ed.geometry().fold.active);
+
+        let mut lua = editor_with_file("short.lua");
+        lua.lines = vec![
+            "-- version 1".into(),
+            "-- translate if si".into(),
+            "-- translate do faire".into(),
+            "pen(\"red\")".into(),
+        ];
+        lua.refresh_header_len();
+        assert_eq!(lua.header_len, 0, ".lua comments are not directives");
+        assert!(!lua.geometry().fold.active);
+        assert_eq!(lua.geometry().rows, lua.lines.len());
+    }
+
+    #[test]
+    fn moving_up_from_the_first_visible_line_opens_the_header() {
+        let mut ed = folded_editor(5);
+        assert_eq!(ed.cursor.line, 5);
+        ed.move_vertical(-1, false);
+        assert!(!ed.header_collapsed);
+        assert_eq!(ed.cursor.line, 4);
+        let geo = ed.geometry();
+        assert!(!geo.fold.active);
+        assert_eq!(geo.rows, ed.lines.len());
+    }
+
+    #[test]
+    fn select_all_opens_the_header() {
+        let mut ed = folded_editor(5);
+        ed.select_all();
+        assert!(!ed.header_collapsed);
+        assert_eq!(ed.anchor, Some(Pos { line: 0, col: 0 }));
+        assert_eq!(ed.cursor.line, ed.lines.len() - 1);
+    }
+
+    #[test]
+    fn collapsing_moves_a_hidden_caret_out_of_the_header() {
+        let mut ed = folded_editor(5);
+        ed.set_header_collapsed(false, false);
+        ed.cursor = Pos { line: 2, col: 0 };
+        ed.anchor = Some(Pos { line: 4, col: 0 });
+        ed.set_header_collapsed(true, false);
+        assert_eq!(ed.cursor.line, 5);
+        assert!(ed.anchor.is_none());
+    }
+
+    #[test]
+    fn errors_expand_the_header_and_refuse_to_hide() {
+        let mut ed = folded_editor(5);
+        ed.set_error(Some(2), "boom".into());
+        assert!(!ed.header_collapsed);
+        assert_eq!(ed.error_line, Some(1));
+        ed.set_header_collapsed(true, false);
+        assert!(
+            !ed.header_collapsed,
+            "an inline error in the header must stay visible"
+        );
+        let geo = ed.geometry();
+        assert!(geo.panel.is_some());
+        assert!(!geo.fold.active);
+    }
+
+    #[test]
+    fn find_match_in_the_header_expands_it() {
+        let mut ed = folded_editor(5);
+        assert!(ed.header_collapsed);
+        ed.open_find();
+        ed.set_find_query("mot2".into());
+        assert!(!ed.header_collapsed);
+        assert_eq!(ed.cursor.line, 2);
+    }
+
+    #[test]
+    fn summary_row_click_toggles_the_fold() {
+        let mut ed = folded_editor(5);
+        let geo = ed.geometry();
+        let y = geo.code_top + geo.line_step * 0.5;
+        assert!(ed.mouse_pressed(geo.text_x + 20.0, y));
+        assert!(!ed.header_collapsed);
+        assert_eq!(ed.cursor.line, 5, "toggling does not move the caret");
+
+        // With the header open that spot is the first directive line.
+        assert!(ed.mouse_pressed(geo.text_x + 20.0, y));
+        assert_eq!(ed.cursor.line, 0);
+        assert!(!ed.header_collapsed);
+    }
+
+    #[test]
+    fn chrome_marker_toggles_the_fold() {
+        let mut ed = folded_editor(5);
+        let geo = ed.geometry();
+        let (x0, y0, x1, y1) = geo.header_toggle.expect("fold marker");
+        assert!(ed.mouse_pressed((x0 + x1) * 0.5, (y0 + y1) * 0.5));
+        assert!(!ed.header_collapsed);
+        assert!(!ed.is_modified(), "toggling never edits the buffer");
+        let geo = ed.geometry();
+        let (x0, y0, x1, y1) = geo.header_toggle.expect("fold marker");
+        assert!(ed.mouse_pressed((x0 + x1) * 0.5, (y0 + y1) * 0.5));
+        assert!(ed.header_collapsed);
+    }
+
+    #[test]
+    fn pos_at_maps_display_rows_to_buffer_lines() {
+        let mut ed = folded_editor(5);
+        let geo = ed.geometry();
+        let summary_y = geo.code_top + geo.line_step * 0.5;
+        assert_eq!(ed.pos_at(&geo, geo.text_x, summary_y).line, 5);
+        let body_y = geo.code_top + geo.line_top(1) + geo.line_step * 0.5;
+        assert_eq!(ed.pos_at(&geo, geo.text_x, body_y).line, 5);
+        let last_y = geo.code_top + geo.line_top(2) + geo.line_step * 0.5;
+        assert_eq!(ed.pos_at(&geo, geo.text_x, last_y).line, 6);
+    }
+
+    #[test]
+    fn folded_content_height_uses_display_rows() {
+        let mut ed = folded_editor(5);
+        ed.resize(1000, 600);
+        ed.lines.extend((0..200).map(|i| format!("body {i}")));
+        ed.refresh_header_len();
+        let geo = ed.geometry();
+        let view_h = geo.code_bottom - geo.code_top;
+        let expected = (geo.rows as f32 * geo.line_step - view_h).max(0.0);
+        assert!((ed.max_scroll_px(&geo) - expected).abs() < 0.01);
+        assert_eq!(geo.rows, ed.lines.len() - 5 + 1);
+    }
+
+    #[test]
+    fn folded_editor_redraws_without_panicking() {
+        let mut ed = folded_editor(5);
+        ed.resize(900, 600);
+        assert!(ed.render_if_dirty());
+        ed.set_header_collapsed(false, false);
+        assert!(ed.render_if_dirty());
+        ed.set_header_collapsed(true, false);
+        assert!(ed.render_if_dirty());
+    }
+
+    #[test]
+    fn inline_error_panel_after_the_header_uses_the_row_map() {
+        let mut ed = folded_editor(5);
+        ed.set_error(Some(7), "boom".into());
+        assert!(
+            ed.header_collapsed,
+            "an error in the body does not open the header"
+        );
+        let geo = ed.geometry();
+        let panel = geo.panel.as_ref().expect("inline panel");
+        assert_eq!(panel.anchor_row, 2, "buffer line 6 is display row 2");
+        assert_eq!(geo.rows, 4);
+        assert!((panel.top - 3.0 * geo.line_step).abs() < 0.01);
+    }
+
+    #[test]
+    fn folded_summary_row_paints_the_background_marker_and_label() {
+        let mut ed = folded_editor(5);
+        ed.resize(900, 600);
+        assert!(ed.render_if_dirty());
+        let geo = ed.geometry();
+        let width = ed.canvas.width as usize;
+        let pixel = |x: usize, y: usize| {
+            let index = (y * width + x) * 4;
+            [
+                ed.canvas.pixels[index],
+                ed.canvas.pixels[index + 1],
+                ed.canvas.pixels[index + 2],
+            ]
+        };
+        let row_y = geo.code_top + geo.line_step * 0.5;
+        // The summary band uses the folded-header background.
+        assert_eq!(
+            pixel((geo.text_right - 40.0) as usize, (row_y + 2.0) as usize),
+            FOLDED_HEADER_BG
+        );
+        // The triangle sits at the row start.
+        let marker_x = geo.text_x.round() as usize;
+        let row_top = geo.code_top;
+        let marker_y = (row_top + (geo.line_step - 7.0) * 0.5).round() as usize;
+        assert_eq!(pixel(marker_x, marker_y + 3), LINE_NO_CURRENT);
+        // A label ink pixel appears just after the marker.
+        let label_x0 = (geo.text_x + 12.0) as usize;
+        let label_x1 = (geo.text_x + 220.0) as usize;
+        let y0 = row_y as usize;
+        let y1 = (row_y + geo.line_step) as usize;
+        let has_ink =
+            (y0..y1).any(|y| (label_x0..label_x1).any(|x| pixel(x, y) != FOLDED_HEADER_BG));
+        assert!(has_ink, "the folded-header label should be drawn");
     }
 }

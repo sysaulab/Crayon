@@ -1,3 +1,4 @@
+-- version 1
 -- Pure-Lua test generating synthetic WAV and MIDI files in memory,
 -- then exercising the `music` and `sound` APIs.
 

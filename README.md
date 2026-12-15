@@ -16,7 +16,7 @@ Created by **Sylvain Saucier**.
 - **`.crayon`** — a punctuation-light language for kids, transpiled to Lua and
   run in a restricted environment (`io`, `os`, `load`, `dofile`, `require`, and
   friends are unavailable); `.lua` scripts keep the full standard library.
-- **Flipbook animation** — double-buffered frames with `flip_on(fps)` and
+- **Flipbook animation** — double-buffered frames with `flipon(fps)` and
   `flip()`.
 - **X11 colors and hex** — every X11 color name plus `#RGB`/`#RRGGBB`, from one
   editable table.
@@ -39,7 +39,7 @@ Created by **Sylvain Saucier**.
   momentum, and a draggable scrollbar. ESC flips between them with a 3D page
   turn, and leaving the editor runs the script.
 - **Per-script settings** — `setting()` persists values in
-  `~/.crayon/settings/<hash>.toml`, keyed by the script path (or `<console>`
+  `~/Library/Application Support/Crayon/settings/<hash>.toml`, keyed by the script path (or `<console>`
   for the untitled editor script).
 - **wgpu + winit** — native desktop windowing and GPU rendering.
 - **One config module** — paper texture, brightness, brush opacity, canvas
@@ -84,14 +84,33 @@ app runs keep source-aligned error lines.
 To build the app bundle and install it:
 
 ```sh
-./install.sh                    # builds Crayon.app and copies it to /Applications
-./install.sh --prefix ~/Applications  # install somewhere else
+./install-macos-app.sh                    # builds Crayon.app and copies it to /Applications
+./install-macos-app.sh --prefix ~/Applications  # install somewhere else
 ```
 
 The script installs the Xcode Command Line Tools (for `cc`) and Rust (via
 rustup) first if they are missing, runs `cargo build --release`, assembles
 `Crayon.app` with `apple_app.sh`, and copies it to the chosen directory. If
 `/Applications` cannot be written, it installs into `~/Applications` instead.
+
+### App Store / sandbox build
+
+`apple_app.sh` signs `Crayon.app` with `assets/Crayon.entitlements`, which
+enables the App Sandbox and user-selected read/write file access. The bundle
+ID in `assets/Info.plist` is the placeholder `com.example.crayon`; set
+`BUNDLE_ID` when assembling a real App Store build. For TestFlight/App Store
+signing, set `CODESIGN_IDENTITY` to an Apple Distribution identity and
+`PROVISIONING_PROFILE` to the downloaded provisioning profile:
+
+```sh
+BUNDLE_ID=com.yourcompany.crayon \
+CODESIGN_IDENTITY="Apple Distribution: Your Name (TEAMID)" \
+PROVISIONING_PROFILE=/path/to/Crayon.provisionprofile \
+./apple_app.sh
+```
+
+Without `CODESIGN_IDENTITY`, the script uses an ad-hoc signature so the app
+still runs locally with the sandbox enabled.
 
 `--paper subtle|parchment|none` selects the background for that launch. Omit
 the flag to use the paper chosen in Crayon's Settings (initially `subtle`, a
@@ -106,7 +125,19 @@ the front is the drawing, the back is an editor for that window's script. ESC
 flips the page around its vertical centre with a 3D turn. Leaving the editor
 runs the buffer on a fresh page, so the drawing appears on the front.
 
-- With no script, Crayon opens one editor window with a small starter program.
+- With no script, Crayon opens a resizable welcome window with New Crayon,
+  New Lua, Open…, Settings, and **Open in Finder** (Open Folder on Windows and
+  Linux), which shows the user scripts folder, plus two columns: **Your
+  scripts** from `Documents/Crayon` and **Included** (bundled games, the
+  tutorial, and the Lua API Reference). On macOS, writable user-script rows
+  have a share icon that opens the system share sheet. Included scripts run
+  read-only; editing one copies it and its `<name>.*` assets into
+  `Documents/Crayon` before the editor switches to the copy.
+- **New Crayon** and **New Lua** create a unique file in the app's
+  `Documents/Crayon` folder (`~/Documents/Crayon`; the container's Documents
+  folder in the App Sandbox) and open it in the editor, so the document already
+  has a path before you save. Crayon's own data lives in
+  `~/Library/Application Support/Crayon`.
 - A script passed on the command line runs immediately in its window and starts
   on the drawing front; ESC edits that script.
 - **New Crayon** (Cmd/Ctrl+N), **New Lua** (Shift+Cmd/Ctrl+N), **Open…**
@@ -131,18 +162,28 @@ runs the buffer on a fresh page, so the drawing appears on the front.
   and sound-effect volumes.
 - Each window has its own editor (line numbers, syntax colours, selection,
   undo/redo, clipboard) and settings. Cmd/Ctrl+S saves that
-  window's file, Cmd/Ctrl+Z undoes (Shift adds redo), and Cmd/Ctrl+C/V/X/A
-  handle the clipboard. The mouse can place the caret, drag a selection, and
-  scroll.
+  window's file, Cmd/Ctrl+Z undoes (Shift adds redo), Cmd/Ctrl+C/V/X/A
+  handle the clipboard and select all, and Cmd/Ctrl+F opens the Find bar
+  (Enter next, Shift+Enter previous, Esc closes). The mouse can place the
+  caret, drag a selection, and scroll.
 - **Insert** on the editor side provides:
   - **Color Picker…** (macOS) — choose a color and insert its `#RRGGBB`.
   - **Color by Name…** (macOS) — a searchable palette of the X11 colors, one
     entry per unique color with a hex label; selecting inserts the color name.
   - **Language** and **API** — runnable snippets for the current file. `.crayon`
-    uses the script locale's localized keywords and commands; `.lua` uses Lua
+    uses the script's custom keywords and commands; `.lua` uses Lua
     constructs and calls. Block templates place the caret inside.
   Insertions replace any selection and undo in one step.
-- **Save** and **Save As…** target the focused window. **Close Window**
+- **Save** and **Save As…** target the focused window. **Share…** (macOS)
+  opens the system share sheet for a writable user script, sending the script
+  and its `<script>.*` assets; if the buffer has unsaved edits it asks to save
+  first. **Rename…** opens a
+  docked prompt with the current file name selected (Enter renames, Esc
+  cancels); changing `.crayon`/`.lua` switches the editor language. **Delete…**
+  confirms, removes the script and its per-script settings, and closes the
+  window. These commands only apply to writable scripts in `Documents/Crayon`
+  and are disabled otherwise; asset files such as `<script>.mid` are left in
+  place. **Close Window**
   (Cmd/Ctrl+W) offers to save that window if it has unsaved edits, then closes
   it. On macOS the app stays running with no windows (the Dock icon, New, or
   Open reopens one); on other platforms closing the last window quits.
@@ -185,7 +226,7 @@ times slower (the 3D raycaster fills most of the canvas twice per frame).
 A script is ordinary Lua with Crayon's globals:
 
 ```lua
-flip_on(60)
+flipon(60)
 pen("skyblue", 4)
 
 while true do
@@ -207,7 +248,7 @@ end
 ### Settings
 
 `setting()` stores persistent per-script values in
-`~/.crayon/settings/<hash>.toml`; the untitled editor script uses the
+`~/Library/Application Support/Crayon/settings/<hash>.toml`; the untitled editor script uses the
 `<console>` file. `setting()` lists keys, `setting(key)` reads one (or `nil`), and
 `setting(key, value)` writes one; `nil` removes it. Values can be booleans,
 finite numbers, strings, and nested tables.
@@ -223,7 +264,7 @@ local volume = setting("volume") or 0.7
 
 On macOS, **Crayon > Settings…** (Cmd+,) opens a single auto-saving pane.
 Choices apply to every open window at once and are stored in
-`~/.crayon/preferences.toml`; new windows inherit them. The pane controls:
+`~/Library/Application Support/Crayon/preferences.toml`; new windows inherit them. The pane controls:
 
 - **Paper** — the default texture. It is the light `subtle` paper internally
   and on the command line; the other choices are **Parchment** and
@@ -243,34 +284,43 @@ Choices apply to every open window at once and are stored in
 
 ### Localization
 
-A `.crayon` script chooses its language with a comment on the first non-empty
-line:
+A `.crayon` script can define its own vocabulary in a leading comment block:
 
 ```crayon
--- locale fr
+-- version 1
+-- translate circle cercle
+-- translate pen crayon
+
 crayon #e63946 8
 cercle 800 600 220
 ```
 
 ```crayon
--- locale ru
+-- version 1
+-- translate circle круг
+-- translate pen карандаш
+
 карандаш #e63946 8
 круг 800 600 220
 ```
 
-`fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da`, and `fi` are
-embedded. Each uses its own keywords and command names. The language is
-**strict**: English names such as `pen`,
-`line`, `if`, or `end` are rejected with a compile-style error that names the
-localized word to use. Files without a directive keep using English exactly as
-before.
+`-- version 1` freezes the API surface (no version means version 1; unknown
+versions are errors). `-- translate <canonical> <word>` gives a keyword,
+primary command, or argument-value word a single-token custom spelling. Custom
+words are reserved and cannot be variables; a translated concept's English name
+is rejected with a suggestion, while untranslated concepts stay English.
+`-- locale` has been removed and is a migration error.
 
-- New Crayon documents created while the app is in French, Spanish, Italian,
-  German, Russian, Dutch, Portuguese, Norwegian, Swedish, Danish, or Finnish
-  start with the matching `-- locale` line and a localized starter.
-- Lua (`.lua`) stays English-only: no localized globals, help, or syntax.
-- Key names, gamepad buttons/axes, mouse buttons, and text styles are accepted
-  in the script language too (`touche espace`, `dessiner_texte "..." gras`);
+`fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da`, and `fi` are
+embedded as app UI translations and as the source the editor uses to generate
+translate blocks.
+
+- New Crayon documents and the localized tutorials get `-- version 1` and the
+  complete vocabulary block for the app language.
+- Lua (`.lua`) recognizes only `-- version`; `-- translate`/`-- locale` are
+  ordinary comments. `.lua` stays English-only for code words.
+- Key names, gamepad buttons/axes, mouse buttons, and text styles can be
+  customized with `-- translate` (`touche espace`, `dessinertexte "..." gras`);
   colors and note names stay canonical English.
 - Variable names may use Unicode. Cyrillic `счёт`, `центр_x`, and similar names
   are converted to stable internal names and shown back in errors; ASCII names
@@ -279,7 +329,7 @@ before.
   Settings (**Language**) or with `--locale fr` (or `es`, `it`, `de`, `ru`,
   `nl`, `pt`, `nb`, `sv`, `da`, `fi`). It is independent of a script's directive.
 - Additional languages and wording overrides can be placed in
-  `~/.crayon/locales/*.toml`. They are read at startup; see
+  `~/Library/Application Support/Crayon/locales/*.toml`. They are read at startup; see
   [docs/LOCALIZATION.md](docs/LOCALIZATION.md).
 
 Colors are any X11 name (`skyblue`, `light goldenrod yellow`, `gray42`) or hex

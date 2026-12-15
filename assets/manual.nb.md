@@ -15,13 +15,17 @@ Et program er som en oppskrift. Hver linje forteller Crayon å gjøre én ting. 
 Prøv dette i editoren, og trykk deretter ESC:
 
 ```crayon
--- locale nb
+-- version 1
+-- translate clear tøm
+-- translate fullcircle sirkelfylt
+-- translate pen penn
+
 tøm skyblue
 penn yellow
-sirkel_fylt 800 300 100
+sirkelfylt 800 300 100
 ```
 
-`tøm` fyller siden. `penn` velger en farge. `sirkel_fylt` tegner en fylt sirkel.
+`tøm` fyller siden. `penn` velger en farge. `sirkelfylt` tegner en fylt sirkel.
 
 ## 2. Former
 
@@ -31,27 +35,31 @@ Crayon har enkle tegnekommandoer. De fleste tar koordinater i piksler. Lerretet 
 |---|---|
 | `linje x1 y1 x2 y2` | En rett linje |
 | `sirkel cx cy r` | En sirkelkontur |
-| `sirkel_fylt cx cy r` | En fylt sirkel |
+| `sirkelfylt cx cy r` | En fylt sirkel |
 | `rektangel x y w h` | En rektangelkontur |
-| `rektangel_fylt x y w h` | Et fylt rektangel |
+| `rektangelfylt x y w h` | Et fylt rektangel |
 | `polygon x1 y1 x2 y2 ...` | En lukket kontur |
-| `polygon_fylt x1 y1 x2 y2 ...` | En fylt form |
+| `polygonfylt x1 y1 x2 y2 ...` | En fylt form |
 | `prikk x y` | Én fast prikk |
 | `flekk x y` | Én svak flekk |
 
 Her er et enkelt hus:
 
 ```crayon
--- locale nb
+-- version 1
+-- translate fullpolygon polygonfylt
+-- translate fullrectangle rektangelfylt
+-- translate pen penn
+
 penn brown
-rektangel_fylt 550 600 400 300
+rektangelfylt 550 600 400 300
 penn red
-polygon_fylt 520 600 750 420 980 600
+polygonfylt 520 600 750 420 980 600
 penn black
-rektangel_fylt 700 760 100 140
+rektangelfylt 700 760 100 140
 penn lightyellow
-rektangel_fylt 590 670 80 80
-rektangel_fylt 830 670 80 80
+rektangelfylt 590 670 80 80
+rektangelfylt 830 670 80 80
 ```
 
 ## 3. Farger
@@ -59,11 +67,15 @@ rektangel_fylt 830 670 80 80
 Bruk X11-fargenavn som `red`, `skyblue`, `lightyellow` eller `light goldenrod yellow`. Navn med flere ord trenger anførselstegn. Du kan også bruke heksfarger: `#f00` er rødt, og `#FF0000` er samme røde farge.
 
 ```crayon
--- locale nb
+-- version 1
+-- translate fullcircle sirkelfylt
+-- translate line linje
+-- translate pen penn
+
 penn "light goldenrod yellow"
 linje 100 100 500 500
 penn #2a9d8f
-sirkel_fylt 800 600 120
+sirkelfylt 800 600 120
 ```
 
 ## 4. Variabler og matematikk
@@ -71,18 +83,24 @@ sirkel_fylt 800 600 120
 En **variabel** lagrer en verdi slik at du kan bruke den senere. Det gjør bilder lettere å endre.
 
 ```crayon
--- locale nb
+-- version 1
+-- translate fullcircle sirkelfylt
+-- translate pen penn
+
 midt_x = 800
 midt_y = 600
 radius = 120
 penn orange
-sirkel_fylt midt_x midt_y radius
+sirkelfylt midt_x midt_y radius
 ```
 
 Du kan regne med `+`, `-`, `*` og `/`:
 
 ```crayon
--- locale nb
+-- version 1
+-- translate line linje
+-- translate pen penn
+
 start = 300
 slutt_x = start + 500
 penn blue
@@ -94,14 +112,21 @@ linje start 900 slutt_x 900
 `hvis` kjører noen linjer bare når noe er sant. `ellers` kjører andre linjer ellers. `slutt` avslutter `hvis`.
 
 ```crayon
--- locale nb
+-- version 1
+-- translate drawtext skrivtekst
+-- translate else ellers
+-- translate end slutt
+-- translate if hvis
+-- translate pen penn
+-- translate then så
+
 poeng = 7
 hvis poeng > 5 så
   penn green
-  skriv_tekst "Bra jobbet!"
+  skrivtekst "Bra jobbet!"
 ellers
   penn red
-  skriv_tekst "Prøv igjen"
+  skrivtekst "Prøv igjen"
 slutt
 ```
 
@@ -110,11 +135,19 @@ slutt
 En `løkke` gjentar linjene inni seg til noe stopper den. `stopp` forlater løkken. `slutt` avslutter løkken.
 
 ```crayon
--- locale nb
+-- version 1
+-- translate break stopp
+-- translate end slutt
+-- translate fullcircle sirkelfylt
+-- translate if hvis
+-- translate loop løkke
+-- translate pen penn
+-- translate then så
+
 penn blue
 x = 100
 løkke
-  sirkel_fylt x 300 20
+  sirkelfylt x 300 20
   x = x + 60
   hvis x > 1000 så
     stopp
@@ -124,23 +157,35 @@ slutt
 
 ## 7. Animasjon med snu
 
-Crayon kan vise bilder som i en flipbok. `animasjon` starter flipboken. Hver gang du kaller `snu`, viser Crayon den gjeldende tegningen og venter på neste bilde. `animasjon_av` stopper.
+Crayon kan vise bilder som i en flipbok. `animasjon` starter flipboken. Hver gang du kaller `snu`, viser Crayon den gjeldende tegningen og venter på neste bilde. `animasjonav` stopper.
 
 ```crayon
--- locale nb
+-- version 1
+-- translate break stopp
+-- translate clear tøm
+-- translate end slutt
+-- translate flip snu
+-- translate flipoff animasjonav
+-- translate flipon animasjon
+-- translate fullcircle sirkelfylt
+-- translate if hvis
+-- translate loop løkke
+-- translate pen penn
+-- translate then så
+
 animasjon 30
 bilde = 0
 løkke
   tøm skyblue
   penn yellow
-  sirkel_fylt 200 + bilde * 8 300 80
+  sirkelfylt 200 + bilde * 8 300 80
   bilde = bilde + 1
   hvis bilde > 100 så
     stopp
   slutt
   snu
 slutt
-animasjon_av
+animasjonav
 ```
 
 Tallet etter `animasjon` er bildefrekvensen: 30 bilder per sekund.
@@ -150,7 +195,21 @@ Tallet etter `animasjon` er bildefrekvensen: 30 bilder per sekund.
 Nå setter vi alt sammen. Dette programmet tegner et hus, en sol og tre personer. Solen beveger seg over himmelen, og personene vinker.
 
 ```crayon
--- locale nb
+-- version 1
+-- translate clear tøm
+-- translate else ellers
+-- translate end slutt
+-- translate flip snu
+-- translate flipon animasjon
+-- translate fullcircle sirkelfylt
+-- translate fullpolygon polygonfylt
+-- translate fullrectangle rektangelfylt
+-- translate if hvis
+-- translate line linje
+-- translate loop løkke
+-- translate pen penn
+-- translate then så
+
 animasjon 30
 bilde = 0
 solx = 250
@@ -160,7 +219,7 @@ løkke
 
   -- sol og stråler
   penn yellow
-  sirkel_fylt solx 240 90
+  sirkelfylt solx 240 90
   linje solx - 140 240 solx - 100 240
   linje solx + 100 240 solx + 140 240
   linje solx 100 solx 140
@@ -172,34 +231,34 @@ løkke
 
   -- bakken
   penn green
-  rektangel_fylt 0 900 1600 300
+  rektangelfylt 0 900 1600 300
 
   -- huset
   penn brown
-  rektangel_fylt 550 600 400 300
+  rektangelfylt 550 600 400 300
   penn red
-  polygon_fylt 520 600 750 420 980 600
+  polygonfylt 520 600 750 420 980 600
   penn black
-  rektangel_fylt 700 760 100 140
+  rektangelfylt 700 760 100 140
   penn lightyellow
-  rektangel_fylt 590 670 80 80
-  rektangel_fylt 830 670 80 80
+  rektangelfylt 590 670 80 80
+  rektangelfylt 830 670 80 80
 
   -- folkene
   vink = bilde % 20
 
   penn black
-  sirkel_fylt 1120 760 35
+  sirkelfylt 1120 760 35
   linje 1120 795 1120 910
   linje 1120 910 1090 990
   linje 1120 910 1150 990
 
-  sirkel_fylt 1320 740 35
+  sirkelfylt 1320 740 35
   linje 1320 775 1320 900
   linje 1320 900 1290 980
   linje 1320 900 1350 980
 
-  sirkel_fylt 1220 850 25
+  sirkelfylt 1220 850 25
   linje 1220 875 1220 960
   linje 1220 960 1200 1010
   linje 1220 960 1240 1010
@@ -231,21 +290,28 @@ Solen beveger seg fordi `solx` endrer seg hvert bilde. Armene endrer seg fordi `
 
 ## 9. Tekst
 
-`skriv_tekst` skriver tekst ved markøren og går videre til neste linje:
+`skrivtekst` skriver tekst ved markøren og går videre til neste linje:
 
 ```crayon
--- locale nb
+-- version 1
+-- translate drawtext skrivtekst
+-- translate pen penn
+
 penn black
-skriv_tekst "Hei!"
-skriv_tekst "Crayon kan skrive også."
+skrivtekst "Hei!"
+skrivtekst "Crayon kan skrive også."
 ```
 
 Tekststiler er ord som `fet`, `kursiv`, `understreket`, `tynn`, `tung`, `kondensert` og `utvidet`.
 
 ```crayon
--- locale nb
-skriv_tekst "Stor nyhet" fet
-skriv_tekst "En stille melding" kursiv
+-- version 1
+-- translate bold fet
+-- translate drawtext skrivtekst
+-- translate italic kursiv
+
+skrivtekst "Stor nyhet" fet
+skrivtekst "En stille melding" kursiv
 ```
 
 ## 10. Når noe går galt

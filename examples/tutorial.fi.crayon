@@ -1,4 +1,92 @@
--- locale fi
+-- version 1
+-- translate and ja
+-- translate arc kaari
+-- translate backspace askelpalautin
+-- translate black musta
+-- translate blot tahra
+-- translate bold lihavoitu
+-- translate break katkaise
+-- translate circle ympyrä
+-- translate clear tyhjennä
+-- translate condensed kapea
+-- translate continue jatka
+-- translate do tee
+-- translate dot piste
+-- translate down alas
+-- translate drawtext kirjoitateksti
+-- translate else muuten
+-- translate elseif muutenjos
+-- translate end loppu
+-- translate expanded leveä
+-- translate false epätosi
+-- translate flip käännä
+-- translate flipoff animaatiopois
+-- translate flipon animaatio
+-- translate floodfill täytä
+-- translate for kierrä
+-- translate fps ips
+-- translate fullarc kaaritäytetty
+-- translate fullcircle ympyrätäytetty
+-- translate fullpolygon monikulmiotäytetty
+-- translate fullrectangle suorakaidetäytetty
+-- translate function funktio
+-- translate gp ohjain
+-- translate gpaxis ohjainakseli
+-- translate gpconnected ohjainyhdistetty
+-- translate gpdown ohjainpainettu
+-- translate gpup ohjainvapautettu
+-- translate heavy raskas
+-- translate help ohje
+-- translate if jos
+-- translate in sisällä
+-- translate italic kursiivi
+-- translate key näppäin
+-- translate keydown näppäinpainettu
+-- translate keyup näppäinvapautettu
+-- translate left vasen
+-- translate leftx vasenx
+-- translate lefty vaseny
+-- translate light kevyt
+-- translate line viiva
+-- translate local paikallinen
+-- translate loop silmukka
+-- translate lthumb vasentikku
+-- translate medium keskitaso
+-- translate middle keski
+-- translate mouseclick hiirenklikkaus
+-- translate mousedown hiiripainettu
+-- translate nil tyhjä
+-- translate normal normaali
+-- translate not ei
+-- translate or tai
+-- translate pen kynä
+-- translate playmusic soitamusiikki
+-- translate playnote soitanuotti
+-- translate playsound soitaääni
+-- translate polygon monikulmio
+-- translate print tulosta
+-- translate rectangle suorakaide
+-- translate regular tavallinen
+-- translate repeat toista
+-- translate return palauta
+-- translate right oikea
+-- translate rightx oikeax
+-- translate righty oikeay
+-- translate rthumb oikeatikku
+-- translate savepng tallennapng
+-- translate select valitse
+-- translate semibold puolilihavoitu
+-- translate setting asetus
+-- translate shift vaihto
+-- translate space väli
+-- translate then niin
+-- translate thickness paksuus
+-- translate thin ohut
+-- translate true tosi
+-- translate underline alleviivattu
+-- translate until kunnes
+-- translate up ylös
+-- translate while kun
 
 -- =============================================================================
 -- Crayon-opetusohjelma
@@ -33,41 +121,42 @@ silmukka
     -- ── Aurinko ───────────────────────────────────────────────────────
     -- `kynä` valitsee värin, jota kaikki sen jälkeinen piirtäminen käyttää.
     kynä yellow
-    -- `ympyrä_täytetty cx cy r` piirtää TÄYDEN kiekon, jonka keskipiste on (cx, cy).
-    ympyrä_täytetty 1400 120 80
+    -- `ympyrätäytetty cx cy r` piirtää TÄYDEN kiekon, jonka keskipiste on (cx, cy).
+    ympyrätäytetty 1400 120 80
 
     -- ── Puu ───────────────────────────────────────────────────────────
     kynä sienna                          -- ruskea runkoa varten
-    suorakaide_täytetty 220 700 60 220   -- runko: x, y, leveys, korkeus
+    suorakaidetäytetty 220 700 60 240   -- runko: x, y, leveys, korkeus
     kynä forestgreen                     -- vihreä lehtiä varten
-    ympyrä_täytetty 250 640 90           -- kolme lehtimöykkyä
-    ympyrä_täytetty 200 700 70
-    ympyrä_täytetty 300 700 70
+    ympyrätäytetty 250 640 90           -- kolme lehtimöykkyä
+    ympyrätäytetty 200 700 70
+    ympyrätäytetty 300 700 70
 
     -- ── Talo ──────────────────────────────────────────────────────────
     kynä white
-    suorakaide_täytetty 700 700 320 240  -- seinät
+    suorakaidetäytetty 700 700 320 240  -- seinät
     kynä firebrick
-    -- `monikulmio_täytetty x1 y1 x2 y2 ...` täyttää muodon kulmapisteidensä kautta.
-    monikulmio_täytetty 680 700 1020 700 850 560 -- kolmiomainen katto
+    -- `monikulmiotäytetty x1 y1 x2 y2 ...` täyttää muodon kulmapisteidensä kautta.
+    monikulmiotäytetty 640 700 1080 700 850 560 -- kolmiomainen katto
     kynä saddlebrown
-    suorakaide_täytetty 820 820 80 120   -- ovi
+    suorakaidetäytetty 820 820 80 120   -- ovi
     kynä lightblue
-    suorakaide_täytetty 740 740 60 60    -- ikkuna
+    suorakaidetäytetty 740 740 60 60    -- ikkuna
+    suorakaidetäytetty 915 740 60 60    -- ikkuna
 
     -- ── Maa ────────────────────────────────────────────────────────────
     kynä limegreen
-    suorakaide_täytetty 0 940 1600 260   -- ruoho sivun alareunassa
+    suorakaidetäytetty 0 940 1600 260   -- ruoho sivun alareunassa
 
     -- ── Liikkuva auto ─────────────────────────────────────────────────
     -- Auto koostuu muutamasta suorakaiteesta ja kahdesta ympyrästä, kaikki
     -- sijoitettu `car_x`:n avulla, joten `car_x` liikuttaa koko autoa.
     kynä red
-    suorakaide_täytetty car_x 880 220 60         -- kori
-    suorakaide_täytetty (car_x + 30) 840 120 40  -- ohjaamo
+    suorakaidetäytetty car_x 880 220 60         -- kori
+    suorakaidetäytetty (car_x + 30) 840 120 40  -- ohjaamo
     kynä black
-    ympyrä_täytetty (car_x + 40) 940 30          -- etupyörä
-    ympyrä_täytetty (car_x + 180) 940 30         -- takapyörä
+    ympyrätäytetty (car_x + 40) 940 30          -- etupyörä
+    ympyrätäytetty (car_x + 180) 940 30         -- takapyörä
 
     -- Siirrä autoa oikealle ja palauta se vasemmalle, kun se on ajanut ulos
     -- sivusta (sivu on 1600 leveä).
@@ -76,10 +165,10 @@ silmukka
         car_x = -300
     loppu
 
-    -- `kirjoita_teksti` kirjoittaa yhden tekstirivin. Koska `tyhjennä` nollasi
+    -- `kirjoitateksti` kirjoittaa yhden tekstirivin. Koska `tyhjennä` nollasi
     -- tekstikohdistimen, tämä otsikko pysyy ylävasemmalla joka kuvassa.
     kynä darkblue
-    kirjoita_teksti "Minun Crayon-taloni" lihavoitu
+    kirjoitateksti "Minun Crayon-taloni" lihavoitu
 
     -- `käännä` on kuvan loppu: näytä piirretty kuva ja odota seuraavaa. Jokaisen
     -- animaatiosilmukan tulee päättyä `käännä`.

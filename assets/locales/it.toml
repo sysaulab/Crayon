@@ -10,13 +10,13 @@ continue = "continua"
 if = "se"
 then = "allora"
 else = "altrimenti"
-elseif = "altrimenti_se"
+elseif = "altrimentise"
 while = "mentre"
 for = "per"
 in = "in"
 do = "fai"
 repeat = "ripeti"
-until = "fino_a"
+until = "finoa"
 function = "funzione"
 return = "ritorna"
 local = "locale"
@@ -37,31 +37,31 @@ circle = "cerchio"
 arc = "arco"
 rectangle = "rettangolo"
 polygon = "poligono"
-fullrectangle = "rettangolo_pieno"
-fullpolygon = "poligono_pieno"
-fullcircle = "cerchio_pieno"
-fullarc = "arco_pieno"
-flood_fill = "riempi"
-flip_on = "animazione"
+fullrectangle = "rettangolopieno"
+fullpolygon = "poligonopieno"
+fullcircle = "cerchiopieno"
+fullarc = "arcopieno"
+floodfill = "riempi"
+flipon = "animazione"
 flip = "gira"
-flip_off = "ferma_animazione"
+flipoff = "fermaanimazione"
 fps = "ips"
 clear = "pulisci"
-save_png = "salva_png"
-drawtext = "disegna_testo"
-playmusic = "suona_musica"
-playsound = "riproduci_suono"
-playnote = "suona_nota"
+savepng = "salvapng"
+drawtext = "disegnatesto"
+playmusic = "suonamusica"
+playsound = "riproducisuono"
+playnote = "suonanota"
 gp = "controller"
-gpdown = "controller_premuto"
-gpup = "controller_lasciato"
-gpaxis = "controller_asse"
-gpconnected = "controller_connesso"
+gpdown = "controllerpremuto"
+gpup = "controllerlasciato"
+gpaxis = "controllerasse"
+gpconnected = "controllerconnesso"
 key = "tasto"
-keydown = "tasto_premuto"
-keyup = "tasto_lasciato"
-mouse_down = "mouse_premuto"
-mouse_click = "mouse_clic"
+keydown = "tastopremuto"
+keyup = "tastolasciato"
+mousedown = "mousepremuto"
+mouseclick = "mouseclic"
 setting = "impostazione"
 help = "aiuto"
 print = "stampa"
@@ -87,18 +87,18 @@ su = "up"
 "giù" = "down"
 avvia = "start"
 seleziona = "select"
-grilletto_sinistro = "lt"
-grilletto_sinistro2 = "lt2"
-grilletto_destro = "rt"
-grilletto_destro2 = "rt2"
-leva_sinistra = "lthumb"
-leva_destra = "rthumb"
+grillettosinistro = "lt"
+grillettosinistro2 = "lt2"
+grillettodestro = "rt"
+grillettodestro2 = "rt2"
+levasinistra = "lthumb"
+levadestra = "rthumb"
 
 [values.axes]
-asse_sinistro_x = "leftx"
-asse_sinistro_y = "lefty"
-asse_destro_x = "rightx"
-asse_destro_y = "righty"
+assesinistrox = "leftx"
+assesinistroy = "lefty"
+assedestrox = "rightx"
+assedestroy = "righty"
 
 [values.mouse]
 sinistra = "left"
@@ -115,7 +115,7 @@ regolare = "regular"
 normale = "normal"
 medio = "medium"
 semigrassetto = "semibold"
-extra_grassetto = "heavy"
+extragrassetto = "heavy"
 nerissimo = "black"
 condensato = "condensed"
 espanso = "expanded"
@@ -127,6 +127,9 @@ new_lua = "Nuovo Lua"
 open = "Apri…"
 save = "Salva"
 save_as = "Salva come…"
+share = "Condividi…"
+rename = "Rinomina…"
+delete = "Elimina…"
 close_window = "Chiudi finestra"
 quit = "Esci"
 about = "Informazioni su {app}"
@@ -141,12 +144,35 @@ reference = "Riferimento all'API Lua"
 telemetry = "Telemetria"
 games = "Giochi"
 tutorial = "Tutorial"
+edit = "Modifica"
+select_all = "Seleziona tutto"
+find = "Trova…"
 show_hide = "Mostra/Nascondi"
 insert = "Inserisci"
 color_picker = "Selettore colore…"
 color_by_name = "Colore per nome…"
 language = "Linguaggio"
 api = "API"
+
+[app.find]
+placeholder = "Digita per trovare"
+hint = "Invio successivo · Esc chiudi"
+no_matches = "Nessun risultato"
+count = "{current} di {total}"
+
+[app.welcome]
+subtitle = "Disegna immagini con il codice."
+play = "Gioca"
+no_games = "Nessun gioco trovato"
+your_scripts = "I tuoi script"
+included = "Inclusi"
+no_scripts = "Nessuno script"
+copy_hint = "Modificare uno script incluso salva una copia che puoi modificare."
+copy_failed = "Impossibile copiare «{path}»: {detail}"
+open_in_finder = "Apri nel Finder"
+open_folder = "Apri cartella"
+open_failed = "Impossibile aprire la cartella: {detail}"
+
 
 [app.picker]
 title = "Selettore colore"
@@ -184,6 +210,8 @@ empty_hint = "Scrivi il programma, poi premi ESC per girare la pagina ed eseguir
 saved = "salvato {path}"
 save_failed = "impossibile salvare «{path}»: {detail}"
 no_path = "questo script non ha ancora un file; usa Salva come"
+rename_hint = "Invio rinomina · Esc annulla"
+renamed = "«{old}» rinominato in «{new}»"
 
 [app.dialogs]
 unsaved_title = "Modifiche non salvate"
@@ -195,6 +223,32 @@ open_title = "Apri uno script Crayon"
 open_filter = "Script Crayon e Lua"
 audio_title = "Uscita audio"
 audio_missing = "Il dispositivo audio «{name}» non è disponibile; verrà usata l'uscita predefinita."
+delete_title = "Elimina script"
+delete_text = "Eliminare «{name}»? L'operazione non può essere annullata."
+delete_unsaved_text = "Eliminare «{name}»? Le modifiche non salvate andranno perse. L'operazione non può essere annullata."
+share_save_text = "Salvare le modifiche a {name} prima di condividere?"
+
+[app.file]
+untitled = "Questo script non ha ancora un file."
+not_user = "Solo gli script nella cartella Crayon possono essere rinominati o eliminati."
+bundled = "Gli script inclusi sono di sola lettura; salva prima una copia."
+read_only = "Questo script è di sola lettura."
+name_empty = "Inserisci un nome di file."
+name_invalid = "Il nome di file non è valido."
+name_invalid_char = "Un nome di file non può contenere «{char}»."
+name_reserved = "Questo nome è riservato in Windows."
+name_trailing = "Un nome di file non può terminare con un punto o uno spazio."
+name_stem = "Inserisci un nome prima dell'estensione."
+name_dotted_lua = "Un nome .lua non può contenere punti prima dell'estensione."
+name_exists = "«{name}» esiste già."
+name_open = "«{name}» è già aperto in un'altra finestra."
+rename_failed = "Impossibile rinominare «{name}»: {detail}"
+delete_failed = "Impossibile eliminare «{name}»: {detail}"
+settings_warning = "Impossibile aggiornare le impostazioni dello script: {detail}"
+
+[app.share]
+not_user = "Solo gli script modificabili nella cartella Crayon possono essere condivisi."
+failed = "Impossibile condividere lo script: {detail}"
 
 [app.warnings]
 read_failed = "Impossibile leggere lo script «{path}»: {detail}"
@@ -218,8 +272,6 @@ audio_unavailable = "il dispositivo audio «{requested}» non è disponibile; ve
 "locale.duplicate" = "la lingua «{origin}» ripete la parola «{word}»"
 "locale.collision" = "la lingua «{origin}» riusa la parola «{word}»"
 "locale.value_collision" = "la lingua «{origin}» usa la parola riservata «{word}» come valore"
-"transpile.unknown_locale" = "lingua sconosciuta «{code}»"
-"transpile.malformed_directive" = "direttiva di lingua non valida (atteso: -- locale it)"
 "transpile.english_keyword" = "la parola chiave inglese «{word}» non è consentita qui; usa «{suggestion}»"
 "transpile.english_command" = "il comando inglese «{word}» non è consentito qui; usa «{suggestion}»"
 "transpile.unknown_word" = "parola sconosciuta «{word}»; volevi dire «{suggestion}»?"
@@ -267,11 +319,11 @@ audio_unavailable = "il dispositivo audio «{requested}» non è disponibile; ve
 "setting.key_utf8" = "la chiave deve essere UTF-8 valida"
 "setting.key_missing" = "manca la chiave (usa impostazione(chiave) o impostazione(chiave, valore))"
 "setting.key_type" = "la chiave deve essere una stringa (ricevuto {got})"
-"api.save_png.write" = "impossibile scrivere «{path}»: {detail}"
-"api.save_png.saved" = "salvato {path}"
+"api.savepng.write" = "impossibile scrivere «{path}»: {detail}"
+"api.savepng.saved" = "salvato {path}"
 "api.canvas.too_large" = "larghezza e altezza devono essere al massimo {limit} (ricevuto {width}x{height})"
-"api.drawtext.missing" = "manca il testo (usa disegna_testo(testo, attributi?, colore?))"
-"api.drawtext.too_many" = "troppi argomenti (usa disegna_testo(testo, attributi?, colore?))"
+"api.drawtext.missing" = "manca il testo (usa disegnatesto(testo, attributi?, colore?))"
+"api.drawtext.too_many" = "troppi argomenti (usa disegnatesto(testo, attributi?, colore?))"
 "api.path.string" = "il percorso deve essere una stringa (ricevuto {got})"
 "api.music.loop_bool" = "l'argomento 1 (enabled) deve essere un booleano (ricevuto {got})"
 "api.sound.value" = "era atteso un id suono o un percorso (ricevuto {got})"
@@ -314,10 +366,10 @@ DISEGNO
   poligono(x1,y1, x2,y2, ...)              contorno chiuso
   punto(x,y[,colore])    un punto pieno
   macchia(x,y)           un segno tenue
-  rettangolo_pieno(x,y,w,h)                 rettangolo pieno
-  cerchio_pieno(cx,cy,r[,colore])           cerchio pieno
-  arco_pieno(cx,cy,r,a0,a1[,colore])        settore pieno
-  poligono_pieno(x1,y1, x2,y2, ...[,colore]) poligono pieno
+  rettangolopieno(x,y,w,h)                 rettangolo pieno
+  cerchiopieno(cx,cy,r[,colore])           cerchio pieno
+  arcopieno(cx,cy,r,a0,a1[,colore])        settore pieno
+  poligonopieno(x1,y1, x2,y2, ...[,colore]) poligono pieno
   riempi(x,y)            riempie la zona con il colore della penna
   pulisci([colore])      cancella la pagina, eventualmente colorata
 
@@ -327,26 +379,26 @@ PENNA
   colori: nomi X11 in inglese (red, skyblue, ...) o #f00 / #FF0000
 
 TESTO
-  disegna_testo("ciao"[, stile[, colore]])
+  disegnatesto("ciao"[, stile[, colore]])
   stili: grassetto corsivo sottolineato sottile leggero regolare normale
-         medio semigrassetto extra_grassetto nerissimo condensato espanso
+         medio semigrassetto extragrassetto nerissimo condensato espanso
 
 ANIMAZIONE
-  animazione([ips])   gira()   ferma_animazione()   ips(n)
+  animazione([ips])   gira()   fermaanimazione()   ips(n)
 
 AUDIO
-  suona_musica("canzone.mid")   riproduci_suono("pop.wav")
-  suona_nota(C4[, secondi])
+  suonamusica("canzone.mid")   riproducisuono("pop.wav")
+  suonanota(C4[, secondi[, volume]])
 
 INGRESSI
-  tasto(nome)   tasto_premuto(nome)   tasto_lasciato(nome)
-  mouse_premuto(bottone)   mouse_clic(bottone)
-  controller(nome)   controller_premuto(nome)   controller_lasciato(nome)
-  controller_asse(nome)   controller_connesso()
+  tasto(nome)   tastopremuto(nome)   tastolasciato(nome)
+  mousepremuto(bottone)   mouseclic(bottone)
+  controller(nome)   controllerpremuto(nome)   controllerlasciato(nome)
+  controllerasse(nome)   controllerconnesso()
 
 USCITA E IMPOSTAZIONI
   stampa(valore)         scrive una riga nell'uscita
-  salva_png("uscita.png")
+  salvapng("uscita.png")
   impostazione()   impostazione(chiave)   impostazione(chiave, valore)
 
 AIUTO
@@ -391,10 +443,10 @@ penna(colore[, spessore])
 """
 
 [help.topics.drawtext]
-name = "disegna_testo"
+name = "disegnatesto"
 aliases = []
 text = """
-disegna_testo(testo[, stile[, colore]])
+disegnatesto(testo[, stile[, colore]])
   Scrive testo nella posizione del cursore. Gli stili sono parole come
   grassetto, corsivo o sottolineato.
 """
@@ -403,7 +455,7 @@ disegna_testo(testo[, stile[, colore]])
 name = "tasto"
 aliases = []
 text = """
-tasto(nome) / tasto_premuto(nome) / tasto_lasciato(nome)
+tasto(nome) / tastopremuto(nome) / tastolasciato(nome)
   Controlla se un tasto è premuto, appena premuto o appena rilasciato.
   Nomi: sinistra, destra, su, giù, spazio, invio, esc, ...
 """

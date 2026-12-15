@@ -1,4 +1,90 @@
--- locale pt
+-- version 1
+-- translate and e
+-- translate arc arco
+-- translate black preto
+-- translate blot mancha
+-- translate bold negrito
+-- translate break parar
+-- translate circle círculo
+-- translate clear limpar
+-- translate condensed condensado
+-- translate continue continuar
+-- translate do fazer
+-- translate dot ponto
+-- translate down baixo
+-- translate drawtext desenhartexto
+-- translate else senão
+-- translate elseif senãose
+-- translate end fim
+-- translate expanded expandido
+-- translate false falso
+-- translate flip girar
+-- translate flipoff pararanimação
+-- translate flipon animação
+-- translate floodfill preencher
+-- translate for para
+-- translate fps ips
+-- translate fullarc arcopreenchido
+-- translate fullcircle círculopreenchido
+-- translate fullpolygon polígonopreenchido
+-- translate fullrectangle retângulopreenchido
+-- translate function função
+-- translate gp gamepad
+-- translate gpaxis gamepadeixo
+-- translate gpconnected gamepadconectado
+-- translate gpdown gamepadpressionado
+-- translate gpup gamepadsolto
+-- translate heavy pesado
+-- translate help ajuda
+-- translate if se
+-- translate in em
+-- translate italic itálico
+-- translate key tecla
+-- translate keydown teclapressionada
+-- translate keyup teclasolta
+-- translate left esquerda
+-- translate left esquerdo
+-- translate leftx esquerdax
+-- translate lefty esquerday
+-- translate light leve
+-- translate line linha
+-- translate loop ciclo
+-- translate lthumb stickesquerdo
+-- translate medium médio
+-- translate middle meio
+-- translate mouseclick cliquemouse
+-- translate mousedown mousepressionado
+-- translate nil nulo
+-- translate not não
+-- translate or ou
+-- translate pen caneta
+-- translate playmusic tocarmúsica
+-- translate playnote tocarnota
+-- translate playsound tocarsom
+-- translate polygon polígono
+-- translate print imprimir
+-- translate rectangle retângulo
+-- translate repeat repetir
+-- translate return retornar
+-- translate right direita
+-- translate right direito
+-- translate rightx direitax
+-- translate righty direitay
+-- translate rthumb stickdireito
+-- translate savepng salvarpng
+-- translate select selecionar
+-- translate semibold seminegrito
+-- translate setting configuração
+-- translate space espaço
+-- translate start início
+-- translate then então
+-- translate thickness espessura
+-- translate thin fino
+-- translate true verdadeiro
+-- translate underline sublinhado
+-- translate until até
+-- translate up cima
+-- translate while enquanto
 
 -- =============================================================================
 -- Tutorial do Crayon
@@ -34,41 +120,42 @@ ciclo
     -- ── O sol ─────────────────────────────────────────────────────────
     -- `caneta` escolhe a cor usada por tudo o que for desenhado a seguir.
     caneta yellow
-    -- `círculo_preenchido cx cy r` desenha um disco CHEIO centrado em (cx, cy).
-    círculo_preenchido 1400 120 80
+    -- `círculopreenchido cx cy r` desenha um disco CHEIO centrado em (cx, cy).
+    círculopreenchido 1400 120 80
 
     -- ── A árvore ───────────────────────────────────────────────────────
     caneta sienna                          -- um castanho para o tronco
-    retângulo_preenchido 220 700 60 220    -- tronco: x, y, largura, altura
+    retângulopreenchido 220 700 60 240    -- tronco: x, y, largura, altura
     caneta forestgreen                     -- um verde para as folhas
-    círculo_preenchido 250 640 90          -- três tufos de folhas
-    círculo_preenchido 200 700 70
-    círculo_preenchido 300 700 70
+    círculopreenchido 250 640 90          -- três tufos de folhas
+    círculopreenchido 200 700 70
+    círculopreenchido 300 700 70
 
     -- ── A casa ─────────────────────────────────────────────────────────
     caneta white
-    retângulo_preenchido 700 700 320 240   -- as paredes
+    retângulopreenchido 700 700 320 240   -- as paredes
     caneta firebrick
-    -- `polígono_preenchido x1 y1 x2 y2 ...` preenche uma forma pelos seus vértices.
-    polígono_preenchido 680 700 1020 700 850 560 -- um telhado triangular
+    -- `polígonopreenchido x1 y1 x2 y2 ...` preenche uma forma pelos seus vértices.
+    polígonopreenchido 640 700 1080 700 850 560 -- um telhado triangular
     caneta saddlebrown
-    retângulo_preenchido 820 820 80 120     -- a porta
+    retângulopreenchido 820 820 80 120     -- a porta
     caneta lightblue
-    retângulo_preenchido 740 740 60 60      -- uma janela
+    retângulopreenchido 740 740 60 60      -- uma janela
+    retângulopreenchido 915 740 60 60      -- uma janela
 
     -- ── O chão ─────────────────────────────────────────────────────────
     caneta limegreen
-    retângulo_preenchido 0 940 1600 260     -- a relva na parte de baixo
+    retângulopreenchido 0 940 1600 260     -- a relva na parte de baixo
 
     -- ── O carro em movimento ──────────────────────────────────────────
     -- O carro é feito de alguns retângulos e dois círculos, todos posicionados
     -- com `car_x`, por isso mexer `car_x` move o carro inteiro.
     caneta red
-    retângulo_preenchido car_x 880 220 60          -- a carroçaria
-    retângulo_preenchido (car_x + 30) 840 120 40   -- a cabina
+    retângulopreenchido car_x 880 220 60          -- a carroçaria
+    retângulopreenchido (car_x + 30) 840 120 40   -- a cabina
     caneta black
-    círculo_preenchido (car_x + 40) 940 30         -- a roda da frente
-    círculo_preenchido (car_x + 180) 940 30        -- a roda de trás
+    círculopreenchido (car_x + 40) 940 30         -- a roda da frente
+    círculopreenchido (car_x + 180) 940 30        -- a roda de trás
 
     -- Move o carro para a direita e devolve-o à esquerda quando sai da página
     -- (a página tem 1600 de largura).
@@ -77,10 +164,10 @@ ciclo
         car_x = -300
     fim
 
-    -- `desenhar_texto` escreve uma linha de texto. Como `limpar` repôs o cursor
+    -- `desenhartexto` escreve uma linha de texto. Como `limpar` repôs o cursor
     -- de texto, este título fica no canto superior esquerdo em cada quadro.
     caneta darkblue
-    desenhar_texto "Minha Casa Crayon" negrito
+    desenhartexto "Minha Casa Crayon" negrito
 
     -- `girar` é o fim do quadro: mostra o que foi desenhado e espera pelo
     -- próximo. Cada ciclo de animação deve terminar com `girar`.

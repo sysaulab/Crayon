@@ -13,6 +13,8 @@ mod colors;
 mod config;
 mod crayon_lang;
 mod editor;
+mod editor_state;
+mod file_ops;
 mod hash;
 mod help;
 mod i18n;
@@ -40,14 +42,23 @@ mod settings_view;
 #[cfg(target_os = "macos")]
 mod settings_window;
 mod shader;
+#[cfg(target_os = "macos")]
+mod share;
+mod storage;
 mod text;
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 mod tray;
 #[cfg(not(target_os = "macos"))]
 mod viewer;
+mod welcome;
+mod welcome_layout;
+#[cfg(not(target_os = "macos"))]
+mod welcome_view;
+#[cfg(target_os = "macos")]
+mod welcome_window;
 
 use std::collections::HashMap;
-#[cfg(not(target_os = "windows"))]
+#[cfg(all(not(target_os = "windows"), not(unix)))]
 use std::io::IsTerminal;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -87,7 +98,7 @@ struct Cli {
     #[arg(long, value_enum)]
     paper: Option<PaperStyle>,
     /// UI language for this launch (for example fr). Scripts use their own
-    /// `-- locale` header.
+    /// `-- version` and `-- translate` header comments.
     #[arg(long, value_name = "CODE")]
     locale: Option<String>,
 
@@ -105,7 +116,7 @@ struct Cli {
 fn crayon_to_lua(source: &str, destination: &str) -> Result<(), String> {
     let src =
         std::fs::read_to_string(source).map_err(|e| format!("cannot read '{source}': {e}"))?;
-    let user_locales = crate::settings::home_dir().map(|home| home.join(".crayon").join("locales"));
+    let user_locales = crate::storage::locales_dir();
     let locales = LocaleRegistry::load(user_locales.as_deref());
     let mut lua = crate::crayon_lang::transpile(&src, &locales, None)
         .map_err(|error| format!("{source}:{}: {}", error.line, error.message))?
@@ -233,6 +244,9 @@ struct App {
     order: Vec<WindowId>,
     focused: Option<WindowId>,
     last_focused: Option<WindowId>,
+    /// Window whose music was paused because it lost focus (same-window
+    /// refocus resumes it; a different window clears it like before).
+    paused_music_window: Option<WindowId>,
     installed_menu: Option<WindowId>,
     fallback_menu: Option<MenuManager>,
     #[cfg(any(target_os = "windows", target_os = "linux"))]
@@ -243,6 +257,10 @@ struct App {
     settings: Option<crate::settings_view::SettingsView>,
     #[cfg(not(target_os = "macos"))]
     color_palette: Option<crate::color_palette_view::ColorPaletteView>,
+    #[cfg(target_os = "macos")]
+    welcome_window: Option<welcome_window::WelcomeWindow>,
+    #[cfg(not(target_os = "macos"))]
+    welcome_view: Option<welcome_view::WelcomeView>,
     next_key: u64,
     bootstrapped: bool,
     initial_file: Option<String>,
@@ -272,14 +290,16 @@ struct App {
     color_palette: Option<color_palette::ColorPaletteWindow>,
     #[cfg(target_os = "macos")]
     color_target: Option<u64>,
+    #[cfg(target_os = "macos")]
+    share_picker: Option<share::SharePicker>,
+    #[cfg(target_os = "macos")]
+    pending_share: Option<std::path::PathBuf>,
     pending_stdin: Vec<String>,
     quitting: bool,
 }
 
 fn same_file(a: &str, b: &str) -> bool {
-    let canonical =
-        |path: &str| std::fs::canonicalize(path).unwrap_or_else(|_| std::path::PathBuf::from(path));
-    canonical(a) == canonical(b)
+    crate::file_ops::same_file(std::path::Path::new(a), std::path::Path::new(b))
 }
 
 impl App {
@@ -289,12 +309,12 @@ impl App {
             .find_map(|(id, state)| (state.key == key).then_some(*id))
     }
 
-    fn window_with_path(&self, path: &str) -> Option<WindowId> {
+    fn window_with_path(&self, path: &std::path::Path) -> Option<WindowId> {
         self.windows.iter().find_map(|(id, state)| {
             state
                 .editor
                 .path()
-                .is_some_and(|open| same_file(open, path))
+                .is_some_and(|open| crate::file_ops::same_file(std::path::Path::new(open), path))
                 .then_some(*id)
         })
     }
@@ -311,6 +331,7 @@ impl App {
         event_loop: &ActiveEventLoop,
         spec: WindowSpec,
     ) -> Option<WindowId> {
+        self.close_welcome();
         let monitor = event_loop
             .primary_monitor()
             .or_else(|| event_loop.available_monitors().next());
@@ -334,20 +355,7 @@ impl App {
                 )
                 .ok()?,
         );
-        let gpu = match &self.gpu {
-            Some(gpu) => gpu.clone(),
-            None => match GpuContext::new() {
-                Ok(gpu) => {
-                    let gpu = Rc::new(gpu);
-                    self.gpu = Some(gpu.clone());
-                    gpu
-                }
-                Err(error) => {
-                    eprintln!("{error}");
-                    return None;
-                }
-            },
-        };
+        let gpu = self.ensure_gpu()?;
         let key = self.next_key;
         self.next_key += 1;
         let output = if self.interactive {
@@ -438,7 +446,16 @@ impl App {
             }
         }
         if !self.preferences.background_windows {
-            self.audio.stop_all();
+            if self.paused_music_window == Some(id) {
+                // The same window is focused again (for example after the app
+                // was deactivated): resume the song where it paused.
+                self.audio.music_focus_gained();
+            } else {
+                // A different window takes focus: drop the previous window's
+                // paused song instead of playing it in this one.
+                self.audio.stop_all();
+            }
+            self.paused_music_window = None;
         }
         self.focused = Some(id);
         self.last_focused = Some(id);
@@ -448,6 +465,11 @@ impl App {
         }
         if let Some(state) = self.windows.get_mut(&id) {
             state.resume();
+            // The bundled games directory may have changed while another app
+            // had focus; keep File > Games in sync with it.
+            state.menu.borrow_mut().refresh_games();
+            // Catch chmod/external deletes while unfocused.
+            state.refresh_file_actions();
         }
         #[cfg(target_os = "macos")]
         self.install_focused_menus();
@@ -463,7 +485,12 @@ impl App {
         self.focused = None;
         self.last_focused = Some(id);
         if !self.preferences.background_windows {
-            self.audio.stop_all();
+            // Pause the song rather than dropping it; refocusing this same
+            // window resumes from the same position. Sound effects are still
+            // stopped, as before.
+            let paused = self.audio.music_focus_lost();
+            self.audio.sound_stop(None);
+            self.paused_music_window = if paused { Some(id) } else { None };
         }
     }
 
@@ -560,32 +587,8 @@ impl App {
         action: AppAction,
     ) {
         match action {
-            AppAction::NewCrayon => {
-                self.create_window(
-                    event_loop,
-                    WindowSpec {
-                        file: None,
-                        new_language: Some(Language::Crayon),
-                        start_back: true,
-                        focus: true,
-                        print_help: false,
-                        reusable: false,
-                    },
-                );
-            }
-            AppAction::NewLua => {
-                self.create_window(
-                    event_loop,
-                    WindowSpec {
-                        file: None,
-                        new_language: Some(Language::Lua),
-                        start_back: true,
-                        focus: true,
-                        print_help: false,
-                        reusable: false,
-                    },
-                );
-            }
+            AppAction::NewCrayon => self.new_script(event_loop, Language::Crayon),
+            AppAction::NewLua => self.new_script(event_loop, Language::Lua),
             AppAction::Open => self.open_dialog(event_loop),
             AppAction::Save => {
                 if let Some(id) = owner.or(self.focused) {
@@ -599,6 +602,38 @@ impl App {
                     if let Some(state) = self.windows.get_mut(&id) {
                         state.save_as_from_menu();
                     }
+                }
+            }
+            #[cfg(target_os = "macos")]
+            AppAction::Share => {
+                if let Some(id) = owner.or(self.focused) {
+                    let path = self
+                        .windows
+                        .get_mut(&id)
+                        .and_then(|state| state.share_request());
+                    if let Some(path) = path {
+                        // Present on the next event-loop turn: the picker is
+                        // documented as needing a mouseDown context, and this
+                        // action arrives from a menu event.
+                        self.pending_share = Some(path);
+                        if let Some(state) = self.windows.get(&id) {
+                            state.window.request_redraw();
+                        }
+                    }
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            AppAction::Share => {}
+            AppAction::Rename => {
+                if let Some(id) = owner.or(self.focused) {
+                    if let Some(state) = self.windows.get_mut(&id) {
+                        state.rename_from_menu();
+                    }
+                }
+            }
+            AppAction::Delete => {
+                if let Some(id) = owner.or(self.focused) {
+                    self.delete_window_script(event_loop, id);
                 }
             }
             AppAction::CloseWindow => {
@@ -671,6 +706,17 @@ impl App {
                     }
                     return;
                 }
+                #[cfg(target_os = "macos")]
+                if self
+                    .welcome_window
+                    .as_ref()
+                    .is_some_and(|window| window.is_key())
+                {
+                    if let Some(window) = self.welcome_window.as_ref() {
+                        window.close();
+                    }
+                    return;
+                }
                 if let Some(id) = owner.or(self.focused) {
                     self.close_window(event_loop, id);
                 }
@@ -705,6 +751,20 @@ impl App {
                     }
                 }
             }
+            AppAction::SelectAll => {
+                if let Some(id) = owner.or(self.focused) {
+                    if let Some(state) = self.windows.get_mut(&id) {
+                        state.select_all_from_menu();
+                    }
+                }
+            }
+            AppAction::Find => {
+                if let Some(id) = owner.or(self.focused) {
+                    if let Some(state) = self.windows.get_mut(&id) {
+                        state.open_find_from_menu();
+                    }
+                }
+            }
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             AppAction::InsertColorPicker => self.show_color_picker(owner),
             #[cfg(target_os = "macos")]
@@ -728,6 +788,26 @@ impl App {
             TrayAction::NewCrayon => self.handle_app_action(event_loop, None, AppAction::NewCrayon),
             TrayAction::NewLua => self.handle_app_action(event_loop, None, AppAction::NewLua),
             TrayAction::Open => self.handle_app_action(event_loop, None, AppAction::Open),
+            TrayAction::Rename => {
+                if let Some(id) = self
+                    .focused
+                    .or(self.last_focused)
+                    .or_else(|| self.order.last().copied())
+                {
+                    if let Some(state) = self.windows.get_mut(&id) {
+                        state.rename_from_menu();
+                    }
+                }
+            }
+            TrayAction::Delete => {
+                if let Some(id) = self
+                    .focused
+                    .or(self.last_focused)
+                    .or_else(|| self.order.last().copied())
+                {
+                    self.delete_window_script(event_loop, id);
+                }
+            }
             TrayAction::Settings => self.handle_app_action(event_loop, None, AppAction::Settings),
             TrayAction::Quit => self.quit(event_loop),
         }
@@ -749,17 +829,7 @@ impl App {
                 return;
             }
         }
-        self.create_window(
-            event_loop,
-            WindowSpec {
-                file: None,
-                new_language: None,
-                start_back: true,
-                focus: true,
-                print_help: false,
-                reusable: false,
-            },
-        );
+        self.show_welcome(event_loop);
     }
 
     fn application_active(&self) -> bool {
@@ -868,6 +938,14 @@ impl App {
                     menu.apply_language(locale.clone());
                 }
                 #[cfg(target_os = "macos")]
+                if let Some(window) = self.welcome_window.as_ref() {
+                    window.refresh(&crate::welcome::WelcomeSnapshot::new(&self.ui_locale));
+                }
+                #[cfg(not(target_os = "macos"))]
+                if let Some(view) = self.welcome_view.as_mut() {
+                    view.refresh(&crate::welcome::WelcomeSnapshot::new(&self.ui_locale));
+                }
+                #[cfg(target_os = "macos")]
                 if let Some(marker) = objc2::MainThreadMarker::new() {
                     if let Some(window) = self.manual_window.as_ref() {
                         window.set_title(&self.ui_locale.app_text("menu.manual"));
@@ -899,6 +977,7 @@ impl App {
                 self.preferences.background_windows = enabled;
                 if !enabled {
                     self.audio.stop_all();
+                    self.paused_music_window = None;
                     let focused = self.focused;
                     for (id, state) in self.windows.iter_mut() {
                         if Some(*id) != focused {
@@ -1217,6 +1296,7 @@ impl App {
             redraw = true;
         }
         state.sync_window_title();
+        state.sync_file_actions();
         let dirty = state.pages.borrow().dirty;
         if redraw || dirty {
             state.window.request_redraw();
@@ -1231,21 +1311,185 @@ impl App {
         .min()
     }
 
+    fn ensure_gpu(&mut self) -> Option<Rc<GpuContext>> {
+        if let Some(gpu) = &self.gpu {
+            return Some(gpu.clone());
+        }
+        match GpuContext::new() {
+            Ok(gpu) => {
+                let gpu = Rc::new(gpu);
+                self.gpu = Some(gpu.clone());
+                Some(gpu)
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                None
+            }
+        }
+    }
+
+    fn welcome_visible(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        {
+            self.welcome_window.is_some()
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            self.welcome_view.is_some()
+        }
+    }
+
+    fn show_welcome(&mut self, event_loop: &ActiveEventLoop) {
+        let snapshot = crate::welcome::WelcomeSnapshot::new(&self.ui_locale);
+        #[cfg(target_os = "macos")]
+        {
+            let _ = event_loop;
+            if self.welcome_window.is_none() {
+                self.welcome_window =
+                    welcome_window::WelcomeWindow::new(self.proxy.clone(), &snapshot);
+            }
+            if let Some(window) = &self.welcome_window {
+                window.show(&snapshot);
+            }
+            // No document owns the menu bar; attach the fallback File/Help menu
+            // so Cmd+N/Cmd+O/Settings still work from the welcome screen.
+            self.install_focused_menus();
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let Some(gpu) = self.ensure_gpu() else {
+                return;
+            };
+            if self.welcome_view.is_none() {
+                self.welcome_view =
+                    welcome_view::WelcomeView::new(event_loop, &gpu, self.proxy.clone(), &snapshot);
+            }
+            if let Some(view) = &mut self.welcome_view {
+                view.refresh(&snapshot);
+                view.show();
+            }
+        }
+    }
+
+    fn close_welcome(&mut self) {
+        #[cfg(target_os = "macos")]
+        if let Some(window) = &self.welcome_window {
+            window.close();
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            self.welcome_view = None;
+        }
+    }
+
+    fn handle_welcome(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        action: crate::welcome::WelcomeAction,
+    ) {
+        use crate::welcome::WelcomeAction;
+        match action {
+            WelcomeAction::New(language) => self.new_script(event_loop, language),
+            WelcomeAction::Open => self.open_dialog(event_loop),
+            WelcomeAction::OpenPath(path) => self.open_path(event_loop, &path),
+            WelcomeAction::Tutorial => {
+                let code = self.ui_locale.code.clone();
+                if let Some(path) =
+                    tutorial_path(&code).and_then(|p| p.to_str().map(str::to_string))
+                {
+                    self.open_path(event_loop, &path);
+                }
+            }
+            WelcomeAction::Reference => {
+                #[cfg(target_os = "macos")]
+                self.show_reference();
+                #[cfg(not(target_os = "macos"))]
+                self.show_reference(event_loop);
+            }
+            WelcomeAction::Settings => self.show_settings(event_loop),
+            WelcomeAction::OpenFolder => self.open_scripts_folder(),
+            #[cfg(target_os = "macos")]
+            WelcomeAction::Share(path) => {
+                self.pending_share = Some(std::path::PathBuf::from(path));
+            }
+            #[cfg(not(target_os = "macos"))]
+            WelcomeAction::Share(_) => {}
+        }
+    }
+
+    /// Show Documents/Crayon (or the sandbox container's Documents) in the
+    /// platform file manager.
+    fn open_scripts_folder(&self) {
+        if let Err(detail) = crate::storage::open_scripts_dir() {
+            let description = crate::i18n::fill(
+                &self.ui_locale.app_text("welcome.open_failed"),
+                &[("detail", &detail)],
+            );
+            let _ = rfd::MessageDialog::new()
+                .set_description(description)
+                .set_buttons(rfd::MessageButtons::Ok)
+                .show();
+        }
+    }
+
+    /// Create a real file in `Documents/Crayon` and open it in the editor.
+    /// Sandboxed and iPad builds cannot rely on a Save As dialog, so new
+    /// documents always start with a path on disk.
+    fn new_script(&mut self, event_loop: &ActiveEventLoop, language: Language) {
+        let source = crate::editor::new_file_source(language, &self.ui_locale);
+        match crate::storage::create_default_script(language, &source) {
+            Ok(path) => {
+                let path = path.to_string_lossy().into_owned();
+                self.create_window(
+                    event_loop,
+                    WindowSpec {
+                        file: Some(path),
+                        new_language: None,
+                        start_back: true,
+                        focus: true,
+                        print_help: false,
+                        reusable: false,
+                    },
+                );
+            }
+            Err(error) => {
+                eprintln!("crayon: {error}");
+                // Fall back to an in-memory starter so the user can still work
+                // and save through the dialog.
+                self.create_window(
+                    event_loop,
+                    WindowSpec {
+                        file: None,
+                        new_language: Some(language),
+                        start_back: true,
+                        focus: true,
+                        print_help: false,
+                        reusable: false,
+                    },
+                );
+            }
+        }
+    }
+
     fn open_dialog(&mut self, event_loop: &ActiveEventLoop) {
-        let picked = rfd::FileDialog::new()
+        let mut dialog = rfd::FileDialog::new()
             .set_title(self.ui_locale.app_text("dialogs.open_title"))
             .add_filter(
                 self.ui_locale.app_text("dialogs.open_filter"),
                 &["crayon", "lua"],
-            )
-            .pick_file();
+            );
+        if let Ok(dir) = crate::storage::ensure_scripts_dir() {
+            dialog = dialog.set_directory(dir);
+        }
+        let picked = dialog.pick_file();
         if let Some(path) = picked.and_then(|path| path.to_str().map(str::to_string)) {
             self.open_path(event_loop, &path);
         }
     }
 
     fn open_path(&mut self, event_loop: &ActiveEventLoop, path: &str) {
-        if let Some(id) = self.window_with_path(path) {
+        self.close_welcome();
+        if let Some(id) = self.window_with_path(std::path::Path::new(path)) {
             self.focus_window(id);
             return;
         }
@@ -1310,8 +1554,104 @@ impl App {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    fn share_user_script(&mut self, path: &std::path::Path) {
+        match crate::file_ops::share_items(path) {
+            Ok(items) => match crate::share::share_paths(&items) {
+                Ok(picker) => self.share_picker = Some(picker),
+                Err(detail) => self.show_share_error(crate::i18n::fill(
+                    &self.ui_locale.app_text("share.failed"),
+                    &[("detail", &detail)],
+                )),
+            },
+            Err(error) => self.show_share_error(error.message(&self.ui_locale)),
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn show_share_error(&self, message: String) {
+        let _ = rfd::MessageDialog::new()
+            .set_description(message)
+            .set_buttons(rfd::MessageButtons::Ok)
+            .show();
+    }
+
+    fn apply_rename(&mut self, id: WindowId, name: &str) {
+        let Some(path) = self
+            .windows
+            .get(&id)
+            .and_then(|state| state.editor.path().map(std::path::PathBuf::from))
+        else {
+            if let Some(state) = self.windows.get_mut(&id) {
+                state.rename_failed(crate::file_ops::FileOpError::Untitled);
+            }
+            return;
+        };
+        let plan = match crate::file_ops::plan_rename(&path, name) {
+            Ok(plan) => plan,
+            Err(error) => {
+                if let Some(state) = self.windows.get_mut(&id) {
+                    state.rename_failed(error);
+                }
+                return;
+            }
+        };
+        if let Some(other) = self.window_with_path(&plan.destination) {
+            if other != id {
+                if let Some(state) = self.windows.get_mut(&id) {
+                    state.rename_failed(crate::file_ops::FileOpError::DestinationOpen {
+                        name: plan.file_name.clone(),
+                    });
+                }
+                return;
+            }
+        }
+        match crate::file_ops::apply_rename(&plan) {
+            Ok(outcome) => {
+                if let Some(state) = self.windows.get_mut(&id) {
+                    state.apply_renamed_path(outcome);
+                }
+            }
+            Err(error) => {
+                if let Some(state) = self.windows.get_mut(&id) {
+                    state.rename_failed(error);
+                }
+            }
+        }
+    }
+
+    fn delete_window_script(&mut self, event_loop: &ActiveEventLoop, id: WindowId) {
+        let Some(path) = self
+            .windows
+            .get_mut(&id)
+            .and_then(|state| state.delete_request())
+        else {
+            return;
+        };
+        match crate::file_ops::delete_user_script(&path) {
+            Ok(outcome) => {
+                if let Some(detail) = outcome.settings_error {
+                    if let Some(state) = self.windows.get_mut(&id) {
+                        let message = crate::i18n::fill(
+                            &state.ui_locale.app_text("file.settings_warning"),
+                            &[("detail", &detail)],
+                        );
+                        state.output.error(message);
+                    }
+                }
+                self.close_window_inner(event_loop, id);
+            }
+            Err(error) => {
+                if let Some(state) = self.windows.get_mut(&id) {
+                    state.output.error(error.message(&state.ui_locale));
+                    state.window.request_redraw();
+                }
+            }
+        }
+    }
+
     fn close_window(&mut self, event_loop: &ActiveEventLoop, id: WindowId) {
-        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
         let _ = event_loop;
         let proceed = match self.windows.get_mut(&id) {
             Some(state) => state.confirm_discard(),
@@ -1320,12 +1660,23 @@ impl App {
         if !proceed {
             return;
         }
+        self.close_window_inner(event_loop, id);
+    }
+
+    /// Remove a window without the unsaved-changes prompt. Delete uses this
+    /// after removing the file so a "Save" cannot recreate it.
+    fn close_window_inner(&mut self, event_loop: &ActiveEventLoop, id: WindowId) {
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        let _ = event_loop;
         let was_focused = self.focused == Some(id);
         let was_installed = self.installed_menu == Some(id);
         #[cfg(not(target_os = "macos"))]
         let _ = was_installed;
         if was_focused && !self.preferences.background_windows {
             self.audio.stop_all();
+        }
+        if self.paused_music_window == Some(id) {
+            self.paused_music_window = None;
         }
         if let Some(mut state) = self.windows.remove(&id) {
             state.shutdown();
@@ -1346,7 +1697,10 @@ impl App {
 
         #[cfg(target_os = "macos")]
         {
-            if was_focused {
+            if self.windows.is_empty() {
+                self.show_welcome(event_loop);
+                self.install_focused_menus();
+            } else if was_focused {
                 if let Some(next) = self.order.last().copied() {
                     self.focus_window(next);
                 } else {
@@ -1411,6 +1765,14 @@ impl App {
         if let Some(window) = self.color_palette.take() {
             window.shutdown();
         }
+        #[cfg(target_os = "macos")]
+        if let Some(window) = self.welcome_window.take() {
+            window.shutdown();
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            self.welcome_view = None;
+        }
         self.audio.stop_all();
         for (_, mut state) in self.windows.drain() {
             state.shutdown();
@@ -1435,28 +1797,54 @@ impl ApplicationHandler<UserEvent> for App {
         }
         let file = self.initial_file.take();
         let interactive = self.interactive;
-        let start_back = file.is_none() && interactive;
-        let print_help = !interactive && file.is_none();
-        if let Some(path) = &file {
-            self.startup_file = Some((path.clone(), Instant::now()));
+        if file.is_none() && interactive {
+            // A fresh interactive launch lands on the welcome screen instead of
+            // an untitled document.
+            self.show_welcome(event_loop);
+        } else {
+            let start_back = file.is_none() && interactive;
+            let print_help = !interactive && file.is_none();
+            if let Some(path) = &file {
+                self.startup_file = Some((path.clone(), Instant::now()));
+            }
+            self.create_window(
+                event_loop,
+                WindowSpec {
+                    file,
+                    new_language: None,
+                    start_back,
+                    focus: true,
+                    print_help,
+                    reusable: true,
+                },
+            );
         }
-        self.create_window(
-            event_loop,
-            WindowSpec {
-                file,
-                new_language: None,
-                start_back,
-                focus: true,
-                print_help,
-                reusable: true,
-            },
-        );
-        if self.windows.is_empty() {
+        if self.windows.is_empty() && !self.welcome_visible() {
             event_loop.exit();
         }
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        #[cfg(not(target_os = "macos"))]
+        if let Some(welcome) = self.welcome_view.as_mut() {
+            if welcome.window_id() == id {
+                if welcome.on_event(&event) {
+                    self.welcome_view = None;
+                    if self.windows.is_empty() {
+                        #[cfg(any(target_os = "windows", target_os = "linux"))]
+                        {
+                            if self.tray.is_none() {
+                                event_loop.exit();
+                            }
+                        }
+                        #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+                        event_loop.exit();
+                    }
+                }
+                return;
+            }
+        }
+
         #[cfg(not(target_os = "macos"))]
         if let Some(viewer) = self.viewer.as_mut() {
             if viewer.window_id() == id {
@@ -1523,8 +1911,15 @@ impl ApplicationHandler<UserEvent> for App {
                 if key.state == ElementState::Pressed
                     && !key.repeat
                     && matches!(&key.logical_key, Key::Named(NamedKey::Escape))
-                    && !(state.editor_visible() && state.editor_is_composing())
                 {
+                    if state.editor_visible() {
+                        if state.editor_is_composing() {
+                            return;
+                        }
+                        if state.editor_cancel_overlay() {
+                            return;
+                        }
+                    }
                     state.toggle_page();
                     return;
                 }
@@ -1643,22 +2038,14 @@ impl ApplicationHandler<UserEvent> for App {
                 {
                     self.focus_window(id);
                 } else {
-                    self.create_window(
-                        event_loop,
-                        WindowSpec {
-                            file: None,
-                            new_language: None,
-                            start_back: true,
-                            focus: true,
-                            print_help: false,
-                            reusable: false,
-                        },
-                    );
+                    self.show_welcome(event_loop);
                 }
             }
             UserEvent::Stdin(line) => self.route_stdin(line),
             UserEvent::PreferencesChanged(change) => self.apply_preference(event_loop, change),
             UserEvent::SettingsClosed => self.on_settings_closed(),
+            UserEvent::Welcome(action) => self.handle_welcome(event_loop, action),
+            UserEvent::WelcomeClosed => {}
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             UserEvent::ColorPicked { window_key, rgb } => {
                 if let Some(id) = self.window_by_key(window_key) {
@@ -1697,6 +2084,10 @@ impl ApplicationHandler<UserEvent> for App {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         #[cfg(target_os = "macos")]
+        if let Some(path) = self.pending_share.take() {
+            self.share_user_script(&path);
+        }
+        #[cfg(target_os = "macos")]
         for path in open_events::take_opened_files() {
             if self.is_startup_duplicate(&path) {
                 continue;
@@ -1708,15 +2099,32 @@ impl ApplicationHandler<UserEvent> for App {
         if self.quitting {
             return;
         }
+        let renames: Vec<(WindowId, String)> = self
+            .windows
+            .iter_mut()
+            .filter_map(|(id, state)| state.take_pending_rename().map(|name| (*id, name)))
+            .collect();
+        for (id, name) in renames {
+            self.apply_rename(id, &name);
+        }
 
         let active = self.application_active();
         if self.preferences.background_windows {
             if self.app_was_active && !active {
-                self.audio.stop_all();
+                // Keep background scripts paused while the app is inactive,
+                // but pause music instead of dropping it so it can resume.
+                if self.audio.music_focus_lost() {
+                    self.paused_music_window = self.focused.or(self.last_focused);
+                }
+                self.audio.sound_stop(None);
                 for state in self.windows.values_mut() {
                     state.pause();
                 }
             } else if !self.app_was_active && active {
+                if self.paused_music_window.is_some() {
+                    self.audio.music_focus_gained();
+                    self.paused_music_window = None;
+                }
                 if let Some(id) = self.focused {
                     if let Some(state) = self.windows.get_mut(&id) {
                         state.resume();
@@ -1790,7 +2198,25 @@ fn stdin_is_pipe() -> bool {
 
 #[cfg(not(target_os = "windows"))]
 fn is_interactive_launch() -> bool {
-    std::io::stdin().is_terminal() || launched_from_app_bundle()
+    // A desktop/Finder launch has no usable script on stdin; only a genuine
+    // pipe or redirected file means "run the script from stdin".
+    !stdin_is_pipe() || launched_from_app_bundle()
+}
+
+#[cfg(unix)]
+fn stdin_is_pipe() -> bool {
+    use std::os::unix::fs::FileTypeExt;
+    std::fs::metadata("/dev/stdin")
+        .map(|meta| {
+            let kind = meta.file_type();
+            kind.is_fifo() || kind.is_file()
+        })
+        .unwrap_or(false)
+}
+
+#[cfg(all(not(target_os = "windows"), not(unix)))]
+fn stdin_is_pipe() -> bool {
+    !std::io::stdin().is_terminal()
 }
 
 /// The directory holding the bundled (or checked-out) `examples/` scripts.
@@ -1813,7 +2239,11 @@ pub(crate) fn examples_dir() -> Option<std::path::PathBuf> {
     dev.is_dir().then_some(dev)
 }
 
-/// The bundled `.lua` games as `(label, path)` pairs, sorted by filename.
+/// The bundled `.lua` games as `(label, path)` pairs.
+///
+/// Scans `<examples>/games` non-recursively at call time. Files whose stem
+/// contains a dot (for example `trail.gui.lua`) are per-game assets or
+/// libraries, not games. Subdirectories are ignored.
 pub(crate) fn list_games() -> Vec<(String, String)> {
     let Some(dir) = examples_dir() else {
         return Vec::new();
@@ -1824,13 +2254,17 @@ pub(crate) fn list_games() -> Vec<(String, String)> {
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("lua") {
+        if !path.is_file() || path.extension().and_then(|e| e.to_str()) != Some("lua") {
             continue;
         }
         let label = path
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_default();
+        // `trail.gui.lua` is an asset of `trail.lua`, not a game.
+        if label.contains('.') {
+            continue;
+        }
         if let Some(p) = path.to_str() {
             games.push((label, p.to_string()));
         }
@@ -1908,7 +2342,7 @@ fn main() {
     open_events::install(proxy.clone());
 
     let (preferences, preference_warning) = Preferences::load();
-    let user_locales = crate::settings::home_dir().map(|home| home.join(".crayon").join("locales"));
+    let user_locales = crate::storage::locales_dir();
     let locales = Arc::new(LocaleRegistry::load(user_locales.as_deref()));
     let (ui_locale, locale_warnings) =
         resolve_ui_locale(cli.locale.as_deref(), &preferences.language, &locales);
@@ -1947,6 +2381,7 @@ fn main() {
         order: Vec::new(),
         focused: None,
         last_focused: None,
+        paused_music_window: None,
         installed_menu: None,
         fallback_menu: None,
         #[cfg(any(target_os = "windows", target_os = "linux"))]
@@ -1957,6 +2392,10 @@ fn main() {
         settings: None,
         #[cfg(not(target_os = "macos"))]
         color_palette: None,
+        #[cfg(target_os = "macos")]
+        welcome_window: None,
+        #[cfg(not(target_os = "macos"))]
+        welcome_view: None,
         next_key: 1,
         bootstrapped: false,
         initial_file: file,
@@ -1986,6 +2425,10 @@ fn main() {
         color_palette: None,
         #[cfg(target_os = "macos")]
         color_target: None,
+        #[cfg(target_os = "macos")]
+        share_picker: None,
+        #[cfg(target_os = "macos")]
+        pending_share: None,
         pending_stdin: Vec::new(),
         quitting: false,
     };
@@ -2018,5 +2461,24 @@ mod tests {
         let max_h = 800.0 * config::MAX_WINDOW_SCREEN_FRACTION;
         assert!(w <= max_w + 1e-6 && h <= max_h + 1e-6, "{w}x{h}");
         assert!((w / h - 8000.0 / 6000.0).abs() < 1e-9, "{w}x{h}");
+    }
+
+    #[test]
+    fn games_are_scanned_from_the_directory_without_recursing() {
+        let games = crate::list_games();
+        assert!(games.iter().any(|(label, _)| label == "f1"), "{games:?}");
+        assert!(games.iter().any(|(label, _)| label == "trail"), "{games:?}");
+        // `trail.gui.lua` is an asset/library, not a game; only top-level
+        // single-dot `.lua` files count.
+        assert!(
+            !games.iter().any(|(label, _)| label == "trail.gui"),
+            "{games:?}"
+        );
+
+        let dir = crate::examples_dir().expect("examples dir").join("games");
+        for (_, path) in &games {
+            let parent = std::path::Path::new(path).parent().expect("parent");
+            assert_eq!(parent, dir, "{path}");
+        }
     }
 }
