@@ -1,4 +1,4 @@
--- version 1
+-- version 2
 -- translate alt альт
 -- translate and и
 -- translate arc дуга
@@ -46,6 +46,7 @@
 -- translate key клавиша
 -- translate keydown клавишанажата
 -- translate keyup клавишаотпущена
+-- translate language язык
 -- translate left влево
 -- translate left левая
 -- translate leftx левыйx

@@ -74,7 +74,7 @@ Gli script `.crayon` scelgono una lingua con un commento di intestazione sulla
 prima riga non vuota:
 
 ```crayon
--- version 1
+-- version 2
 ```
 
 Il locale scelto è rigoroso: vengono accettati solo le parole chiave e i nomi
@@ -326,6 +326,10 @@ modifica, senza pulsanti OK/Annulla. Le preferenze sono valide per tutta l'app
 
 Le modifiche si applicano subito a ogni finestra aperta e le nuove finestre le
 ereditano.
+
+## Lingua
+
+- `language()` — restituisce il codice della lingua dell'interfaccia (`"en"`, `"fr"`, `"de"`, …) scelto nelle Impostazioni o con `--locale`, non il vocabolario `-- translate` del documento. **Richiede `-- version 2`.**
 
 ## Menu (solo Lua)
 

@@ -29,7 +29,7 @@ Unter macOS öffnet **Hilfe > Crayon-Handbuch** eine scrollbare Markdown-Anleitu
 `.crayon`-Skripte wählen eine Sprache mit einem Kopfkommentar in der ersten nicht leeren Zeile:
 
 ```crayon
--- version 1
+-- version 2
 ```
 
 Die gewählte Sprache ist strikt: Es werden nur die Schlüsselwörter und flachen Befehlsnamen dieser Sprache akzeptiert. Englische kanonische Namen (`pen`, `line`, `if`, `end`, ...) erzeugen einen Kompilierungsfehler, der das lokalisierte Wort nennt. Dateien ohne Anweisung verhalten sich genau wie zuvor (Englisch). `.lua`-Skripte bleiben nur auf Englisch: Es gibt keine lokalisierten Lua-Globals, und Lua-Hilfe und -Fehler bleiben Englisch.
@@ -183,6 +183,10 @@ Die Einstellungsdatei ist eine vom Benutzer bearbeitbare TOML-Datei. Eine fehler
 - **Musik** und **Soundeffekte** sind Gesamtlautstärken (0–100 %), multipliziert mit den eigenen `music.volume`/`sound`-Lautstärken der einzelnen Skripte.
 
 Änderungen gelten sofort für jedes geöffnete Fenster, und neue Fenster übernehmen sie.
+
+## Sprache
+
+- `language()` — liefert den Sprachcode der Oberfläche (`"en"`, `"fr"`, `"de"`, …) aus den Einstellungen oder `--locale`, nicht das `-- translate`-Vokabular des Dokuments. **Erfordert `-- version 2`.**
 
 ## Menü (nur Lua)
 

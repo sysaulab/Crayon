@@ -182,7 +182,7 @@ end
 A `.crayon` file can define its own vocabulary in the leading comment block:
 
 ```crayon
--- version 1
+-- version 2
 -- translate if si
 -- translate circle cercle
 -- translate pen crayon
@@ -191,8 +191,11 @@ crayon #e63946 8
 cercle 800 600 220
 ```
 
-`-- version 1` selects the frozen API (no version means version 1; unknown
-versions are errors). `-- translate <canonical> <word>` gives a keyword, primary
+`-- version 2` selects the current API; `-- version 1` keeps the original
+surface, and no version means version 1. Version 2 adds the `language()` call
+and changes nothing else; in version 1 `language` is not reserved and can be a
+variable. Unknown versions are errors.
+`-- translate <canonical> <word>` gives a keyword, primary
 command, or argument-value word a single-token custom spelling. Custom names
 are NFC, lowercase, and cannot contain whitespace or punctuation; they are
 reserved and cannot be variables. Once a concept is translated, its English
@@ -246,6 +249,10 @@ mouse); each maps to the same value.
 | mousedown | sourisboutonenfoncé | mouseclick | sourisclic |
 | setting | réglage | help | aide |
 | print | afficher | | |
+| language | langue | | |
+
+`language` is a version-2 word: a `-- version 1` document cannot translate it,
+and the name stays usable as an ordinary variable there.
 
 Fixed argument words are accepted in French too: `touche espace`, `touche
 gauche`, `manetteaxe gauchex`, and text styles such as `dessinertexte "Bonjour"
@@ -290,9 +297,10 @@ The Russian built-in vocabulary is:
 | mousedown | кнопкамышинажата | mouseclick | кликмыши |
 | setting | настройка | help | помощь |
 | print | напечатать | | |
+| language | язык | | |
 
 ```crayon
--- version 1
+-- version 2
 -- translate circle круг
 -- translate pen карандаш
 
@@ -310,7 +318,7 @@ localized starter when you create a document; the vocabulary tables below are
 the reference. For example, Spanish:
 
 ```crayon
--- version 1
+-- version 2
 -- translate circle círculo
 -- translate pen lápiz
 

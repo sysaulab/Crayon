@@ -1,4 +1,4 @@
--- version 1
+-- version 2
 -- translate and och
 -- translate arc båge
 -- translate backspace backsteg
@@ -43,6 +43,7 @@
 -- translate key tangent
 -- translate keydown tangentned
 -- translate keyup tangentupp
+-- translate language språk
 -- translate left vänster
 -- translate leftx vänsterx
 -- translate lefty vänstery

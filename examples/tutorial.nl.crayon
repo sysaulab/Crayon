@@ -1,4 +1,4 @@
--- version 1
+-- version 2
 -- translate and en
 -- translate arc boog
 -- translate black zwart
@@ -40,6 +40,7 @@
 -- translate key toets
 -- translate keydown toetsingedrukt
 -- translate keyup toetslosgelaten
+-- translate language taal
 -- translate left links
 -- translate leftx linksx
 -- translate lefty linksy

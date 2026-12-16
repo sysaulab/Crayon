@@ -1,4 +1,4 @@
--- version 1
+-- version 2
 -- translate and und
 -- translate arc bogen
 -- translate backspace rücktaste
@@ -45,6 +45,7 @@
 -- translate key taste
 -- translate keydown tastegedrückt
 -- translate keyup tastelosgelassen
+-- translate language sprache
 -- translate left links
 -- translate leftx linksx
 -- translate lefty linksy

@@ -65,6 +65,7 @@ mouseclick = "ratónclic"
 setting = "ajuste"
 help = "ayuda"
 print = "imprimir"
+language = "idioma"
 
 [values.keys]
 espacio = "space"
@@ -443,6 +444,7 @@ SALIDA Y AJUSTES
   imprimir(valor)        escribe una línea en la salida
   guardarpng("salida.png")
   ajuste()   ajuste(clave)   ajuste(clave, valor)
+  idioma()                código del idioma de la interfaz ("es")  -- version 2
 
 AYUDA
   ayuda                  esta lista

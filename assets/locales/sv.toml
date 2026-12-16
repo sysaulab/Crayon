@@ -65,6 +65,7 @@ mouseclick = "musklick"
 setting = "inställning"
 help = "hjälp"
 print = "skrivut"
+language = "språk"
 
 [values.keys]
 mellanslag = "space"
@@ -443,6 +444,7 @@ UTDATA OCH INSTÄLLNINGAR
   skrivut(värde)        skriver en rad till utdata
   sparapng("utdata.png")
   inställning()   inställning(nyckel)   inställning(nyckel, värde)
+  språk()                 gränssnittets språkkod ("sv")  -- version 2
 
 HJÄLP
   hjälp                  den här listan

@@ -1,4 +1,4 @@
--- version 1
+-- version 2
 -- translate and og
 -- translate arc bue
 -- translate black svart
@@ -41,6 +41,7 @@
 -- translate key tast
 -- translate keydown tastned
 -- translate keyup tastopp
+-- translate language språk
 -- translate left venstre
 -- translate leftx venstrex
 -- translate lefty venstrey

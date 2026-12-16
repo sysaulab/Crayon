@@ -65,6 +65,7 @@ mouseclick = "muisklik"
 setting = "instelling"
 help = "help"
 print = "afdrukken"
+language = "taal"
 
 [values.keys]
 spatie = "space"
@@ -443,6 +444,7 @@ UITVOER EN INSTELLINGEN
   afdrukken(waarde)      schrijft een regel naar de uitvoer
   bewaarpng("uitvoer.png")
   instelling()   instelling(sleutel)   instelling(sleutel, waarde)
+  taal()                  taalcode van de interface ("nl")  -- version 2
 
 HULP
   help                   deze lijst

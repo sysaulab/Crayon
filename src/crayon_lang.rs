@@ -608,7 +608,7 @@ fn apply_translation(
     let command = lang_spec::is_version_primary_command(version, canonical);
     let groups = value_groups(version, canonical);
     if !keyword && !command && groups.is_empty() {
-        let error = match closest_known_word(canonical, locale) {
+        let error = match closest_known_word(canonical, locale, version) {
             Some(suggestion) => fill_error(
                 line,
                 "transpile.unknown_translate",
@@ -842,7 +842,7 @@ fn levenshtein(a: &str, b: &str) -> usize {
 /// `for`, `end`, `nil`, …) are excluded: too many common identifiers sit within
 /// one edit of them, so suggesting them produces false positives (e.g. `foo`
 /// → `for`).
-fn known_vocabulary(locale: &LocaleData) -> Vec<String> {
+fn known_vocabulary(locale: &LocaleData, version: u32) -> Vec<String> {
     let mut words: Vec<String> = lang_spec::KEYWORDS
         .iter()
         .map(|canonical| locale.localized_keyword(canonical).to_string())
@@ -850,6 +850,7 @@ fn known_vocabulary(locale: &LocaleData) -> Vec<String> {
         .chain(
             lang_spec::PRIMARY_COMMANDS
                 .iter()
+                .filter(|canonical| lang_spec::is_version_primary_command(version, canonical))
                 .map(|canonical| locale.localized_command(canonical).to_string()),
         )
         .collect();
@@ -857,6 +858,7 @@ fn known_vocabulary(locale: &LocaleData) -> Vec<String> {
         words.extend(
             lang_spec::LEGACY_ALIASES
                 .iter()
+                .filter(|(alias, _)| lang_spec::is_version_legacy_alias(version, alias).is_some())
                 .map(|(alias, _)| (*alias).to_string()),
         );
     }
@@ -883,11 +885,11 @@ fn known_vocabulary(locale: &LocaleData) -> Vec<String> {
 /// The closest known global to `word`, when it is close enough to be a likely
 /// typo. Short words require an exact-ish match (distance 1); longer words
 /// allow distance 2.
-fn closest_known_word(word: &str, locale: &LocaleData) -> Option<String> {
+fn closest_known_word(word: &str, locale: &LocaleData, version: u32) -> Option<String> {
     let len = word.chars().count();
     let threshold = if len <= 4 { 1 } else { 2 };
     let mut best: Option<(usize, String)> = None;
-    for candidate in known_vocabulary(locale) {
+    for candidate in known_vocabulary(locale, version) {
         let distance = levenshtein(word, &candidate);
         if distance <= threshold && best.as_ref().is_none_or(|(d, _)| distance < *d) {
             best = Some((distance, candidate));
@@ -942,14 +944,33 @@ fn classify_head(
     locale: &LocaleData,
     version: u32,
     line: usize,
+    is_assignment: bool,
 ) -> Result<Head, TranspileError> {
     if let Some(keyword) = locale.canonical_keyword(word) {
         ensure_version_word(version, word, keyword, locale, line, true)?;
         return Ok(Head::Keyword(keyword.to_string()));
     }
     if let Some(command) = locale.canonical_command(word) {
+        if lang_spec::is_version_command(version, command) {
+            return Ok(Head::Command(command.to_string()));
+        }
+        // A command spelling from another API version is not a command here,
+        // so it does not reserve the name: an assignment declares a variable.
+        if is_assignment && is_identifier(word) {
+            return Ok(Head::Other(word.to_string()));
+        }
         ensure_version_word(version, word, command, locale, line, false)?;
         return Ok(Head::Command(command.to_string()));
+    }
+    if !locale.is_english()
+        && lang_spec::is_flat_command(word)
+        && !lang_spec::is_version_command(version, word)
+    {
+        // The English canonical of a command this version does not have.
+        if is_assignment && is_identifier(word) {
+            return Ok(Head::Other(word.to_string()));
+        }
+        ensure_version_word(version, word, word, locale, line, false)?;
     }
     if let Some(error) = english_keyword_error(locale, word, line) {
         return Err(error);
@@ -963,11 +984,30 @@ fn classify_head(
     Ok(Head::Other(word.to_string()))
 }
 
-fn takes_identifier(word: &str, locale: &LocaleData) -> bool {
+/// True when `word` is reserved in this version and locale. Localized keywords
+/// always are; a command spelling only counts when this version includes the
+/// command, so a name added in a later version stays usable as an identifier.
+fn is_reserved_word(word: &str, locale: &LocaleData, version: u32) -> bool {
+    if locale.keyword_canonical.contains_key(word) {
+        return true;
+    }
+    if let Some(canonical) = locale.canonical_command(word) {
+        return lang_spec::is_version_command(version, canonical);
+    }
+    if locale.is_english() {
+        return false;
+    }
+    if lang_spec::is_keyword(word) {
+        return true;
+    }
+    lang_spec::is_flat_command(word) && lang_spec::is_version_command(version, word)
+}
+
+fn takes_identifier(word: &str, locale: &LocaleData, version: u32) -> bool {
     if locale.is_english() {
         !lang_spec::is_keyword(word)
     } else {
-        !locale.is_reserved(word)
+        !is_reserved_word(word, locale, version)
     }
 }
 
@@ -1011,6 +1051,14 @@ fn render_expr(
                         out.push(command.to_string());
                         continue;
                     }
+                    if !locale.is_english()
+                        && lang_spec::is_flat_command(w)
+                        && !lang_spec::is_version_command(version, w)
+                    {
+                        // The English canonical of a command this version does
+                        // not have: report the version, not the localized word.
+                        ensure_version_word(version, w, w, locale, line, false)?;
+                    }
                     if let Some(canonical) = legacy_alias(version, w) {
                         return Err(english_alias_error(locale, w, canonical, line));
                     }
@@ -1018,7 +1066,7 @@ fn render_expr(
                         return Err(error);
                     }
                     if !scopes.is_local(w) {
-                        if let Some(suggestion) = closest_known_word(w, locale) {
+                        if let Some(suggestion) = closest_known_word(w, locale, version) {
                             return Err(unknown_word_error(locale, w, &suggestion, line));
                         }
                     }
@@ -1296,8 +1344,8 @@ pub fn transpile(
             continue;
         };
         let word = first_word.clone();
-        let head = classify_head(&word, &locale, version, line)?;
         let is_assignment = matches!(tokens.get(1), Some(Token::Symbol(s)) if s == "=");
+        let head = classify_head(&word, &locale, version, line, is_assignment)?;
 
         match head {
             Head::Keyword(keyword) => {
@@ -1410,17 +1458,20 @@ pub fn transpile(
                     output_lines.push(format!("{}error({})", indent, escape_lua_string(&message)));
                 } else if is_assignment
                     && is_identifier(&other)
-                    && takes_identifier(&other, &locale)
+                    && takes_identifier(&other, &locale, version)
                 {
                     let rhs =
                         render_expr(&tokens[2..], &scopes, &mut names, &locale, version, line)?;
                     scopes.declare_local(&other);
                     output_lines.push(format!("{}{} = {}", indent, names.declare(&other), rhs));
-                } else if is_assignment && !locale.is_english() && locale.is_reserved(&other) {
+                } else if is_assignment
+                    && !locale.is_english()
+                    && is_reserved_word(&other, &locale, version)
+                {
                     return Err(reserved_variable(&other, &locale, line));
                 } else {
                     if is_identifier(&other) && !scopes.is_local(&other) {
-                        if let Some(suggestion) = closest_known_word(&other, &locale) {
+                        if let Some(suggestion) = closest_known_word(&other, &locale, version) {
                             return Err(unknown_word_error(&locale, &other, &suggestion, line));
                         }
                     }
@@ -1835,6 +1886,79 @@ end
         )
         .expect_err("english if must fail");
         assert!(error.message.contains("si"), "{}", error.message);
+    }
+
+    #[test]
+    fn language_is_a_primary_command_under_translation() {
+        let registry = LocaleRegistry::embedded();
+
+        let english = transpile("-- version 2\nlanguage()\n", registry, None).expect("english");
+        assert!(english.lua.contains("language()"), "{}", english.lua);
+
+        let french = transpile(
+            "-- version 2\n-- translate language langue\nlangue()\n",
+            registry,
+            None,
+        )
+        .expect("translated");
+        assert!(french.lua.contains("language()"), "{}", french.lua);
+
+        let error = transpile(
+            "-- version 2\n-- translate language langue\nlanguage()\n",
+            registry,
+            None,
+        )
+        .expect_err("english spelling is rejected once translated");
+        assert!(error.message.contains("langue"), "{}", error.message);
+    }
+
+    #[test]
+    fn language_is_version_gated_and_not_reserved_in_v1() {
+        let registry = LocaleRegistry::embedded();
+
+        // The default version is 1: calling the v2 command reports the version.
+        let error = transpile("language()\n", registry, None).expect_err("v1 call");
+        assert!(error.message.contains("version 1"), "{}", error.message);
+
+        // In v1 the name is an ordinary identifier.
+        let variable = transpile(
+            "-- version 1\nlanguage = 5\ndrawtext language\n",
+            registry,
+            None,
+        )
+        .expect("v1 variable");
+        assert!(variable.lua.contains("language = 5"), "{}", variable.lua);
+        assert!(
+            variable.lua.contains("drawtext(language)"),
+            "{}",
+            variable.lua
+        );
+
+        let default = transpile("language = 5\n", registry, None).expect("default variable");
+        assert!(default.lua.contains("language = 5"), "{}", default.lua);
+
+        // The same holds for the localized spelling in a forced locale.
+        let localized =
+            transpile("-- version 1\nlangue = 5\n", registry, Some("fr")).expect("localized v1");
+        assert!(localized.lua.contains("langue = 5"), "{}", localized.lua);
+
+        let error = transpile("-- version 1\nlangue()\n", registry, Some("fr"))
+            .expect_err("localized v1 call");
+        assert!(error.message.contains("version 1"), "{}", error.message);
+
+        // v2 reserves its command spellings as before.
+        let error = transpile("-- version 2\nlangue = 5\n", registry, Some("fr"))
+            .expect_err("v2 command is reserved");
+        assert!(error.message.contains("langue"), "{}", error.message);
+
+        // A v1 script cannot declare a translation for the v2 command.
+        let error = transpile(
+            "-- version 1\n-- translate language langue\nlangue()\n",
+            registry,
+            None,
+        )
+        .expect_err("v2 translation in v1");
+        assert!(error.message.contains("language"), "{}", error.message);
     }
 
     #[test]

@@ -65,6 +65,7 @@ mouseclick = "sourisclic"
 setting = "réglage"
 help = "aide"
 print = "afficher"
+language = "langue"
 
 [values.keys]
 espace = "space"
@@ -443,6 +444,7 @@ SORTIE ET RÉGLAGES
   afficher(valeur)       écrit une ligne dans la sortie
   enregistrerpng("sortie.png")
   réglage()   réglage(clé)   réglage(clé, valeur)
+  langue()                code de la langue de l'interface ("fr")  -- version 2
 
 AIDE
   aide                    cette liste

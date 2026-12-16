@@ -65,6 +65,7 @@ mouseclick = "mausklick"
 setting = "einstellung"
 help = "hilfe"
 print = "drucken"
+language = "sprache"
 
 [values.keys]
 leertaste = "space"
@@ -443,6 +444,7 @@ AUSGABE UND EINSTELLUNGEN
   drucken(wert)          schreibt eine Zeile in die Ausgabe
   speichernpng("ausgabe.png")
   einstellung()   einstellung(schlüssel)   einstellung(schlüssel, wert)
+  sprache()               Sprachcode der Oberfläche ("de")  -- version 2
 
 HILFE
   hilfe                  diese Liste

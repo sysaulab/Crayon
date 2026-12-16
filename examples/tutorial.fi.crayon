@@ -1,4 +1,4 @@
--- version 1
+-- version 2
 -- translate and ja
 -- translate arc kaari
 -- translate backspace askelpalautin
@@ -43,6 +43,7 @@
 -- translate key näppäin
 -- translate keydown näppäinpainettu
 -- translate keyup näppäinvapautettu
+-- translate language kieli
 -- translate left vasen
 -- translate leftx vasenx
 -- translate lefty vaseny

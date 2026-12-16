@@ -1,4 +1,4 @@
--- version 1
+-- version 2
 -- translate and e
 -- translate arc arco
 -- translate black preto
@@ -42,6 +42,7 @@
 -- translate key tecla
 -- translate keydown teclapressionada
 -- translate keyup teclasolta
+-- translate language idioma
 -- translate left esquerda
 -- translate left esquerdo
 -- translate leftx esquerdax

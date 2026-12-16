@@ -342,7 +342,7 @@ Choices apply to every open window at once and are stored in
 A `.crayon` script can define its own vocabulary in a leading comment block:
 
 ```crayon
--- version 1
+-- version 2
 -- translate circle cercle
 -- translate pen crayon
 
@@ -351,7 +351,7 @@ cercle 800 600 220
 ```
 
 ```crayon
--- version 1
+-- version 2
 -- translate circle круг
 -- translate pen карандаш
 
@@ -359,8 +359,10 @@ cercle 800 600 220
 круг 800 600 220
 ```
 
-`-- version 1` freezes the API surface (no version means version 1; unknown
-versions are errors). `-- translate <canonical> <word>` gives a keyword,
+`-- version <n>` freezes the API surface: versions 1 and 2 are supported, no
+version means version 1, and unknown versions are errors. Version 2 adds the
+`language()` call; in version 1 `language` is not reserved and can be a
+variable. `-- translate <canonical> <word>` gives a keyword,
 primary command, or argument-value word a single-token custom spelling. Custom
 words are reserved and cannot be variables; a translated concept's English name
 is rejected with a suggestion, while untranslated concepts stay English.
@@ -370,7 +372,7 @@ is rejected with a suggestion, while untranslated concepts stay English.
 embedded as app UI translations and as the source the editor uses to generate
 translate blocks.
 
-- New Crayon documents and the localized tutorials get `-- version 1` and the
+- New Crayon documents and the localized tutorials get `-- version 2` and the
   complete vocabulary block for the app language.
 - Lua (`.lua`) recognizes only `-- version`; `-- translate`/`-- locale` are
   ordinary comments. `.lua` stays English-only for code words.

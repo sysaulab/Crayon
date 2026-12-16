@@ -593,9 +593,9 @@ pub struct State {
     /// Owns native menus and the Lua registry keys behind their callbacks.
     pub menu: Rc<RefCell<MenuManager>>,
     pub lua: mlua::Lua,
-    /// Restricted globals used for `.crayon` chunks (`io`/`os`/`load`/`dofile`
-    /// and friends are absent). `.lua` chunks use the real globals.
-    pub crayon_env: mlua::Table,
+    /// Per-version restricted globals for `.crayon` chunks (`io`/`os`/`load`/
+    /// `dofile` and friends are absent). `.lua` chunks use the real globals.
+    crayon_envs: HashMap<u32, mlua::Table>,
     /// Per-version `.lua` environments (proxy over the real globals).
     lua_envs: HashMap<u32, mlua::Table>,
     pub pages: Rc<RefCell<PageManager>>,
@@ -611,6 +611,8 @@ pub struct State {
     pub paper_style: PaperStyle,
     pub locales: Arc<LocaleRegistry>,
     pub ui_locale: Arc<LocaleData>,
+    /// Live UI language code shared with the Lua `language()` function.
+    ui_language: Rc<RefCell<String>>,
     /// Locale of the currently running script (English for `.lua`).
     pub script_locale: Arc<LocaleData>,
     /// Declared API version of the currently running script.
@@ -842,6 +844,7 @@ impl State {
             output.error(error);
         }
         let script_dir: Rc<RefCell<Option<PathBuf>>> = Rc::new(RefCell::new(None));
+        let ui_language = Rc::new(RefCell::new(ui_locale.code.clone()));
         install_lua_api(
             &lua,
             pages.clone(),
@@ -852,6 +855,7 @@ impl State {
             menu.clone(),
             settings.clone(),
             script_dir.clone(),
+            ui_language.clone(),
             output.clone(),
         )
         .expect("lua setup");
@@ -860,10 +864,6 @@ impl State {
             .get::<mlua::Table>("package")
             .and_then(|p| p.get::<String>("path"))
             .unwrap_or_default();
-        let crayon_env =
-            crate::lua_api::install_crayon_sandbox(&lua, crate::lang_spec::DEFAULT_API_VERSION)
-                .expect("crayon sandbox setup");
-
         let mut state = Self {
             key,
             pointer: (0.0, 0.0),
@@ -881,7 +881,7 @@ impl State {
             editor_texture,
             menu,
             lua,
-            crayon_env,
+            crayon_envs: HashMap::new(),
             lua_envs: HashMap::new(),
             pages,
             pacing,
@@ -897,6 +897,7 @@ impl State {
             variable_names: HashMap::new(),
             locales,
             ui_locale,
+            ui_language,
             stdin_directive: None,
             pending: String::new(),
             output,
@@ -957,6 +958,7 @@ impl State {
     }
 
     pub fn set_ui_locale(&mut self, locale: Arc<LocaleData>) {
+        *self.ui_language.borrow_mut() = locale.code.clone();
         self.ui_locale = locale.clone();
         self.editor.set_ui_locale(locale.clone());
         self.menu.borrow_mut().apply_language(locale);
@@ -1765,7 +1767,12 @@ impl State {
     ) -> Result<(), mlua::Error> {
         let chunk = self.lua.load(src).set_name(name);
         let chunk = if sandboxed {
-            chunk.set_environment(self.crayon_env.clone())
+            let version = self.script_version;
+            if !self.crayon_envs.contains_key(&version) {
+                let env = crate::lua_api::install_crayon_sandbox(&self.lua, version)?;
+                self.crayon_envs.insert(version, env);
+            }
+            chunk.set_environment(self.crayon_envs[&version].clone())
         } else {
             let env = self.lua_env()?;
             chunk.set_environment(env)
@@ -1786,24 +1793,7 @@ impl State {
         if let Some(env) = self.lua_envs.get(&version) {
             return Ok(env.clone());
         }
-        let env = self.lua.create_table()?;
-        let meta = self.lua.create_table()?;
-        let globals = self.lua.globals();
-        meta.set("__index", globals.clone())?;
-        // Keep global assignment visible to `dofile`/`require` modules while
-        // the proxy still controls reads.
-        meta.set("__newindex", globals)?;
-        env.set_metatable(Some(meta))?;
-        env.set("_G", env.clone())?;
-        for &(old, new) in crate::lang_spec::REMOVED_COMMANDS {
-            let message = format!("'{old}' was renamed to '{new}' in API version {version}");
-            let stub =
-                self.lua
-                    .create_function(move |_, _: mlua::MultiValue| -> mlua::Result<()> {
-                        Err(mlua::Error::RuntimeError(message.clone()))
-                    })?;
-            env.set(old, stub)?;
-        }
+        let env = crate::lua_api::install_lua_proxy(&self.lua, version)?;
         self.lua_envs.insert(version, env.clone());
         Ok(env)
     }

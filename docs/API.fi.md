@@ -29,7 +29,7 @@ macOS:ssä **Ohje > Crayon-käsikirja** avaa vieritettävän Markdown-oppaan oma
 `.crayon`-skriptit valitsevat kielen otsikkokommentilla ensimmäisellä ei-tyhjällä rivillä:
 
 ```crayon
--- version 1
+-- version 2
 ```
 
 Valittu kieli on tiukka: vain kyseisen kielen avainsanat ja tasaiset komennon nimet hyväksytään. Englanninkieliset kanoniset nimet (`pen`, `line`, `if`, `end`, ...) tuottavat käännösvirheen, joka nimeää lokalisoidun sanan. Ilman direktiiviä olevat tiedostot toimivat täsmälleen kuten ennen (englanti). `.lua`-skriptit pysyvät vain englanninkielisinä: lokalisoituja Lua-globaaleja ei ole, ja Lua-ohje ja -virheet pysyvät englanninkielisinä.
@@ -185,6 +185,10 @@ Asetustiedosto on käyttäjän muokattavissa olevaa TOML:ia. Virheellinen tiedos
 - **Musiikki** ja **Äänitehosteet** ovat kokonaisvoimakkuuksia (0–100 %), jotka kerrotaan kunkin skriptin omilla `music.volume`/`sound`-voimakkuuksilla.
 
 Muutokset tulevat heti voimaan kaikissa avoimissa ikkunoissa, ja uudet ikkunat perivät ne.
+
+## Kieli
+
+- `language()` — palauttaa käyttöliittymän kielikoodin (`"en"`, `"fr"`, `"de"`, …) asetuksista tai `--locale`-valitsimesta, ei asiakirjan `-- translate`-sanastoa. **Vaatii `-- version 2`.**
 
 ## Valikko (vain Lua)
 

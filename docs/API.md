@@ -88,20 +88,21 @@ can be closed with Cmd+W; the document windows stay open.
 `.crayon` scripts may declare a leading header block:
 
 ```crayon
--- version 1
+-- version 2
 -- translate if si
 -- translate fullcircle cercleplein
 ```
 
-`-- version <n>` freezes the API surface. Version 1 is the current API; no
+`-- version <n>` freezes the API surface. Versions 1 and 2 are supported; no
 version means version 1; unknown versions are compile errors. Version 1 uses the
 current new names (`floodfill`, `flipon`, `flipoff`, `savepng`, `mousedown`,
 `mouseclick`) and the named gamepad face buttons (`abutton`, `bbutton`,
 `xbutton`, `ybutton`, `cbutton`, `zbutton`); the old underscore spellings and
 the single-letter button names are not aliases. The documented
-`plot`/`rect`/`fullrect` aliases remain part of v1. The version manifest covers
-the flat commands, keywords, namespace tables, safe libraries, base functions,
-and argument-value words.
+`plot`/`rect`/`fullrect` aliases remain part of v1. Version 2 adds the
+`language()` call; in version 1 `language` is not reserved and can be used as an
+ordinary identifier. The version manifest covers the flat commands, keywords,
+namespace tables, safe libraries, base functions, and argument-value words.
 
 `-- translate <canonical> <word>` defines a per-script custom spelling for a
 keyword, primary command, or argument-value word. Custom words are single
@@ -113,7 +114,8 @@ translations and the source the editor uses to generate translate blocks.
 
 `.lua` scripts recognize only `-- version`; `-- translate` and `-- locale` are
 ordinary comments. `.lua` keeps the real globals, wrapped in a version-aware
-proxy that reports removed API names; it remains English-only for code words.
+proxy that reports removed API names and withholds version-gated calls (such as
+`language()` before version 2); it remains English-only for code words.
 
 Embedded UI locales are `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`,
 `sv`, `da`, and `fi`. Localized `.crayon` scripts still emit canonical Lua, so
@@ -129,7 +131,7 @@ scripts are unchanged.
 
 The app UI language follows the macOS system language and can be selected in
 Settings (**Language**) or overridden for a launch with `--locale fr`. New
-Crayon documents use the app language to generate `-- version 1` and a
+Crayon documents use the app language to generate `-- version 2` and a
 translate block for the localized starter. Locale files are embedded and may be
 extended or overridden in
 `~/Library/Application Support/Crayon/locales/*.toml`; see [LOCALIZATION.md](LOCALIZATION.md).
@@ -351,6 +353,14 @@ and live in `~/Library/Application Support/Crayon/preferences.toml`:
   each script's own `music.volume`/`sound` volumes.
 
 Changes apply immediately to every open window, and new windows inherit them.
+
+## Language
+
+- `language()` — returns the active UI locale code as a lowercase string (`"en"`, `"fr"`, `"de"`, …).
+  It follows the language chosen in Settings or with `--locale`, not the OS locale or the
+  document's `-- translate` vocabulary; in a `.crayon` script the command uses that script's
+  localized name. **Requires `-- version 2`.** In version 1 (or with no version header)
+  `language` is not exposed and remains an ordinary identifier.
 
 ## Menu (Lua only)
 

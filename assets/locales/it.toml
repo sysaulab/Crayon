@@ -65,6 +65,7 @@ mouseclick = "mouseclic"
 setting = "impostazione"
 help = "aiuto"
 print = "stampa"
+language = "lingua"
 
 [values.keys]
 spazio = "space"
@@ -443,6 +444,7 @@ USCITA E IMPOSTAZIONI
   stampa(valore)         scrive una riga nell'uscita
   salvapng("uscita.png")
   impostazione()   impostazione(chiave)   impostazione(chiave, valore)
+  lingua()                codice della lingua dell'interfaccia ("it")  -- version 2
 
 AIUTO
   aiuto                  questo elenco

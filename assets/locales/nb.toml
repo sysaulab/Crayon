@@ -65,6 +65,7 @@ mouseclick = "musklikk"
 setting = "innstilling"
 help = "hjelp"
 print = "skrivut"
+language = "språk"
 
 [values.keys]
 mellomrom = "space"
@@ -443,6 +444,7 @@ UTDATA OG INNSTILLINGER
   skrivut(verdi)        skriver en linje til utdata
   lagrepng("utdata.png")
   innstilling()   innstilling(nøkkel)   innstilling(nøkkel, verdi)
+  språk()                 språkkoden for grensesnittet ("nb")  -- version 2
 
 HJELP
   hjelp                  denne listen

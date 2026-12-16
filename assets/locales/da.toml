@@ -65,6 +65,7 @@ mouseclick = "musklik"
 setting = "indstilling"
 help = "hjælp"
 print = "udskriv"
+language = "sprog"
 
 [values.keys]
 mellemrum = "space"
@@ -443,6 +444,7 @@ OUTPUT OG INDSTILLINGER
   udskriv(værdi)       skriver en linje til output
   gempng("output.png")
   indstilling()   indstilling(nøgle)   indstilling(nøgle, værdi)
+  sprog()                 brugerfladens sprogkode ("da")  -- version 2
 
 HJÆLP
   hjælp                    denne liste

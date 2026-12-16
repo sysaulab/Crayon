@@ -841,6 +841,7 @@ pub fn install_lua_api(
     menu: Rc<RefCell<MenuManager>>,
     settings: Rc<RefCell<crate::settings::SettingsStore>>,
     script_dir: Rc<RefCell<Option<PathBuf>>>,
+    ui_language: Rc<RefCell<String>>,
     output: Output,
 ) -> mlua::Result<()> {
     install_body(
@@ -853,6 +854,7 @@ pub fn install_lua_api(
         menu,
         settings,
         script_dir,
+        ui_language,
         output,
     )
 }
@@ -868,6 +870,7 @@ fn install_body(
     menu: Rc<RefCell<MenuManager>>,
     settings: Rc<RefCell<crate::settings::SettingsStore>>,
     script_dir: Rc<RefCell<Option<PathBuf>>>,
+    ui_language: Rc<RefCell<String>>,
     output: Output,
 ) -> mlua::Result<()> {
     let globals = lua.globals();
@@ -2305,6 +2308,18 @@ fn install_body(
         })?,
     )?;
 
+    // ── UI language ──
+    // Reports the app's language, independent of the script's `-- translate`
+    // vocabulary; the shared cell is updated when the Settings language changes.
+    // The implementation lives under a hidden global so only API versions that
+    // include `language` expose the public name.
+    globals.set(
+        "_language",
+        lua.create_function(move |_, ()| -> mlua::Result<String> {
+            Ok(ui_language.borrow().clone())
+        })?,
+    )?;
+
     // Route Lua's `print` through the shared sink so scripts' output reaches
     // the editor's output strip.
     let tostring: mlua::Function = globals.get("tostring")?;
@@ -2355,7 +2370,8 @@ pub fn install_crayon_sandbox(lua: &Lua, version: u32) -> mlua::Result<Table> {
     let globals = lua.globals();
 
     for name in spec.flat_commands {
-        env.set(*name, globals.get::<Value>(*name)?)?;
+        let global = crate::lang_spec::hidden_global(name).unwrap_or(name);
+        env.set(*name, globals.get::<Value>(global)?)?;
     }
     for name in spec.env_tables {
         let table: Table = globals.get(*name)?;
@@ -2372,6 +2388,39 @@ pub fn install_crayon_sandbox(lua: &Lua, version: u32) -> mlua::Result<Table> {
         env.set("_VERSION", lua_version)?;
     }
 
+    Ok(env)
+}
+
+/// A version-aware `.lua` environment. It proxies the real globals so the full
+/// standard library stays available, stubs renamed API names with migration
+/// errors, and exposes version-gated public commands (such as `language` in
+/// version 2) only when the version includes them.
+pub fn install_lua_proxy(lua: &Lua, version: u32) -> mlua::Result<Table> {
+    let spec = crate::lang_spec::version(version).unwrap_or(&crate::lang_spec::V1);
+    let env = lua.create_table()?;
+    let meta = lua.create_table()?;
+    let globals = lua.globals();
+    meta.set("__index", globals.clone())?;
+    // Keep global assignment visible to `dofile`/`require` modules while the
+    // proxy still controls reads.
+    meta.set("__newindex", globals.clone())?;
+    env.set_metatable(Some(meta))?;
+    // These entries belong to the proxy itself: set them raw so `__newindex`
+    // cannot copy them into the real globals (which would leak a version-gated
+    // name, or a removed-name stub, into every other script).
+    env.raw_set("_G", env.clone())?;
+    for name in spec.flat_commands {
+        if let Some(hidden) = crate::lang_spec::hidden_global(name) {
+            env.raw_set(*name, globals.get::<Value>(hidden)?)?;
+        }
+    }
+    for &(old, new) in crate::lang_spec::REMOVED_COMMANDS {
+        let message = format!("'{old}' was renamed to '{new}' in API version {version}");
+        let stub = lua.create_function(move |_, _: mlua::MultiValue| -> mlua::Result<()> {
+            Err(mlua::Error::RuntimeError(message.clone()))
+        })?;
+        env.raw_set(old, stub)?;
+    }
     Ok(env)
 }
 
@@ -3002,6 +3051,23 @@ mod tests {
         h: u32,
         script_dir: Option<PathBuf>,
     ) -> (Lua, Rc<RefCell<PageManager>>, Rc<crate::input::InputState>) {
+        let ui = Rc::new(RefCell::new("en".to_string()));
+        let (lua, pages, input, _) = lua_with_input_in_locale(w, h, script_dir, ui);
+        (lua, pages, input)
+    }
+
+    #[allow(clippy::type_complexity)] // the extra handle is what the test mutates
+    fn lua_with_input_in_locale(
+        w: u32,
+        h: u32,
+        script_dir: Option<PathBuf>,
+        ui: Rc<RefCell<String>>,
+    ) -> (
+        Lua,
+        Rc<RefCell<PageManager>>,
+        Rc<crate::input::InputState>,
+        Rc<RefCell<String>>,
+    ) {
         let lua = Lua::new();
         let pages = Rc::new(RefCell::new(PageManager::new(w, h)));
         let pacing = Rc::new(PacingState::new());
@@ -3022,10 +3088,84 @@ mod tests {
             menu,
             settings,
             script_dir,
+            ui.clone(),
             output,
         )
         .expect("install lua api");
-        (lua, pages, input)
+        (lua, pages, input, ui)
+    }
+
+    #[test]
+    fn language_returns_the_live_ui_locale_code() {
+        let ui = Rc::new(RefCell::new("fr".to_string()));
+        let (lua, _pages, _input, ui) = lua_with_input_in_locale(40, 40, None, ui);
+        let env = install_crayon_sandbox(&lua, 2).expect("sandbox");
+        let code: String = lua
+            .load("return language()")
+            .set_environment(env.clone())
+            .eval()
+            .expect("language");
+        assert_eq!(code, "fr");
+
+        // The shared cell is what State::set_ui_locale updates at runtime.
+        *ui.borrow_mut() = "de".to_string();
+        let code: String = lua
+            .load("return language()")
+            .set_environment(env)
+            .eval()
+            .expect("language");
+        assert_eq!(code, "de");
+    }
+
+    #[test]
+    fn language_is_available_only_from_version_two() {
+        let ui = Rc::new(RefCell::new("es".to_string()));
+        let (lua, _pages, _input, _ui) = lua_with_input_in_locale(40, 40, None, ui);
+        let v2 = install_crayon_sandbox(&lua, 2).expect("v2 sandbox");
+        let code: String = lua
+            .load("return language()")
+            .set_environment(v2)
+            .eval()
+            .expect("v2 language");
+        assert_eq!(code, "es");
+
+        let v1 = install_crayon_sandbox(&lua, 1).expect("v1 sandbox");
+        let value: Value = lua
+            .load("return language")
+            .set_environment(v1)
+            .eval()
+            .expect("v1 lookup");
+        assert!(matches!(value, Value::Nil), "{value:?}");
+    }
+
+    #[test]
+    fn lua_proxy_exposes_language_only_from_version_two() {
+        let ui = Rc::new(RefCell::new("it".to_string()));
+        let (lua, _pages, _input, _ui) = lua_with_input_in_locale(40, 40, None, ui);
+        let v2 = install_lua_proxy(&lua, 2).expect("v2 proxy");
+        let code: String = lua
+            .load("return language()")
+            .set_environment(v2)
+            .eval()
+            .expect("v2 proxy language");
+        assert_eq!(code, "it");
+
+        let v1 = install_lua_proxy(&lua, 1).expect("v1 proxy");
+        let value: Value = lua
+            .load("return language")
+            .set_environment(v1)
+            .eval()
+            .expect("v1 lookup");
+        assert!(matches!(value, Value::Nil), "{value:?}");
+
+        // Renamed names still raise the migration error in every version.
+        let v1 = install_lua_proxy(&lua, 1).expect("v1 proxy");
+        let error = lua
+            .load("flood_fill()")
+            .set_environment(v1)
+            .exec()
+            .expect_err("removed name stub");
+        assert!(error.to_string().contains("renamed"), "{error}");
     }
 
     fn has_color(pages: &Rc<RefCell<PageManager>>, predicate: impl Fn([u8; 4]) -> bool) -> bool {

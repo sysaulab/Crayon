@@ -16,13 +16,15 @@ A `.crayon` file may begin with a leading comment block that declares its API
 version and custom vocabulary:
 
 ```crayon
--- version 1
+-- version 2
 -- translate if si
 -- translate fullcircle cercleplein
 ```
 
-- `-- version <n>` selects the frozen API surface. Version 1 is the current
-  API; no version means version 1. Unknown versions are compile errors.
+- `-- version <n>` selects the frozen API surface. Versions 1 and 2 are
+  supported; no version means version 1. Version 2 adds the `language()` call;
+  in version 1 `language` is not reserved and can be an ordinary variable.
+  Unknown versions are compile errors.
 - `-- translate <canonical> <word>` gives a keyword, primary command, or
   argument-value word a single-token custom spelling. Custom words are NFC,
   lowercase, and free of whitespace and punctuation; they are reserved and
@@ -36,13 +38,14 @@ version and custom vocabulary:
   a new document.
 - `.lua` scripts recognize only `-- version`; `-- translate` and `-- locale`
   are ordinary comments. `.lua` keeps the real globals, wrapped in a
-  version-aware proxy that reports removed API names. `.lua` is always
-  English-only for localized code words.
+  version-aware proxy that reports removed API names and withholds version-gated
+  calls (such as `language()` before version 2). `.lua` is always English-only
+  for localized code words.
 
 The header may contain other comments and blank lines and ends at the first
 code line. The directives are comments, so source and Lua line numbers stay
 aligned. New Crayon documents and the localized tutorials are created with
-`-- version 1` plus the **complete** vocabulary block for the app language, so
+`-- version 2` plus the **complete** vocabulary block for the app language, so
 every localized word is available immediately. Manual and API snippets remain
 compact and include only the words they use.
 

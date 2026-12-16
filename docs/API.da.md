@@ -29,7 +29,7 @@ På macOS åbner **Hjælp > Crayon-manual** en rulbar Markdown-guide i sit eget 
 `.crayon`-scripts vælger et sprog med en header-kommentar på den første ikke-tomme linje:
 
 ```crayon
--- version 1
+-- version 2
 ```
 
 Det valgte sprog er strengt: kun dette sprogs nøgleord og flade kommandonavne accepteres. Engelske kanoniske navne (`pen`, `line`, `if`, `end`, ...) giver en kompileringsfejl, der navngiver det lokaliserede ord. Filer uden en direktiv opfører sig præcis som før (engelsk). `.lua`-scripts forbliver kun på engelsk: der er ingen lokaliserede Lua-globale funktioner, og Lua-hjælp og -fejl forbliver engelske.
@@ -185,6 +185,10 @@ Indstillingsfilen er TOML, som brugeren kan redigere. En forkert fil rapporteres
 - **Musik** og **Lydeffekter** er mastervolumen (0–100 %), som ganges med hvert scripts egne `music.volume`/`sound`-volumen.
 
 Ændringer gælder straks for alle åbne vinduer, og nye vinduer arver dem.
+
+## Sprog
+
+- `language()` — returnerer brugerfladens sprogkode (`"en"`, `"fr"`, `"de"`, …) fra indstillingerne eller `--locale`, ikke dokumentets `-- translate`-ordforråd. **Kræver `-- version 2`.**
 
 ## Menu (kun Lua)
 

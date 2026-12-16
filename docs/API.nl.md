@@ -29,7 +29,7 @@ Op macOS opent **Help > Crayon-handleiding** een scrollbare Markdown-gids in een
 `.crayon`-scripts kiezen een taal met een commentaarregel op de eerste niet-lege regel:
 
 ```crayon
--- version 1
+-- version 2
 ```
 
 De gekozen taal is strikt: alleen de sleutelwoorden en platte opdrachtnamen van die taal worden geaccepteerd. Engelse canonieke namen (`pen`, `line`, `if`, `end`, ...) geven een compilatiefout die het gelokaliseerde woord noemt. Bestanden zonder richtlijn gedragen zich precies zoals voorheen (Engels). `.lua`-scripts blijven alleen Engels: er zijn geen gelokaliseerde Lua-globalen, en Lua-hulp en -fouten blijven Engels.
@@ -185,6 +185,10 @@ Het instellingenbestand is door de gebruiker bewerkbare TOML. Een misvormd besta
 - **Muziek** en **Geluidseffecten** zijn hoofdvolumes (0–100%) die worden vermenigvuldigd met de eigen `music.volume`/`sound`-volumes van elk script.
 
 Wijzigingen gelden meteen voor elk open venster, en nieuwe vensters erven ze.
+
+## Taal
+
+- `language()` — geeft de taalcode van de interface (`"en"`, `"fr"`, `"de"`, …) uit de instellingen of `--locale`, niet de `-- translate`-woordenschat van het document. **Vereist `-- version 2`.**
 
 ## Menu (alleen Lua)
 

@@ -101,6 +101,7 @@ SETTINGS  (persistent, per script)
   setting()             list keys
   setting(key)          get value (nil if missing)
   setting(key, value)   set; nil removes
+  language()            UI language code ("en", "fr", ...)  -- version 2
   values: true/false, finite numbers, strings, tables
   file: ~/.crayon/settings/HASH.toml
 
@@ -226,6 +227,7 @@ OUTPUT & SETTINGS
   print(value)            write a line to the terminal (not shown in the window)
   savepng("out.png")
   setting()   setting(key)   setting(key, value)
+  language()             UI language code ("en", "fr", ...)  -- version 2
 
 HELP
   help          this list

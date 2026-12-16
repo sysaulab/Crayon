@@ -65,6 +65,7 @@ mouseclick = "hiirenklikkaus"
 setting = "asetus"
 help = "ohje"
 print = "tulosta"
+language = "kieli"
 
 [values.keys]
 "väli" = "space"
@@ -443,6 +444,7 @@ TULOSTEET JA ASETUKSET
   tulosta(arvo)       kirjoittaa rivin tulosteeseen
   tallennapng("tulos.png")
   asetus()   asetus(avain)   asetus(avain, arvo)
+  kieli()                 käyttöliittymän kielikoodi ("fi")  -- version 2
 
 OHJE
   ohje                    tämä luettelo

@@ -1,4 +1,4 @@
--- version 1
+-- version 2
 -- translate and e
 -- translate arc arco
 -- translate backspace cancella
@@ -44,6 +44,7 @@
 -- translate key tasto
 -- translate keydown tastopremuto
 -- translate keyup tastolasciato
+-- translate language lingua
 -- translate left sinistra
 -- translate leftx assesinistrox
 -- translate lefty assesinistroy

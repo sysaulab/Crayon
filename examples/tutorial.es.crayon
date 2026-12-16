@@ -1,4 +1,4 @@
--- version 1
+-- version 2
 -- translate and tambien
 -- translate arc arco
 -- translate backspace retroceso
@@ -44,6 +44,7 @@
 -- translate key tecla
 -- translate keydown teclapresionada
 -- translate keyup teclasoltada
+-- translate language idioma
 -- translate left izquierda
 -- translate leftx ejeizquierdox
 -- translate lefty ejeizquierdoy

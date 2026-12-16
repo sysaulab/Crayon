@@ -65,6 +65,7 @@ mouseclick = "cliquemouse"
 setting = "configuração"
 help = "ajuda"
 print = "imprimir"
+language = "idioma"
 
 [values.keys]
 "espaço" = "space"
@@ -443,6 +444,7 @@ SAÍDA E CONFIGURAÇÕES
   imprimir(valor)        escreve uma linha na saída
   salvarpng("saída.png")
   configuração()   configuração(chave)   configuração(chave, valor)
+  idioma()                código do idioma da interface ("pt")  -- version 2
 
 AJUDA
   ajuda                  esta lista

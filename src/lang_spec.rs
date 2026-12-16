@@ -10,8 +10,100 @@ pub const KEYWORDS: &[&str] = &[
     "repeat", "until", "function", "return", "local", "true", "false", "nil", "and", "or", "not",
 ];
 
-/// Flat functions exposed to `.crayon` by the sandbox.
+/// Flat functions exposed to `.crayon` by the sandbox in the current API
+/// version (2). Version 1 freezes [`V1_FLAT_COMMANDS`] without the version-2
+/// additions.
 pub const FLAT_COMMANDS: &[&str] = &[
+    "pen",
+    "thickness",
+    "line",
+    "dot",
+    "plot",
+    "blot",
+    "circle",
+    "arc",
+    "rectangle",
+    "rect",
+    "polygon",
+    "fullrectangle",
+    "fullrect",
+    "fullpolygon",
+    "fullcircle",
+    "fullarc",
+    "floodfill",
+    "flipon",
+    "flip",
+    "flipoff",
+    "fps",
+    "clear",
+    "savepng",
+    "drawtext",
+    "playmusic",
+    "playsound",
+    "playnote",
+    "gp",
+    "gpdown",
+    "gpup",
+    "gpaxis",
+    "gpconnected",
+    "key",
+    "keydown",
+    "keyup",
+    "mousedown",
+    "mouseclick",
+    "setting",
+    "help",
+    "print",
+    "language",
+];
+
+/// Commands that can have a localized name in the current API version (2).
+/// Legacy English aliases (see [`LEGACY_ALIASES`]) are deliberately not
+/// localized; non-English locales reject them.
+pub const PRIMARY_COMMANDS: &[&str] = &[
+    "pen",
+    "thickness",
+    "line",
+    "dot",
+    "blot",
+    "circle",
+    "arc",
+    "rectangle",
+    "polygon",
+    "fullrectangle",
+    "fullpolygon",
+    "fullcircle",
+    "fullarc",
+    "floodfill",
+    "flipon",
+    "flip",
+    "flipoff",
+    "fps",
+    "clear",
+    "savepng",
+    "drawtext",
+    "playmusic",
+    "playsound",
+    "playnote",
+    "gp",
+    "gpdown",
+    "gpup",
+    "gpaxis",
+    "gpconnected",
+    "key",
+    "keydown",
+    "keyup",
+    "mousedown",
+    "mouseclick",
+    "setting",
+    "help",
+    "print",
+    "language",
+];
+
+/// Version 1's frozen flat commands: the current list without the version-2
+/// additions.
+pub const V1_FLAT_COMMANDS: &[&str] = &[
     "pen",
     "thickness",
     "line",
@@ -54,10 +146,9 @@ pub const FLAT_COMMANDS: &[&str] = &[
     "print",
 ];
 
-/// Commands that can have a localized name. Legacy English aliases (see
-/// [`LEGACY_ALIASES`]) are deliberately not localized; non-English locales
-/// reject them.
-pub const PRIMARY_COMMANDS: &[&str] = &[
+/// Version 1's frozen localizable commands: the current list without the
+/// version-2 additions.
+pub const V1_PRIMARY_COMMANDS: &[&str] = &[
     "pen",
     "thickness",
     "line",
@@ -105,6 +196,18 @@ pub const LEGACY_ALIASES: &[(&str, &str)] = &[
     ("rect", "rectangle"),
     ("fullrect", "fullrectangle"),
 ];
+
+/// Commands whose implementation lives under a hidden Lua global, so a version
+/// that does not include them never exposes the public name.
+pub const HIDDEN_GLOBALS: &[(&str, &str)] = &[("language", "_language")];
+
+/// The hidden global backing a public command name, when it has one.
+pub fn hidden_global(name: &str) -> Option<&'static str> {
+    HIDDEN_GLOBALS
+        .iter()
+        .find(|(public, _)| *public == name)
+        .map(|(_, hidden)| *hidden)
+}
 
 /// Namespace tables exposed to `.crayon`.
 pub const CRAYON_ENV_TABLES: &[&str] = &[
@@ -195,10 +298,29 @@ pub struct ApiVersion {
     pub text_styles: &'static [&'static str],
 }
 
-/// Version 1 freezes the current new names. The six old underscore spellings
-/// are deliberately absent; see [`REMOVED_COMMANDS`] for their diagnostics.
+/// Version 1 freezes the vocabulary before the version-2 additions. The six
+/// old underscore spellings are deliberately absent; see [`REMOVED_COMMANDS`]
+/// for their diagnostics.
 pub static V1: ApiVersion = ApiVersion {
     number: 1,
+    keywords: KEYWORDS,
+    primary_commands: V1_PRIMARY_COMMANDS,
+    legacy_aliases: LEGACY_ALIASES,
+    flat_commands: V1_FLAT_COMMANDS,
+    env_tables: CRAYON_ENV_TABLES,
+    env_safe_libs: CRAYON_ENV_SAFE_LIBS,
+    env_base_functions: CRAYON_ENV_BASE_FUNCTIONS,
+    lua_only_help_topics: LUA_ONLY_HELP_TOPICS,
+    key_names: KEY_NAMES,
+    gamepad_buttons: GAMEPAD_BUTTONS,
+    gamepad_axes: GAMEPAD_AXES,
+    mouse_buttons: MOUSE_BUTTONS,
+    text_styles: TEXT_STYLES,
+};
+
+/// Version 2 adds the `language()` call on top of version 1.
+pub static V2: ApiVersion = ApiVersion {
+    number: 2,
     keywords: KEYWORDS,
     primary_commands: PRIMARY_COMMANDS,
     legacy_aliases: LEGACY_ALIASES,
@@ -214,7 +336,7 @@ pub static V1: ApiVersion = ApiVersion {
     text_styles: TEXT_STYLES,
 };
 
-pub static SUPPORTED_VERSIONS: &[&ApiVersion] = &[&V1];
+pub static SUPPORTED_VERSIONS: &[&ApiVersion] = &[&V1, &V2];
 
 /// Commands removed before v1, for migration diagnostics only (never aliases).
 pub const REMOVED_COMMANDS: &[(&str, &str)] = &[
@@ -303,5 +425,34 @@ mod tests {
         for word in KEYWORDS {
             assert!(!word.contains('_'), "keyword has an underscore: {word}");
         }
+    }
+
+    #[test]
+    fn version_two_adds_only_the_language_call() {
+        let v2_only = ["language"];
+        assert!(!is_version_command(1, "language"));
+        assert!(!is_version_primary_command(1, "language"));
+        assert!(is_version_command(2, "language"));
+        assert!(is_version_primary_command(2, "language"));
+        assert!(!is_version_command(99, "language"));
+        assert_eq!(supported_versions_text(), "1, 2");
+
+        for word in V1.flat_commands {
+            assert!(FLAT_COMMANDS.contains(word), "{word}");
+            assert!(!v2_only.contains(word), "{word}");
+        }
+        for word in v2_only {
+            assert!(FLAT_COMMANDS.contains(&word), "{word}");
+            assert!(PRIMARY_COMMANDS.contains(&word), "{word}");
+        }
+        for word in FLAT_COMMANDS {
+            assert!(
+                V1.flat_commands.contains(word) || v2_only.contains(word),
+                "{word}"
+            );
+        }
+        assert_eq!(V1.flat_commands.len() + v2_only.len(), FLAT_COMMANDS.len());
+        assert_eq!(hidden_global("language"), Some("_language"));
+        assert_eq!(hidden_global("pen"), None);
     }
 }

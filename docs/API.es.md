@@ -29,7 +29,7 @@ En macOS, **Ayuda > Manual de Crayon** abre una guía Markdown desplazable en su
 Los scripts `.crayon` eligen un idioma con un comentario de encabezado en la primera línea no vacía:
 
 ```crayon
--- version 1
+-- version 2
 ```
 
 El idioma elegido es estricto: solo se aceptan las palabras clave y los nombres de comando planos de ese idioma. Los nombres canónicos en inglés (`pen`, `line`, `if`, `end`, ...) producen un error de compilación que indica la palabra localizada. Los archivos sin directiva se comportan exactamente como antes (inglés). Los scripts `.lua` siguen siendo solo en inglés: no hay globales de Lua localizadas, y la ayuda y los errores de Lua siguen en inglés.
@@ -183,6 +183,10 @@ El archivo de ajustes es TOML editable por el usuario. Un archivo mal formado se
 - **Música** y **Efectos de sonido** son volúmenes generales (0–100 %) multiplicados por los volúmenes `music.volume`/`sound` de cada script.
 
 Los cambios se aplican de inmediato a todas las ventanas abiertas y las ventanas nuevas los heredan.
+
+## Idioma
+
+- `language()` — devuelve el código de idioma de la interfaz (`"en"`, `"fr"`, `"de"`, …) elegido en Ajustes o con `--locale`, no el vocabulario `-- translate` del documento. **Requiere `-- version 2`.**
 
 ## Menú (solo Lua)
 

@@ -89,7 +89,7 @@ circle 800 600 220
 ";
 
 const LUA_STARTER: &str = "\
--- version 1
+-- version 2
 -- My Crayon picture (Lua)
 -- Press ESC to flip the page and run it.
 
@@ -436,8 +436,8 @@ pub(crate) fn translate_block(body: &str, locale: &LocaleData) -> Vec<String> {
         .collect()
 }
 
-/// The complete v1 vocabulary for a locale. Used by new localized scripts so
-/// every translated word is available immediately.
+/// The complete current (version 2) vocabulary for a locale. Used by new
+/// localized scripts so every translated word is available immediately.
 pub(crate) fn full_translate_block(locale: &LocaleData) -> Vec<String> {
     if locale.is_english() {
         return Vec::new();
@@ -481,7 +481,7 @@ fn starter_source(locale: &LocaleData) -> String {
     } else {
         format!("-- {}\n", locale.app_text("editor.empty_hint"))
     };
-    let mut out = String::from("-- version 1\n");
+    let mut out = String::from("-- version 2\n");
     for line in full_translate_block(locale) {
         out.push_str(&line);
         out.push('\n');
@@ -4671,7 +4671,7 @@ mod tests {
             french,
         );
         assert!(
-            editor.lines[0].starts_with("-- version 1"),
+            editor.lines[0].starts_with("-- version 2"),
             "{:?}",
             editor.lines[0]
         );
@@ -4756,7 +4756,7 @@ mod tests {
         let russian = registry.resolve("ru").expect("russian");
         let editor = Editor::starter(Output::windowed(), registry, russian);
         assert!(
-            editor.lines[0].starts_with("-- version 1"),
+            editor.lines[0].starts_with("-- version 2"),
             "{:?}",
             editor.lines[0]
         );

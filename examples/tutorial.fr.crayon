@@ -1,4 +1,4 @@
--- version 1
+-- version 2
 -- translate and et
 -- translate backspace retourarrière
 -- translate black noir
@@ -45,6 +45,7 @@
 -- translate key touche
 -- translate keydown toucheenfoncée
 -- translate keyup touchelâchée
+-- translate language langue
 -- translate left gauche
 -- translate leftx gauchex
 -- translate lefty gauchey
