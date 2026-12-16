@@ -67,22 +67,10 @@ pub enum FileOpError {
     Bundled,
     ReadOnly,
     InvalidName(NameError),
-    DestinationExists {
-        name: String,
-    },
-    DestinationOpen {
-        name: String,
-    },
-    Rename {
-        name: String,
-        detail: String,
-    },
-    Delete {
-        name: String,
-        detail: String,
-    },
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    ShareNotUser,
+    DestinationExists { name: String },
+    DestinationOpen { name: String },
+    Rename { name: String, detail: String },
+    Delete { name: String, detail: String },
 }
 
 impl FileOpError {
@@ -107,7 +95,6 @@ impl FileOpError {
                 &locale.app_text("file.delete_failed"),
                 &[("name", name), ("detail", detail)],
             ),
-            Self::ShareNotUser => locale.app_text("share.not_user"),
         }
     }
 }
@@ -128,6 +115,7 @@ pub struct RenameOutcome {
 #[derive(Clone, Debug)]
 pub struct DeleteOutcome {
     pub settings_error: Option<String>,
+    pub assets_error: Option<String>,
 }
 
 /// True when both paths refer to the same file. Prefers Unix filesystem
@@ -356,8 +344,9 @@ fn apply_rename_impl(plan: &RenamePlan) -> Result<RenameOutcome, FileOpError> {
     })
 }
 
-/// Delete a user script and its per-script settings. Sibling assets are left
-/// in place. A missing script is treated as already deleted.
+/// Delete a user script, its `<stem>.*` assets, and their per-script
+/// settings/editor state. Exported `.cram` archives are left in place. A
+/// missing script is treated as already deleted.
 pub fn delete_user_script(path: &Path) -> Result<DeleteOutcome, FileOpError> {
     require_user(path)?;
     delete_impl(path)
@@ -370,6 +359,15 @@ fn delete_impl(path: &Path) -> Result<DeleteOutcome, FileOpError> {
         .and_then(|value| value.to_str())
         .unwrap_or_default()
         .to_string();
+    let assets: Vec<PathBuf> = crate::storage::sibling_assets(path)
+        .into_iter()
+        .filter(|asset| {
+            !asset
+                .extension()
+                .and_then(|extension| extension.to_str())
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("cram"))
+        })
+        .collect();
     match fs::remove_file(path) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -380,33 +378,32 @@ fn delete_impl(path: &Path) -> Result<DeleteOutcome, FileOpError> {
             });
         }
     }
-    let settings_error = settings
-        .and_then(|path| crate::settings::remove_settings_file(&path).err())
-        .map(|error| error.to_string());
-    crate::editor_state::remove_state(&path.to_string_lossy());
-    Ok(DeleteOutcome { settings_error })
-}
-
-/// Files to hand to the platform share sheet: the script first, then its
-/// `<stem>.*` sibling assets. Only writable user scripts are eligible.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn share_items(path: &Path) -> Result<Vec<PathBuf>, FileOpError> {
-    let scripts = crate::storage::scripts_dir();
-    let included = crate::examples_dir();
-    share_items_with_roots(path, scripts.as_deref(), included.as_deref())
-}
-
-fn share_items_with_roots(
-    path: &Path,
-    scripts_root: Option<&Path>,
-    included_root: Option<&Path>,
-) -> Result<Vec<PathBuf>, FileOpError> {
-    if status_with_roots(Some(path), scripts_root, included_root) != ScriptStatus::User {
-        return Err(FileOpError::ShareNotUser);
+    let mut settings_failures = Vec::new();
+    if let Some(settings) = settings {
+        if let Err(error) = crate::settings::remove_settings_file(&settings) {
+            settings_failures.push(error.to_string());
+        }
     }
-    let mut items = vec![path.to_path_buf()];
-    items.extend(crate::storage::sibling_assets(path));
-    Ok(items)
+    crate::editor_state::remove_state(&path.to_string_lossy());
+
+    let mut asset_failures = Vec::new();
+    for asset in assets {
+        if let Some(settings) = crate::settings::settings_path_for(Some(&asset)) {
+            if let Err(error) = crate::settings::remove_settings_file(&settings) {
+                settings_failures.push(error.to_string());
+            }
+        }
+        crate::editor_state::remove_state(&asset.to_string_lossy());
+        match fs::remove_file(&asset) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => asset_failures.push(format!("{}: {error}", asset.display())),
+        }
+    }
+    Ok(DeleteOutcome {
+        settings_error: (!settings_failures.is_empty()).then(|| settings_failures.join("; ")),
+        assets_error: (!asset_failures.is_empty()).then(|| asset_failures.join("; ")),
+    })
 }
 
 #[cfg(test)]
@@ -487,54 +484,6 @@ mod tests {
     }
 
     #[test]
-    fn share_items_put_the_script_first_then_its_assets() {
-        let root = temp_dir("share");
-        let scripts = root.join("scripts");
-        let included = root.join("included");
-        fs::create_dir_all(&scripts).unwrap();
-        fs::create_dir_all(&included).unwrap();
-        let script = scripts.join("game.lua");
-        fs::write(&script, "print('hi')\n").unwrap();
-        fs::write(scripts.join("game.mid"), "midi").unwrap();
-        fs::write(scripts.join("game.gui.lua"), "return {}").unwrap();
-        fs::write(scripts.join("other.mid"), "other").unwrap();
-
-        let items =
-            share_items_with_roots(&script, Some(&scripts), Some(&included)).expect("share items");
-        assert_eq!(
-            items,
-            vec![
-                script.clone(),
-                scripts.join("game.gui.lua"),
-                scripts.join("game.mid"),
-            ]
-        );
-
-        let outside = root.join("outside.lua");
-        fs::write(&outside, "").unwrap();
-        assert!(matches!(
-            share_items_with_roots(&outside, Some(&scripts), Some(&included)),
-            Err(FileOpError::ShareNotUser)
-        ));
-
-        let bundled = included.join("game.lua");
-        fs::write(&bundled, "").unwrap();
-        assert!(matches!(
-            share_items_with_roots(&bundled, Some(&scripts), Some(&included)),
-            Err(FileOpError::ShareNotUser)
-        ));
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn share_not_user_message_is_specific() {
-        let locale = crate::i18n::LocaleData::english();
-        let message = FileOpError::ShareNotUser.message(&locale);
-        assert!(message.contains("shared"), "{message}");
-        assert!(!message.contains("renamed"), "{message}");
-    }
-
-    #[test]
     fn rename_moves_the_script_and_never_overwrites() {
         let root = temp_dir("rename");
         let source = root.join("old.lua");
@@ -556,16 +505,28 @@ mod tests {
     }
 
     #[test]
-    fn delete_removes_the_script_and_leaves_assets() {
+    fn delete_removes_the_script_and_its_assets() {
         let root = temp_dir("delete");
         let script = root.join("mine.lua");
         let asset = root.join("mine.data");
+        let helper = root.join("mine.gui.lua");
+        let exported = root.join("mine.cram");
+        let unrelated = root.join("other.data");
+        let folder = root.join("mine.folder");
         fs::write(&script, "print('hi')\n").unwrap();
         fs::write(&asset, "asset").unwrap();
+        fs::write(&helper, "return {}").unwrap();
+        fs::write(&exported, "archive").unwrap();
+        fs::write(&unrelated, "other").unwrap();
+        fs::create_dir(&folder).unwrap();
 
         delete_impl(&script).unwrap();
         assert!(!script.exists());
-        assert!(asset.exists());
+        assert!(!asset.exists());
+        assert!(!helper.exists());
+        assert!(exported.exists(), "exported .cram archives are kept");
+        assert!(unrelated.exists());
+        assert!(folder.exists(), "only regular files are treated as assets");
         let _ = fs::remove_dir_all(&root);
     }
 

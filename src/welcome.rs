@@ -16,6 +16,8 @@ pub enum WelcomeAction {
     OpenFolder,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Share(String),
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    Delete(String),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +54,15 @@ impl WelcomeEntry {
                 crate::file_ops::script_status(Some(std::path::Path::new(path))).is_user()
             })
     }
+
+    /// User-script rows only, and only while the file is a writable user script.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn is_deletable(&self) -> bool {
+        self.kind == WelcomeEntryKind::UserScript
+            && self.path.as_deref().is_some_and(|path| {
+                crate::file_ops::script_status(Some(std::path::Path::new(path))).is_user()
+            })
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -65,6 +76,8 @@ pub struct WelcomeSnapshot {
     pub open_folder: String,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub share: String,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub delete: String,
     pub user_scripts_label: String,
     pub user_scripts_empty: String,
     pub included_label: String,
@@ -108,6 +121,7 @@ impl WelcomeSnapshot {
             settings: locale.app_text("menu.settings"),
             open_folder,
             share: locale.app_text("menu.share"),
+            delete: locale.app_text("menu.delete"),
             user_scripts_label: locale.app_text("welcome.your_scripts"),
             user_scripts_empty: locale.app_text("welcome.no_scripts"),
             included_label: locale.app_text("welcome.included"),

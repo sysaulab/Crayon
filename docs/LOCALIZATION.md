@@ -203,7 +203,7 @@ Rules:
 - Colors, note names, table API member names, and option keys are not
   localized and remain canonical English.
 - The editor's Insert menu categories and color-window labels live in
-  `[app.menu]` and `[app.picker]`. Its Language and API item labels are code
-  words from the document's script vocabulary, not UI catalog strings; selecting an
-  item inserts the localized `.crayon` keyword/command (or the canonical Lua
-  call).
+  `[app.menu]` and `[app.picker]`. Its Language, Graphics, Sound, Animation,
+  and Others item labels are code words from the document's script vocabulary,
+  not UI catalog strings; selecting an item inserts the localized `.crayon`
+  keyword/command (or the canonical Lua call).

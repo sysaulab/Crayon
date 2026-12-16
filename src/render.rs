@@ -22,6 +22,7 @@ use crate::paper::{generate_paper, PaperStyle};
 use crate::settings::SettingsStore;
 use crate::shader::SHADER;
 use crate::text::{TextAttributes, TextEngine};
+use crate::watchdog::{is_timeout_error, Timeout, Watchdog};
 
 /// Print a Lua error the way a script author expects: one location line and
 /// one plain-language message, without Rust types or C-stack noise.
@@ -604,6 +605,8 @@ pub struct State {
     /// Persistent values for the current script (`<console>` for the untitled one).
     pub settings: Rc<RefCell<crate::settings::SettingsStore>>,
     pub active_thread: Option<mlua::Thread>,
+    /// Aborts a script that runs too long without yielding (see `watchdog`).
+    pub watchdog: Rc<Watchdog>,
     pub pending_reset: Rc<RefCell<Option<(u32, u32)>>>,
     pub paper_style: PaperStyle,
     pub locales: Arc<LocaleRegistry>,
@@ -826,6 +829,14 @@ impl State {
         }
 
         let lua = mlua::Lua::new();
+        // Install the watchdog before any thread is created: mlua threads
+        // inherit the global hook at creation time. It also covers menu
+        // callbacks, which run on the main Lua state.
+        let watchdog = Watchdog::new(
+            Duration::from_millis(cfg::SCRIPT_TIMEOUT_MS),
+            cfg::SCRIPT_WATCHDOG_INSTRUCTIONS,
+        );
+        watchdog.install(&lua).expect("lua watchdog setup");
         let settings = Rc::new(RefCell::new(SettingsStore::load(file.as_deref())));
         if let Some(error) = settings.borrow_mut().take_error() {
             output.error(error);
@@ -878,6 +889,7 @@ impl State {
             audio,
             settings,
             active_thread: None,
+            watchdog,
             pending_reset,
             paper_style,
             script_locale: locales.english(),
@@ -975,6 +987,7 @@ impl State {
     /// Stop the drawing thread without touching shared audio.
     fn halt_script(&mut self) {
         self.active_thread = None;
+        self.watchdog.reset();
         self.pacing.next_frame.set(None);
         self.input.clear_keys();
         self.pending.clear();
@@ -1060,7 +1073,7 @@ impl State {
         }
     }
 
-    /// Enable Share/Rename/Delete only for writable user scripts.
+    /// Enable Share/Export/Rename/Delete only for writable user scripts.
     pub fn sync_file_actions(&mut self) {
         let path = self.editor.path().map(str::to_string);
         if self.file_actions_key.as_ref() == Some(&path) {
@@ -1070,7 +1083,7 @@ impl State {
             crate::file_ops::script_status(self.editor.path().map(std::path::Path::new)).is_user();
         self.menu
             .borrow_mut()
-            .set_document_actions_enabled(can, can, can);
+            .set_document_actions_enabled(can, can, can, can);
         self.file_actions_key = Some(path);
     }
 
@@ -1337,8 +1350,59 @@ impl State {
     /// page to the editor. Scripts started elsewhere (piped stdin) only report
     /// to their output sink.
     pub fn report_script_error(&mut self, error: &mlua::Error) {
+        if let Some(timeout) = self.watchdog.take_timeout() {
+            let message = self.timeout_message(&timeout);
+            self.report_error_at(timeout.line, message);
+            return;
+        }
+        if is_timeout_error(error) {
+            // Defensive fallback: the trip flag was already consumed, but the
+            // error still identifies itself as a watchdog abort.
+            let line = lua_error_line(error);
+            let timeout = Timeout {
+                source: None,
+                line,
+                limit: self.watchdog.limit(),
+            };
+            let message = self.timeout_message(&timeout);
+            self.report_error_at(line, message);
+            return;
+        }
         let message = format_lua_error_for(error, &self.script_locale, &self.variable_names);
         let line = lua_error_line(error);
+        self.report_error_at(line, message);
+    }
+
+    /// Report the timeout recorded by the watchdog during the last Lua entry.
+    fn report_script_timeout(&mut self) {
+        let Some(timeout) = self.watchdog.take_timeout() else {
+            return;
+        };
+        let message = self.timeout_message(&timeout);
+        self.report_error_at(timeout.line, message);
+    }
+
+    /// The localized message for a watchdog abort, prefixed with the script
+    /// location when the hook captured one.
+    fn timeout_message(&self, timeout: &Timeout) -> String {
+        let seconds = if timeout.limit.subsec_millis() == 0 {
+            timeout.limit.as_secs().to_string()
+        } else {
+            format!("{:.1}", timeout.limit.as_secs_f64())
+        };
+        let message = self
+            .ui_locale
+            .error("script.timeout", &[("seconds", &seconds)]);
+        match (timeout.source.as_deref(), timeout.line) {
+            (Some(source), Some(line)) => format!("{source}:{line}: {message}"),
+            (None, Some(line)) => format!("{line}: {message}"),
+            _ => message,
+        }
+    }
+
+    /// Surface a Lua failure on the editor (inline when a line is known),
+    /// halting the script and flipping to the editor when it came from there.
+    fn report_error_at(&mut self, line: Option<usize>, message: String) {
         self.output.error(message.clone());
         if !self.running_from_editor {
             return;
@@ -1590,6 +1654,78 @@ impl State {
         self.window.request_redraw();
     }
 
+    pub fn open_replace_from_menu(&mut self) {
+        if !self.editor_visible() {
+            self.show_back_now();
+        }
+        self.editor.open_replace();
+        self.window.request_redraw();
+    }
+
+    /// Validate a user script, save it if needed, and ask for a `.cram`
+    /// destination. Returns `(script, destination)`.
+    pub fn export_cram_request(&mut self) -> Option<(PathBuf, PathBuf)> {
+        let status = crate::file_ops::script_status(self.editor.path().map(Path::new));
+        if !status.is_user() {
+            if !self.editor_visible() {
+                self.show_back_now();
+            }
+            self.output
+                .error(self.ui_locale.app_text("cram.export_not_user"));
+            self.window.request_redraw();
+            return None;
+        }
+        if self.editor.is_modified() {
+            let description = crate::i18n::fill(
+                &self.ui_locale.app_text("dialogs.export_save_text"),
+                &[("name", &self.editor.display_name())],
+            );
+            let answer = rfd::MessageDialog::new()
+                .set_title(self.ui_locale.app_text("dialogs.unsaved_title"))
+                .set_description(description)
+                .set_buttons(rfd::MessageButtons::OkCancel)
+                .show();
+            if !matches!(answer, rfd::MessageDialogResult::Ok) {
+                return None;
+            }
+            if !self.editor.save() {
+                self.window.request_redraw();
+                return None;
+            }
+            self.sync_window_title();
+            self.window.request_redraw();
+        }
+        let source = PathBuf::from(self.editor.path()?);
+        if !crate::file_ops::script_status(Some(source.as_path())).is_user() {
+            self.output
+                .error(self.ui_locale.app_text("cram.export_not_user"));
+            self.window.request_redraw();
+            return None;
+        }
+        let mut dialog = rfd::FileDialog::new()
+            .set_title(self.ui_locale.app_text("dialogs.export_cram_title"))
+            .set_file_name(self.editor.suggested_cram_name())
+            .add_filter(self.ui_locale.app_text("dialogs.filter_cram"), &["cram"]);
+        if let Ok(dir) = crate::storage::ensure_scripts_dir() {
+            dialog = dialog.set_directory(dir);
+        }
+        let mut destination = dialog.save_file()?;
+        if !destination
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("cram"))
+        {
+            destination.set_extension("cram");
+        }
+        if crate::file_ops::same_file(&source, &destination) {
+            self.output
+                .error(self.ui_locale.app_text("cram.destination_source"));
+            self.window.request_redraw();
+            return None;
+        }
+        Some((source, destination))
+    }
+
     pub fn select_all_from_menu(&mut self) {
         if !self.editor_visible() {
             self.show_back_now();
@@ -1697,8 +1833,20 @@ impl State {
             ScriptKind::Lua
         };
         let _guard = enter_script(self.script_locale.clone(), kind, self.script_version);
-        let result = t.resume::<()>(());
+        // The budget covers only this entry into Lua; flip() yields and ends it.
+        let result = {
+            let _armed = self.watchdog.arm();
+            t.resume::<()>(())
+        };
         self.input.clear_edges();
+        // Check the watchdog before the result: a script that catches the
+        // abort with pcall and then yields would return Ok, but it must still
+        // be stopped.
+        if self.watchdog.timed_out() {
+            self.pacing.next_frame.set(None);
+            self.report_script_timeout();
+            return;
+        }
         match result {
             Ok(_) => {
                 if t.status() == mlua::ThreadStatus::Resumable {
@@ -1782,7 +1930,15 @@ impl State {
                     ScriptKind::Lua
                 };
                 let _guard = enter_script(self.script_locale.clone(), kind, self.script_version);
-                if let Err(e) = callback.call::<()>(()) {
+                // Menu callbacks run on the main Lua state; give them the same
+                // per-entry budget as a chunk resume.
+                let result = {
+                    let _armed = self.watchdog.arm();
+                    callback.call::<()>(())
+                };
+                if self.watchdog.timed_out() {
+                    self.report_script_timeout();
+                } else if let Err(e) = result {
                     self.report_script_error(&e);
                 }
                 ran = true;

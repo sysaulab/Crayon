@@ -11,9 +11,9 @@ use objc2::runtime::{AnyObject, ProtocolObject, Sel};
 use objc2::{define_class, msg_send, sel, ClassType, DefinedClass, MainThreadOnly};
 use objc2_app_kit::{
     NSAutoresizingMaskOptions, NSBackingStoreType, NSBorderType, NSButton, NSCellImagePosition,
-    NSColor, NSFont, NSImage, NSImageNameShareTemplate, NSLayoutConstraint, NSScrollView,
-    NSStackView, NSTextField, NSUserInterfaceLayoutOrientation, NSView, NSWindow, NSWindowDelegate,
-    NSWindowStyleMask,
+    NSColor, NSFont, NSImage, NSImageNameShareTemplate, NSImageNameTouchBarDeleteTemplate,
+    NSImageScaling, NSLayoutConstraint, NSScrollView, NSStackView, NSTextField,
+    NSUserInterfaceLayoutOrientation, NSView, NSWindow, NSWindowDelegate, NSWindowStyleMask,
 };
 use objc2_foundation::{
     MainThreadMarker, NSArray, NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize,
@@ -30,8 +30,8 @@ const HEIGHT: f64 = 680.0;
 const MIN_WIDTH: f64 = 560.0;
 const MIN_HEIGHT: f64 = 460.0;
 const MARGIN: f64 = 28.0;
-const ROW_HEIGHT: f64 = 36.0;
-const ROW_STRIDE: f64 = 42.0;
+const ROW_HEIGHT: f64 = 40.0;
+const ROW_STRIDE: f64 = 44.0;
 const SHARE_SIZE: f64 = 24.0;
 const SHARE_INSET: f64 = 6.0;
 const COLUMN_GAP: f64 = 20.0;
@@ -172,6 +172,23 @@ define_class!(
                 self.send_event(UserEvent::Welcome(WelcomeAction::Share(path)));
             }
         }
+
+        #[unsafe(method(deleteEntry:))]
+        fn delete_entry(&self, sender: &NSButton) {
+            let index = sender.tag();
+            if index < 0 {
+                return;
+            }
+            if let Some(WelcomeAction::OpenPath(path)) = self
+                .ivars()
+                .row_actions
+                .borrow()
+                .get(index as usize)
+                .cloned()
+            {
+                self.send_event(UserEvent::Welcome(WelcomeAction::Delete(path)));
+            }
+        }
     }
 );
 
@@ -288,6 +305,7 @@ impl WelcomeController {
                 target,
                 &mut actions,
                 Some(&snapshot.share),
+                Some(&snapshot.delete),
             );
         }
         if let (Some(scroll), Some(doc)) = (
@@ -302,6 +320,7 @@ impl WelcomeController {
                 "",
                 target,
                 &mut actions,
+                None,
                 None,
             );
         }
@@ -583,6 +602,7 @@ fn rebuild_column(
     target: &AnyObject,
     actions: &mut Vec<WelcomeAction>,
     share_label: Option<&str>,
+    delete_label: Option<&str>,
 ) {
     for view in doc.subviews().iter() {
         view.removeFromSuperview();
@@ -650,6 +670,41 @@ fn rebuild_column(
                         ));
                         share_button.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
                         button.addSubview(&share_button);
+                    }
+                }
+            }
+            if let Some(label) = delete_label {
+                if entry.is_deletable() {
+                    if let Some(image) =
+                        unsafe { NSImage::imageNamed(NSImageNameTouchBarDeleteTemplate) }
+                    {
+                        // SAFETY: the target outlives the button and the
+                        // selector is implemented by the controller.
+                        let delete_button = unsafe {
+                            NSButton::buttonWithImage_target_action(
+                                &image,
+                                Some(target),
+                                Some(sel!(deleteEntry:)),
+                                mtm,
+                            )
+                        };
+                        delete_button.setBordered(false);
+                        delete_button.setImagePosition(NSCellImagePosition::ImageOnly);
+                        delete_button.setImageScaling(NSImageScaling::ScaleProportionallyDown);
+                        let red = NSColor::systemRedColor();
+                        delete_button.setContentTintColor(Some(&red));
+                        delete_button.setTag(action_index as isize);
+                        delete_button.setToolTip(Some(&NSString::from_str(label)));
+                        delete_button.setFrame(NSRect::new(
+                            NSPoint::new(
+                                width - 2.0 * SHARE_SIZE - 2.0 * SHARE_INSET,
+                                (ROW_HEIGHT - SHARE_SIZE) * 0.5,
+                            ),
+                            NSSize::new(SHARE_SIZE, SHARE_SIZE),
+                        ));
+                        delete_button
+                            .setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
+                        button.addSubview(&delete_button);
                     }
                 }
             }

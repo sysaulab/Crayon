@@ -244,7 +244,7 @@ pub fn is_included_script(path: &Path) -> bool {
 
 /// Split a script file name into `(stem, extension)`, treating the legacy
 /// `tutorial.<code>.crayon.txt` spelling as one extension.
-fn split_script_name(file_name: &str) -> (String, String) {
+pub(crate) fn split_script_name(file_name: &str) -> (String, String) {
     let lower = file_name.to_ascii_lowercase();
     if lower.ends_with(".crayon.txt") {
         let stem = &file_name[..file_name.len() - ".crayon.txt".len()];

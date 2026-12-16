@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Crayon
+Comment=Crayon drawing and programming studio
+Exec=crayon %f
+Icon=crayon
+Terminal=false
+Categories=Education;Graphics;
+Keywords=crayon;drawing;programming;
+MimeType=text/x-crayon;application/x-crayon-cram;

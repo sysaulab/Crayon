@@ -45,7 +45,36 @@ run_build "$IMAGE_ARM" linux/arm64 aarch64-unknown-linux-gnu
 run_build "$IMAGE_AMD" linux/amd64 x86_64-unknown-linux-gnu
 
 if [ "$MODE" = "build" ]; then
+    VERSION="$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -n1)"
+
+    stage_linux() {
+        local arch="$1" target="$2"
+        local out="$ROOT/dist/linux-$arch"
+        rm -rf "$out"
+        mkdir -p "$out/bin" \
+                 "$out/share/crayon" \
+                 "$out/share/applications" \
+                 "$out/share/mime/packages" \
+                 "$out/share/icons/hicolor/1024x1024/apps"
+        cp "target/$target/release/crayon" "$out/bin/crayon"
+        cp -R examples "$out/share/crayon/examples"
+        cp packaging/linux/crayon.desktop "$out/share/applications/"
+        cp packaging/linux/crayon.xml "$out/share/mime/packages/"
+        cp assets/crayon.png \
+           "$out/share/icons/hicolor/1024x1024/apps/crayon.png"
+        tar -C "$ROOT/dist" -czf "$ROOT/dist/crayon-$VERSION-linux-$arch.tar.gz" \
+            "linux-$arch"
+        echo "==> Staged $out"
+    }
+
+    stage_linux aarch64 aarch64-unknown-linux-gnu
+    stage_linux x86_64 x86_64-unknown-linux-gnu
+
     echo "==> Built binaries:"
     ls -lh target/aarch64-unknown-linux-gnu/release/crayon \
            target/x86_64-unknown-linux-gnu/release/crayon
+    echo "==> Install a tree into a prefix, then refresh the caches:"
+    echo "    update-mime-database PREFIX/share/mime"
+    echo "    update-desktop-database PREFIX/share/applications"
+    echo "    gtk-update-icon-cache PREFIX/share/icons/hicolor"
 fi

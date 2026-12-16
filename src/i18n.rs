@@ -1143,6 +1143,8 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "menu.new_crayon" => "New Crayon",
         "menu.new_lua" => "New Lua",
         "menu.open" => "Open…",
+        "menu.import_cram" => "Import Cram…",
+        "menu.export_cram" => "Export Cram…",
         "menu.save" => "Save",
         "menu.save_as" => "Save As…",
         "menu.share" => "Share…",
@@ -1165,12 +1167,16 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "menu.edit" => "Edit",
         "menu.select_all" => "Select All",
         "menu.find" => "Find…",
+        "menu.replace" => "Replace…",
         "menu.show_hide" => "Show/Hide",
         "menu.insert" => "Insert",
         "menu.color_picker" => "Color Picker…",
         "menu.color_by_name" => "Color by Name…",
         "menu.language" => "Language",
-        "menu.api" => "API",
+        "menu.graphics" => "Graphics",
+        "menu.sound" => "Sound",
+        "menu.animation" => "Animation",
+        "menu.others" => "Others",
         "picker.title" => "Color Picker",
         "picker.color_by_name" => "Color by Name",
         "picker.search" => "Search",
@@ -1207,12 +1213,18 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "find.hint" => "Enter next · Esc close",
         "find.no_matches" => "No matches",
         "find.count" => "{current} of {total}",
+        "find.replace_placeholder" => "Replace with",
+        "find.replace" => "Replace",
+        "find.replace_all" => "Replace All",
+        "find.replace_hint" => "Enter replace · Tab find · Esc close",
         "editor.rename_hint" => "Enter rename · Esc cancel",
         "editor.renamed" => "renamed {old} to {new}",
         "dialogs.delete_title" => "Delete Script",
-        "dialogs.delete_text" => "Delete “{name}”? This cannot be undone.",
+        "dialogs.delete_text" => {
+            "Delete “{name}” and its associated files? This cannot be undone."
+        }
         "dialogs.delete_unsaved_text" => {
-            "Delete “{name}”? Unsaved changes will be lost. This cannot be undone."
+            "Delete “{name}” and its associated files? Unsaved changes will be lost. This cannot be undone."
         }
         "dialogs.share_save_text" => "Save changes to {name} before sharing?",
         "file.untitled" => "This script has no file yet.",
@@ -1231,6 +1243,7 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "file.rename_failed" => "Could not rename “{name}”: {detail}",
         "file.delete_failed" => "Could not delete “{name}”: {detail}",
         "file.settings_warning" => "Could not update the script’s settings: {detail}",
+        "file.assets_warning" => "Could not delete some associated files: {detail}",
         "share.not_user" => "Only writable scripts in the Crayon folder can be shared.",
         "share.failed" => "Could not share the script: {detail}",
         "welcome.subtitle" => "Draw pictures with code.",
@@ -1251,6 +1264,47 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "dialogs.filter_lua" => "Lua script",
         "dialogs.open_title" => "Open a Crayon script",
         "dialogs.open_filter" => "Crayon and Lua scripts",
+        "dialogs.export_cram_title" => "Export as Cram",
+        "dialogs.import_cram_title" => "Import a Cram project",
+        "dialogs.filter_cram" => "Cram project",
+        "dialogs.export_save_text" => "Save changes to {name} before exporting?",
+        "cram.io" => "Could not read or write the Cram file: {detail}",
+        "cram.not_zip" => "That file is not a valid Cram project: {detail}",
+        "cram.invalid_name" => "The Cram project contains an unsafe file name: “{name}”.",
+        "cram.duplicate" => "The Cram project contains two files named “{name}”.",
+        "cram.too_many" => "The Cram project contains too many files.",
+        "cram.too_large" => "The Cram project is too large.",
+        "cram.unsupported_compression" => {
+            "“{name}” uses an unsupported compression method."
+        }
+        "cram.symlink" => "The Cram project contains a link, which is not allowed: “{name}”.",
+        "cram.comment_too_large" => "The Cram description is too long.",
+        "cram.no_entry" => "The Cram project has no script.",
+        "cram.ambiguous_entry" => "The Cram project has more than one possible main script.",
+        "cram.asset_outside" => {
+            "“{name}” does not start with the main script’s name “{stem}.”."
+        }
+        "cram.export_not_user" => {
+            "Only writable scripts in the Crayon folder can be exported."
+        }
+        "cram.export_failed" => "Could not export the Cram project: {detail}",
+        "cram.import_failed" => "Could not import the Cram project: {detail}",
+        "cram.destination_source" => "The Cram file cannot replace the script it exports.",
+        "cram.collision_title" => "Files already exist",
+        "cram.collision_text" => {
+            "These files already exist in the Crayon folder:\n\n{names}\n\nYes: replace them.\nNo: keep both (the imported project is renamed).\nCancel: do nothing."
+        }
+        "cram.collision_open" => {
+            "Some of these files are open in another window, so they cannot be replaced:\n\n{names}\n\nKeep both (rename the imported project) or cancel."
+        }
+        "cram.rewrite_title" => "Update references?",
+        "cram.rewrite_text" => {
+            "The imported project was renamed to avoid the conflict. Update the file names referenced in its scripts?"
+        }
+        "cram.imported" => "Imported {name}.",
+        "cram.imported_renamed" => "Imported {name} as {new_name}.",
+        "cram.exported" => "Exported {name} ({count} files).",
+        "cram.more" => "… and {count} more",
         "dialogs.audio_title" => "Audio Output",
         "dialogs.audio_missing" => {
             "Audio device '{name}' is unavailable; using the system default."
@@ -1323,6 +1377,9 @@ pub fn english_error(key: &str) -> Option<&'static str> {
         "format.missing" => "is missing (expected a {expected})",
         "format.must_be" => "must be a {expected}, got {got}",
         "format.conversion" => "expected a {expected}, got {got}",
+        "script.timeout" => {
+            "Script stopped: it ran for more than {seconds} seconds without yielding. Add flip() inside long loops, or make the script finish sooner."
+        }
         "help.lua_only" => "'{topic}' is Lua-only. try 'help' for the flat .crayon API.",
         "help.missing" => "no help for '{topic}'. try 'help'.",
         "api.option.number" => "option '{key}' must be a number (got {got})",

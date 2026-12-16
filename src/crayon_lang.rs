@@ -1735,14 +1735,14 @@ end
     }
 
     #[test]
-    fn stress_example_transpiles_to_valid_lua() {
-        let src = include_str!("../examples/tests/stress.crayon");
+    fn smoke_example_transpiles_to_valid_lua() {
+        let src = include_str!("../examples/smoke.crayon");
         let lua = tr(src);
         mlua::Lua::new()
             .load(&lua)
-            .set_name("stress.lua")
+            .set_name("smoke.lua")
             .into_function()
-            .unwrap_or_else(|e| panic!("stress.crayon produced invalid Lua: {e}\n{lua}"));
+            .unwrap_or_else(|e| panic!("smoke.crayon produced invalid Lua: {e}\n{lua}"));
         assert_eq!(
             lua.lines().count(),
             src.lines().count(),

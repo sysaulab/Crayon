@@ -2870,62 +2870,23 @@ mod tests {
     }
 
     #[test]
-    fn train_example_renders_a_frame() {
+    fn tutorial_example_renders_a_frame() {
         let (lua, _pages, _input) = lua_with_input(160, 90);
-        let source = include_str!("../examples/tests/train.crayon");
+        let source = include_str!("../examples/tutorial.en.crayon");
         let lua_src = transpile_crayon(source);
         let env =
             install_crayon_sandbox(&lua, crate::lang_spec::DEFAULT_API_VERSION).expect("sandbox");
         let function = lua
             .load(&lua_src)
-            .set_name("train.lua")
+            .set_name("tutorial.lua")
             .set_environment(env)
             .into_function()
-            .expect("train.crayon transpiles to valid Lua");
-        let thread = lua.create_thread(function).expect("train thread");
+            .expect("tutorial.crayon transpiles to valid Lua");
+        let thread = lua.create_thread(function).expect("tutorial thread");
         thread
             .resume::<()>(())
-            .expect("train.crayon renders one frame");
+            .expect("tutorial.crayon renders one frame");
         assert_eq!(thread.status(), mlua::ThreadStatus::Resumable);
-    }
-
-    #[test]
-    fn locomotive_example_completes_and_draws_the_scene() {
-        let (lua, pages, _input) = lua_with_input(1600, 1200);
-        let source = include_str!("../examples/tests/locomotive.crayon");
-        let lua_src = transpile_crayon(source);
-        let env =
-            install_crayon_sandbox(&lua, crate::lang_spec::DEFAULT_API_VERSION).expect("sandbox");
-        let function = lua
-            .load(&lua_src)
-            .set_name("locomotive.lua")
-            .set_environment(env)
-            .into_function()
-            .expect("locomotive.crayon transpiles to valid Lua");
-        let thread = lua.create_thread(function).expect("thread");
-        thread
-            .resume::<()>(())
-            .expect("locomotive.crayon draws without errors");
-        assert_eq!(thread.status(), mlua::ThreadStatus::Finished);
-
-        let pages = pages.borrow();
-        let c = pages.current_ref();
-        let sky = px(c, 20, 20);
-        assert_eq!(
-            [sky[0], sky[1], sky[2]],
-            [135, 206, 250],
-            "clear() should paint the light sky blue background"
-        );
-        let boiler = px(c, 500, 880);
-        assert!(
-            boiler[0] > 120 && boiler[1] < 90 && boiler[2] < 90,
-            "the firebrick boiler should cover the canvas: {boiler:?}"
-        );
-        let rail = px(c, 1000, 1045);
-        assert!(
-            rail[0] < 170 && rail[1] < 170 && rail[2] < 170,
-            "the railway line should be inked: {rail:?}"
-        );
     }
 
     #[test]

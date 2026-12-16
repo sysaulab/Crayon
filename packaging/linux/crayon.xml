@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="text/x-crayon">
+    <comment>Crayon script</comment>
+    <sub-class-of type="text/plain"/>
+    <icon name="crayon"/>
+    <glob pattern="*.crayon"/>
+  </mime-type>
+  <mime-type type="application/x-crayon-cram">
+    <comment>Crayon program</comment>
+    <sub-class-of type="application/zip"/>
+    <icon name="crayon"/>
+    <glob pattern="*.cram"/>
+  </mime-type>
+</mime-info>

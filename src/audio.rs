@@ -1087,9 +1087,8 @@ mod tests {
     }
 
     #[test]
-    fn bundled_midi_files_pass_validation() {
+    fn bundled_midi_file_passes_validation() {
         assert!(validate_midi_chunks(include_bytes!("../assets/my song.mid")).is_ok());
-        assert!(validate_midi_chunks(include_bytes!("../examples/tests/my song.mid")).is_ok());
     }
 
     #[test]

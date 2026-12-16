@@ -137,6 +137,8 @@ flipoff
 
 The number after `flipon` is the frame rate: 30 frames per second.
 
+If a `loop` runs for more than 2 seconds without `flip`, Crayon stops it and shows an error. Add `flip` inside animation loops, or make the loop finish sooner.
+
 ## 8. A whole scene: house, sun, and family
 
 Now let us put everything together. This program draws a house, a sun, and three people. The sun moves across the sky and the people wave.
@@ -249,6 +251,7 @@ Common mistakes:
 | `line 10 20` | `line` needs four numbers |
 | `circle` | `circle` needs three numbers |
 | A missing `end` | Close every `loop` and `if` |
+| A loop never stops | Add `break` to leave it, or add `flip` inside an animation loop |
 
 The `help` command shows the command list. Inside the editor, `help("circle")` shows details for one command.
 

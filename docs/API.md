@@ -44,13 +44,14 @@ result on the front.
   read-only; editing one copies it and its `<name>.*` assets into
   `Documents/Crayon` before the editor switches to the copy.
 - Save/Save As target the focused window. Share… (macOS) opens the system share
-  sheet for a writable user script with the script and its `<script>.*` assets,
-  asking to save first when the buffer is modified. Rename… opens a docked prompt with
+  sheet for a writable user script with a `.cram` archive of the script and its
+  `<script>.*` assets, asking to save first when the buffer is modified. Rename… opens a docked prompt with
   the file name selected (Enter renames, Esc cancels); a `.crayon`↔`.lua`
-  change switches the editor language. Delete… confirms, removes the script
-  and its per-script settings, then closes the window. These commands only apply
-  to writable scripts in `Documents/Crayon` and are disabled otherwise; sibling
-  assets (`<script>.mid`, `<script>.gui.lua`, …) are left in place. Close
+  change switches the editor language. Delete… confirms, removes the script,
+  its per-script settings, and its `<script>.*` assets, then closes the window;
+  exported `.cram` archives are kept. These commands only apply
+  to writable scripts in `Documents/Crayon` and are disabled otherwise; Rename
+  leaves sibling assets (`<script>.mid`, `<script>.gui.lua`, …) in place. Close
   Window offers to save that
   window's edits, then closes it. On macOS the app remains running with no
   windows (Dock/New/Open reopens one); other platforms quit with the last
@@ -69,9 +70,11 @@ line appear below that line, and all other errors appear in a bottom panel.
 `menu`, `music`, `text.*` and `window` are reported as errors.
 
 The editor's **Insert** menu offers a color picker and a searchable X11 color
-palette (both macOS-only), plus language constructs and drawing/text API
-snippets. Snippets follow the document's language and script vocabulary, replace the
-selection, and undo in one step.
+palette (both macOS-only), plus language constructs and flat API snippets
+grouped under **Graphics** (drawing), **Sound** (play commands), **Animation**
+(flipbook commands), and **Others** (settings, files, input, and the Lua-only
+`text.*`/`canvas.*` helpers). Snippets follow the document's language and
+script vocabulary, replace the selection, and undo in one step.
 
 ## Manual
 
@@ -254,6 +257,12 @@ then a persistent `text.attributes{ color = ... }`, then the active pen color.
 - `flipon(fps)` — enable double-buffered flipbook mode.
 - `flip()` — swap buffers and yield until next frame.
 - `flipoff()` — disable flipbook mode.
+
+One entry into Lua (one frame, or one menu callback) may run for at most
+2 seconds. A script that runs longer without yielding — for example a loop
+that never calls `flip()` — is stopped with an error at the line where it was
+stuck. Animated scripts are unaffected because `flip()` ends the entry and
+the next frame gets a fresh budget.
 
 ## Canvas
 

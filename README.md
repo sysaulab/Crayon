@@ -16,6 +16,10 @@ Created by **Sylvain Saucier**.
 - **`.crayon`** — a punctuation-light language for kids, transpiled to Lua and
   run in a restricted environment (`io`, `os`, `load`, `dofile`, `require`, and
   friends are unavailable); `.lua` scripts keep the full standard library.
+- **`.cram` projects** — export a script and its `<stem>.*` assets as one flat
+  zip, and import it into `Documents/Crayon`. Imports reject folders, `..`,
+  links, and unsafe names, and ask before replacing existing files or keeping
+  both under a new name.
 - **Flipbook animation** — double-buffered frames with `flipon(fps)` and
   `flip()`.
 - **X11 colors and hex** — every X11 color name plus `#RGB`/`#RRGGBB`, from one
@@ -29,9 +33,10 @@ Created by **Sylvain Saucier**.
   items, separators, and shortcut hints with `menu.*` (Lua-only; `.crayon`
   deliberately has no object syntax).
 - **Insert menu** — the editor's Insert menu offers a color picker and a
-  searchable X11 color palette (macOS), plus language constructs and
-  drawing/text API snippets. Snippets follow the document language and script
-  locale, replace the selection, and are a single undo step.
+  searchable X11 color palette (macOS), plus language constructs and flat
+  graphics, sound, animation, and utility API snippets. Snippets follow the
+  document language and script locale, replace the selection, and are a single
+  undo step.
 - **Two-sided page** — the drawing is the front of a sheet of paper; the back
   is a full editor with line numbers, syntax colours, selection, undo/redo,
   clipboard, and mouse editing. The editor fills the window at native
@@ -63,6 +68,7 @@ cargo run                      # open the editor on the back of the page
 cargo run -- f1.lua            # run a Lua script
 cargo run --release -- f1.lua  # smoother frame rate
 cargo run -- my_drawing.crayon # run the kid-friendly language
+cargo run -- my_project.cram   # import a Cram project, then run its script
 cargo run -- --crayon-to-lua my_drawing.crayon my_drawing.lua  # transpile only
 cargo run -- --paper parchment my_drawing.lua  # warm, visibly textured paper
 cargo run -- --paper none my_drawing.lua       # plain white, no texture
@@ -92,6 +98,16 @@ The script installs the Xcode Command Line Tools (for `cc`) and Rust (via
 rustup) first if they are missing, runs `cargo build --release`, assembles
 `Crayon.app` with `apple_app.sh`, and copies it to the chosen directory. If
 `/Applications` cannot be written, it installs into `~/Applications` instead.
+The bundle declares `.crayon` and `.cram` documents and gives both the Crayon
+app icon in Finder.
+
+On Windows, `./package_windows.sh` builds `dist/Crayon-<version>.msi`; the
+installer registers `.crayon` and `.cram` with Crayon, installs `crayon.ico`,
+and uses it for both file types. On Linux, `./build_linux.sh` stages
+`dist/linux-<arch>/` (binary, examples, `.desktop`, shared-mime-info XML, and
+the app icon) plus a `.tar.gz`; copy that tree into a prefix and refresh
+`update-mime-database`, `update-desktop-database`, and
+`gtk-update-icon-cache` to get file-manager associations and icons.
 
 ### App Store / sandbox build
 
@@ -130,7 +146,8 @@ runs the buffer on a fresh page, so the drawing appears on the front.
   Linux), which shows the user scripts folder, plus two columns: **Your
   scripts** from `Documents/Crayon` and **Included** (bundled games, the
   tutorial, and the Lua API Reference). On macOS, writable user-script rows
-  have a share icon that opens the system share sheet. Included scripts run
+  have a share icon that opens the system share sheet with a `.cram` archive of
+  the project. Included scripts run
   read-only; editing one copies it and its `<name>.*` assets into
   `Documents/Crayon` before the editor switches to the copy.
 - **New Crayon** and **New Lua** create a unique file in the app's
@@ -164,26 +181,43 @@ runs the buffer on a fresh page, so the drawing appears on the front.
   undo/redo, clipboard) and settings. Cmd/Ctrl+S saves that
   window's file, Cmd/Ctrl+Z undoes (Shift adds redo), Cmd/Ctrl+C/V/X/A
   handle the clipboard and select all, and Cmd/Ctrl+F opens the Find bar
-  (Enter next, Shift+Enter previous, Esc closes). The mouse can place the
-  caret, drag a selection, and scroll.
+  (Enter next, Shift+Enter previous, Esc closes). Cmd/Ctrl+Alt+F opens the
+  two-row Search & Replace bar; Tab switches fields, Enter replaces in the
+  replacement field, and the right-hand **Replace** and **Replace All** buttons
+  edit the buffer (Replace All is one undo step). Tab and Shift+Tab indent and
+  outdent the caret line or the selected lines as one undo step; typing a block
+  closer (`end`, `until`, `else`, `elseif`) first on an indented line aligns it
+  with its opener. The mouse can place the caret, drag a selection, and scroll.
 - **Insert** on the editor side provides:
   - **Color Picker…** (macOS) — choose a color and insert its `#RRGGBB`.
   - **Color by Name…** (macOS) — a searchable palette of the X11 colors, one
     entry per unique color with a hex label; selecting inserts the color name.
-  - **Language** and **API** — runnable snippets for the current file. `.crayon`
-    uses the script's custom keywords and commands; `.lua` uses Lua
-    constructs and calls. Block templates place the caret inside.
+  - **Language** — runnable control-flow templates for the current file.
+  - **Graphics** — flat geometric drawing calls (`pen`, `line`, `circle`,
+    `floodfill`, `drawtext`, …).
+  - **Sound** — flat play calls (`playmusic`, `playsound`, `playnote`).
+  - **Animation** — flat flipbook calls (`flipon`, `flip`, `flipoff`, `fps`).
+  - **Others** — settings, PNG export, keyboard/mouse/gamepad input, and the
+    Lua-only `text.*`/`canvas.*` helpers.
+  `.crayon` snippets use the script's custom keywords and commands; `.lua`
+  snippets are canonical. Block templates place the caret inside.
   Insertions replace any selection and undo in one step.
-- **Save** and **Save As…** target the focused window. **Share…** (macOS)
-  opens the system share sheet for a writable user script, sending the script
-  and its `<script>.*` assets; if the buffer has unsaved edits it asks to save
-  first. **Rename…** opens a
+- **Save** and **Save As…** target the focused window. **Export Cram…**
+  writes the script and its `<script>.*` assets into one `.cram` archive.
+  **Import Cram…** unpacks a `.cram` into `Documents/Crayon` and opens its
+  script; if a file name already exists, the dialog offers Replace, Keep Both
+  (the imported project is renamed and references can be rewritten), or
+  Cancel. Both commands are available from the File menu and the tray, and
+  `.cram` files open through the same path. **Share…** (macOS)
+  opens the system share sheet for a writable user script, sending a `.cram`
+  archive of the script and its `<script>.*` assets; if the buffer has unsaved
+  edits it asks to save first. **Rename…** opens a
   docked prompt with the current file name selected (Enter renames, Esc
   cancels); changing `.crayon`/`.lua` switches the editor language. **Delete…**
-  confirms, removes the script and its per-script settings, and closes the
+  confirms, removes the script and its `<script>.*` assets, and closes the
   window. These commands only apply to writable scripts in `Documents/Crayon`
-  and are disabled otherwise; asset files such as `<script>.mid` are left in
-  place. **Close Window**
+  and are disabled otherwise; Rename leaves asset files in place, and Delete
+  keeps exported `.cram` archives. **Close Window**
   (Cmd/Ctrl+W) offers to save that window if it has unsaved edits, then closes
   it. On macOS the app stays running with no windows (the Dock icon, New, or
   Open reopens one); on other platforms closing the last window quits.
@@ -193,6 +227,26 @@ runs the buffer on a fresh page, so the drawing appears on the front.
   tinted red, and the explanation appears in a full-size panel below that line.
   Errors without a source line appear in a bottom panel.
 - ESC is reserved for the flip and is not delivered to scripts.
+
+## Sharing a project (`.cram`)
+
+A `.cram` (CRayon ProgrAM) is a flat zip holding one script and the files whose
+names start with `<script_stem>.` (`trail.lua`, `trail.mid`, `trail.gui.lua`).
+Export from **File > Export Cram…**; import with **File > Import Cram…**,
+**File > Open…**, or by opening the `.cram` from Finder, Explorer, or a file
+manager. The archive comment holds a NUL-terminated description (the script
+name) so a renamed archive can still be understood.
+
+Imports are deliberately strict: folders, nested paths, `..`, links, duplicate
+names, encrypted entries, and names that are unsafe on any supported platform
+are rejected before anything is written. All files are staged inside
+`Documents/Crayon` and committed together, with rollback on failure. On a name
+collision the app asks: **Replace** (existing files are backed up during the
+commit), **Keep Both** (the imported project becomes `<stem>-2`, and its scripts
+can have references rewritten to the new names), or **Cancel**. A file open in
+another window is never replaced.
+
+The format is documented in [docs/CRAM.md](docs/CRAM.md).
 
 Piped stdin still runs commands quietly without opening an editor. On macOS,
 closing the last window leaves the app running (Cmd+Q quits). Scripts can also
@@ -242,6 +296,7 @@ end
 - [API.md](docs/API.md) — the complete Lua API (drawing, colors, pages, input,
   audio, gamepad)
 - [CRAYONLANG.md](docs/CRAYONLANG.md) — the `.crayon` language
+- [CRAM.md](docs/CRAM.md) — the `.cram` project interchange format
 - [LOCALIZATION.md](docs/LOCALIZATION.md) — app and `.crayon` locales
 - `help()` or `help("dot")` from a running script
 

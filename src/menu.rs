@@ -73,6 +73,8 @@ pub enum AppAction {
     NewCrayon,
     NewLua,
     Open,
+    ImportCram,
+    ExportCram,
     Save,
     SaveAs,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -89,6 +91,7 @@ pub enum AppAction {
     Tutorial,
     SelectAll,
     Find,
+    Replace,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     InsertColorPicker,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -143,6 +146,8 @@ enum MenuSlot {
     NewCrayon,
     NewLua,
     Open,
+    ImportCram,
+    ExportCram,
     Save,
     SaveAs,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -167,11 +172,15 @@ enum MenuSlot {
     Edit,
     SelectAll,
     Find,
+    Replace,
     Insert,
     ColorPicker,
     ColorByName,
     Language,
-    Api,
+    Graphics,
+    Sound,
+    Animation,
+    Others,
 }
 
 enum BuiltinHandle {
@@ -207,12 +216,24 @@ impl BuiltinHandle {
     }
 }
 
+/// The relabelable menu slot for one Insert API category.
+fn category_slot(category: insert::ApiCategory) -> MenuSlot {
+    match category {
+        insert::ApiCategory::Graphics => MenuSlot::Graphics,
+        insert::ApiCategory::Sound => MenuSlot::Sound,
+        insert::ApiCategory::Animation => MenuSlot::Animation,
+        insert::ApiCategory::Others => MenuSlot::Others,
+    }
+}
+
 fn builtin_label(slot: MenuSlot, locale: &LocaleData) -> String {
     match slot {
         MenuSlot::File => locale.app_text("menu.file"),
         MenuSlot::NewCrayon => locale.app_text("menu.new_crayon"),
         MenuSlot::NewLua => locale.app_text("menu.new_lua"),
         MenuSlot::Open => locale.app_text("menu.open"),
+        MenuSlot::ImportCram => locale.app_text("menu.import_cram"),
+        MenuSlot::ExportCram => locale.app_text("menu.export_cram"),
         MenuSlot::Save => locale.app_text("menu.save"),
         MenuSlot::SaveAs => locale.app_text("menu.save_as"),
         MenuSlot::Share => locale.app_text("menu.share"),
@@ -235,11 +256,15 @@ fn builtin_label(slot: MenuSlot, locale: &LocaleData) -> String {
         MenuSlot::Edit => locale.app_text("menu.edit"),
         MenuSlot::SelectAll => locale.app_text("menu.select_all"),
         MenuSlot::Find => locale.app_text("menu.find"),
+        MenuSlot::Replace => locale.app_text("menu.replace"),
         MenuSlot::Insert => locale.app_text("menu.insert"),
         MenuSlot::ColorPicker => locale.app_text("menu.color_picker"),
         MenuSlot::ColorByName => locale.app_text("menu.color_by_name"),
         MenuSlot::Language => locale.app_text("menu.language"),
-        MenuSlot::Api => locale.app_text("menu.api"),
+        MenuSlot::Graphics => locale.app_text(insert::ApiCategory::Graphics.label_key()),
+        MenuSlot::Sound => locale.app_text(insert::ApiCategory::Sound.label_key()),
+        MenuSlot::Animation => locale.app_text(insert::ApiCategory::Animation.label_key()),
+        MenuSlot::Others => locale.app_text(insert::ApiCategory::Others.label_key()),
     }
 }
 
@@ -247,7 +272,7 @@ fn builtin_label(slot: MenuSlot, locale: &LocaleData) -> String {
 #[derive(Clone)]
 struct InsertMenus {
     language: Submenu,
-    api: Submenu,
+    api: [Submenu; 4],
 }
 
 /// Owns one menu tree: the app File menu plus the script-created entries below
@@ -345,11 +370,18 @@ impl MenuManager {
         }
     }
 
-    /// Enable or disable the File menu's Share/Rename/Delete items.
-    pub fn set_document_actions_enabled(&mut self, rename: bool, delete: bool, share: bool) {
+    /// Enable or disable the File menu's Share/Export/Rename/Delete items.
+    pub fn set_document_actions_enabled(
+        &mut self,
+        rename: bool,
+        delete: bool,
+        share: bool,
+        export: bool,
+    ) {
         for (slot, handle) in self.editor_builtin.iter() {
             match slot {
                 MenuSlot::Share => handle.set_enabled(share),
+                MenuSlot::ExportCram => handle.set_enabled(export),
                 MenuSlot::Rename => handle.set_enabled(rename),
                 MenuSlot::Delete => handle.set_enabled(delete),
                 _ => {}
@@ -574,22 +606,32 @@ impl MenuManager {
         let language = Submenu::new(self.locale.app_text("menu.language"), true);
         self.editor_builtin
             .push((MenuSlot::Language, BuiltinHandle::Submenu(language.clone())));
-        let api = Submenu::new(self.locale.app_text("menu.api"), true);
-        self.editor_builtin
-            .push((MenuSlot::Api, BuiltinHandle::Submenu(api.clone())));
-        self.populate_insert_items(&language, &api)?;
         insert.append(&language)?;
-        insert.append(&api)?;
+        let mut api = Vec::with_capacity(insert::API_CATEGORIES.len());
+        for category in insert::API_CATEGORIES {
+            let submenu = Submenu::new(self.locale.app_text(category.label_key()), true);
+            self.editor_builtin.push((
+                category_slot(category),
+                BuiltinHandle::Submenu(submenu.clone()),
+            ));
+            insert.append(&submenu)?;
+            api.push(submenu);
+        }
+        let api: [Submenu; 4] = api
+            .try_into()
+            .unwrap_or_else(|_| unreachable!("four API categories"));
+        self.populate_insert_items(&language, &api)?;
         root.append(&insert)?;
         self.insert_menus = Some(InsertMenus { language, api });
         Ok(())
     }
 
-    /// Fill the Language and API submenus from the current document context.
+    /// Fill the Language and API category submenus from the current document
+    /// context.
     fn populate_insert_items(
         &mut self,
         language_menu: &Submenu,
-        api_menu: &Submenu,
+        api_menus: &[Submenu; 4],
     ) -> muda::Result<()> {
         let language = self.insert_language;
         let locale = self.insert_locale.clone();
@@ -601,23 +643,33 @@ impl MenuManager {
             self.insert_by_id.insert(id, InsertCommand::Language(*item));
         }
 
-        let mut text_separator = false;
-        for item in insert::api_items(language) {
-            if language == Language::Lua && *item == insert::ApiItem::TextPrintln && !text_separator
-            {
-                api_menu.append(&PredefinedMenuItem::separator())?;
-                text_separator = true;
+        for (category, api_menu) in insert::API_CATEGORIES.iter().zip(api_menus) {
+            let mut text_separator = false;
+            for item in insert::category_items(language, *category) {
+                if *category == insert::ApiCategory::Others
+                    && language == Language::Lua
+                    && *item == insert::ApiItem::TextPrintln
+                    && !text_separator
+                {
+                    api_menu.append(&PredefinedMenuItem::separator())?;
+                    text_separator = true;
+                }
+                let id = MenuId::new(format!(
+                    "crayon.w{}.insert.{}.{}",
+                    self.key,
+                    category.slug(),
+                    item.slug()
+                ));
+                let label = insert::api_label(*item, language, &locale);
+                let menu_item = MenuItem::with_id(id.clone(), label, true, None);
+                api_menu.append(&menu_item)?;
+                self.insert_by_id.insert(id, InsertCommand::Api(*item));
             }
-            let id = MenuId::new(format!("crayon.w{}.insert.api.{}", self.key, item.slug()));
-            let label = insert::api_label(*item, language, &locale);
-            let menu_item = MenuItem::with_id(id.clone(), label, true, None);
-            api_menu.append(&menu_item)?;
-            self.insert_by_id.insert(id, InsertCommand::Api(*item));
         }
         Ok(())
     }
 
-    /// Update the Language/API menu items when the document language or its
+    /// Update the Insert menu items when the document language or its
     /// script locale directive changes. The color items (on macOS) are
     /// unaffected. Returns true when the submenus were rebuilt.
     pub fn set_insert_context(
@@ -641,14 +693,13 @@ impl MenuManager {
         let Some(menus) = self.insert_menus.clone() else {
             return false;
         };
-        for submenu in [&menus.language, &menus.api] {
+        for submenu in std::iter::once(&menus.language).chain(menus.api.iter()) {
             let count = submenu.items().len();
             for _ in 0..count {
                 let _ = submenu.remove_at(0);
             }
         }
-        self.insert_by_id
-            .retain(|id, _| !id.0.contains(".insert.lang.") && !id.0.contains(".insert.api."));
+        self.insert_by_id.retain(|id, _| !id.0.contains(".insert."));
         if let Err(error) = self.populate_insert_items(&menus.language, &menus.api) {
             eprintln!("insert menu: {error}");
         }
@@ -1087,6 +1138,12 @@ fn add_edit_menu(
             AppAction::SelectAll,
         ),
         (MenuSlot::Find, "find", "CmdOrCtrl+F", AppAction::Find),
+        (
+            MenuSlot::Replace,
+            "replace",
+            "CmdOrCtrl+Alt+F",
+            AppAction::Replace,
+        ),
     ] {
         let id = MenuId::new(format!("crayon.w{key}.app.{slug}"));
         let item = MenuItem::with_id(
@@ -1165,6 +1222,13 @@ fn add_app_file_menu(
             AppAction::Open,
             false,
         ),
+        (
+            MenuSlot::ImportCram,
+            "import_cram",
+            "CmdOrCtrl+Shift+O",
+            AppAction::ImportCram,
+            true,
+        ),
     ] {
         let id = MenuId::new(format!("crayon.w{key}.app.{slug}"));
         let item = MenuItem::with_id(
@@ -1222,6 +1286,14 @@ fn add_app_file_menu(
                 Some("CmdOrCtrl+Shift+S"),
                 AppAction::SaveAs,
                 true,
+                false,
+            ),
+            (
+                MenuSlot::ExportCram,
+                "export_cram",
+                Some("CmdOrCtrl+Shift+E"),
+                AppAction::ExportCram,
+                false,
                 false,
             ),
         ];
@@ -1505,7 +1577,7 @@ mod tests {
     fn insert_events_route_to_text_commands() {
         let mut manager = MenuManager::new(None, 5);
         let app_id = MenuId::new("crayon.w5.insert.picker");
-        let insert_id = MenuId::new("crayon.w5.insert.api.circle");
+        let insert_id = MenuId::new("crayon.w5.insert.graphics.circle");
         manager
             .app_by_id
             .insert(app_id.clone(), AppAction::InsertColorPicker);

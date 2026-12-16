@@ -11,6 +11,7 @@ mod color_palette_view;
 mod color_picker;
 mod colors;
 mod config;
+mod cram;
 mod crayon_lang;
 mod editor;
 mod editor_state;
@@ -50,6 +51,7 @@ mod text;
 mod tray;
 #[cfg(not(target_os = "macos"))]
 mod viewer;
+mod watchdog;
 mod welcome;
 mod welcome_layout;
 #[cfg(not(target_os = "macos"))]
@@ -294,6 +296,10 @@ struct App {
     share_picker: Option<share::SharePicker>,
     #[cfg(target_os = "macos")]
     pending_share: Option<std::path::PathBuf>,
+    /// The `.cram` archive behind the current share sheet, removed when the
+    /// next share replaces it.
+    #[cfg(target_os = "macos")]
+    share_archive: Option<std::path::PathBuf>,
     pending_stdin: Vec<String>,
     quitting: bool,
 }
@@ -590,6 +596,44 @@ impl App {
             AppAction::NewCrayon => self.new_script(event_loop, Language::Crayon),
             AppAction::NewLua => self.new_script(event_loop, Language::Lua),
             AppAction::Open => self.open_dialog(event_loop),
+            AppAction::ImportCram => self.import_dialog(event_loop),
+            AppAction::ExportCram => {
+                if let Some(id) = owner.or(self.focused) {
+                    let request = self
+                        .windows
+                        .get_mut(&id)
+                        .and_then(|state| state.export_cram_request());
+                    if let Some((source, destination)) = request {
+                        match crate::cram::export_script(&source, &destination) {
+                            Ok(outcome) => {
+                                if let Some(state) = self.windows.get(&id) {
+                                    let name = destination
+                                        .file_name()
+                                        .map(|name| name.to_string_lossy().into_owned())
+                                        .unwrap_or_else(|| destination.display().to_string());
+                                    let count = outcome.entries.to_string();
+                                    let message = crate::i18n::fill(
+                                        &self.ui_locale.app_text("cram.exported"),
+                                        &[("name", &name), ("count", &count)],
+                                    );
+                                    state.output.line(message);
+                                    state.window.request_redraw();
+                                }
+                            }
+                            Err(error) => {
+                                self.show_alert(error.message(&self.ui_locale));
+                            }
+                        }
+                    }
+                }
+            }
+            AppAction::Replace => {
+                if let Some(id) = owner.or(self.focused) {
+                    if let Some(state) = self.windows.get_mut(&id) {
+                        state.open_replace_from_menu();
+                    }
+                }
+            }
             AppAction::Save => {
                 if let Some(id) = owner.or(self.focused) {
                     if let Some(state) = self.windows.get_mut(&id) {
@@ -788,6 +832,9 @@ impl App {
             TrayAction::NewCrayon => self.handle_app_action(event_loop, None, AppAction::NewCrayon),
             TrayAction::NewLua => self.handle_app_action(event_loop, None, AppAction::NewLua),
             TrayAction::Open => self.handle_app_action(event_loop, None, AppAction::Open),
+            TrayAction::ImportCram => {
+                self.handle_app_action(event_loop, None, AppAction::ImportCram)
+            }
             TrayAction::Rename => {
                 if let Some(id) = self
                     .focused
@@ -1414,6 +1461,58 @@ impl App {
             }
             #[cfg(not(target_os = "macos"))]
             WelcomeAction::Share(_) => {}
+            #[cfg(target_os = "macos")]
+            WelcomeAction::Delete(path) => self.delete_welcome_script(event_loop, &path),
+            #[cfg(not(target_os = "macos"))]
+            WelcomeAction::Delete(_) => {}
+        }
+    }
+
+    /// Delete a user script chosen from the welcome screen's Delete button.
+    #[cfg(target_os = "macos")]
+    fn delete_welcome_script(&mut self, event_loop: &ActiveEventLoop, path: &str) {
+        let path = std::path::PathBuf::from(path);
+        if let Some(id) = self.window_with_path(&path) {
+            // Reuse the full window flow (confirm, unsaved wording, cleanup).
+            self.delete_window_script(event_loop, id);
+        } else {
+            let name = path
+                .file_name()
+                .and_then(|value| value.to_str())
+                .unwrap_or_default()
+                .to_string();
+            let description = crate::i18n::fill(
+                &self.ui_locale.app_text("dialogs.delete_text"),
+                &[("name", &name)],
+            );
+            let answer = rfd::MessageDialog::new()
+                .set_title(self.ui_locale.app_text("dialogs.delete_title"))
+                .set_description(description)
+                .set_buttons(rfd::MessageButtons::YesNo)
+                .show();
+            if !matches!(answer, rfd::MessageDialogResult::Yes) {
+                return;
+            }
+            match crate::file_ops::delete_user_script(&path) {
+                Ok(outcome) => {
+                    if let Some(detail) = outcome.settings_error {
+                        self.show_alert(crate::i18n::fill(
+                            &self.ui_locale.app_text("file.settings_warning"),
+                            &[("detail", &detail)],
+                        ));
+                    }
+                    if let Some(detail) = outcome.assets_error {
+                        self.show_alert(crate::i18n::fill(
+                            &self.ui_locale.app_text("file.assets_warning"),
+                            &[("detail", &detail)],
+                        ));
+                    }
+                }
+                Err(error) => self.show_alert(error.message(&self.ui_locale)),
+            }
+        }
+        if let Some(window) = self.welcome_window.as_ref() {
+            window.refresh(&crate::welcome::WelcomeSnapshot::new(&self.ui_locale));
         }
     }
 
@@ -1477,7 +1576,8 @@ impl App {
             .add_filter(
                 self.ui_locale.app_text("dialogs.open_filter"),
                 &["crayon", "lua"],
-            );
+            )
+            .add_filter(self.ui_locale.app_text("dialogs.filter_cram"), &["cram"]);
         if let Ok(dir) = crate::storage::ensure_scripts_dir() {
             dialog = dialog.set_directory(dir);
         }
@@ -1488,6 +1588,10 @@ impl App {
     }
 
     fn open_path(&mut self, event_loop: &ActiveEventLoop, path: &str) {
+        if crate::cram::is_cram_path(std::path::Path::new(path)) {
+            self.import_cram(event_loop, std::path::Path::new(path));
+            return;
+        }
         self.close_welcome();
         if let Some(id) = self.window_with_path(std::path::Path::new(path)) {
             self.focus_window(id);
@@ -1519,6 +1623,231 @@ impl App {
                 reusable: false,
             },
         );
+    }
+
+    fn import_dialog(&mut self, event_loop: &ActiveEventLoop) {
+        let mut dialog = rfd::FileDialog::new()
+            .set_title(self.ui_locale.app_text("dialogs.import_cram_title"))
+            .add_filter(self.ui_locale.app_text("dialogs.filter_cram"), &["cram"]);
+        if let Ok(dir) = crate::storage::ensure_scripts_dir() {
+            dialog = dialog.set_directory(dir);
+        }
+        if let Some(path) = dialog.pick_file() {
+            self.import_cram(event_loop, &path);
+        }
+    }
+
+    fn cram_names(&self, names: &[String]) -> String {
+        const MAX_SHOWN: usize = 12;
+        let mut list = names
+            .iter()
+            .take(MAX_SHOWN)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n");
+        if names.len() > MAX_SHOWN {
+            let count = (names.len() - MAX_SHOWN).to_string();
+            list.push('\n');
+            list.push_str(&crate::i18n::fill(
+                &self.ui_locale.app_text("cram.more"),
+                &[("count", &count)],
+            ));
+        }
+        list
+    }
+
+    /// Validate, optionally ask about collisions, extract, and open a `.cram`.
+    fn import_cram(&mut self, event_loop: &ActiveEventLoop, input: &std::path::Path) -> bool {
+        let meta = match crate::cram::inspect(input) {
+            Ok(meta) => meta,
+            Err(error) => {
+                self.show_alert(error.message(&self.ui_locale));
+                return false;
+            }
+        };
+        let dir = match crate::storage::ensure_scripts_dir() {
+            Ok(dir) => dir,
+            Err(detail) => {
+                self.show_alert(crate::i18n::fill(
+                    &self.ui_locale.app_text("cram.import_failed"),
+                    &[("detail", &detail)],
+                ));
+                return false;
+            }
+        };
+        let collisions = match crate::cram::collisions(&meta, &dir) {
+            Ok(collisions) => collisions,
+            Err(error) => {
+                self.show_alert(error.message(&self.ui_locale));
+                return false;
+            }
+        };
+
+        let mut mode = crate::cram::ImportMode::Replace;
+        let mut rename = None;
+        if !collisions.is_empty() {
+            let open_keys: std::collections::HashSet<String> = self
+                .windows
+                .values()
+                .filter_map(|state| state.editor.path())
+                .filter_map(|path| {
+                    std::path::Path::new(path)
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                })
+                .map(crate::cram::collision_key)
+                .collect();
+            let blocked = collisions
+                .iter()
+                .any(|name| open_keys.contains(&crate::cram::collision_key(name)));
+            let names = self.cram_names(&collisions);
+            if blocked {
+                let description = crate::i18n::fill(
+                    &self.ui_locale.app_text("cram.collision_open"),
+                    &[("names", &names)],
+                );
+                let answer = rfd::MessageDialog::new()
+                    .set_title(self.ui_locale.app_text("cram.collision_title"))
+                    .set_description(description)
+                    .set_buttons(rfd::MessageButtons::OkCancel)
+                    .show();
+                if !matches!(answer, rfd::MessageDialogResult::Ok) {
+                    return false;
+                }
+                mode = crate::cram::ImportMode::KeepBoth;
+            } else {
+                let description = crate::i18n::fill(
+                    &self.ui_locale.app_text("cram.collision_text"),
+                    &[("names", &names)],
+                );
+                let answer = rfd::MessageDialog::new()
+                    .set_title(self.ui_locale.app_text("cram.collision_title"))
+                    .set_description(description)
+                    .set_buttons(rfd::MessageButtons::YesNoCancel)
+                    .show();
+                match answer {
+                    rfd::MessageDialogResult::Yes => mode = crate::cram::ImportMode::Replace,
+                    rfd::MessageDialogResult::No => mode = crate::cram::ImportMode::KeepBoth,
+                    _ => return false,
+                }
+            }
+            if mode == crate::cram::ImportMode::KeepBoth {
+                match crate::cram::keep_both_rename(&meta, &dir) {
+                    Ok(value) => rename = Some(value),
+                    Err(error) => {
+                        self.show_alert(error.message(&self.ui_locale));
+                        return false;
+                    }
+                }
+            }
+        }
+
+        let staging = match crate::cram::StagingDir::create(&dir) {
+            Ok(staging) => staging,
+            Err(error) => {
+                self.show_alert(error.message(&self.ui_locale));
+                return false;
+            }
+        };
+        if let Err(error) = crate::cram::extract(input, &meta, staging.path()) {
+            self.show_alert(error.message(&self.ui_locale));
+            return false;
+        }
+
+        if let Some(rename) = &rename {
+            let mut rewrites = Vec::new();
+            for name in std::iter::once(&meta.entry).chain(meta.asset_names.iter()) {
+                let is_text = matches!(
+                    std::path::Path::new(name)
+                        .extension()
+                        .and_then(|extension| extension.to_str())
+                        .map(str::to_ascii_lowercase)
+                        .as_deref(),
+                    Some("crayon" | "lua")
+                );
+                if !is_text {
+                    continue;
+                }
+                let path = staging.path().join(name);
+                let Ok(bytes) = std::fs::read(&path) else {
+                    continue;
+                };
+                let Ok(source) = String::from_utf8(bytes) else {
+                    continue;
+                };
+                let (rewritten, count) = crate::cram::rewrite_stem_references(
+                    &source,
+                    &rename.old_stem,
+                    &rename.new_stem,
+                );
+                if count > 0 {
+                    rewrites.push((path, rewritten));
+                }
+            }
+            if !rewrites.is_empty() {
+                let answer = rfd::MessageDialog::new()
+                    .set_title(self.ui_locale.app_text("cram.rewrite_title"))
+                    .set_description(self.ui_locale.app_text("cram.rewrite_text"))
+                    .set_buttons(rfd::MessageButtons::YesNo)
+                    .show();
+                if matches!(answer, rfd::MessageDialogResult::Yes) {
+                    for (path, rewritten) in rewrites {
+                        if let Err(error) = std::fs::write(&path, rewritten) {
+                            self.show_alert(crate::i18n::fill(
+                                &self.ui_locale.app_text("cram.import_failed"),
+                                &[("detail", &error.to_string())],
+                            ));
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+
+        let plan = match crate::cram::plan_import(&meta, &dir, mode, rename.as_ref()) {
+            Ok(plan) => plan,
+            Err(error) => {
+                self.show_alert(error.message(&self.ui_locale));
+                return false;
+            }
+        };
+        let outcome = match crate::cram::commit_import(&meta, &plan, staging.path(), &dir) {
+            Ok(outcome) => outcome,
+            Err(error) => {
+                self.show_alert(error.message(&self.ui_locale));
+                return false;
+            }
+        };
+        let entry = outcome.entry_path.to_string_lossy().into_owned();
+        let entry_name = outcome
+            .entry_path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| entry.clone());
+        let message = if outcome.rename.is_some() {
+            let original = outcome
+                .renamed
+                .iter()
+                .find(|(old, _)| old == &meta.entry)
+                .map(|(_, new)| new.clone())
+                .unwrap_or_else(|| entry_name.clone());
+            crate::i18n::fill(
+                &self.ui_locale.app_text("cram.imported_renamed"),
+                &[("name", &meta.entry), ("new_name", &original)],
+            )
+        } else {
+            crate::i18n::fill(
+                &self.ui_locale.app_text("cram.imported"),
+                &[("name", &entry_name)],
+            )
+        };
+        self.open_path(event_loop, &entry);
+        if let Some(id) = self.focused {
+            if let Some(state) = self.windows.get(&id) {
+                state.output.line(message);
+            }
+        }
+        true
     }
 
     fn route_stdin(&mut self, line: String) {
@@ -1556,20 +1885,43 @@ impl App {
 
     #[cfg(target_os = "macos")]
     fn share_user_script(&mut self, path: &std::path::Path) {
-        match crate::file_ops::share_items(path) {
-            Ok(items) => match crate::share::share_paths(&items) {
-                Ok(picker) => self.share_picker = Some(picker),
-                Err(detail) => self.show_share_error(crate::i18n::fill(
+        // Close any open sheet before its archive is replaced or removed.
+        self.share_picker = None;
+        if let Some(previous) = self.share_archive.take() {
+            let _ = std::fs::remove_file(previous);
+        }
+        // Share one `.cram` project instead of the script and its assets loose.
+        let archive = match crate::cram::share_archive(path) {
+            Ok(archive) => archive,
+            Err(error) => {
+                self.show_share_error(error.message(&self.ui_locale));
+                return;
+            }
+        };
+        match crate::share::share_paths(std::slice::from_ref(&archive)) {
+            Ok(picker) => {
+                self.share_archive = Some(archive);
+                self.share_picker = Some(picker);
+            }
+            Err(detail) => {
+                let _ = std::fs::remove_file(&archive);
+                self.show_share_error(crate::i18n::fill(
                     &self.ui_locale.app_text("share.failed"),
                     &[("detail", &detail)],
-                )),
-            },
-            Err(error) => self.show_share_error(error.message(&self.ui_locale)),
+                ));
+            }
         }
     }
 
     #[cfg(target_os = "macos")]
     fn show_share_error(&self, message: String) {
+        let _ = rfd::MessageDialog::new()
+            .set_description(message)
+            .set_buttons(rfd::MessageButtons::Ok)
+            .show();
+    }
+
+    fn show_alert(&self, message: String) {
         let _ = rfd::MessageDialog::new()
             .set_description(message)
             .set_buttons(rfd::MessageButtons::Ok)
@@ -1630,16 +1982,23 @@ impl App {
         };
         match crate::file_ops::delete_user_script(&path) {
             Ok(outcome) => {
+                let mut warnings = Vec::new();
                 if let Some(detail) = outcome.settings_error {
-                    if let Some(state) = self.windows.get_mut(&id) {
-                        let message = crate::i18n::fill(
-                            &state.ui_locale.app_text("file.settings_warning"),
-                            &[("detail", &detail)],
-                        );
-                        state.output.error(message);
-                    }
+                    warnings.push(crate::i18n::fill(
+                        &self.ui_locale.app_text("file.settings_warning"),
+                        &[("detail", &detail)],
+                    ));
+                }
+                if let Some(detail) = outcome.assets_error {
+                    warnings.push(crate::i18n::fill(
+                        &self.ui_locale.app_text("file.assets_warning"),
+                        &[("detail", &detail)],
+                    ));
                 }
                 self.close_window_inner(event_loop, id);
+                if !warnings.is_empty() {
+                    self.show_alert(warnings.join("\n\n"));
+                }
             }
             Err(error) => {
                 if let Some(state) = self.windows.get_mut(&id) {
@@ -1797,6 +2156,18 @@ impl ApplicationHandler<UserEvent> for App {
         }
         let file = self.initial_file.take();
         let interactive = self.interactive;
+        if let Some(path) = &file {
+            if crate::cram::is_cram_path(std::path::Path::new(path)) {
+                self.startup_file = Some((path.clone(), Instant::now()));
+                if !self.import_cram(event_loop, std::path::Path::new(path)) {
+                    self.show_welcome(event_loop);
+                }
+                if self.windows.is_empty() && !self.welcome_visible() {
+                    event_loop.exit();
+                }
+                return;
+            }
+        }
         if file.is_none() && interactive {
             // A fresh interactive launch lands on the welcome screen instead of
             // an untitled document.
@@ -2429,6 +2800,8 @@ fn main() {
         share_picker: None,
         #[cfg(target_os = "macos")]
         pending_share: None,
+        #[cfg(target_os = "macos")]
+        share_archive: None,
         pending_stdin: Vec::new(),
         quitting: false,
     };

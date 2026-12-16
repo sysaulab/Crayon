@@ -105,8 +105,10 @@ local DIFFICULTIES = {
 }
 local DIFFICULTY_ORDER = { "easy", "normal", "hard" }
 
--- Travel is deliberately cheap now: the afternoon has to fit a real climb.
-local ACTION_TIME = { walk = 8, run = 12, rest = 10, forage = 12 }
+-- Travel and events consume most of the afternoon; the climb has to fit before
+-- dinner. Running buys distance back but burns a candy and a lot of hunger.
+local ACTION_TIME = { walk = 18, run = 26, rest = 14, forage = 16 }
+local EVENT_DELAY = { min = 2, max = 5 }
 
 -- The oak-climb minigame. Numbers live here so the whole feel can be retuned
 -- without touching the logic or the drawing code.
@@ -136,7 +138,8 @@ local CLIMB = {
 
   CINE = { arrive = 1.3, summit = 1.5, leave = 1.3, late = 2.0, skip_grace = 0.25 },
   WARNINGS = { 60, 30, 10 },
-  EST_RETURN_MIN = 54,    -- six walks home at roughly nine minutes each
+  -- Six walks home with the average random action time and a few event stops.
+  EST_RETURN_MIN = 6 * (ACTION_TIME.walk + 2) + 12,
 
   PLAYS = {
     { id = "view",   label = "Look at the view",   mins = 20, acorns = 1 },
@@ -1390,6 +1393,34 @@ local EVENTS = {
     end,
   },
   {
+    id = "run_trip", weight = { easy = 2, normal = 3, hard = 5 },
+    run_only = true,
+    cond = function() return any_alive() end,
+    run = function()
+      local kid = pick_kid_alive()
+      if not kid then return nil end
+      local text
+      if game.band_aids > 0 then
+        game.band_aids = game.band_aids - 1
+        add_popup("-1 band-aid", 450, 340, "#ff8a80")
+        sfx("hurt")
+        text = kid.name .. " trips on a branch while running! You patch the scrape"
+          .. " with a band-aid. (-1 band-aid)"
+      else
+        damage_kid(kid, 1)
+        text = kid.name .. " trips on a branch while running and scrapes a knee!"
+          .. " No band-aids left."
+      end
+      return {
+        title = "Tripped on a Branch",
+        text = text,
+        choices = {
+          { label = "Keep going", effect = function() return nil end },
+        },
+      }
+    end,
+  },
+  {
     id = "tired", weight = { easy = 1, normal = 3, hard = 4 },
     cond = function() return pick_kid_hurt() ~= nil end,
     run = function()
@@ -1644,12 +1675,14 @@ local function event_weight(ev)
   return w or 0
 end
 
-local function trigger_event_scene()
+local function trigger_event_scene(action)
   local eligible = {}
   local total_weight = 0
   for _, ev in ipairs(EVENTS) do
     local weight = event_weight(ev)
-    if weight > 0 and (not ev.cond or ev.cond()) then
+    if weight > 0
+      and (not ev.run_only or action == "run")
+      and (not ev.cond or ev.cond()) then
       table.insert(eligible, ev)
       total_weight = total_weight + weight
     end
@@ -1716,7 +1749,9 @@ local function do_action(action)
     requested = 1
     change_miles(1)
   elseif action == "run" then
-    if not any_alive() then return end
+    if not any_alive() or game.candies <= 0 then return end
+    game.candies = game.candies - 1
+    add_popup("-1 candy", 450, 340, "#ffeb3b")
     requested = 2
     change_miles(2)
   elseif action == "rest" then
@@ -1729,7 +1764,8 @@ local function do_action(action)
   game.time = game.time + roll_action_time(action)
   game.turns = game.turns + 1
 
-  -- Running costs one hunger per kid; walking/resting/foraging costs one.
+  -- Running costs one candy and one hunger per kid; other actions cost one
+  -- hunger. Hunger is refilled by snacks.
   local hunger_cost = (action == "run") and #game.kids or 1
   for _ = 1, hunger_cost do
     game.hunger = game.hunger - 1
@@ -1758,7 +1794,7 @@ local function do_action(action)
     elseif action == "walk" or action == "run" then
       local chance = action == "run" and 0.9 or 0.65
       if math.random() < chance then
-        next_scene = trigger_event_scene()
+        next_scene = trigger_event_scene(action)
       end
     end
   end
@@ -1779,6 +1815,7 @@ end
 local function resolve_scene()
   game.scene = nil
   game.state = "playing"
+  game.time = game.time + math.random(EVENT_DELAY.min, EVENT_DELAY.max)
 
   local pa = game.pending_animation
   game.pending_animation = nil
@@ -2350,15 +2387,17 @@ local function draw_actions()
   ui.at(20, ACTIONS_Y + 26)
 
   local busy = game.anim.moving
-  local can_run = any_alive()
+  local alive = any_alive()
+  local can_run = alive and game.candies > 0
   local hurt = any_hurt()
   local run_cost = #game.kids
+  local run_label = game.candies > 0 and "Run (2 mi)" or "Run (need a candy)"
 
   if ui.button("Walk (1 mi)", { width = 205, enabled = not busy }) then
     do_action("walk")
   end
   ui.same_line()
-  if ui.button("Run (2 mi, -" .. run_cost .. " hunger)", {
+  if ui.button(run_label, {
     width = 205, enabled = not busy and can_run,
   }) then
     do_action("run")
@@ -2377,9 +2416,18 @@ local function draw_actions()
   if busy then
     ui.at(20, ACTIONS_Y + 66)
     ui.label("(walking...)", { color = "#b89868", size = 12 })
-  elseif not can_run then
+  elseif not alive then
     ui.at(20, ACTIONS_Y + 66)
     ui.label("(Everyone is exhausted)",
+      { color = "#b89868", size = 12 })
+  elseif game.candies <= 0 then
+    ui.at(20, ACTIONS_Y + 66)
+    ui.label("No candy left — walk, forage, or trade for more.",
+      { color = "#b89868", size = 12 })
+  else
+    ui.at(20, ACTIONS_Y + 66)
+    ui.label("Run uses 1 candy and " .. run_cost
+      .. " hunger · band-aids patch running trips",
       { color = "#b89868", size = 12 })
   end
 end
@@ -2408,7 +2456,13 @@ local function draw_scene()
   ui.at(x + 18, y + 64)
 
   local chars = math.floor(game.anim.scene_t * 100)
-  local shown = chars > 0 and s.text:sub(1, chars) or ""
+  local shown = ""
+  if chars > 0 then
+    -- Measure the reveal in characters, not bytes: cutting a multibyte
+    -- character in half makes text.measure reject the string.
+    local stop = utf8.offset(s.text, chars + 1)
+    shown = stop and s.text:sub(1, stop - 1) or s.text
+  end
   ui.label(shown, { size = 15 })
   ui.spacing(18)
 
@@ -3066,8 +3120,11 @@ local function draw_help()
     "GOAL: Reach the top of the Old Oak (mile 6), then walk home (mile 12) before dinner.",
     "",
     "ACTIONS (minutes)",
-    "  Walk  +1 mi (8)      Run   +2 mi, " .. #game.kids .. " hunger (12)",
-    "  Rest  heal 1 (10)    Forage supplies (12)",
+    "  Walk  +1 mi (" .. ACTION_TIME.walk .. ")      Run +2 mi, 1 candy, "
+      .. #game.kids .. " hunger (" .. ACTION_TIME.run .. ")",
+    "  Rest  heal 1 (" .. ACTION_TIME.rest .. ")    Forage supplies ("
+      .. ACTION_TIME.forage .. ")",
+    "  Candies fuel runs. Snacks refill hunger. Band-aids patch running trips.",
     "",
     "CLIMBING",
     "  Left/Right or A/D, or click a side. Hop when the next branch glows.",
@@ -3079,6 +3136,7 @@ local function draw_help()
     "TIPS",
     "  · The clock ticks while you climb — don't linger.",
     "  · Dinner warnings at 60, 30, and 10 minutes. Past dinner = late.",
+    "  · Running can trip on a branch: a band-aid is used, or a heart is lost.",
     "  · Walking past the oak or home wastes the extra mile.",
     "  · Harder settings bring a faster climb clock and more mishaps.",
     "",
@@ -3133,6 +3191,7 @@ local function draw_title()
     "",
     "Left/Right or A/D, or click a side. Hop when the branch glows.",
     "Perfect hops earn acorns; acorns become snacks.",
+    "Candies fuel your runs; band-aids patch running trips.",
     "The clock runs while you climb — don't play too long!",
   }
   local line_h = 21

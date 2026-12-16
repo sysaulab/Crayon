@@ -264,29 +264,39 @@ local function draw_text_clipped(str, x, y, opts)
   end
 
   -- Partially clipped: truncate horizontally
+  local count = utf8.len(str) or #str
   if x < c.x then
     -- Text starts before clip; find start index
     local avail = (x + tw) - c.x
     if avail <= 0 then return end
-    local lo, hi = 1, #str
+    local lo, hi = 1, count
     while lo < hi do
       local mid = math.floor((lo + hi + 1) / 2)
-      local w = text.measure(str:sub(mid), opts)
+      local byte = utf8.offset(str, mid)
+      local w = byte and text.measure(str:sub(byte), opts) or 0
       if w <= avail then lo = mid else hi = mid - 1 end
     end
-    text.draw(str:sub(lo), c.x, y, opts)
+    local byte = utf8.offset(str, lo)
+    if byte then text.draw(str:sub(byte), c.x, y, opts) end
   else
     -- Text starts inside clip; truncate right
     local avail = (c.x + c.w) - x
     if avail <= 0 then return end
-    local lo, hi = 0, #str
+    local lo, hi = 0, count
     while lo < hi do
       local mid = math.floor((lo + hi + 1) / 2)
-      local w = text.measure(str:sub(1, mid), opts)
-      if w <= avail then lo = mid else hi = mid - 1 end
+      local stop = utf8.offset(str, mid + 1)
+      local candidate = stop and str:sub(1, stop - 1) or str
+      if text.measure(candidate, opts) <= avail then
+        lo = mid
+      else
+        hi = mid - 1
+      end
     end
     if lo > 0 then
-      text.draw(str:sub(1, lo), x, y, opts)
+      local stop = utf8.offset(str, lo + 1)
+      local candidate = stop and str:sub(1, stop - 1) or str
+      text.draw(candidate, x, y, opts)
     end
   end
 end

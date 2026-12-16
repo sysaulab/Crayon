@@ -228,6 +228,21 @@ pub const TEXT_GLYPH_CACHE_MAX: usize = 4096;
 pub const MAX_TEXT_CHARS_PER_CALL: usize = 10_000;
 
 // ─────────────────────────────────────────────────────────────────────────
+// Script execution watchdog
+// ─────────────────────────────────────────────────────────────────────────
+
+/// Longest time one Lua entry may run before the watchdog aborts it. An entry
+/// is one coroutine resume (`flip()` ends it by yielding) or one menu callback.
+/// Animated scripts get a fresh budget every frame; a loop that never yields
+/// is stopped with an error instead of freezing the app.
+pub const SCRIPT_TIMEOUT_MS: u64 = 2_000;
+
+/// VM instructions between watchdog clock checks. One Rust callback per N
+/// instructions keeps the overhead negligible while bounding overshoot past
+/// the deadline to a few milliseconds. Must be greater than zero.
+pub const SCRIPT_WATCHDOG_INSTRUCTIONS: u32 = 100_000;
+
+// ─────────────────────────────────────────────────────────────────────────
 // Pacing / animation speed
 // ─────────────────────────────────────────────────────────────────────────
 
@@ -262,6 +277,8 @@ pub const EDITOR_HEADER_HEIGHT: f32 = 56.0;
 pub const EDITOR_HEADER_FOLD_MIN_LINES: usize = 3;
 /// Height of the in-editor Find bar under the header.
 pub const EDITOR_FIND_BAR_HEIGHT: f32 = 40.0;
+/// Height of the two-row Find & Replace bar under the header.
+pub const EDITOR_REPLACE_BAR_HEIGHT: f32 = 80.0;
 /// Page inset below the code area (or the bottom error panel).
 pub const EDITOR_BOTTOM_INSET: f32 = 8.0;
 /// Gap between the code area and the bottom error panel.

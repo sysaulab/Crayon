@@ -1,5 +1,6 @@
-//! Catalog for the editor's Insert menu: language constructs, drawing/text API
-//! snippets, and language-appropriate color literals.
+//! Catalog for the editor's Insert menu: language constructs, flat API
+//! snippets grouped by category (graphics, sound, animation, others), and
+//! language-appropriate color literals.
 
 use crate::colors::format_hex;
 use crate::editor::{Language, Snippet};
@@ -34,6 +35,7 @@ impl LanguageItem {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ApiItem {
+    // Graphics: flat geometric drawing commands.
     Pen,
     Thickness,
     Line,
@@ -50,6 +52,28 @@ pub enum ApiItem {
     FloodFill,
     Clear,
     DrawText,
+    // Sound: flat play commands.
+    PlayMusic,
+    PlaySound,
+    PlayNote,
+    // Animation: flat flipbook commands.
+    FlipOn,
+    Flip,
+    FlipOff,
+    Fps,
+    // Others: settings, files, input, gamepad, and Lua-only table APIs.
+    SavePng,
+    Setting,
+    Gamepad,
+    GamepadDown,
+    GamepadUp,
+    GamepadAxis,
+    GamepadConnected,
+    Key,
+    KeyDown,
+    KeyUp,
+    MouseDown,
+    MouseClick,
     TextPrintln,
     TextDraw,
     TextAt,
@@ -77,6 +101,25 @@ impl ApiItem {
             Self::FloodFill => "floodfill",
             Self::Clear => "clear",
             Self::DrawText => "drawtext",
+            Self::PlayMusic => "playmusic",
+            Self::PlaySound => "playsound",
+            Self::PlayNote => "playnote",
+            Self::FlipOn => "flipon",
+            Self::Flip => "flip",
+            Self::FlipOff => "flipoff",
+            Self::Fps => "fps",
+            Self::SavePng => "savepng",
+            Self::Setting => "setting",
+            Self::Gamepad => "gp",
+            Self::GamepadDown => "gpdown",
+            Self::GamepadUp => "gpup",
+            Self::GamepadAxis => "gpaxis",
+            Self::GamepadConnected => "gpconnected",
+            Self::Key => "key",
+            Self::KeyDown => "keydown",
+            Self::KeyUp => "keyup",
+            Self::MouseDown => "mousedown",
+            Self::MouseClick => "mouseclick",
             Self::TextPrintln => "text_println",
             Self::TextDraw => "text_draw",
             Self::TextAt => "text_at",
@@ -86,6 +129,43 @@ impl ApiItem {
         }
     }
 }
+
+/// Insert-menu groupings for the flat API. Labels come from the UI locale;
+/// items are code words from the document's script vocabulary.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ApiCategory {
+    Graphics,
+    Sound,
+    Animation,
+    Others,
+}
+
+impl ApiCategory {
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::Graphics => "graphics",
+            Self::Sound => "sound",
+            Self::Animation => "animation",
+            Self::Others => "others",
+        }
+    }
+
+    pub fn label_key(self) -> &'static str {
+        match self {
+            Self::Graphics => "menu.graphics",
+            Self::Sound => "menu.sound",
+            Self::Animation => "menu.animation",
+            Self::Others => "menu.others",
+        }
+    }
+}
+
+pub const API_CATEGORIES: [ApiCategory; 4] = [
+    ApiCategory::Graphics,
+    ApiCategory::Sound,
+    ApiCategory::Animation,
+    ApiCategory::Others,
+];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InsertCommand {
@@ -111,7 +191,7 @@ const LUA_LANGUAGE: [LanguageItem; 6] = [
     LanguageItem::Break,
 ];
 
-const CRAYON_API: [ApiItem; 16] = [
+const GRAPHICS_ITEMS: [ApiItem; 16] = [
     ApiItem::Pen,
     ApiItem::Thickness,
     ApiItem::Line,
@@ -130,23 +210,46 @@ const CRAYON_API: [ApiItem; 16] = [
     ApiItem::DrawText,
 ];
 
-const LUA_API: [ApiItem; 22] = [
-    ApiItem::Pen,
-    ApiItem::Thickness,
-    ApiItem::Line,
-    ApiItem::Dot,
-    ApiItem::Blot,
-    ApiItem::Circle,
-    ApiItem::FullCircle,
-    ApiItem::Arc,
-    ApiItem::FullArc,
-    ApiItem::Rect,
-    ApiItem::FullRect,
-    ApiItem::Polygon,
-    ApiItem::FullPolygon,
-    ApiItem::FloodFill,
-    ApiItem::Clear,
-    ApiItem::DrawText,
+const SOUND_ITEMS: [ApiItem; 3] = [ApiItem::PlayMusic, ApiItem::PlaySound, ApiItem::PlayNote];
+
+const ANIMATION_ITEMS: [ApiItem; 4] = [
+    ApiItem::FlipOn,
+    ApiItem::Flip,
+    ApiItem::FlipOff,
+    ApiItem::Fps,
+];
+
+/// Flat-only items both languages share, before the Lua-only table APIs.
+const OTHER_ITEMS: [ApiItem; 12] = [
+    ApiItem::SavePng,
+    ApiItem::Setting,
+    ApiItem::Gamepad,
+    ApiItem::GamepadDown,
+    ApiItem::GamepadUp,
+    ApiItem::GamepadAxis,
+    ApiItem::GamepadConnected,
+    ApiItem::Key,
+    ApiItem::KeyDown,
+    ApiItem::KeyUp,
+    ApiItem::MouseDown,
+    ApiItem::MouseClick,
+];
+
+const CRAYON_OTHER_ITEMS: [ApiItem; 12] = OTHER_ITEMS;
+
+const LUA_OTHER_ITEMS: [ApiItem; 18] = [
+    ApiItem::SavePng,
+    ApiItem::Setting,
+    ApiItem::Gamepad,
+    ApiItem::GamepadDown,
+    ApiItem::GamepadUp,
+    ApiItem::GamepadAxis,
+    ApiItem::GamepadConnected,
+    ApiItem::Key,
+    ApiItem::KeyDown,
+    ApiItem::KeyUp,
+    ApiItem::MouseDown,
+    ApiItem::MouseClick,
     ApiItem::TextPrintln,
     ApiItem::TextDraw,
     ApiItem::TextAt,
@@ -162,10 +265,16 @@ pub fn language_items(language: Language) -> &'static [LanguageItem] {
     }
 }
 
-pub fn api_items(language: Language) -> &'static [ApiItem] {
-    match language {
-        Language::Crayon => &CRAYON_API,
-        Language::Lua => &LUA_API,
+/// The flat API snippets in one Insert submenu for the document language.
+pub fn category_items(language: Language, category: ApiCategory) -> &'static [ApiItem] {
+    match category {
+        ApiCategory::Graphics => &GRAPHICS_ITEMS,
+        ApiCategory::Sound => &SOUND_ITEMS,
+        ApiCategory::Animation => &ANIMATION_ITEMS,
+        ApiCategory::Others => match language {
+            Language::Crayon => &CRAYON_OTHER_ITEMS,
+            Language::Lua => &LUA_OTHER_ITEMS,
+        },
     }
 }
 
@@ -307,6 +416,25 @@ fn crayon_api_parts(item: ApiItem) -> Option<(&'static str, &'static str)> {
         ApiItem::FloodFill => ("floodfill", " 400 300"),
         ApiItem::Clear => ("clear", " white"),
         ApiItem::DrawText => ("drawtext", " \"Hello\" red"),
+        ApiItem::PlayMusic => ("playmusic", " music.mid"),
+        ApiItem::PlaySound => ("playsound", " pop.wav"),
+        ApiItem::PlayNote => ("playnote", " C4 1"),
+        ApiItem::FlipOn => ("flipon", " 30"),
+        ApiItem::Flip => ("flip", ""),
+        ApiItem::FlipOff => ("flipoff", ""),
+        ApiItem::Fps => ("fps", " 30"),
+        ApiItem::SavePng => ("savepng", " drawing.png"),
+        ApiItem::Setting => ("setting", " volume 0.7"),
+        ApiItem::Gamepad => ("gp", " abutton"),
+        ApiItem::GamepadDown => ("gpdown", " abutton"),
+        ApiItem::GamepadUp => ("gpup", " abutton"),
+        ApiItem::GamepadAxis => ("gpaxis", " leftx"),
+        ApiItem::GamepadConnected => ("gpconnected", ""),
+        ApiItem::Key => ("key", " space"),
+        ApiItem::KeyDown => ("keydown", " space"),
+        ApiItem::KeyUp => ("keyup", " space"),
+        ApiItem::MouseDown => ("mousedown", " left"),
+        ApiItem::MouseClick => ("mouseclick", " left"),
         _ => return None,
     };
     Some(parts)
@@ -331,6 +459,25 @@ fn lua_api_name(item: ApiItem) -> Option<&'static str> {
         ApiItem::FloodFill => "floodfill",
         ApiItem::Clear => "clear",
         ApiItem::DrawText => "drawtext",
+        ApiItem::PlayMusic => "playmusic",
+        ApiItem::PlaySound => "playsound",
+        ApiItem::PlayNote => "playnote",
+        ApiItem::FlipOn => "flipon",
+        ApiItem::Flip => "flip",
+        ApiItem::FlipOff => "flipoff",
+        ApiItem::Fps => "fps",
+        ApiItem::SavePng => "savepng",
+        ApiItem::Setting => "setting",
+        ApiItem::Gamepad => "gp",
+        ApiItem::GamepadDown => "gpdown",
+        ApiItem::GamepadUp => "gpup",
+        ApiItem::GamepadAxis => "gpaxis",
+        ApiItem::GamepadConnected => "gpconnected",
+        ApiItem::Key => "key",
+        ApiItem::KeyDown => "keydown",
+        ApiItem::KeyUp => "keyup",
+        ApiItem::MouseDown => "mousedown",
+        ApiItem::MouseClick => "mouseclick",
         ApiItem::TextPrintln => "text.println",
         ApiItem::TextDraw => "text.draw",
         ApiItem::TextAt => "text.at",
@@ -375,6 +522,25 @@ pub fn api_snippet(item: ApiItem, language: Language, locale: &LocaleData) -> Sn
             ApiItem::FloodFill => "floodfill(400, 300)",
             ApiItem::Clear => "clear(\"white\")",
             ApiItem::DrawText => "drawtext(\"Hello\", \"bold\", \"red\")",
+            ApiItem::PlayMusic => "playmusic(\"music.mid\")",
+            ApiItem::PlaySound => "playsound(\"pop.wav\")",
+            ApiItem::PlayNote => "playnote(\"C4\", 1)",
+            ApiItem::FlipOn => "flipon(30)",
+            ApiItem::Flip => "flip()",
+            ApiItem::FlipOff => "flipoff()",
+            ApiItem::Fps => "fps(30)",
+            ApiItem::SavePng => "savepng(\"drawing.png\")",
+            ApiItem::Setting => "setting(\"volume\", 0.7)",
+            ApiItem::Gamepad => "gp(\"abutton\")",
+            ApiItem::GamepadDown => "gpdown(\"abutton\")",
+            ApiItem::GamepadUp => "gpup(\"abutton\")",
+            ApiItem::GamepadAxis => "gpaxis(\"leftx\")",
+            ApiItem::GamepadConnected => "gpconnected()",
+            ApiItem::Key => "key(\"space\")",
+            ApiItem::KeyDown => "keydown(\"space\")",
+            ApiItem::KeyUp => "keyup(\"space\")",
+            ApiItem::MouseDown => "mousedown(\"left\")",
+            ApiItem::MouseClick => "mouseclick(\"left\")",
             ApiItem::TextPrintln => "text.println(\"Hello\")",
             ApiItem::TextDraw => "text.draw(\"Hello\", 100, 100)",
             ApiItem::TextAt => "text.at(16, 16)",
@@ -430,6 +596,14 @@ mod tests {
         (registry, locale)
     }
 
+    /// Every snippet item across the Insert submenus, in menu order.
+    fn all_api_items(language: Language) -> Vec<&'static ApiItem> {
+        API_CATEGORIES
+            .iter()
+            .flat_map(|category| category_items(language, *category).iter())
+            .collect()
+    }
+
     /// A self-contained localized snippet: version + translate block + body.
     fn localized(body: &str, locale: &LocaleData) -> String {
         let mut source = String::from("-- version 1\n");
@@ -471,17 +645,57 @@ mod tests {
     #[test]
     fn labels_are_short_names() {
         let (_registry, en) = english();
-        for item in api_items(Language::Crayon) {
+        for item in all_api_items(Language::Crayon) {
             let label = api_label(*item, Language::Crayon, &en);
             assert!(!label.is_empty());
             assert!(!label.contains('('), "{label}");
             assert!(!label.contains(' '), "{label}");
         }
-        for item in api_items(Language::Lua) {
+        for item in all_api_items(Language::Lua) {
             let label = api_label(*item, Language::Lua, &en);
             assert!(!label.is_empty());
             assert!(!label.contains('('), "{label}");
         }
+    }
+
+    #[test]
+    fn categories_split_the_flat_api() {
+        let graphics = category_items(Language::Lua, ApiCategory::Graphics);
+        assert!(graphics.contains(&ApiItem::Line));
+        assert!(graphics.contains(&ApiItem::FloodFill));
+        assert!(graphics.contains(&ApiItem::DrawText));
+        assert!(!graphics.contains(&ApiItem::PlayMusic));
+        assert!(!graphics.contains(&ApiItem::Flip));
+
+        assert_eq!(
+            category_items(Language::Crayon, ApiCategory::Sound),
+            &[ApiItem::PlayMusic, ApiItem::PlaySound, ApiItem::PlayNote]
+        );
+        assert_eq!(
+            category_items(Language::Crayon, ApiCategory::Animation),
+            &[
+                ApiItem::FlipOn,
+                ApiItem::Flip,
+                ApiItem::FlipOff,
+                ApiItem::Fps
+            ]
+        );
+
+        let lua_others = category_items(Language::Lua, ApiCategory::Others);
+        assert!(lua_others.contains(&ApiItem::Setting));
+        assert!(lua_others.contains(&ApiItem::TextPrintln));
+        let crayon_others = category_items(Language::Crayon, ApiCategory::Others);
+        assert!(crayon_others.contains(&ApiItem::Setting));
+        assert!(!crayon_others.contains(&ApiItem::TextPrintln));
+    }
+
+    #[test]
+    fn category_labels_are_localized() {
+        let fr = LocaleRegistry::embedded().resolve("fr").expect("french");
+        assert_eq!(fr.app_text(ApiCategory::Graphics.label_key()), "Graphiques");
+        assert_eq!(fr.app_text(ApiCategory::Sound.label_key()), "Son");
+        assert_eq!(fr.app_text(ApiCategory::Animation.label_key()), "Animation");
+        assert_eq!(fr.app_text(ApiCategory::Others.label_key()), "Autres");
     }
 
     #[test]
@@ -536,7 +750,7 @@ mod tests {
     fn all_lua_api_snippets_compile() {
         let (_registry, en) = english();
         let lua = mlua::Lua::new();
-        for item in api_items(Language::Lua) {
+        for item in all_api_items(Language::Lua) {
             let snippet = api_snippet(*item, Language::Lua, &en);
             assert!(!snippet.text.is_empty(), "{item:?}");
             assert!(
@@ -551,7 +765,7 @@ mod tests {
     fn all_crayon_snippets_transpile() {
         let (registry, locale) = english();
         let language = Language::Crayon;
-        for item in api_items(language) {
+        for item in all_api_items(language) {
             let snippet = api_snippet(*item, language, &locale);
             assert!(
                 crayon_lang::transpile(&snippet.text, registry, None).is_ok(),
@@ -617,7 +831,7 @@ mod tests {
             let language = Language::Crayon;
             let loop_word = locale.localized_keyword("loop");
             let end_word = locale.localized_keyword("end");
-            for item in api_items(language) {
+            for item in all_api_items(language) {
                 let snippet = api_snippet(*item, language, &locale);
                 let source = localized(&snippet.text, &locale);
                 assert!(
@@ -648,7 +862,7 @@ mod tests {
         let registry = LocaleRegistry::embedded();
         let ru = registry.resolve("ru").expect("russian");
         let language = Language::Crayon;
-        for item in api_items(language) {
+        for item in all_api_items(language) {
             let snippet = api_snippet(*item, language, &ru);
             let source = localized(&snippet.text, &ru);
             assert!(

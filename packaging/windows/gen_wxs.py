@@ -104,8 +104,35 @@ def main() -> None:
     exe = os.path.abspath(sys.argv[1])
     version = read_version()
     example_xml, example_components = emit_examples()
+    association_xml = f"""<Component Id="IconFile" Guid="{guid_for('IconFile')}">
+            <File Id="CrayonIconFile" Source="{xml_escape(ICON)}" Name="crayon.ico" KeyPath="yes" />
+          </Component>
+          <Component Id="CrayonScriptAssociation" Guid="{guid_for('CrayonScriptAssociation')}">
+            <RegistryValue Root="HKCR" Key=".crayon" Type="string" Value="Crayon.Script" KeyPath="yes" />
+            <RegistryValue Root="HKCR" Key=".crayon" Name="Content Type" Type="string" Value="text/x-crayon" />
+            <RegistryValue Root="HKCR" Key=".crayon" Name="PerceivedType" Type="string" Value="document" />
+            <RegistryValue Root="HKCR" Key="Crayon.Script" Type="string" Value="Crayon Script" />
+            <RegistryValue Root="HKCR" Key="Crayon.Script\\DefaultIcon" Type="string" Value="[INSTALLDIR]crayon.ico,0" />
+            <RegistryValue Root="HKCR" Key="Crayon.Script\\shell" Type="string" Value="open" />
+            <RegistryValue Root="HKCR" Key="Crayon.Script\\shell\\open\\command" Type="string" Value="&quot;[INSTALLDIR]crayon.exe&quot; &quot;%1&quot;" />
+          </Component>
+          <Component Id="CramAssociation" Guid="{guid_for('CramAssociation')}">
+            <RegistryValue Root="HKCR" Key=".cram" Type="string" Value="Crayon.Program" KeyPath="yes" />
+            <RegistryValue Root="HKCR" Key=".cram" Name="Content Type" Type="string" Value="application/x-crayon-cram" />
+            <RegistryValue Root="HKCR" Key=".cram" Name="PerceivedType" Type="string" Value="document" />
+            <RegistryValue Root="HKCR" Key="Crayon.Program" Type="string" Value="Crayon Program" />
+            <RegistryValue Root="HKCR" Key="Crayon.Program\\DefaultIcon" Type="string" Value="[INSTALLDIR]crayon.ico,0" />
+            <RegistryValue Root="HKCR" Key="Crayon.Program\\shell" Type="string" Value="open" />
+            <RegistryValue Root="HKCR" Key="Crayon.Program\\shell\\open\\command" Type="string" Value="&quot;[INSTALLDIR]crayon.exe&quot; &quot;%1&quot;" />
+          </Component>"""
+    association_components = [
+        "IconFile",
+        "CrayonScriptAssociation",
+        "CramAssociation",
+    ]
     feature_refs = "\n".join(
-        f'<ComponentRef Id="{component}" />' for component in example_components
+        f'<ComponentRef Id="{component}" />'
+        for component in example_components + association_components
     )
 
     print(
@@ -130,6 +157,7 @@ def main() -> None:
           <Component Id="MainExe" Guid="{guid_for('MainExe')}">
             <File Id="CrayonExe" Source="{xml_escape(exe)}" KeyPath="yes" />
           </Component>
+          {association_xml}
           {example_xml}
         </Directory>
       </Directory>
@@ -139,6 +167,7 @@ def main() -> None:
             <Shortcut Id="StartMenuShortcut"
                       Name="Crayon"
                       Description="Crayon — crayon drawing and programming studio"
+                      Icon="crayon.ico"
                       Target="[INSTALLDIR]crayon.exe"
                       WorkingDirectory="INSTALLDIR" />
             <RemoveFolder Id="RemoveCrayonStartMenuFolder" On="uninstall" />

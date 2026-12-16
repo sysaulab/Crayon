@@ -22,6 +22,35 @@ use crate::text::{TextAttributes, TextEngine};
 
 const TAB: &str = "    ";
 
+/// Block closers that align with their opener when typed as a line's first
+/// word.
+const BLOCK_CLOSERS: [&str; 4] = ["end", "until", "else", "elseif"];
+
+/// Characters one outdent removes: a leading tab, or up to `TAB`'s width of
+/// leading spaces (fewer when that is all the line has). Zero when the line is
+/// not indented.
+fn outdent_width(line: &str) -> usize {
+    if line.starts_with('\t') {
+        return 1;
+    }
+    line.chars()
+        .take_while(|c| *c == ' ')
+        .take(TAB.len())
+        .count()
+}
+
+/// Leading indentation width in characters (spaces and tabs).
+fn indent_len(chars: &[char]) -> usize {
+    chars.iter().take_while(|c| matches!(c, ' ' | '\t')).count()
+}
+
+/// True when `word` is the document's spelling of a block closer.
+fn is_closer_word(locale: &LocaleData, word: &str) -> bool {
+    BLOCK_CLOSERS
+        .iter()
+        .any(|keyword| locale.localized_keyword(keyword) == word)
+}
+
 /// Maximum gap between two presses that still counts as a multi-click.
 const DOUBLE_CLICK_INTERVAL: Duration = Duration::from_millis(400);
 
@@ -148,9 +177,20 @@ struct FindOrigin {
     scroll_target: f32,
 }
 
+/// Which input of the Find & Replace bar has the caret.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FindField {
+    Query,
+    Replace,
+}
+
 /// State for the in-editor Find bar.
 struct FindState {
     query: String,
+    /// Replacement text; the second row is only drawn when `replace_visible`.
+    replacement: String,
+    focus: FindField,
+    replace_visible: bool,
     /// Sorted by (line, start) and non-overlapping.
     matches: Vec<FindMatch>,
     active: usize,
@@ -231,6 +271,16 @@ struct PanelScrollbar {
 struct FindBar {
     top: f32,
     height: f32,
+    /// Present in replace mode: the two right-aligned buttons and the right
+    /// edge available to the text fields.
+    replace: Option<ReplaceBarLayout>,
+}
+
+#[derive(Clone, Copy)]
+struct ReplaceBarLayout {
+    text_right: f32,
+    replace_button: (f32, f32, f32, f32),
+    replace_all_button: (f32, f32, f32, f32),
 }
 
 /// A folded leading directive header: the hidden prefix is replaced by one
@@ -305,6 +355,8 @@ struct Geo {
     global_panel: Option<BottomPanel>,
     /// Docked Find bar, when Find is open.
     find_bar: Option<FindBar>,
+    /// Find & Replace buttons, when the two-row bar is open.
+    replace_bar: Option<ReplaceBarLayout>,
     /// Folded leading directive header for this frame.
     fold: HeaderFold,
     /// Number of display rows (buffer lines minus hidden lines, plus summary).
@@ -456,6 +508,9 @@ pub struct Editor {
     lines: Vec<String>,
     cursor: Pos,
     anchor: Option<Pos>,
+    /// Line and indentation already auto-dedented for the closer being typed,
+    /// so `else` -> `elseif` does not outdent twice.
+    auto_dedented: Option<(usize, usize)>,
     /// Pixels from the top of the code area to the first visible row.
     scroll: f32,
     /// Where eased scrolling is heading.
@@ -529,6 +584,7 @@ impl Editor {
             lines,
             cursor: Pos::default(),
             anchor: None,
+            auto_dedented: None,
             scroll: 0.0,
             scroll_target: 0.0,
             scroll_anim: None,
@@ -833,6 +889,12 @@ impl Editor {
         self.file_label()
     }
 
+    /// Default name for an Export as Cram save panel.
+    pub fn suggested_cram_name(&self) -> String {
+        let (stem, _) = crate::storage::split_script_name(&self.file_label());
+        format!("{stem}.cram")
+    }
+
     pub fn untitled_name(&self) -> String {
         format!("untitled.{}", self.language.extension())
     }
@@ -1101,9 +1163,33 @@ impl Editor {
         };
         let gutter = (advance * digits + 20.0).max(56.0);
         let bar_open = self.find.is_some() || self.rename.is_some();
+        let replace_visible = self.find.as_ref().is_some_and(|find| find.replace_visible);
+        let bar_height = if replace_visible {
+            config::EDITOR_REPLACE_BAR_HEIGHT
+        } else {
+            config::EDITOR_FIND_BAR_HEIGHT
+        };
+        let replace_layout = replace_visible.then(|| {
+            let right = width - margin;
+            let replace_label = self.ui_locale.app_text("find.replace");
+            let replace_all_label = self.ui_locale.app_text("find.replace_all");
+            let replace_w = self.text.advance(&replace_label, &small) + 22.0;
+            let replace_all_w = self.text.advance(&replace_all_label, &small) + 22.0;
+            let button_w = replace_w.max(replace_all_w);
+            let button_h = 28.0;
+            let x0 = (right - button_w).max(margin);
+            let row1 = header + 6.0;
+            let row2 = header + bar_height * 0.5 + 6.0;
+            ReplaceBarLayout {
+                text_right: (x0 - 12.0).max(margin + 1.0),
+                replace_button: (x0, row1, right, row1 + button_h),
+                replace_all_button: (x0, row2, right, row2 + button_h),
+            }
+        });
         let find_bar = bar_open.then_some(FindBar {
             top: header,
-            height: config::EDITOR_FIND_BAR_HEIGHT,
+            height: bar_height,
+            replace: replace_layout,
         });
         let code_top = header + find_bar.map_or(0.0, |bar| bar.height) + 10.0;
         let text_x = margin + gutter;
@@ -1217,6 +1303,7 @@ impl Editor {
             panel,
             global_panel,
             find_bar,
+            replace_bar: find_bar.and_then(|bar| bar.replace),
             fold,
             rows,
             header_toggle,
@@ -1827,14 +1914,19 @@ impl Editor {
         let Some(bar) = geo.find_bar else {
             return;
         };
-        let Some((query, active, total, selected)) = self.find.as_ref().map(|find| {
-            (
-                find.query.clone(),
-                find.active,
-                find.matches.len(),
-                find.replace_on_type && !find.query.is_empty(),
-            )
-        }) else {
+        let Some((query, replacement, focus, replace_visible, active, total, selected)) =
+            self.find.as_ref().map(|find| {
+                (
+                    find.query.clone(),
+                    find.replacement.clone(),
+                    find.focus,
+                    find.replace_visible,
+                    find.active,
+                    find.matches.len(),
+                    find.replace_on_type && !find.query.is_empty(),
+                )
+            })
+        else {
             return;
         };
 
@@ -1846,10 +1938,22 @@ impl Editor {
 
         let left = geo.margin;
         let right = geo.width - geo.margin;
-        let y = bar.top + (bar.height - geo.small_step) * 0.5 + 2.0;
+        let text_right = bar.replace.map_or(right, |layout| layout.text_right);
+        let row_height = if replace_visible {
+            bar.height * 0.5
+        } else {
+            bar.height
+        };
+        let row2_top = bar.top + row_height;
+        let y1 = bar.top + (row_height - geo.small_step) * 0.5 + 2.0;
+        let y2 = row2_top + (row_height - geo.small_step) * 0.5 + 2.0;
 
         let status = if query.is_empty() {
-            self.ui_locale.app_text("find.hint")
+            if replace_visible {
+                self.ui_locale.app_text("find.replace_hint")
+            } else {
+                self.ui_locale.app_text("find.hint")
+            }
         } else if total == 0 {
             self.ui_locale.app_text("find.no_matches")
         } else {
@@ -1866,20 +1970,20 @@ impl Editor {
             HEADER_HINT
         };
         let status_w = self.text.advance(&status, &geo.small);
-        let query_right = (right - status_w - 16.0).max(left + 1.0);
+        let query_right = (text_right - status_w - 16.0).max(left + 1.0);
         let clip = (
             left as i32,
             bar.top as i32,
             query_right as i32,
-            (bar.top + bar.height) as i32,
+            (bar.top + row_height) as i32,
         );
 
-        let caret_x = if query.is_empty() {
+        let query_caret = if query.is_empty() {
             self.text.draw_clipped(
                 &mut self.canvas,
                 &self.ui_locale.app_text("find.placeholder"),
                 left + 4.0,
-                y,
+                y1,
                 &geo.small,
                 LINE_NO,
                 clip,
@@ -1891,21 +1995,20 @@ impl Editor {
             if selected {
                 self.canvas.fill_rect(
                     left as i32,
-                    (bar.top + bar.height * 0.18) as i32,
+                    (bar.top + row_height * 0.18) as i32,
                     display_w as i32,
-                    (bar.height * 0.64) as i32,
+                    (row_height * 0.64) as i32,
                     SELECTION,
                 );
             }
             self.text
-                .draw_clipped(&mut self.canvas, &display, left, y, &geo.small, TEXT, clip)
+                .draw_clipped(&mut self.canvas, &display, left, y1, &geo.small, TEXT, clip)
         };
-
-        if self.caret_visible {
-            let top = bar.top + bar.height * 0.2;
-            let bottom = bar.top + bar.height * 0.8;
+        if self.caret_visible && focus == FindField::Query {
+            let top = bar.top + row_height * 0.2;
+            let bottom = bar.top + row_height * 0.8;
             self.canvas.fill_rect(
-                caret_x as i32 - 1,
+                query_caret as i32 - 1,
                 top as i32,
                 3,
                 (bottom - top) as i32,
@@ -1913,20 +2016,118 @@ impl Editor {
             );
         }
 
-        let status_x = right - status_w;
+        if replace_visible {
+            let clip = (
+                left as i32,
+                row2_top as i32,
+                text_right as i32,
+                (row2_top + row_height) as i32,
+            );
+            let caret_x = if replacement.is_empty() {
+                self.text.draw_clipped(
+                    &mut self.canvas,
+                    &self.ui_locale.app_text("find.replace_placeholder"),
+                    left + 4.0,
+                    y2,
+                    &geo.small,
+                    LINE_NO,
+                    clip,
+                );
+                left
+            } else {
+                let max_w = (text_right - left - 2.0).max(1.0);
+                let (display, _) = trim_to_width(&mut self.text, &replacement, max_w, &geo.small);
+                self.text
+                    .draw_clipped(&mut self.canvas, &display, left, y2, &geo.small, TEXT, clip)
+            };
+            if self.caret_visible && focus == FindField::Replace {
+                let top = row2_top + row_height * 0.2;
+                let bottom = row2_top + row_height * 0.8;
+                self.canvas.fill_rect(
+                    caret_x as i32 - 1,
+                    top as i32,
+                    3,
+                    (bottom - top) as i32,
+                    CARET,
+                );
+            }
+        }
+
+        let status_x = text_right - status_w;
         self.text.draw_clipped(
             &mut self.canvas,
             &status,
             status_x,
-            y,
+            y1,
             &geo.small,
             status_color,
             (
                 status_x as i32,
                 bar.top as i32,
-                right as i32,
-                (bar.top + bar.height) as i32,
+                text_right as i32,
+                (bar.top + row_height) as i32,
             ),
+        );
+
+        if let Some(layout) = bar.replace {
+            let enabled = !query.is_empty() && total > 0;
+            let replace_label = self.ui_locale.app_text("find.replace");
+            let replace_all_label = self.ui_locale.app_text("find.replace_all");
+            self.draw_find_button(
+                layout.replace_button,
+                &replace_label,
+                enabled,
+                &geo.small,
+                geo.small_step,
+            );
+            self.draw_find_button(
+                layout.replace_all_button,
+                &replace_all_label,
+                enabled,
+                &geo.small,
+                geo.small_step,
+            );
+        }
+    }
+
+    fn draw_find_button(
+        &mut self,
+        rect: (f32, f32, f32, f32),
+        label: &str,
+        enabled: bool,
+        attrs: &TextAttributes,
+        small_step: f32,
+    ) {
+        let (x0, y0, x1, y1) = rect;
+        let w = (x1 - x0) as i32;
+        let h = (y1 - y0) as i32;
+        if w <= 0 || h <= 0 {
+            return;
+        }
+        let fill_color = if enabled { HEADER_BG } else { FIND_BAR_BG };
+        self.canvas
+            .fill_rect(x0 as i32, y0 as i32, w, h, fill_color);
+        for (dx, dy, dw, dh) in [
+            (0, 0, w, 1),
+            (0, h - 1, w, 1),
+            (0, 0, 1, h),
+            (w - 1, 0, 1, h),
+        ] {
+            self.canvas
+                .fill_rect(x0 as i32 + dx, y0 as i32 + dy, dw, dh, RULE);
+        }
+        let color = if enabled { HEADER_TEXT } else { LINE_NO };
+        let text_w = self.text.advance(label, attrs);
+        let text_x = x0 + ((x1 - x0) - text_w).max(0.0) * 0.5;
+        let text_y = y0 + ((y1 - y0) - small_step).max(0.0) * 0.5 + 2.0;
+        self.text.draw_clipped(
+            &mut self.canvas,
+            label,
+            text_x,
+            text_y,
+            attrs,
+            color,
+            (x0 as i32, y0 as i32, x1 as i32, y1 as i32),
         );
     }
 
@@ -2095,6 +2296,7 @@ impl Editor {
         self.lines = snap.lines;
         self.cursor = snap.cursor;
         self.anchor = snap.anchor;
+        self.auto_dedented = None;
         self.modified = true;
         self.dirty = true;
         self.reset_blink();
@@ -2153,6 +2355,10 @@ impl Editor {
         if text.is_empty() {
             return;
         }
+        if text.contains('\n') {
+            // A new line starts a fresh auto-dedent opportunity.
+            self.auto_dedented = None;
+        }
         self.push_undo();
         self.delete_selection_no_undo();
         let parts: Vec<&str> = text.split('\n').collect();
@@ -2182,7 +2388,112 @@ impl Editor {
         self.after_edit();
     }
 
+    /// Insert text produced by typing (a Character key or an IME commit), then
+    /// let a completed block closer pull its line back one level.
+    fn insert_typed(&mut self, text: &str) {
+        if text.is_empty() {
+            return;
+        }
+        self.insert_text(text);
+        self.auto_dedent_closer();
+    }
+
+    /// After typing, if the caret sits just past the first word of its line and
+    /// that word is a block closer, remove one indentation level. The dedent
+    /// shares the keystroke's undo snapshot (`insert_text` already pushed it).
+    fn auto_dedent_closer(&mut self) {
+        let line = self.cursor.line;
+        let chars = self.chars(line);
+        let start = indent_len(&chars);
+        if start == 0 {
+            return;
+        }
+        let word_len = chars[start..]
+            .iter()
+            .take_while(|c| crate::crayon_lang::is_word_continue(**c))
+            .count();
+        let end = start + word_len;
+        if word_len == 0 || self.cursor.col != end {
+            return;
+        }
+        if self.auto_dedented == Some((line, start)) {
+            return;
+        }
+        let word: String = chars[start..end].iter().collect();
+        let locale = self.script_locale();
+        if !is_closer_word(&locale, &word) {
+            return;
+        }
+        let removed = self.dedent_line_no_undo(line);
+        if removed > 0 {
+            self.auto_dedented = Some((line, start.saturating_sub(removed)));
+            self.after_edit();
+        }
+    }
+
+    /// Shift+Tab: remove one indentation level from the caret line, or from
+    /// every line the selection touches. The whole operation is one undo step;
+    /// an unindented line is a no-op that leaves undo and `modified` alone.
+    fn outdent(&mut self) -> bool {
+        let Some(last_line) = self.lines.len().checked_sub(1) else {
+            return false;
+        };
+        let (first, last) = match self.selection() {
+            Some((a, b)) => {
+                let mut last = b.line.min(last_line);
+                // VS Code: an end position at column 0 on a later line does
+                // not actually include any of that line.
+                if b.col == 0 && b.line > a.line {
+                    last = last.saturating_sub(1);
+                }
+                (a.line.min(last_line), last)
+            }
+            None => {
+                let line = self.cursor.line.min(last_line);
+                (line, line)
+            }
+        };
+        if first > last {
+            return false;
+        }
+        let targets: Vec<usize> = (first..=last)
+            .filter(|line| outdent_width(&self.lines[*line]) > 0)
+            .collect();
+        if targets.is_empty() {
+            return false;
+        }
+        self.push_undo();
+        for line in targets {
+            self.dedent_line_no_undo(line);
+        }
+        self.after_edit();
+        true
+    }
+
+    /// Remove one indentation level from `line`, shifting the cursor and the
+    /// selection anchor when they sit on that line. Returns the number of
+    /// characters removed.
+    fn dedent_line_no_undo(&mut self, line: usize) -> usize {
+        let width = outdent_width(&self.lines[line]);
+        if width == 0 {
+            return 0;
+        }
+        let mut chars = self.chars(line);
+        chars.drain(..width.min(chars.len()));
+        self.lines[line] = chars.into_iter().collect();
+        if self.cursor.line == line {
+            self.cursor.col = self.cursor.col.saturating_sub(width);
+        }
+        if let Some(anchor) = self.anchor.as_mut() {
+            if anchor.line == line {
+                anchor.col = anchor.col.saturating_sub(width);
+            }
+        }
+        width
+    }
+
     fn newline(&mut self) {
+        self.auto_dedented = None;
         self.push_undo();
         self.delete_selection_no_undo();
         let line = self.cursor.line;
@@ -2546,6 +2857,9 @@ impl Editor {
         };
         self.find = Some(FindState {
             query: query.clone(),
+            replacement: String::new(),
+            focus: FindField::Query,
+            replace_visible: false,
             matches: Vec::new(),
             active: 0,
             origin,
@@ -2559,6 +2873,22 @@ impl Editor {
         if !query.is_empty() {
             self.recompute_find(search_from);
         }
+    }
+
+    /// Open the two-row Find & Replace bar, keeping the current query.
+    pub fn open_replace(&mut self) {
+        if self.find.is_none() {
+            self.open_find();
+        }
+        let Some(find) = self.find.as_mut() else {
+            return;
+        };
+        find.replace_visible = true;
+        find.focus = FindField::Query;
+        self.preferred_col = None;
+        self.follow_cursor = true;
+        self.dirty = true;
+        self.reset_blink();
     }
 
     /// Drop the Find session without restoring the origin.
@@ -2646,6 +2976,124 @@ impl Editor {
         }
         let prefer = self.find_prefer_pos();
         self.recompute_find(prefer);
+    }
+
+    fn find_replace_focused(&self) -> bool {
+        self.find
+            .as_ref()
+            .is_some_and(|find| find.replace_visible && find.focus == FindField::Replace)
+    }
+
+    fn append_find_text(&mut self, text: &str) {
+        if self.find_replace_focused() {
+            self.append_replace_text(text);
+        } else {
+            self.append_find_query(text);
+        }
+    }
+
+    fn append_replace_text(&mut self, text: &str) {
+        let text: String = text
+            .chars()
+            .filter(|ch| *ch != '\n' && *ch != '\r')
+            .collect();
+        if text.is_empty() {
+            return;
+        }
+        if let Some(find) = self.find.as_mut() {
+            find.replacement.push_str(&text);
+        }
+        self.dirty = true;
+        self.reset_blink();
+    }
+
+    fn backspace_find_text(&mut self) {
+        if self.find_replace_focused() {
+            if let Some(find) = self.find.as_mut() {
+                find.replacement.pop();
+            }
+            self.dirty = true;
+            self.reset_blink();
+        } else {
+            self.backspace_find_query();
+        }
+    }
+
+    fn toggle_find_field(&mut self) {
+        let Some(find) = self.find.as_mut() else {
+            return;
+        };
+        if !find.replace_visible {
+            return;
+        }
+        find.focus = match find.focus {
+            FindField::Query => FindField::Replace,
+            FindField::Replace => FindField::Query,
+        };
+        self.dirty = true;
+        self.reset_blink();
+    }
+
+    /// Replace the active match with the replacement text, then advance.
+    pub fn replace_current(&mut self) -> bool {
+        let Some(find) = self.find.as_ref() else {
+            return false;
+        };
+        if find.query.is_empty() {
+            return false;
+        }
+        let Some(matched) = find.matches.get(find.active).copied() else {
+            return false;
+        };
+        let replacement = find.replacement.clone();
+        let line = matched.line.min(self.lines.len().saturating_sub(1));
+        self.push_undo();
+        self.lines[line] =
+            replace_scalar_span(&self.lines[line], matched.start, matched.end, &replacement);
+        let prefer = Pos {
+            line,
+            col: matched.start + replacement.chars().count(),
+        };
+        self.cursor = prefer;
+        self.anchor = None;
+        self.after_edit();
+        self.recompute_find(prefer);
+        true
+    }
+
+    /// Replace every match in one undo step.
+    pub fn replace_all(&mut self) -> bool {
+        let Some(find) = self.find.as_ref() else {
+            return false;
+        };
+        if find.query.is_empty() || find.matches.is_empty() {
+            return false;
+        }
+        let replacement = find.replacement.clone();
+        let matches = find.matches.clone();
+        let first = matches[0];
+        self.push_undo();
+        self.lines = apply_replacements(&self.lines, &matches, &replacement);
+        let prefer = Pos {
+            line: first.line,
+            col: first.start,
+        };
+        self.cursor = prefer;
+        self.anchor = None;
+        self.after_edit();
+        self.recompute_find(prefer);
+        true
+    }
+
+    fn refresh_find_after_history(&mut self) {
+        if self.find.is_none() {
+            return;
+        }
+        let prefer = self.cursor;
+        self.recompute_find(prefer);
+        if let Some(find) = self.find.as_mut() {
+            find.replace_on_type = false;
+        }
     }
 
     fn recompute_find(&mut self, prefer: Pos) {
@@ -2908,9 +3356,9 @@ impl Editor {
                 if self.rename.is_some() {
                     self.append_rename_input(text);
                 } else if self.find.is_some() {
-                    self.append_find_query(text);
+                    self.append_find_text(text);
                 } else {
-                    self.insert_text(text);
+                    self.insert_typed(text);
                 }
                 true
             }
@@ -2933,6 +3381,15 @@ impl Editor {
 
         if self.rename.is_some() {
             return self.handle_rename_key(event, shift, primary);
+        }
+        if (self.modifiers.super_key() || self.modifiers.control_key()) && self.modifiers.alt_key()
+        {
+            if let Key::Character(chars) = &event.logical_key {
+                if chars.to_lowercase().as_str() == "f" {
+                    self.open_replace();
+                    return true;
+                }
+            }
         }
         if self.find.is_some() {
             return self.handle_find_key(event, shift, primary);
@@ -2998,7 +3455,11 @@ impl Editor {
                 true
             }
             Key::Named(NamedKey::Tab) => {
-                self.insert_text(TAB);
+                if shift {
+                    self.outdent();
+                } else {
+                    self.insert_text(TAB);
+                }
                 true
             }
             Key::Named(NamedKey::ArrowLeft) => {
@@ -3069,7 +3530,7 @@ impl Editor {
             Key::Character(_) => {
                 if !primary {
                     if let Some(text) = &event.text {
-                        self.insert_text(text);
+                        self.insert_typed(text);
                         return true;
                     }
                 }
@@ -3093,9 +3554,22 @@ impl Editor {
                         // Cmd/Ctrl+F again selects the query for replacement.
                         if let Some(find) = self.find.as_mut() {
                             find.replace_on_type = !find.query.is_empty();
+                            find.focus = FindField::Query;
                         }
                         self.dirty = true;
                         self.reset_blink();
+                    }
+                    "z" => {
+                        if shift {
+                            self.redo();
+                        } else {
+                            self.undo();
+                        }
+                        self.refresh_find_after_history();
+                    }
+                    "y" => {
+                        self.redo();
+                        self.refresh_find_after_history();
                     }
                     _ => {}
                 }
@@ -3104,6 +3578,12 @@ impl Editor {
         }
 
         match &event.logical_key {
+            Key::Named(NamedKey::Tab) => {
+                if self.find.as_ref().is_some_and(|find| find.replace_visible) {
+                    self.toggle_find_field();
+                }
+                true
+            }
             Key::Named(NamedKey::Escape) => {
                 if !event.repeat {
                     self.close_find();
@@ -3112,22 +3592,26 @@ impl Editor {
             }
             Key::Named(NamedKey::Enter) => {
                 if !event.repeat {
-                    self.find_next(if shift { -1 } else { 1 });
+                    if self.find_replace_focused() {
+                        self.replace_current();
+                    } else {
+                        self.find_next(if shift { -1 } else { 1 });
+                    }
                 }
                 true
             }
             Key::Named(NamedKey::Backspace) => {
-                self.backspace_find_query();
+                self.backspace_find_text();
                 true
             }
             Key::Named(NamedKey::Space) => {
-                self.append_find_query(" ");
+                self.append_find_text(" ");
                 true
             }
             Key::Character(_) => {
                 if !self.modifiers.control_key() && !self.modifiers.super_key() {
                     if let Some(text) = &event.text {
-                        self.append_find_query(text);
+                        self.append_find_text(text);
                     }
                 }
                 true
@@ -3225,6 +3709,28 @@ impl Editor {
         }
         if let Some(bar) = geo.find_bar {
             if y >= bar.top && y < bar.top + bar.height {
+                if let Some(layout) = geo.replace_bar {
+                    if point_in_rect(layout.replace_button, x, y) {
+                        self.replace_current();
+                        return true;
+                    }
+                    if point_in_rect(layout.replace_all_button, x, y) {
+                        self.replace_all();
+                        return true;
+                    }
+                    let middle = bar.top + bar.height * 0.5;
+                    if let Some(find) = self.find.as_mut() {
+                        find.focus = if y < middle {
+                            FindField::Query
+                        } else {
+                            FindField::Replace
+                        };
+                    }
+                    self.dirty = true;
+                    self.reset_blink();
+                } else if let Some(find) = self.find.as_mut() {
+                    find.focus = FindField::Query;
+                }
                 // The bar is not text; consume the click and keep Find open.
                 return true;
             }
@@ -3503,6 +4009,10 @@ fn find_char_eq(a: char, b: char) -> bool {
     a == b || a.eq_ignore_ascii_case(&b)
 }
 
+fn point_in_rect(rect: (f32, f32, f32, f32), x: f32, y: f32) -> bool {
+    x >= rect.0 && x <= rect.2 && y >= rect.1 && y <= rect.3
+}
+
 /// All non-overlapping substring matches, in scalar columns.
 fn find_matches(lines: &[String], query: &str) -> Vec<FindMatch> {
     let needle: Vec<char> = query.chars().collect();
@@ -3531,6 +4041,56 @@ fn find_matches(lines: &[String], query: &str) -> Vec<FindMatch> {
             } else {
                 at += 1;
             }
+        }
+    }
+    out
+}
+
+/// Replace a scalar-column span in one line.
+fn replace_scalar_span(line: &str, start: usize, end: usize, replacement: &str) -> String {
+    let chars: Vec<char> = line.chars().collect();
+    let start = start.min(chars.len());
+    let end = end.min(chars.len()).max(start);
+    let prefix: String = chars[..start].iter().collect();
+    let suffix: String = chars[end..].iter().collect();
+    format!("{prefix}{replacement}{suffix}")
+}
+
+/// Apply all matches (sorted by line/start) to the buffer in one pass.
+fn apply_replacements(lines: &[String], matches: &[FindMatch], replacement: &str) -> Vec<String> {
+    let mut out = Vec::with_capacity(lines.len());
+    let mut index = 0;
+    for (line_number, line) in lines.iter().enumerate() {
+        while index < matches.len() && matches[index].line < line_number {
+            index += 1;
+        }
+        let mut line_matches = Vec::new();
+        while index < matches.len() && matches[index].line == line_number {
+            line_matches.push(matches[index]);
+            index += 1;
+        }
+        if line_matches.is_empty() {
+            out.push(line.clone());
+            continue;
+        }
+        let chars: Vec<char> = line.chars().collect();
+        let mut joined = String::with_capacity(line.len());
+        let mut cursor = 0;
+        for matched in line_matches {
+            let start = matched.start.min(chars.len());
+            let end = matched.end.min(chars.len()).max(start);
+            if start < cursor {
+                continue;
+            }
+            joined.extend(chars[cursor..start].iter());
+            joined.push_str(replacement);
+            cursor = end;
+        }
+        joined.extend(chars[cursor..].iter());
+        if replacement.contains('\n') {
+            out.extend(joined.split('\n').map(str::to_string));
+        } else {
+            out.push(joined);
         }
     }
     out
@@ -3765,6 +4325,13 @@ mod tests {
         )
     }
 
+    /// Type text one character at a time, the way key events arrive.
+    fn type_chars(ed: &mut Editor, text: &str) {
+        for ch in text.chars() {
+            ed.insert_typed(&ch.to_string());
+        }
+    }
+
     #[test]
     fn word_span_selects_identifiers_and_single_punctuation() {
         let mut ed = editor();
@@ -3812,6 +4379,150 @@ mod tests {
         ed.newline();
         assert_eq!(ed.lines[1], "        ");
         assert_eq!(ed.cursor.col, 8);
+    }
+
+    #[test]
+    fn outdent_without_a_selection_removes_one_level() {
+        let mut ed = editor();
+        ed.lines = vec!["        end".into()];
+        ed.cursor = Pos { line: 0, col: 11 };
+        assert!(ed.outdent());
+        assert_eq!(ed.lines, vec!["    end".to_string()]);
+        assert_eq!(ed.cursor, Pos { line: 0, col: 7 });
+        assert!(ed.modified);
+        assert_eq!(ed.undo.len(), 1);
+    }
+
+    #[test]
+    fn outdent_clamps_a_partial_indent() {
+        let mut ed = editor();
+        ed.lines = vec!["  foo".into()];
+        ed.cursor = Pos { line: 0, col: 5 };
+        assert!(ed.outdent());
+        assert_eq!(ed.lines, vec!["foo".to_string()]);
+        assert_eq!(ed.cursor, Pos { line: 0, col: 3 });
+    }
+
+    #[test]
+    fn outdent_removes_a_literal_tab() {
+        let mut ed = editor();
+        ed.lines = vec!["\tfoo".into()];
+        ed.cursor = Pos { line: 0, col: 4 };
+        assert!(ed.outdent());
+        assert_eq!(ed.lines, vec!["foo".to_string()]);
+        assert_eq!(ed.cursor, Pos { line: 0, col: 3 });
+    }
+
+    #[test]
+    fn outdent_moves_a_caret_inside_the_indent_to_column_zero() {
+        let mut ed = editor();
+        ed.lines = vec!["    foo".into()];
+        ed.cursor = Pos { line: 0, col: 2 };
+        assert!(ed.outdent());
+        assert_eq!(ed.lines, vec!["foo".to_string()]);
+        assert_eq!(ed.cursor, Pos { line: 0, col: 0 });
+    }
+
+    #[test]
+    fn outdent_selection_removes_one_level_from_each_touched_line() {
+        let mut ed = editor();
+        ed.lines = vec!["    one".into(), "        two".into(), "    three".into()];
+        ed.anchor = Some(Pos { line: 0, col: 6 });
+        ed.cursor = Pos { line: 2, col: 9 };
+        assert!(ed.outdent());
+        assert_eq!(
+            ed.lines,
+            vec![
+                "one".to_string(),
+                "    two".to_string(),
+                "three".to_string()
+            ]
+        );
+        assert_eq!(
+            ed.selection(),
+            Some((Pos { line: 0, col: 2 }, Pos { line: 2, col: 5 }))
+        );
+    }
+
+    #[test]
+    fn outdent_selection_preserves_a_reversed_selection() {
+        let mut ed = editor();
+        ed.lines = vec!["    one".into(), "        two".into(), "    three".into()];
+        ed.anchor = Some(Pos { line: 2, col: 9 });
+        ed.cursor = Pos { line: 0, col: 6 };
+        assert!(ed.outdent());
+        assert_eq!(
+            ed.selection(),
+            Some((Pos { line: 0, col: 2 }, Pos { line: 2, col: 5 }))
+        );
+    }
+
+    #[test]
+    fn outdent_selection_excludes_an_end_at_column_zero() {
+        let mut ed = editor();
+        ed.lines = vec!["    one".into(), "    two".into(), "    three".into()];
+        ed.anchor = Some(Pos { line: 0, col: 2 });
+        ed.cursor = Pos { line: 2, col: 0 };
+        assert!(ed.outdent());
+        assert_eq!(
+            ed.lines,
+            vec![
+                "one".to_string(),
+                "two".to_string(),
+                "    three".to_string()
+            ]
+        );
+        assert_eq!(
+            ed.selection(),
+            Some((Pos { line: 0, col: 0 }, Pos { line: 2, col: 0 }))
+        );
+    }
+
+    #[test]
+    fn outdent_is_a_no_op_without_indentation() {
+        let mut ed = editor();
+        ed.lines = vec!["one".into(), "two".into()];
+        ed.anchor = Some(Pos { line: 0, col: 0 });
+        ed.cursor = Pos { line: 1, col: 3 };
+        assert!(!ed.outdent());
+        assert_eq!(ed.lines, vec!["one".to_string(), "two".to_string()]);
+        assert!(ed.undo.is_empty());
+        assert!(!ed.modified);
+
+        ed.anchor = None;
+        ed.cursor = Pos { line: 0, col: 1 };
+        assert!(!ed.outdent());
+        assert!(ed.undo.is_empty());
+    }
+
+    #[test]
+    fn outdent_is_one_undo_step() {
+        let mut ed = editor();
+        ed.lines = vec!["    one".into(), "        two".into()];
+        ed.anchor = Some(Pos { line: 0, col: 6 });
+        ed.cursor = Pos { line: 1, col: 9 };
+        assert!(ed.outdent());
+        assert_eq!(ed.undo.len(), 1);
+        ed.undo();
+        assert_eq!(
+            ed.lines,
+            vec!["    one".to_string(), "        two".to_string()]
+        );
+        assert_eq!(
+            ed.selection(),
+            Some((Pos { line: 0, col: 6 }, Pos { line: 1, col: 9 }))
+        );
+    }
+
+    #[test]
+    fn outdent_skips_unindented_lines_in_a_selection() {
+        let mut ed = editor();
+        ed.lines = vec!["one".into(), "    two".into()];
+        ed.anchor = Some(Pos { line: 0, col: 0 });
+        ed.cursor = Pos { line: 1, col: 7 };
+        assert!(ed.outdent());
+        assert_eq!(ed.lines, vec!["one".to_string(), "two".to_string()]);
+        assert_eq!(ed.undo.len(), 1);
     }
 
     #[test]
@@ -4114,6 +4825,101 @@ mod tests {
             assert!(next.starts_with(expected), "{line:?} -> {next:?}");
             assert_eq!(next.trim_start().len(), 0, "{line:?} -> {next:?}");
         }
+    }
+
+    #[test]
+    fn typing_end_dedents_the_line() {
+        let mut ed = editor();
+        ed.lines = vec!["        ".into()];
+        ed.cursor = Pos { line: 0, col: 8 };
+        type_chars(&mut ed, "end");
+        assert_eq!(ed.lines, vec!["    end".to_string()]);
+        assert_eq!(ed.cursor, Pos { line: 0, col: 7 });
+        // The dedent rides the final letter's undo snapshot.
+        ed.undo();
+        assert_eq!(ed.lines, vec!["        en".to_string()]);
+        assert_eq!(ed.cursor, Pos { line: 0, col: 10 });
+    }
+
+    #[test]
+    fn typing_until_else_and_elseif_dedent_once() {
+        for word in ["end", "until", "else", "elseif"] {
+            let mut ed = editor();
+            ed.lines = vec!["        ".into()];
+            ed.cursor = Pos { line: 0, col: 8 };
+            type_chars(&mut ed, word);
+            assert_eq!(ed.lines, vec![format!("    {word}")], "{word}");
+            assert_eq!(ed.cursor.col, 4 + word.chars().count(), "{word}");
+        }
+    }
+
+    #[test]
+    fn typing_a_localized_closer_dedents() {
+        let registry = Arc::new(LocaleRegistry::load(None));
+        let russian = registry.resolve("ru").expect("russian");
+        let header = "-- version 1\n-- translate end конец";
+        let mut ed = Editor::new(
+            None,
+            &format!("{header}\n        "),
+            Output::windowed(),
+            registry,
+            russian,
+        );
+        let last = ed.lines.len() - 1;
+        ed.cursor = Pos { line: last, col: 8 };
+        type_chars(&mut ed, "конец");
+        assert_eq!(ed.lines[last], "    конец");
+    }
+
+    #[test]
+    fn lua_uses_english_closers() {
+        let registry = Arc::new(LocaleRegistry::load(None));
+        let english = registry.english();
+        let mut ed = Editor::new(
+            Some("test.lua".into()),
+            "        ",
+            Output::windowed(),
+            registry,
+            english,
+        );
+        ed.cursor = Pos { line: 0, col: 8 };
+        type_chars(&mut ed, "end");
+        assert_eq!(ed.lines, vec!["    end".to_string()]);
+
+        ed.lines = vec!["        ".into()];
+        ed.cursor = Pos { line: 0, col: 8 };
+        ed.auto_dedented = None;
+        type_chars(&mut ed, "конец");
+        assert_eq!(ed.lines, vec!["        конец".to_string()]);
+    }
+
+    #[test]
+    fn a_closer_that_is_not_the_first_word_does_not_dedent() {
+        let mut ed = editor();
+        ed.lines = vec!["    x ".into()];
+        ed.cursor = Pos { line: 0, col: 6 };
+        type_chars(&mut ed, "end");
+        assert_eq!(ed.lines, vec!["    x end".to_string()]);
+    }
+
+    #[test]
+    fn typing_a_closer_without_indentation_is_a_no_op() {
+        let mut ed = editor();
+        ed.lines = vec![String::new()];
+        ed.cursor = Pos { line: 0, col: 0 };
+        type_chars(&mut ed, "end");
+        assert_eq!(ed.lines, vec!["end".to_string()]);
+        assert_eq!(ed.cursor, Pos { line: 0, col: 3 });
+    }
+
+    #[test]
+    fn pasted_text_does_not_auto_dedent() {
+        let mut ed = editor();
+        ed.lines = vec!["        ".into()];
+        ed.cursor = Pos { line: 0, col: 8 };
+        // Paste and the Insert menu go through insert_text, not typing.
+        ed.insert_text("end");
+        assert_eq!(ed.lines, vec!["        end".to_string()]);
     }
 
     #[test]
@@ -5022,6 +5828,105 @@ mod tests {
         ed.open_find();
         let after = ed.geometry().code_top;
         assert!((after - before - config::EDITOR_FIND_BAR_HEIGHT).abs() < 0.01);
+    }
+
+    #[test]
+    fn replace_bar_pushes_the_code_further_down() {
+        let mut ed = editor();
+        let before = ed.geometry().code_top;
+        ed.open_replace();
+        let after = ed.geometry().code_top;
+        assert!((after - before - config::EDITOR_REPLACE_BAR_HEIGHT).abs() < 0.01);
+        assert!(ed.find.as_ref().expect("find").replace_visible);
+    }
+
+    #[test]
+    fn replace_current_replaces_the_active_match_and_advances() {
+        let mut ed = editor();
+        ed.lines = vec!["foo foo".into()];
+        ed.open_find();
+        ed.set_find_query("foo".into());
+        ed.open_replace();
+        ed.find.as_mut().unwrap().replacement = "bar".into();
+        assert!(ed.replace_current());
+        assert_eq!(ed.lines, vec!["bar foo".to_string()]);
+        let find = ed.find.as_ref().expect("find");
+        assert_eq!(find.matches.len(), 1);
+        assert_eq!(find.matches[find.active].start, 4);
+        ed.undo();
+        assert_eq!(ed.lines, vec!["foo foo".to_string()]);
+    }
+
+    #[test]
+    fn replace_all_is_a_single_undo_step() {
+        let mut ed = editor();
+        ed.lines = vec!["one one ONE".into()];
+        ed.open_find();
+        ed.set_find_query("one".into());
+        ed.open_replace();
+        ed.find.as_mut().unwrap().replacement = "1".into();
+        assert!(ed.replace_all());
+        assert_eq!(ed.lines, vec!["1 1 1".to_string()]);
+        assert_eq!(ed.undo.len(), 1);
+        ed.undo();
+        assert_eq!(ed.lines, vec!["one one ONE".to_string()]);
+        ed.redo();
+        assert_eq!(ed.lines, vec!["1 1 1".to_string()]);
+    }
+
+    #[test]
+    fn replace_all_can_delete_and_does_not_loop() {
+        let mut ed = editor();
+        ed.lines = vec!["a b a".into()];
+        ed.open_find();
+        ed.set_find_query("a".into());
+        ed.open_replace();
+        assert!(ed.replace_all());
+        assert_eq!(ed.lines, vec![" b ".to_string()]);
+
+        let mut ed = editor();
+        ed.lines = vec!["a".into()];
+        ed.open_find();
+        ed.set_find_query("a".into());
+        ed.open_replace();
+        ed.find.as_mut().unwrap().replacement = "aa".into();
+        assert!(ed.replace_all());
+        assert_eq!(ed.lines, vec!["aa".to_string()]);
+    }
+
+    #[test]
+    fn tab_switches_between_the_find_and_replace_fields() {
+        let mut ed = editor();
+        ed.open_replace();
+        assert_eq!(ed.find.as_ref().unwrap().focus, FindField::Query);
+        ed.toggle_find_field();
+        assert_eq!(ed.find.as_ref().unwrap().focus, FindField::Replace);
+        ed.append_find_text("x");
+        assert_eq!(ed.find.as_ref().unwrap().query, "");
+        assert_eq!(ed.find.as_ref().unwrap().replacement, "x");
+        ed.toggle_find_field();
+        ed.append_find_text("y");
+        assert_eq!(ed.find.as_ref().unwrap().query, "y");
+        assert_eq!(ed.find.as_ref().unwrap().replacement, "x");
+    }
+
+    #[test]
+    fn replace_buttons_are_clickable() {
+        let mut ed = editor();
+        ed.lines = vec!["foo foo".into()];
+        ed.open_find();
+        ed.set_find_query("foo".into());
+        ed.open_replace();
+        ed.find.as_mut().unwrap().replacement = "bar".into();
+        let geo = ed.geometry();
+        let layout = geo.replace_bar.expect("replace layout");
+        let (x0, y0, x1, y1) = layout.replace_button;
+        assert!(ed.mouse_pressed((x0 + x1) * 0.5, (y0 + y1) * 0.5));
+        assert_eq!(ed.lines, vec!["bar foo".to_string()]);
+
+        let (x0, y0, x1, y1) = layout.replace_all_button;
+        assert!(ed.mouse_pressed((x0 + x1) * 0.5, (y0 + y1) * 0.5));
+        assert_eq!(ed.lines, vec!["bar bar".to_string()]);
     }
 
     #[test]
