@@ -1,0 +1,17 @@
+Version 1.0.0-
+
+	- First wave of development
+
+Version 1.1.0
+
+	- Language freeze
+
+Version 1.1.1
+
+	- First release
+
+Version 1.2.0
+
+	- Added language to APIv2
+	- Fixed the out-of-sandbox file loading by asking for folder access permission.
+	- 

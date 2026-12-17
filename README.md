@@ -128,6 +128,14 @@ PROVISIONING_PROFILE=/path/to/Crayon.provisionprofile \
 Without `CODESIGN_IDENTITY`, the script uses an ad-hoc signature so the app
 still runs locally with the sandbox enabled.
 
+The sandbox grants access to a file the user selects, not to the folder around
+it. A script opened from Finder can therefore read itself but not a module or
+asset beside it. The first time Crayon runs such a script it asks for access to
+the script's folder and remembers the choice as a security-scoped bookmark, so
+`require`, `dofile`, and relative asset paths work on later launches. Scripts
+in `Documents/Crayon`, bundled examples, and unsandboxed Windows/Linux/Homebrew
+builds need no such grant.
+
 `--paper subtle|parchment|none` selects the background for that launch. Omit
 the flag to use the paper chosen in Crayon's Settings (initially `subtle`, a
 light texture close to white). `parchment` is the richer, warmer paper; `none`

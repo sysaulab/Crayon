@@ -1264,6 +1264,25 @@ impl State {
             self.menu.borrow_mut().set_mode(MenuMode::Runner);
             return true;
         }
+        // A sandboxed macOS build gets access to a Finder-opened script's file
+        // only. Ask once for its folder (and remember the grant) so `require`,
+        // `dofile`, and relative asset paths can read files beside the script.
+        {
+            let dir = self.script_dir.borrow().clone();
+            if let Some(dir) = dir {
+                let dir_text = dir.display().to_string();
+                let title = crate::i18n::fill(
+                    &self.ui_locale.app_text("sandbox.folder_title"),
+                    &[("dir", &dir_text)],
+                );
+                if !crate::folder_access::ensure_script_folder(&dir, &title) {
+                    self.output.error(crate::i18n::fill(
+                        &self.ui_locale.app_text("sandbox.folder_denied"),
+                        &[("dir", &dir_text)],
+                    ));
+                }
+            }
+        }
         let name = path.unwrap_or_else(|| self.editor.untitled_name());
         let chunk_name = format!("@{name}");
         self.variable_names.clear();

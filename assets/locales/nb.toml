@@ -513,3 +513,7 @@ crayon = """
 penn #e63946 8
 sirkel 800 600 220
 """
+
+[app.sandbox]
+folder_title = "La Crayon lese {dir}?"
+folder_denied = "Crayon kan ikke lese {dir}. Gi tilgang til denne mappen for å laste skriptets moduler og ressurser."

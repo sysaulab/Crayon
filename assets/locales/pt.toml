@@ -513,3 +513,7 @@ crayon = """
 caneta #e63946 8
 círculo 800 600 220
 """
+
+[app.sandbox]
+folder_title = "Permitir que o Crayon leia {dir}?"
+folder_denied = "O Crayon não consegue ler {dir}. Concede acesso a esta pasta para carregar os módulos e recursos do script."

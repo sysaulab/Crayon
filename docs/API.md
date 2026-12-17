@@ -468,9 +468,13 @@ Sandbox. New scripts and their sibling assets live in the app's
 folder in the App Sandbox); Crayon's own data lives in `~/Library/Application Support/Crayon`. Open and
 Save use the system file panels, which grant access to the file you pick
 through the user-selected read/write entitlement. A script opened from outside
-the container can read that file, but relative assets beside it (music, sounds,
-images) may not be readable unless their folder was also granted. Bundled games
-and the tutorial live in the app bundle and have all their assets available. On
+the container can read that file but not the modules or assets beside it,
+because selecting a file grants only the file. The first time Crayon runs such
+a script it asks for access to the script's folder and remembers that choice as
+a security-scoped bookmark, so `require`, `dofile`, and relative asset paths
+work on later launches; canceling the request leaves those files unreadable for
+that launch. Bundled games and the tutorial live in the app bundle and have all
+their assets available. On
 Windows the app data folder is `%APPDATA%\Crayon`; on Linux it is
 `$XDG_DATA_HOME/crayon` (or `~/.local/share/crayon`).
 

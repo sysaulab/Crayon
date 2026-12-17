@@ -513,3 +513,7 @@ crayon = """
 kynä #e63946 8
 ympyrä 800 600 220
 """
+
+[app.sandbox]
+folder_title = "Saako Crayon lukea {dir}?"
+folder_denied = "Crayon ei voi lukea {dir}. Myönnä pääsy tähän kansioon, jotta komentosarjan moduulit ja resurssit latautuvat."

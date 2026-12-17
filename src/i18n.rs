@@ -1227,6 +1227,10 @@ pub fn english_text(key: &str) -> Option<&'static str> {
             "Delete “{name}” and its associated files? Unsaved changes will be lost. This cannot be undone."
         }
         "dialogs.share_save_text" => "Save changes to {name} before sharing?",
+        "sandbox.folder_title" => "Let Crayon read {dir}?",
+        "sandbox.folder_denied" => {
+            "Crayon cannot read {dir}. Grant access to this folder to load the script’s modules and assets."
+        }
         "file.untitled" => "This script has no file yet.",
         "file.not_user" => "Only scripts in the Crayon folder can be renamed or deleted.",
         "file.bundled" => "Bundled scripts are read-only; save a copy first.",

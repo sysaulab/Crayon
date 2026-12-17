@@ -513,3 +513,7 @@ crayon = """
 pen #e63946 8
 cirkel 800 600 220
 """
+
+[app.sandbox]
+folder_title = "Mag Crayon {dir} lezen?"
+folder_denied = "Crayon kan {dir} niet lezen. Geef toegang tot deze map om de modules en assets van het script te laden."

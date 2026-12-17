@@ -16,6 +16,7 @@ mod crayon_lang;
 mod editor;
 mod editor_state;
 mod file_ops;
+mod folder_access;
 mod hash;
 mod help;
 mod i18n;
