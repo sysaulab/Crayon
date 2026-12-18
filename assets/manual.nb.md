@@ -36,6 +36,8 @@ Crayon har enkle tegnekommandoer. De fleste tar koordinater i piksler. Lerretet 
 | `linje x1 y1 x2 y2` | En rett linje |
 | `sirkel cx cy r` | En sirkelkontur |
 | `sirkelfylt cx cy r` | En fylt sirkel |
+| `ellipse cx cy rx ry` | En ellipsekontur (versjon 2) |
+| `ellipsefylt cx cy rx ry` | En fylt ellipse (versjon 2) |
 | `rektangel x y w h` | En rektangelkontur |
 | `rektangelfylt x y w h` | Et fylt rektangel |
 | `polygon x1 y1 x2 y2 ...` | En lukket kontur |

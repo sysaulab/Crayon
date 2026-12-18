@@ -105,12 +105,21 @@ Functions that are invoked are left as code, while ordinary words become strings
 (`music.play` is the string `"music.play"`). For table-style APIs such as
 `music.play`, `canvas.w`, or `sound.start`, write the script in Lua instead.
 
-`dot x y [color]` draws one solid dot, and `blot x y` makes one faint stamp
-(accumulated by `line`, `circle`, and `arc`; call it repeatedly for your own
-textures). `plot` is an alias for `dot`. `polygon x1 y1 x2 y2 ...` joins the
-points in order and closes the shape; give it at least three points.
-`fullpolygon` takes the same points and fills the shape; an optional trailing
-word is the fill color (`fullpolygon 100 100 300 100 200 300 coral`).
+`dot x y [color]` draws one solid dot, and `blot x y [color]` makes one faint
+stamp (accumulated by `line`, `circle`, `arc`, and `ellipse`; call it repeatedly
+for your own textures). `plot` is an alias for `dot`. Every drawing command
+accepts an optional trailing color and otherwise uses the active pen color, so
+`line 100 100 300 300 red`, `rectangle 100 100 300 200 blue`, and
+`fullrectangle 100 100 300 200 coral` need no `pen` change. `polygon x1 y1 x2 y2
+...` joins the points in order and closes the shape; give it at least three
+points. `fullpolygon` takes the same points and fills the shape; an optional
+trailing word is the fill color (`fullpolygon 100 100 300 100 200 300 coral`).
+
+With `-- version 2`, `ellipse cx cy rx ry [color]` draws an ellipse outline
+(`rx` horizontal, `ry` vertical) and `fullellipse` fills it; `oval` and
+`fulloval` are English-only aliases. Also in version 2, `cursor text` sets the
+mouse pointer (`cursor` alone restores the arrow, `cursor none` hides it); the
+names are canonical English and listed in the API reference.
 
 ## Text
 
@@ -136,6 +145,20 @@ The optional attribute keyword and color may be combined:
   `drawtext "Hi" "bold italic" red`.
 - Because `black` is a style keyword (weight 900), write `#000000` when you
   mean the color in an otherwise ambiguous two-argument `drawtext`.
+
+Emoji are drawn in their own colors and keep their shaped width; families,
+flags, keycaps and skin tones are treated as one glyph:
+
+```crayon
+drawtext "Hi 😀🇨🇦1️⃣"
+```
+
+Chinese, Japanese, and Korean text is supported too; Han uses the SC font,
+kana uses JP, and Hangul uses KR:
+
+```crayon
+drawtext "你好 こんにちは 안녕하세요"
+```
 
 The advanced `text.*` namespace (custom positions, `measure`, variable-font
 weight/width, etc.) is Lua-only: `.crayon` has no dotted names. `drawtext` is
@@ -192,9 +215,13 @@ cercle 800 600 220
 ```
 
 `-- version 2` selects the current API; `-- version 1` keeps the original
-surface, and no version means version 1. Version 2 adds the `language()` call
-and changes nothing else; in version 1 `language` is not reserved and can be a
-variable. Unknown versions are errors.
+surface, and no version means version 1. Version 2 adds the `language()` and
+`cursor()` calls and the `ellipse`/`fullellipse` commands (with
+`oval`/`fulloval` English aliases); in version 1 those names are not reserved
+and can be variables. It also lets `playnote` take optional `attack` and
+`release` envelope times in seconds after the volume; version 1 scripts that
+pass them get an error.
+Unknown versions are errors.
 `-- translate <canonical> <word>` gives a keyword, primary
 command, or argument-value word a single-token custom spelling. Custom names
 are NFC, lowercase, and cannot contain whitespace or punctuation; they are
@@ -249,10 +276,12 @@ mouse); each maps to the same value.
 | mousedown | sourisboutonenfoncé | mouseclick | sourisclic |
 | setting | réglage | help | aide |
 | print | afficher | | |
-| language | langue | | |
+| language | langue | cursor | curseur |
+| ellipse | ellipse | fullellipse | ellipsepleine |
 
-`language` is a version-2 word: a `-- version 1` document cannot translate it,
-and the name stays usable as an ordinary variable there.
+`language`, `cursor`, `ellipse`, and `fullellipse` are version-2 words: a
+`-- version 1` document cannot translate them, and those names stay usable as
+ordinary variables there.
 
 Fixed argument words are accepted in French too: `touche espace`, `touche
 gauche`, `manetteaxe gauchex`, and text styles such as `dessinertexte "Bonjour"
@@ -284,6 +313,7 @@ The Russian built-in vocabulary is:
 | arc | дуга | rectangle | прямоугольник |
 | polygon | многоугольник | fullrectangle | залитьпрямоугольник |
 | fullpolygon | залитьмногоугольник | fullcircle | залитькруг |
+| ellipse | эллипс | fullellipse | залитьэллипс |
 | fullarc | залитьсектор | floodfill | заливка |
 | flipon | анимация | flip | перевернуть |
 | flipoff | стопанимация | fps | кадры |
@@ -297,7 +327,14 @@ The Russian built-in vocabulary is:
 | mousedown | кнопкамышинажата | mouseclick | кликмыши |
 | setting | настройка | help | помощь |
 | print | напечатать | | |
-| language | язык | | |
+| language | язык | cursor | курсор |
+
+`cursor(name)` sets the mouse pointer on the drawing side. Names are canonical
+English (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`,
+`help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`,
+`nwseresize`, `colresize`, `rowresize`, `allresize`, `none`); `cursor()`
+restores the arrow and `none` hides the pointer. The editor side always shows
+a visible text cursor. This command requires `-- version 2`.
 
 ```crayon
 -- version 2

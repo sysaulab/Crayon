@@ -57,19 +57,21 @@ Alternativer er strenge: boolske verdier krever `true` eller `false`, tall kreve
 
 Tegnekoordinater og radier må være endelige og innenfor ±1e9. Segmenter og fylte former klippes til lerretet, så svært store verdier ikke kan blokkere appen; de tegner bare den synlige delen.
 
-- `line(x1, y1, x2, y2)` — rett linje med gjeldende penn.
-- `arc(cx, cy, r, start_deg, end_deg)` — bue. 0° er høyre, 90° er ned.
-- `circle(cx, cy, r)` — sirkelkontur.
-- `rectangle(x, y, w, h)` — rektangelkontur.
-- `polygon(x1, y1, x2, y2, x3, y3, ...)` — lukket polygonkontur gjennom punktene; påfølgende punkter forbindes og det siste kobles tilbake til det første. Krever minst 3 `(x, y)`-par og et jevnt antall argumenter.
+- `line(x1, y1, x2, y2[, color])` — rett linje med gjeldende penn.
+- `arc(cx, cy, r, start_deg, end_deg[, color])` — bue. 0° er høyre, 90° er ned.
+- `circle(cx, cy, r[, color])` — sirkelkontur.
+- `ellipse(cx, cy, rx, ry[, color])` — ellipsekontur, med horisontal radius `rx` og vertikal radius `ry`. `oval` er et engelsk alias (API-versjon 2).
+- `rectangle(x, y, w, h[, color])` — rektangelkontur.
+- `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — lukket polygonkontur gjennom punktene; påfølgende punkter forbindes og det siste kobles tilbake til det første. Krever minst 3 `(x, y)`-par og et jevnt antall argumenter.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — fylt polygon etter like-odde-regelen. Fyller solide spenn (som `fullrectangle`) i stedet for den svake Crayon-penselen, så store former forblir dekkende og billige. Trenger minst 3 `(x, y)`-par. `color` er valgfri og godtar ethvert fargenavn eller heksverdi; den bruker den aktive pennfargen som standard.
-- `fullrectangle(x, y, w, h)` — solid rektangel.
-- `fullcircle(cx, cy, r, color?)` — fylt sirkel. `color` er valgfri og godtar ethvert fargenavn eller heksverdi.
-- `fullarc(cx, cy, r, start_deg, end_deg, color?)` — fylt sektor. `color` er valgfri og godtar ethvert fargenavn eller heksverdi.
+- `fullrectangle(x, y, w, h[, color])` — solid rektangel.
+- `fullcircle(cx, cy, r[, color])` — fylt sirkel. `color` er valgfri og godtar ethvert fargenavn eller heksverdi.
+- `fullellipse(cx, cy, rx, ry[, color])` — fylt ellipse, med horisontal radius `rx` og vertikal radius `ry`. `fulloval` er et engelsk alias (API-versjon 2).
+- `fullarc(cx, cy, r, start_deg, end_deg[, color])` — fylt sektor. `color` er valgfri og godtar ethvert fargenavn eller heksverdi.
 - `dot(x, y, color?)` — én solid prikk med standard Crayon-dekning (85 %), med gjeldende pennbredde. `color` er valgfri.
 - `plot(x, y, color?)` — alias for `dot` (beholdt for kompatibilitet).
-- `blot(x, y)` — ett svakt penselavtrykk med gjeldende penn. Gjenta det for å bygge egne teksturerte strøk; `line`, `circle` og `arc` er bygget av sekvenser av disse. (Dette var `plot`s gamle oppførsel.)
-- `floodfill(x, y)` — fyll sammenhengende område.
+- `blot(x, y[, color])` — ett svakt penselavtrykk med gjeldende penn. Gjenta det for å bygge egne teksturerte strøk; `line`, `circle` og `arc` er bygget av sekvenser av disse. (Dette var `plot`s gamle oppførsel.)
+- `floodfill(x, y[, color])` — fyll sammenhengende område.
 - `clear([color])` — tøm gjeldende side, eventuelt fylt med en farge.
 
 ## Penn
@@ -135,6 +137,7 @@ Fargeprioritet: en `color` i alternativtabellen, deretter en eksplisitt posisjon
 - `mouse.window()` — returnerer `x, y` i vinduspiksler.
 - `mousedown(btn)` — sann mens den holdes nede (`left`, `right`, `middle`).
 - `mouseclick(btn)` — sann i trinnet det klikkes.
+- `cursor(name)` — velger musepekeren (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` gjenoppretter `default`; `none` skjuler den. **Krever `-- version 2`.**
 
 Tastenavn: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC er reservert for sidesnuingen og sendes ikke til skript.
 
@@ -285,7 +288,7 @@ Musikk settes automatisk på pause når vinduet mister fokus (med «Fortsett å 
 
 - `playmusic(path)` — last og spill en musikkfil. Relative baner løses ved siden av skriptet; se avsnittet Filbaner.
 - `playsound(id or path)` — spill en lyd-id eller last+spill en fil. Når en bane angis, løses den ved siden av skriptet; se avsnittet Filbaner.
-- `playnote(note, duration?, volume?)` — spill en note (tall i Hz eller navn som "C4"); standard varighet 0,3 s, standardvolum 1,0 (0–1).
+- `playnote(note, duration?, volume?, attack?, release?)` — spill en note (tall i Hz eller navn som "C4"); standard varighet 0,3 s, standardvolum 1,0 (0–1). API-versjon 2 legger til de valgfrie konvoluttidene `attack` og `release` i sekunder: noten faser inn over `attack` og ut over de siste `release` sekundene, med fullt volum imellom. `attack` er 0,01 s som standard, og `release` er resten av noten. Å oppgi en av dem i versjon 1 er en feil.
 
 ## Spillkontroller
 

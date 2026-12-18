@@ -34,12 +34,14 @@ line = "lijn"
 dot = "stip"
 blot = "vlek"
 circle = "cirkel"
+ellipse = "ellips"
 arc = "boog"
 rectangle = "rechthoek"
 polygon = "veelhoek"
 fullrectangle = "rechthoekgevuld"
 fullpolygon = "veelhoekgevuld"
 fullcircle = "cirkelgevuld"
+fullellipse = "ellipsgevuld"
 fullarc = "booggevuld"
 floodfill = "vullen"
 flipon = "animatie"
@@ -66,6 +68,7 @@ setting = "instelling"
 help = "help"
 print = "afdrukken"
 language = "taal"
+cursor = "cursor"
 
 [values.keys]
 spatie = "space"
@@ -160,6 +163,8 @@ others = "Overige"
 import_cram = "Cram importeren…"
 export_cram = "Exporteren als Cram…"
 replace = "Vervangen…"
+new_crapp = "New Application…"
+import_files = "Import Files…"
 
 [app.find]
 placeholder = "Typ om te zoeken"
@@ -242,6 +247,7 @@ export_cram_title = "Exporteren als Cram"
 import_cram_title = "Een Cram-project importeren"
 filter_cram = "Cram-project"
 export_save_text = "Wijzigingen in {name} opslaan voordat u exporteert?"
+filter_crapp = "Crayon Application"
 
 [app.file]
 untitled = "Dit script heeft nog geen bestand."
@@ -341,6 +347,7 @@ audio_unavailable = "het audioapparaat “{requested}” is niet beschikbaar; �
 "api.arg.string" = "argument {pos} ({name}) moet een tekenreeks zijn (gekregen: {got})"
 "api.arg.finite" = "argument ({name}) moet een eindig getal tussen -1e9 en 1e9 zijn"
 "api.color.unknown" = "onbekende kleur “{name}” (gebruik een X11-naam of #RGB/#RRGGBB)"
+"api.cursor.unknown" = "onbekende cursor “{name}” (gebruik default, pointer, text, crosshair, move, wait, progress, help, notallowed, grab, grabbing, ewresize, nsresize, neswresize, nwseresize, colresize, rowresize, allresize of none)"
 "api.color.hex" = "ongeldige hexkleur “{value}” (gebruik #RGB of #RRGGBB)"
 "api.polygon.pairs" = "x,y-paren verwacht, maar {count} getallen gekregen"
 "api.polygon.min" = "minstens 3 punten als x,y-paren (6 getallen) nodig; gekregen: {count}"
@@ -375,6 +382,8 @@ audio_unavailable = "het audioapparaat “{requested}” is niet beschikbaar; �
 "api.playnote.missing" = "de noot ontbreekt (gebruik een naam zoals “C4” of een frequentie in Hz)"
 "api.playnote.type" = "de noot moet een naam of frequentie zijn (gekregen: {got})"
 "api.playnote.range" = "de noot “{name}” valt buiten bereik"
+"api.playnote.envelope" = "enveloppe {name} moet een eindig aantal seconden van 0 of meer zijn (ontvangen: {n})"
+"api.playnote.envelope_version" = "notenveloppen (attack en release) vereisen API-versie 2"
 "audio.open" = "kan {what} “{path}” niet openen: {detail}"
 "audio.not_regular" = "kan {what} “{path}” niet openen: het is geen gewoon bestand"
 "audio.too_large" = "{what} “{path}” is te groot (limiet: {limit} bytes)"
@@ -403,18 +412,20 @@ flat = """
 Crayon-hulp — de platte .crayon-API
 
 TEKENEN
-  lijn(x1,y1,x2,y2)     rechte lijn
-  cirkel(cx,cy,r)        omtrek van een cirkel
-  boog(cx,cy,r,a0,a1)     boog; 0° is rechts, 90° naar beneden
-  rechthoek(x,y,w,h)     omtrek van een rechthoek
-  veelhoek(x1,y1, x2,y2, ...)              gesloten omtrek
+  lijn(x1,y1,x2,y2[,kleur])     rechte lijn
+  cirkel(cx,cy,r[,kleur])        omtrek van een cirkel
+  ellips(cx,cy,rx,ry[,kleur])    omtrek van een ellips
+  boog(cx,cy,r,a0,a1[,kleur])     boog; 0° is rechts, 90° naar beneden
+  rechthoek(x,y,w,h[,kleur])     omtrek van een rechthoek
+  veelhoek(x1,y1, x2,y2, ...[,kleur])      gesloten omtrek
   stip(x,y[,kleur])      een solide stip
-  vlek(x,y)              een vage vlek
-  rechthoekgevuld(x,y,w,h)                  solide rechthoek
+  vlek(x,y[,kleur])      een vage vlek
+  rechthoekgevuld(x,y,w,h[,kleur])          solide rechthoek
   cirkelgevuld(cx,cy,r[,kleur])             gevulde cirkel
+  ellipsgevuld(cx,cy,rx,ry[,kleur])         gevulde ellips
   booggevuld(cx,cy,r,a0,a1[,kleur])         gevulde sector
   veelhoekgevuld(x1,y1, x2,y2, ...[,kleur]) gevulde veelhoek
-  vullen(x,y)            vult het gebied met de kleur van de pen
+  vullen(x,y[,kleur])    vult het gebied (penkleur als standaard)
   wissen([kleur])        wist de pagina, eventueel getint
 
 PEN
@@ -432,11 +443,13 @@ ANIMATIE
 
 AUDIO
   muziekspelen("lied.mid")   geluidspelen("pop.wav")
-  nootspelen(C4[, seconden[, volume]])
+  nootspelen(C4[, seconden[, volume[, attack, release]]])
+                          attack/release zijn in-/uitfadetijden in seconden (-- versie 2)
 
 INVOER
   toets(naam)   toetsingedrukt(naam)   toetslosgelaten(naam)
   muisingedrukt(knop)   muisklik(knop)
+  cursor(naam)   muisaanwijzerstijl (text, pointer, crosshair..., none verbergt)
   gamepad(naam)   gamepadingedrukt(naam)   gamepadlosgelaten(naam)
   gamepadas(naam)   gamepadverbonden()
 
@@ -468,6 +481,22 @@ aliases = []
 text = """
 cirkel(cx, cy, r)
   Tekent de omtrek van een cirkel met middelpunt (cx, cy) en straal r.
+"""
+
+[help.topics.ellipse]
+name = "ellips"
+aliases = []
+text = """
+ellips(cx, cy, rx, ry[, kleur])
+  Tekent de omtrek van een ellips met middelpunt (cx, cy) en stralen rx en ry.
+"""
+
+[help.topics.fullellipse]
+name = "ellipsgevuld"
+aliases = []
+text = """
+ellipsgevuld(cx, cy, rx, ry[, kleur])
+  Vult een ellips met middelpunt (cx, cy) en stralen rx en ry.
 """
 
 [help.topics.dot]
@@ -505,6 +534,18 @@ toets(naam) / toetsingedrukt(naam) / toetslosgelaten(naam)
   Namen: links, rechts, omhoog, omlaag, spatie, enter, escape, tab, ...
 """
 
+[help.topics.cursor]
+name = "cursor"
+aliases = []
+text = """
+cursor(naam)
+  Kiest de muisaanwijzerstijl. Namen: default, pointer, text, crosshair,
+  move, wait, progress, help, notallowed, grab, grabbing, ewresize,
+  nsresize, neswresize, nwseresize, colresize, rowresize, allresize,
+  none. cursor() herstelt default; none verbergt hem.
+  Vereist versie 2.
+"""
+
 [starter]
 crayon = """
 -- Mijn eerste Crayon-tekening!
@@ -517,3 +558,60 @@ cirkel 800 600 220
 [app.sandbox]
 folder_title = "Mag Crayon {dir} lezen?"
 folder_denied = "Crayon kan {dir} niet lezen. Geef toegang tot deze map om de modules en assets van het script te laden."
+[app.crapp]
+move = "Move…"
+window_title = "Crayon Application"
+project = "Project"
+details = "Application Details"
+new_folder = "New Folder"
+import_files = "Import Files…"
+rename = "Rename…"
+delete = "Delete"
+set_icon = "Set as Icon"
+choose = "Choose…"
+clear = "Clear"
+save = "Save"
+cancel = "Cancel"
+dont_save = "Don't Save"
+api_version = "API version"
+id = "Identifier"
+name = "Name"
+version = "Version"
+description = "Description"
+license = "License"
+min_host = "Minimum host"
+tags = "Tags"
+authors = "Authors"
+add_author = "Add Author"
+entry = "Entry file"
+icon = "Icon"
+created = "Created"
+modified = "Modified"
+localization = "Localization"
+add_localization = "Add Localization"
+remove_localization = "Remove Localization"
+default_language = "Default language"
+supported_languages = "Supported languages"
+add_language_entry = "Add Language Entry"
+remove = "Remove"
+unknown_identifier = "Unknown identifier"
+host_pins = "The host pins this value."
+editor_maintains = "The editor maintains this value."
+help_id = "A stable identifier such as com.example.game."
+help_name = "The name players see."
+help_version = "The application version, such as 1.0.0."
+help_description = "A short sentence about the application."
+help_license = "Optional license text."
+help_min_host = "Optional minimum Crayon version, such as 1.0.0."
+help_tags = "Optional words that describe the application."
+help_authors = "People who made the application."
+help_entry = "The file that starts the application."
+help_icon = "An image shown for the application."
+choose_entry = "Choose Entry File"
+choose_icon = "Choose Icon"
+new_folder_prompt = "Folder name"
+rename_prompt = "New name"
+delete_title = "Delete Entry"
+delete_message = "Delete '{path}'?"
+clear_reference = "Clear Reference and Delete"
+status_unreferenced = "{count} unreferenced file(s)"

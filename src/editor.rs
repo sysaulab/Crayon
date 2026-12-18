@@ -18,7 +18,7 @@ use crate::config;
 use crate::i18n::{fill, LocaleData, LocaleRegistry};
 use crate::output::Output;
 use crate::preferences::EditorTextSize;
-use crate::text::{TextAttributes, TextEngine};
+use crate::text::{LineLayout, TextAttributes, TextEngine};
 
 const TAB: &str = "    ";
 
@@ -73,6 +73,8 @@ const CARET: [u8; 3] = [25, 25, 25];
 const ERROR_LINE: [u8; 3] = [255, 225, 218];
 const ERROR_TEXT: [u8; 3] = [176, 34, 28];
 const ERROR_PANEL_BG: [u8; 3] = [255, 238, 232];
+const ERROR_PANEL_COPIED_BG: [u8; 3] = [228, 243, 224];
+const ERROR_PANEL_COPIED_ACCENT: [u8; 3] = [58, 140, 64];
 const SCROLLBAR_TRACK: [u8; 3] = [232, 229, 220];
 const SCROLLBAR_THUMB: [u8; 3] = [178, 173, 161];
 const FIND_BAR_BG: [u8; 3] = [246, 243, 234];
@@ -562,6 +564,8 @@ pub struct Editor {
     ime_composing: bool,
     error_line: Option<usize>,
     error_message: Option<String>,
+    /// When the inline error panel was last clicked, for its copy flash.
+    panel_copy_flash: Option<Instant>,
     /// Leading `-- version`/`-- translate` prefix length, when foldable.
     header_len: usize,
     /// Whether that directive prefix is folded into one summary row.
@@ -604,7 +608,7 @@ impl Editor {
             caret_visible: true,
             next_blink: None,
             canvas: CrayonCanvas::new(config::DEFAULT_CANVAS_WIDTH, config::DEFAULT_CANVAS_HEIGHT),
-            text: TextEngine::new(),
+            text: TextEngine::with_color_emoji(),
             output,
             seen_error_seq: 0,
             global_error: None,
@@ -621,6 +625,7 @@ impl Editor {
             ime_composing: false,
             error_line: None,
             error_message: None,
+            panel_copy_flash: None,
             header_len: 0,
             header_collapsed: false,
         };
@@ -840,6 +845,7 @@ impl Editor {
         self.redo.clear();
         self.error_line = None;
         self.error_message = None;
+        self.panel_copy_flash = None;
         self.global_error = None;
         self.seen_error_seq = self.output.error_watermark();
         self.modified = false;
@@ -929,6 +935,7 @@ impl Editor {
     /// known. Inline errors are shown under their source line; global errors
     /// appear in the bottom panel.
     pub fn set_error(&mut self, line: Option<usize>, message: String) {
+        self.panel_copy_flash = None;
         match line {
             Some(line) => {
                 self.error_message = Some(message);
@@ -968,6 +975,7 @@ impl Editor {
 
     pub fn clear_error(&mut self) {
         let had_inline = self.error_line.take().is_some() || self.error_message.take().is_some();
+        self.panel_copy_flash = None;
         let had_global = self.global_error.take().is_some();
         self.panel_scroll = 0.0;
         self.panel_drag = None;
@@ -1023,6 +1031,13 @@ impl Editor {
                 redraw = true;
             }
         }
+        if let Some(copied) = self.panel_copy_flash {
+            if copied.elapsed() >= Duration::from_millis(config::EDITOR_ERROR_PANEL_COPY_FLASH_MS) {
+                self.panel_copy_flash = None;
+                self.dirty = true;
+                redraw = true;
+            }
+        }
         if self.advance_scroll_at(Instant::now()) {
             redraw = true;
         }
@@ -1034,10 +1049,10 @@ impl Editor {
             .scroll_anim
             .as_ref()
             .map(|_| Instant::now() + Duration::from_millis(config::EDITOR_SCROLL_FRAME_MS));
-        match (self.next_blink, scroll) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (a, b) => a.or(b),
-        }
+        let copy = self
+            .panel_copy_flash
+            .map(|copied| copied + Duration::from_millis(config::EDITOR_ERROR_PANEL_COPY_FLASH_MS));
+        [self.next_blink, scroll, copy].into_iter().flatten().min()
     }
 
     pub fn set_focused(&mut self, focused: bool) {
@@ -1102,6 +1117,7 @@ impl Editor {
     fn after_edit(&mut self) {
         self.error_line = None;
         self.error_message = None;
+        self.panel_copy_flash = None;
         self.global_error = None;
         self.panel_scroll = 0.0;
         self.panel_drag = None;
@@ -1523,6 +1539,8 @@ impl Editor {
                 row += 1;
                 continue;
             };
+            let line = self.lines[idx].clone();
+            let layout = self.text.layout(&line, &geo.attrs);
 
             let error_here = self.error_line == Some(idx);
             if error_here {
@@ -1549,13 +1567,14 @@ impl Editor {
                     let from = if idx == a.line { a.col } else { 0 };
                     let to = if idx == b.line { b.col } else { chars };
                     if to > from {
+                        let (sel_from, sel_to) = layout.span(from, to);
                         let sel_top = (y + geo.line_step * 0.08).max(geo.code_top);
                         let sel_bottom = (y + geo.line_step * 0.92).min(geo.code_bottom);
-                        if sel_bottom > sel_top {
+                        if sel_bottom > sel_top && sel_to > sel_from {
                             self.canvas.fill_rect(
-                                (geo.text_x + from as f32 * geo.advance) as i32,
+                                (geo.text_x + sel_from) as i32,
                                 sel_top as i32,
-                                ((to - from) as f32 * geo.advance) as i32,
+                                (sel_to - sel_from) as i32,
                                 (sel_bottom - sel_top) as i32,
                                 SELECTION,
                             );
@@ -1564,9 +1583,8 @@ impl Editor {
                 }
             }
 
-            self.draw_find_highlights(&geo, idx, y);
+            self.draw_find_highlights(&geo, &layout, idx, y);
 
-            let line = self.lines[idx].clone();
             let number = (idx + 1).to_string();
             let number_w = number.chars().count() as f32 * geo.advance;
             let number_color = if error_here {
@@ -1587,11 +1605,14 @@ impl Editor {
             );
 
             for (start, end, kind) in tokenize(&line, &script_locale) {
+                let Some((start, end)) = layout.token_bounds(start, end) else {
+                    continue;
+                };
                 let piece: String = line.chars().skip(start).take(end - start).collect();
                 if piece.is_empty() {
                     continue;
                 }
-                let x = geo.text_x + start as f32 * geo.advance;
+                let x = geo.text_x + layout.x_at(start);
                 self.text.draw_clipped(
                     &mut self.canvas,
                     &piece,
@@ -1613,7 +1634,9 @@ impl Editor {
                 let y = geo.code_top + geo.line_top(row) - self.scroll;
                 let top = (y + geo.line_step * 0.12).max(geo.code_top);
                 let bottom = (y + geo.line_step * 0.88).min(geo.code_bottom);
-                let x = geo.text_x + self.cursor.col as f32 * geo.advance;
+                let caret_line = self.lines[self.cursor.line].clone();
+                let caret_layout = self.text.layout(&caret_line, &geo.attrs);
+                let x = geo.text_x + caret_layout.x_at(self.cursor.col);
                 if bottom > top && x < geo.width - config::EDITOR_SCROLLBAR_INSET {
                     self.canvas.fill_rect(
                         x as i32 - 1,
@@ -1694,6 +1717,17 @@ impl Editor {
         );
     }
 
+    /// Page-space visible band of the inline error panel, clipped to the code
+    /// area. Shared by drawing and hit testing so the two cannot drift.
+    fn inline_error_band(&self, geo: &Geo) -> Option<(f32, f32)> {
+        let panel = geo.panel.as_ref()?;
+        let top = geo.code_top + panel.top - self.scroll;
+        let bottom = top + panel.height;
+        let vis_top = top.max(geo.code_top);
+        let vis_bottom = bottom.min(geo.code_bottom);
+        (vis_bottom > vis_top).then_some((vis_top, vis_bottom))
+    }
+
     /// Draw the full-size error panel under the failing line. Rows after the
     /// panel are already shifted down by `line_top`, so this only owns the
     /// panel band itself.
@@ -1705,25 +1739,30 @@ impl Editor {
         let text_right = geo.text_right;
         let text_w = (text_right - text_left).max(1.0);
         let panel_top = geo.code_top + panel.top - self.scroll;
-        let panel_bottom = panel_top + panel.height;
-        let vis_top = panel_top.max(geo.code_top);
-        let vis_bottom = panel_bottom.min(geo.code_bottom);
-        if vis_bottom <= vis_top {
+        let Some((vis_top, vis_bottom)) = self.inline_error_band(geo) else {
             return;
-        }
+        };
+        let copied = self.panel_copy_flash.is_some_and(|at| {
+            at.elapsed() < Duration::from_millis(config::EDITOR_ERROR_PANEL_COPY_FLASH_MS)
+        });
+        let (bg, accent) = if copied {
+            (ERROR_PANEL_COPIED_BG, ERROR_PANEL_COPIED_ACCENT)
+        } else {
+            (ERROR_PANEL_BG, ERROR_TEXT)
+        };
         self.canvas.fill_rect(
             text_left as i32,
             vis_top as i32,
             text_w as i32,
             (vis_bottom - vis_top) as i32,
-            ERROR_PANEL_BG,
+            bg,
         );
         self.canvas.fill_rect(
             text_left as i32,
             vis_top as i32,
             config::EDITOR_ERROR_PANEL_ACCENT as i32,
             (vis_bottom - vis_top) as i32,
-            ERROR_TEXT,
+            accent,
         );
         let clip = (
             geo.text_x as i32,
@@ -1873,7 +1912,7 @@ impl Editor {
 
     /// Paint every Find match on one row; the active match gets a stronger
     /// color so it stays distinct even when it is also selected.
-    fn draw_find_highlights(&mut self, geo: &Geo, idx: usize, y: f32) {
+    fn draw_find_highlights(&mut self, geo: &Geo, layout: &LineLayout, idx: usize, y: f32) {
         let matches: Vec<(usize, usize, bool)> = match self.find.as_ref() {
             Some(find) => {
                 let lo = find.matches.partition_point(|m| m.line < idx);
@@ -1895,15 +1934,19 @@ impl Editor {
             if bottom <= top {
                 continue;
             }
+            let (start_x, end_x) = layout.span(start, end);
+            if end_x <= start_x {
+                continue;
+            }
             let color = if is_active {
                 FIND_MATCH_ACTIVE
             } else {
                 FIND_MATCH
             };
             self.canvas.fill_rect(
-                (geo.text_x + start as f32 * geo.advance) as i32,
+                (geo.text_x + start_x) as i32,
                 top as i32,
-                ((end - start) as f32 * geo.advance) as i32,
+                (end_x - start_x) as i32,
                 (bottom - top) as i32,
                 color,
             );
@@ -2622,6 +2665,28 @@ impl Editor {
                 let _ = clipboard.set_text(text);
             }
         }
+    }
+
+    /// The text a click on the inline error panel copies: the raw, unwrapped
+    /// message rather than the display-wrapped lines.
+    fn inline_error_text(&self) -> Option<&str> {
+        self.error_line?;
+        self.error_message
+            .as_deref()
+            .filter(|message| !message.is_empty())
+    }
+
+    /// Copy the inline error message and flash the panel. The clipboard is
+    /// best-effort, like `copy`; the click still needs its confirmation.
+    fn copy_inline_error(&mut self) {
+        let Some(message) = self.inline_error_text().map(str::to_owned) else {
+            return;
+        };
+        if let Some(clipboard) = &mut self.clipboard {
+            let _ = clipboard.set_text(message);
+        }
+        self.panel_copy_flash = Some(Instant::now());
+        self.dirty = true;
     }
 
     fn cut(&mut self) {
@@ -3781,12 +3846,15 @@ impl Editor {
                 return true;
             }
         }
-        if let Some(panel) = &geo.panel {
-            let band_top = geo.code_top + panel.top - self.scroll;
-            let band_bottom = band_top + panel.height;
-            if y >= band_top && y < band_bottom {
-                // The panel is not text; a click there changes nothing.
-                return false;
+        if let Some((vis_top, vis_bottom)) = self.inline_error_band(&geo) {
+            if y >= vis_top && y < vis_bottom {
+                let text_left = geo.text_x - 4.0;
+                if x >= text_left && x <= geo.text_right {
+                    // A click on the panel copies the whole error.
+                    self.copy_inline_error();
+                }
+                // The panel is not text; never place the caret in it.
+                return true;
             }
         }
         if self.find.is_some() && y >= geo.code_top && y <= geo.code_bottom {
@@ -3958,7 +4026,7 @@ impl Editor {
         true
     }
 
-    fn pos_at(&self, geo: &Geo, x: f32, y: f32) -> Pos {
+    fn pos_at(&mut self, geo: &Geo, x: f32, y: f32) -> Pos {
         let content_y = (y - geo.code_top + self.scroll).max(0.0);
         let row = geo.line_at_offset(content_y, geo.rows);
         let line = geo
@@ -3966,11 +4034,10 @@ impl Editor {
             .row_to_line(row, self.lines.len())
             .unwrap_or_else(|| geo.fold.hidden.min(self.lines.len().saturating_sub(1)));
         let chars = self.line_len(line);
-        let col = ((x - geo.text_x) / geo.advance).round().max(0.0) as usize;
-        Pos {
-            line,
-            col: col.min(chars),
-        }
+        let text = self.lines[line].clone();
+        let layout = self.text.layout(&text, &geo.attrs);
+        let col = layout.col_at(x - geo.text_x).min(chars);
+        Pos { line, col }
     }
 }
 
@@ -5007,6 +5074,62 @@ mod tests {
     }
 
     #[test]
+    fn emoji_columns_follow_cluster_width() {
+        let mut ed = editor();
+        ed.lines = vec!["a😀b".into()];
+        let geo = ed.geometry();
+        let layout = ed.text.layout("a😀b", &geo.attrs);
+        assert_eq!(layout.len(), 3);
+        assert!(layout.x_at(2) > layout.x_at(1));
+        assert!(layout.x_at(1) > layout.x_at(0));
+
+        let y = geo.code_top + 0.5 * geo.line_step;
+        let x = geo.text_x + layout.x_at(2) - 1.0;
+        assert_eq!(ed.pos_at(&geo, x, y).col, 2);
+    }
+
+    #[test]
+    fn cjk_columns_follow_glyph_width() {
+        let mut ed = editor();
+        ed.lines = vec!["a中b".into()];
+        let geo = ed.geometry();
+        let layout = ed.text.layout("a中b", &geo.attrs);
+        assert_eq!(layout.len(), 3);
+        let latin = layout.x_at(1) - layout.x_at(0);
+        let cjk = layout.x_at(2) - layout.x_at(1);
+        assert!(cjk > latin * 1.4, "latin {latin}, cjk {cjk}");
+
+        let y = geo.code_top + 0.5 * geo.line_step;
+        let x = geo.text_x + layout.x_at(2) - 1.0;
+        assert_eq!(ed.pos_at(&geo, x, y).col, 2);
+    }
+
+    #[test]
+    fn cjk_ignorable_keeps_columns_aligned() {
+        let mut ed = editor();
+        ed.lines = vec!["中\u{E0100}文".into()];
+        let geo = ed.geometry();
+        let layout = ed.text.layout("中\u{E0100}文", &geo.attrs);
+        assert_eq!(ed.line_len(0), 3);
+        assert_eq!(layout.len(), 3);
+        assert!((layout.x_at(1) - layout.x_at(2)).abs() < 0.01);
+        assert!(layout.x_at(3) > layout.x_at(2));
+    }
+
+    #[test]
+    fn cjk_find_matches_and_highlight_span() {
+        let mut ed = editor();
+        ed.lines = vec!["中文 中文".into()];
+        let matches = find_matches(&ed.lines, "中文");
+        assert_eq!(matches.len(), 2);
+        let geo = ed.geometry();
+        let layout = ed.text.layout("中文 中文", &geo.attrs);
+        let (a, b) = layout.span(matches[0].start, matches[0].end);
+        let (c, d) = layout.span(matches[1].start, matches[1].end);
+        assert!(b > a && d > c && c > a, "{a}..{b}, {c}..{d}");
+    }
+
+    #[test]
     fn caret_follow_eases_into_view() {
         let mut ed = long_editor(100);
         let visible = ed.geometry().visible;
@@ -5308,21 +5431,102 @@ mod tests {
     }
 
     #[test]
-    fn clicking_the_error_panel_is_ignored() {
+    fn clicking_the_error_panel_copies_the_error() {
         let mut ed = long_editor(20);
-        ed.set_error(Some(3), "word ".repeat(60));
+        // Keep the test off the system pasteboard.
+        ed.clipboard = None;
+        let message = "word ".repeat(60);
+        ed.set_error(Some(3), message.clone());
         let geo = ed.geometry();
         let panel = geo.panel.as_ref().expect("error panel");
         let band_mid = geo.code_top + panel.top - ed.scroll + panel.height * 0.5;
         let before_cursor = ed.cursor;
         let before_anchor = ed.anchor;
-        assert!(!ed.mouse_pressed(geo.text_x + 10.0, band_mid));
+        assert!(ed.mouse_pressed(geo.text_x + 10.0, band_mid));
+        assert!(ed.panel_copy_flash.is_some());
+        assert_eq!(ed.inline_error_text(), Some(message.as_str()));
         assert_eq!(ed.cursor, before_cursor);
         assert_eq!(ed.anchor, before_anchor);
-        assert_eq!(ed.pos_at(&geo, geo.text_x + 10.0, band_mid).line, 3);
+        assert!(!ed.mouse_selecting);
         let line_y = geo.code_top + geo.line_top(2) - ed.scroll + 5.0;
         assert!(ed.mouse_pressed(geo.text_x + 10.0, line_y));
         assert_eq!(ed.cursor.line, 2);
+    }
+
+    #[test]
+    fn clicking_outside_the_error_panel_does_not_copy() {
+        let mut ed = long_editor(20);
+        ed.set_error(Some(3), "word ".repeat(60));
+        let geo = ed.geometry();
+        let panel = geo.panel.as_ref().expect("error panel");
+        let band_mid = geo.code_top + panel.top - ed.scroll + panel.height * 0.5;
+        // The gutter beside the panel is consumed but does not copy.
+        assert!(ed.mouse_pressed(geo.text_x - 12.0, band_mid));
+        assert!(ed.panel_copy_flash.is_none());
+        // A source row still places the caret.
+        let line_y = geo.code_top + geo.line_top(0) - ed.scroll + 5.0;
+        assert!(ed.mouse_pressed(geo.text_x + 5.0, line_y));
+        assert_eq!(ed.cursor.line, 0);
+    }
+
+    #[test]
+    fn inline_error_copy_uses_the_raw_message() {
+        let mut ed = editor();
+        ed.resize(400, 600);
+        let message = "first line\nsecond line that wraps ".repeat(4);
+        ed.set_error(Some(1), message.clone());
+        let geo = ed.geometry();
+        let panel = geo.panel.as_ref().expect("error panel");
+        assert!(panel.lines.len() > 2);
+        assert_eq!(ed.inline_error_text(), Some(message.as_str()));
+        assert_ne!(panel.lines.join("\n"), message);
+    }
+
+    #[test]
+    fn inline_copy_flash_expires_and_schedules_a_wakeup() {
+        let mut ed = editor();
+        ed.resize(1000, 700);
+        ed.set_error(Some(1), "boom".into());
+        let now = Instant::now();
+        ed.panel_copy_flash = Some(now);
+        ed.next_blink = None;
+        ed.scroll_anim = None;
+        let deadline = ed.next_deadline().expect("copy deadline");
+        assert!(deadline <= now + Duration::from_millis(config::EDITOR_ERROR_PANEL_COPY_FLASH_MS));
+        ed.panel_copy_flash =
+            Some(now - Duration::from_millis(config::EDITOR_ERROR_PANEL_COPY_FLASH_MS + 1));
+        assert!(ed.tick());
+        assert!(ed.panel_copy_flash.is_none());
+    }
+
+    #[test]
+    fn inline_copy_flash_tints_the_panel() {
+        let mut ed = long_editor(20);
+        ed.set_error(Some(3), "word ".repeat(40));
+        ed.panel_copy_flash = Some(Instant::now());
+        assert!(ed.render_if_dirty());
+        assert!(inline_band_has(&mut ed, ERROR_PANEL_COPIED_BG));
+        assert!(!inline_band_has(&mut ed, ERROR_PANEL_BG));
+    }
+
+    #[test]
+    fn inline_copy_flash_clears_with_the_inline_error() {
+        let mut ed = long_editor(20);
+        ed.set_error(Some(3), "boom".into());
+        ed.panel_copy_flash = Some(Instant::now());
+        ed.set_error(Some(3), "boom again".into());
+        assert!(ed.panel_copy_flash.is_none());
+        ed.panel_copy_flash = Some(Instant::now());
+        ed.clear_error();
+        assert!(ed.panel_copy_flash.is_none());
+        ed.set_error(Some(3), "boom".into());
+        ed.panel_copy_flash = Some(Instant::now());
+        ed.insert_text("x");
+        assert!(ed.panel_copy_flash.is_none());
+        ed.set_error(Some(3), "boom".into());
+        ed.panel_copy_flash = Some(Instant::now());
+        ed.load(None, "other");
+        assert!(ed.panel_copy_flash.is_none());
     }
 
     #[test]

@@ -36,6 +36,8 @@ Crayon hat einfache Zeichenbefehle. Die meisten erwarten Koordinaten in Pixeln. 
 | `linie x1 y1 x2 y2` | Eine gerade Linie |
 | `kreis cx cy r` | Einen Kreisumriss |
 | `gefüllterkreis cx cy r` | Einen gefüllten Kreis |
+| `ellipse cx cy rx ry` | Einen Ellipsenumriss (Version 2) |
+| `gefüllteellipse cx cy rx ry` | Eine gefüllte Ellipse (Version 2) |
 | `rechteck x y b h` | Einen Rechteckumriss |
 | `gefülltesrechteck x y b h` | Ein gefülltes Rechteck |
 | `vieleck x1 y1 x2 y2 ...` | Einen geschlossenen Umriss |

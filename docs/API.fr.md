@@ -55,19 +55,21 @@ Les options sont strictes : les booléens exigent `true` ou `false`, les nombres
 
 Les coordonnées et les rayons de dessin doivent être finis et dans ±1e9. Les segments et les formes pleines sont découpés à la toile, donc des valeurs très grandes ne peuvent pas bloquer l'application ; elles dessinent simplement leur portion visible.
 
-- `line(x1, y1, x2, y2)` — ligne droite avec le crayon courant.
-- `arc(cx, cy, r, start_deg, end_deg)` — arc. 0° est à droite, 90° vers le bas.
-- `circle(cx, cy, r)` — contour de cercle.
-- `rectangle(x, y, w, h)` — contour de rectangle.
-- `polygon(x1, y1, x2, y2, x3, y3, ...)` — contour de polygone fermé passant par les points ; les points consécutifs sont reliés et le dernier se raccorde au premier. Exige au moins 3 paires `(x, y)` et un nombre pair d'arguments.
+- `line(x1, y1, x2, y2[, color])` — ligne droite avec le crayon courant.
+- `arc(cx, cy, r, start_deg, end_deg[, color])` — arc. 0° est à droite, 90° vers le bas.
+- `circle(cx, cy, r[, color])` — contour de cercle.
+- `ellipse(cx, cy, rx, ry[, color])` — contour d'ellipse, avec le rayon horizontal `rx` et le rayon vertical `ry`. `oval` est un alias anglais (API version 2).
+- `rectangle(x, y, w, h[, color])` — contour de rectangle.
+- `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — contour de polygone fermé passant par les points ; les points consécutifs sont reliés et le dernier se raccorde au premier. Exige au moins 3 paires `(x, y)` et un nombre pair d'arguments.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — polygone plein selon la règle pair-impair. Remplit des étendues solides (comme `fullrectangle`) plutôt que le crayon pâle, donc les grandes formes restent opaques et peu coûteuses. Nécessite au moins 3 paires `(x, y)`. `color` est optionnel et accepte tout nom de couleur ou valeur hexadécimale ; sa valeur par défaut est la couleur du crayon actif.
-- `fullrectangle(x, y, w, h)` — rectangle solide.
-- `fullcircle(cx, cy, r, color?)` — cercle plein. `color` est optionnel et accepte tout nom de couleur ou valeur hexadécimale.
-- `fullarc(cx, cy, r, start_deg, end_deg, color?)` — secteur plein. `color` est optionnel et accepte tout nom de couleur ou valeur hexadécimale.
+- `fullrectangle(x, y, w, h[, color])` — rectangle solide.
+- `fullcircle(cx, cy, r[, color])` — cercle plein. `color` est optionnel et accepte tout nom de couleur ou valeur hexadécimale.
+- `fullellipse(cx, cy, rx, ry[, color])` — ellipse pleine, avec le rayon horizontal `rx` et le rayon vertical `ry`. `fulloval` est un alias anglais (API version 2).
+- `fullarc(cx, cy, r, start_deg, end_deg[, color])` — secteur plein. `color` est optionnel et accepte tout nom de couleur ou valeur hexadécimale.
 - `dot(x, y, color?)` — un point solide à l'opacité standard du crayon (85 %), en utilisant la largeur du crayon courant. `color` est optionnel.
 - `plot(x, y, color?)` — alias de `dot` (conservé pour compatibilité).
-- `blot(x, y)` — une marque de pinceau pâle avec le crayon courant. Répète-la pour construire tes propres traits texturés ; `line`, `circle` et `arc` sont faits de séquences de ces marques. (C'était l'ancien comportement de `plot`.)
-- `floodfill(x, y)` — remplit la région contiguë.
+- `blot(x, y[, color])` — une marque de pinceau pâle avec le crayon courant. Répète-la pour construire tes propres traits texturés ; `line`, `circle` et `arc` sont faits de séquences de ces marques. (C'était l'ancien comportement de `plot`.)
+- `floodfill(x, y[, color])` — remplit la région contiguë.
 - `clear([color])` — efface la page courante, en la remplissant optionnellement d'une couleur.
 
 ## Crayon
@@ -133,6 +135,7 @@ Priorité des couleurs : une `color` de table d'options, puis une couleur positi
 - `mouse.window()` — retourne `x, y` en pixels de fenêtre.
 - `mousedown(btn)` — vrai pendant que le bouton est enfoncé (`left`, `right`, `middle`).
 - `mouseclick(btn)` — vrai à l'étape où le bouton est cliqué.
+- `cursor(name)` — choisit le pointeur de la souris (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` restaure `default` ; `none` le cache. **Nécessite `-- version 2`.**
 
 Noms de touches : `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ÉCHAP est réservé au retournement de la page et n'est pas transmis aux scripts.
 
@@ -283,7 +286,7 @@ La musique se met automatiquement en pause lorsque la fenêtre perd le focus (si
 
 - `playmusic(path)` — charge et joue un fichier de musique. Les chemins relatifs sont résolus à côté du script ; voir la section Chemins de fichiers.
 - `playsound(id or path)` — joue un id de son ou charge et joue un fichier. Lorsqu'un chemin est fourni, il est résolu à côté du script ; voir la section Chemins de fichiers.
-- `playnote(note, duration?, volume?)` — joue une note (nombre en Hz ou nom comme "C4"); durée par défaut 0,3 s, volume par défaut 1,0 (0–1).
+- `playnote(note, duration?, volume?, attack?, release?)` — joue une note (nombre en Hz ou nom comme "C4"); durée par défaut 0,3 s, volume par défaut 1,0 (0–1). La version 2 de l'API ajoute les temps d'enveloppe facultatifs `attack` et `release`, en secondes : la note apparaît pendant `attack` et disparaît pendant les `release` dernières secondes, en gardant le volume maximal entre les deux. `attack` vaut 0,01 s par défaut et `release` le reste de la note. Fournir l'un ou l'autre en version 1 est une erreur.
 
 ## Manette
 

@@ -105,6 +105,24 @@
         <string>cram</string>
       </array>
     </dict>
+    <dict>
+      <key>CFBundleTypeName</key>
+      <string>Crayon Application</string>
+      <key>CFBundleTypeRole</key>
+      <string>Editor</string>
+      <key>LSHandlerRank</key>
+      <string>Owner</string>
+      <key>CFBundleTypeIconFile</key>
+      <string>crayon.icns</string>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>com.example.crayon.crapp</string>
+      </array>
+      <key>CFBundleTypeExtensions</key>
+      <array>
+        <string>crapp</string>
+      </array>
+    </dict>
   </array>
   <key>UTExportedTypeDeclarations</key>
   <array>
@@ -146,6 +164,25 @@
         </array>
         <key>public.mime-type</key>
         <string>application/x-crayon-cram</string>
+      </dict>
+    </dict>
+    <dict>
+      <key>UTTypeIdentifier</key>
+      <string>com.example.crayon.crapp</string>
+      <key>UTTypeDescription</key>
+      <string>Crayon Application</string>
+      <key>UTTypeConformsTo</key>
+      <array>
+        <string>public.data</string>
+      </array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key>
+        <array>
+          <string>crapp</string>
+        </array>
+        <key>public.mime-type</key>
+        <string>application/x-crayon-crapp</string>
       </dict>
     </dict>
   </array>

@@ -1142,8 +1142,10 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "menu.file" => "File",
         "menu.new_crayon" => "New Crayon",
         "menu.new_lua" => "New Lua",
+        "menu.new_crapp" => "New Application…",
         "menu.open" => "Open…",
         "menu.import_cram" => "Import Cram…",
+        "menu.import_files" => "Import Files…",
         "menu.export_cram" => "Export Cram…",
         "menu.save" => "Save",
         "menu.save_as" => "Save As…",
@@ -1177,6 +1179,63 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "menu.sound" => "Sound",
         "menu.animation" => "Animation",
         "menu.others" => "Others",
+        "dialogs.filter_crapp" => "Crayon Application",
+        "crapp.window_title" => "Crayon Application",
+        "crapp.project" => "Project",
+        "crapp.details" => "Application Details",
+        "crapp.new_folder" => "New Folder",
+        "crapp.import_files" => "Import Files…",
+        "crapp.rename" => "Rename…",
+        "crapp.delete" => "Delete",
+        "crapp.set_icon" => "Set as Icon",
+        "crapp.move" => "Move…",
+        "crapp.choose" => "Choose…",
+        "crapp.clear" => "Clear",
+        "crapp.save" => "Save",
+        "crapp.cancel" => "Cancel",
+        "crapp.dont_save" => "Don't Save",
+        "crapp.api_version" => "API version",
+        "crapp.id" => "Identifier",
+        "crapp.name" => "Name",
+        "crapp.version" => "Version",
+        "crapp.description" => "Description",
+        "crapp.license" => "License",
+        "crapp.min_host" => "Minimum host",
+        "crapp.tags" => "Tags",
+        "crapp.authors" => "Authors",
+        "crapp.add_author" => "Add Author",
+        "crapp.entry" => "Entry file",
+        "crapp.icon" => "Icon",
+        "crapp.created" => "Created",
+        "crapp.modified" => "Modified",
+        "crapp.localization" => "Localization",
+        "crapp.add_localization" => "Add Localization",
+        "crapp.remove_localization" => "Remove Localization",
+        "crapp.default_language" => "Default language",
+        "crapp.supported_languages" => "Supported languages",
+        "crapp.add_language_entry" => "Add Language Entry",
+        "crapp.remove" => "Remove",
+        "crapp.unknown_identifier" => "Unknown identifier",
+        "crapp.host_pins" => "The host pins this value.",
+        "crapp.editor_maintains" => "The editor maintains this value.",
+        "crapp.help_id" => "A stable identifier such as com.example.game.",
+        "crapp.help_name" => "The name players see.",
+        "crapp.help_version" => "The application version, such as 1.0.0.",
+        "crapp.help_description" => "A short sentence about the application.",
+        "crapp.help_license" => "Optional license text.",
+        "crapp.help_min_host" => "Optional minimum Crayon version, such as 1.0.0.",
+        "crapp.help_tags" => "Optional words that describe the application.",
+        "crapp.help_authors" => "People who made the application.",
+        "crapp.help_entry" => "The file that starts the application.",
+        "crapp.help_icon" => "An image shown for the application.",
+        "crapp.choose_entry" => "Choose Entry File",
+        "crapp.choose_icon" => "Choose Icon",
+        "crapp.new_folder_prompt" => "Folder name",
+        "crapp.rename_prompt" => "New name",
+        "crapp.delete_title" => "Delete Entry",
+        "crapp.delete_message" => "Delete '{path}'?",
+        "crapp.clear_reference" => "Clear Reference and Delete",
+        "crapp.status_unreferenced" => "{count} unreferenced file(s)",
         "picker.title" => "Color Picker",
         "picker.color_by_name" => "Color by Name",
         "picker.search" => "Search",
@@ -1396,6 +1455,9 @@ pub fn english_error(key: &str) -> Option<&'static str> {
         "api.arg.string" => "argument {pos} ({name}) must be a string (got {got})",
         "api.arg.finite" => "argument ({name}) must be a finite number between -1e9 and 1e9",
         "api.color.unknown" => "unknown color '{name}' (use an X11 name or #RGB/#RRGGBB)",
+        "api.cursor.unknown" => {
+            "unknown cursor '{name}' (use default, pointer, text, crosshair, move, wait, progress, help, notallowed, grab, grabbing, ewresize, nsresize, neswresize, nwseresize, colresize, rowresize, allresize, or none)"
+        }
         "api.color.hex" => "invalid hex color '{value}' (use #RGB or #RRGGBB)",
         "api.polygon.pairs" => "expected x,y pairs but got {count} numbers",
         "api.polygon.min" => "needs at least 3 points as x,y pairs (6 numbers), got {count}",
@@ -1438,6 +1500,12 @@ pub fn english_error(key: &str) -> Option<&'static str> {
         }
         "api.playnote.type" => "note must be a name or frequency (got {got})",
         "api.playnote.range" => "note '{name}' is out of range",
+        "api.playnote.envelope" => {
+            "envelope {name} must be a finite number of seconds of 0 or more (got {n})"
+        }
+        "api.playnote.envelope_version" => {
+            "note envelopes (attack and release) require API version 2"
+        }
         "audio.open" => "cannot open {what} '{path}': {detail}",
         "audio.not_regular" => "cannot open {what} '{path}': not a regular file",
         "audio.too_large" => "{what} '{path}' is too large (limit {limit} bytes)",
@@ -1515,6 +1583,8 @@ mod tests {
         assert_eq!(french.key_name("espace"), "space");
         assert_eq!(french.style_name("gras"), "bold");
         assert_eq!(french.localized_keyword("end"), "fin");
+        assert_eq!(french.localized_command("cursor"), "curseur");
+        assert_eq!(french.canonical_command("curseur"), Some("cursor"));
     }
 
     #[test]
@@ -1782,7 +1852,17 @@ file = "Dossier"
             "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
         ] {
             let locale = registry.resolve(code).expect("locale");
-            for topic in ["line", "circle", "dot", "pen", "drawtext", "key"] {
+            for topic in [
+                "line",
+                "circle",
+                "ellipse",
+                "fullellipse",
+                "dot",
+                "pen",
+                "drawtext",
+                "key",
+                "cursor",
+            ] {
                 let word = locale.localized_command(topic);
                 assert_eq!(
                     locale.canonical_topic(word),

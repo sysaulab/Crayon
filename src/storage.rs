@@ -129,6 +129,18 @@ pub fn create_default_script(
     create_unique_script(&dir, language.extension(), source)
 }
 
+/// Create a new unique `.crapp` application in `Documents/Crayon` with the
+/// caller-supplied archive bytes. Existing files are never overwritten.
+pub fn create_unique_application(bytes: &[u8]) -> Result<PathBuf, String> {
+    let dir = ensure_scripts_dir()?;
+    let (path, mut file) = reserve_unique(&dir, "untitled", "crapp")?;
+    if let Err(error) = file.write_all(bytes) {
+        let _ = fs::remove_file(&path);
+        return Err(format!("cannot write '{}': {error}", path.display()));
+    }
+    Ok(path)
+}
+
 fn create_unique_script(dir: &Path, extension: &str, source: &str) -> Result<PathBuf, String> {
     fs::create_dir_all(dir)
         .map_err(|error| format!("cannot create '{}': {error}", dir.display()))?;

@@ -1,17 +1,25 @@
 Version 1.0.0-
 
-	- First wave of development
+	- Frantic vibe hacking
 
 Version 1.1.0
 
-	- Language freeze
+	- APIv1 freeze
 
 Version 1.1.1
 
-	- First release
+	- First stable release
 
 Version 1.2.0
 
-	- Added language to APIv2
+	- Added language() to APIv2
 	- Fixed the out-of-sandbox file loading by asking for folder access permission.
-	- 
+	- Added optional color arguments to line, blot, circle, arc, rectangle, polygon, fullrectangle and floodfill.
+	- Added ellipse and fullellipse drawing commands to APIv2; oval and fulloval are English aliases.
+	- Added the cursor command to APIv2; cursor("none") hides the pointer.
+	- Added optional attack and release envelope times to playnote in APIv2; without them the note keeps its historical linear fade.
+	- Added color emoji through the embedded Noto Color Emoji font (COLRv1): emoji draw in their own colors in the drawing API and the editor, with ZWJ families, flags, keycaps, and skin tones shaped as one cluster.
+	- Added Chinese, Japanese, and Korean support through embedded Noto Sans SC/JP/KR fallback fonts in the drawing API, editor, and UI windows.
+	- Added examples/games/Emoji.lua, an interactive color-emoji showcase.
+	- Added copy functionality to error panel in the editor
+	- Added the .crapp application container and a macOS application editor, with a manifest prelude and a structured project/details UI.

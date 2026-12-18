@@ -715,7 +715,9 @@ fn export_script_core(script: &Path, destination: &Path) -> Result<ExportOutcome
         if crate::file_ops::same_file(&asset, destination) {
             continue;
         }
-        if asset_name.to_ascii_lowercase().ends_with(".cram") {
+        if asset_name.to_ascii_lowercase().ends_with(".cram")
+            || asset_name.to_ascii_lowercase().ends_with(".crapp")
+        {
             continue;
         }
         validate_flat_name(asset_name)?;

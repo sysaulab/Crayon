@@ -22,9 +22,10 @@ version and custom vocabulary:
 ```
 
 - `-- version <n>` selects the frozen API surface. Versions 1 and 2 are
-  supported; no version means version 1. Version 2 adds the `language()` call;
-  in version 1 `language` is not reserved and can be an ordinary variable.
-  Unknown versions are compile errors.
+  supported; no version means version 1. Version 2 adds the `language()` and
+  `cursor()` calls and the `ellipse`/`fullellipse` commands (with
+  `oval`/`fulloval` English aliases); in version 1 those names are not reserved
+  and can be ordinary variables. Unknown versions are compile errors.
 - `-- translate <canonical> <word>` gives a keyword, primary command, or
   argument-value word a single-token custom spelling. Custom words are NFC,
   lowercase, and free of whitespace and punctuation; they are reserved and
@@ -135,7 +136,11 @@ end = "fin"
 pen = "crayon"
 line = "ligne"
 circle = "cercle"
-# ... `plot` is a legacy English alias and is not localized
+ellipse = "ellipse"
+fullellipse = "ellipsepleine"
+cursor = "curseur"
+# ... `plot`, `rect`, `fullrect`, `oval` and `fulloval` are legacy English
+# aliases and are not localized
 
 [values.keys]           # localized -> canonical
 espace = "space"
@@ -174,6 +179,14 @@ flat = """...flat .crayon reference..."""
 name = "cercle"
 aliases = []
 text = """..."""
+[help.topics.ellipse]
+name = "ellipse"
+aliases = []
+text = """..."""
+[help.topics.cursor]
+name = "curseur"
+aliases = []
+text = """..."""
 
 [starter]
 crayon = """
@@ -203,8 +216,8 @@ Rules:
   should match the English template.
 - A non-English locale without a starter gets a directive-only starter rather
   than English code.
-- Colors, note names, table API member names, and option keys are not
-  localized and remain canonical English.
+- Colors, note names, cursor names, table API member names, and option keys are
+  not localized and remain canonical English.
 - The editor's Insert menu categories and color-window labels live in
   `[app.menu]` and `[app.picker]`. Its Language, Graphics, Sound, Animation,
   and Others item labels are code words from the document's script vocabulary,

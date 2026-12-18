@@ -24,6 +24,33 @@ fn clamp_finite(value: f32, min: f32, max: f32, default: f32) -> f32 {
     }
 }
 
+/// Optional attack/release envelope for `playnote` (API version 2).
+///
+/// `attack` is the fade-in time and `release` the fade-out time, both in
+/// seconds. A missing release falls back to the rest of the note, so the
+/// historical linear fade is preserved.
+#[derive(Clone, Copy, Debug)]
+pub struct NoteEnvelope {
+    pub attack: f32,
+    pub release: Option<f32>,
+}
+
+/// Amplitude of a synthesized note at `t` seconds, holding full volume between
+/// the attack and the release and reaching zero at the end of `duration`.
+fn note_envelope(t: f32, duration: f32, attack: f32, release: f32) -> f32 {
+    if attack > 0.0 && t < attack {
+        return (t / attack).clamp(0.0, 1.0);
+    }
+    let release_start = (duration - release).max(attack);
+    if t < release_start {
+        return 1.0;
+    }
+    if release <= 0.0 {
+        return 0.0;
+    }
+    ((duration - t) / (duration - release_start)).clamp(0.0, 1.0)
+}
+
 fn effective_music_volume(inner: &AudioInner) -> f32 {
     (inner.music_volume * inner.master_music_volume)
         .clamp(config::MIN_SOUND_VOLUME, config::MAX_SOUND_VOLUME)
@@ -980,7 +1007,7 @@ impl AudioEngine {
         }
     }
 
-    pub fn play_note(&self, freq: f32, duration: f32, volume: f32) {
+    pub fn play_note(&self, freq: f32, duration: f32, volume: f32, envelope: Option<NoteEnvelope>) {
         if !freq.is_finite() || freq <= 0.0 {
             return;
         }
@@ -1001,16 +1028,21 @@ impl AudioEngine {
             config::MAX_NOTE_VOLUME,
             config::DEFAULT_SOUND_VOLUME,
         );
-        let attack = config::NOTE_ATTACK;
+        let attack = envelope
+            .map(|e| e.attack)
+            .unwrap_or(config::NOTE_ATTACK)
+            .clamp(0.0, duration);
+        // Without an explicit release, fade linearly over whatever is left of
+        // the note, which is the historical `playnote` shape.
+        let release = envelope
+            .and_then(|e| e.release)
+            .unwrap_or(duration - attack)
+            .clamp(0.0, duration);
         let n = (sr as f32 * duration) as usize;
         let mut samples = Vec::with_capacity(n);
         for i in 0..n {
             let t = i as f32 / sr as f32;
-            let env = if t < attack {
-                t / attack
-            } else {
-                (1.0 - (t - attack) / (duration - attack)).max(0.0)
-            };
+            let env = note_envelope(t, duration, attack, release);
             // Amplitude stays at unity here; `volume` is applied once through
             // the sink below, exactly as sample playback does. Baking it into
             // the buffer as well would square the requested volume.
@@ -1054,6 +1086,23 @@ mod tests {
 
         let empty = b"MThd\x00\x00\x00\x06\x00\x00\x00\x00\x00\x60";
         assert!(validate_midi_chunks(empty).is_ok());
+    }
+
+    #[test]
+    fn note_envelope_attacks_holds_and_releases() {
+        // Fade in over 0.1 s, hold, fade out over the last 0.2 s.
+        assert!((note_envelope(0.0, 1.0, 0.1, 0.2)).abs() < 1e-6);
+        assert!((note_envelope(0.05, 1.0, 0.1, 0.2) - 0.5).abs() < 1e-6);
+        assert!((note_envelope(0.5, 1.0, 0.1, 0.2) - 1.0).abs() < 1e-6);
+        assert!((note_envelope(0.9, 1.0, 0.1, 0.2) - 0.5).abs() < 1e-6);
+        assert!(note_envelope(1.0, 1.0, 0.1, 0.2).abs() < 1e-6);
+
+        // The historical shape fades linearly over the rest of the note.
+        assert!((note_envelope(0.5, 1.0, 0.1, 0.9) - 0.5 / 0.9).abs() < 1e-5);
+        // No release keeps full volume until the buffer ends.
+        assert!((note_envelope(0.9, 1.0, 0.05, 0.0) - 1.0).abs() < 1e-6);
+        // An instant attack starts at full volume.
+        assert!((note_envelope(0.0, 1.0, 0.0, 0.2) - 1.0).abs() < 1e-6);
     }
 
     #[test]

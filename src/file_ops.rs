@@ -365,7 +365,10 @@ fn delete_impl(path: &Path) -> Result<DeleteOutcome, FileOpError> {
             !asset
                 .extension()
                 .and_then(|extension| extension.to_str())
-                .is_some_and(|extension| extension.eq_ignore_ascii_case("cram"))
+                .is_some_and(|extension| {
+                    extension.eq_ignore_ascii_case("cram")
+                        || extension.eq_ignore_ascii_case("crapp")
+                })
         })
         .collect();
     match fs::remove_file(path) {

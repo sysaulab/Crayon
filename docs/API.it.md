@@ -122,11 +122,12 @@ segmenti e le forme piene vengono ritagliati sulla tela, quindi valori molto
 grandi non possono bloccare l'app; disegnano semplicemente la loro porzione
 visibile.
 
-- `line(x1, y1, x2, y2)` — linea retta con la penna corrente.
-- `arc(cx, cy, r, start_deg, end_deg)` — arco. 0° è a destra, 90° in basso.
-- `circle(cx, cy, r)` — contorno del cerchio.
-- `rectangle(x, y, w, h)` — contorno del rettangolo.
-- `polygon(x1, y1, x2, y2, x3, y3, ...)` — contorno di un poligono chiuso
+- `line(x1, y1, x2, y2[, color])` — linea retta con la penna corrente.
+- `arc(cx, cy, r, start_deg, end_deg[, color])` — arco. 0° è a destra, 90° in basso.
+- `circle(cx, cy, r[, color])` — contorno del cerchio.
+- `ellipse(cx, cy, rx, ry[, color])` — contorno dell'ellisse, con il raggio orizzontale `rx` e il raggio verticale `ry`. `oval` è un alias inglese (API versione 2).
+- `rectangle(x, y, w, h[, color])` — contorno del rettangolo.
+- `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — contorno di un poligono chiuso
   passante per i punti; i punti consecutivi sono uniti e l'ultimo si ricollega al
   primo. Richiede almeno 3 coppie `(x, y)` e un numero pari di argomenti.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — poligono pieno con la
@@ -135,18 +136,19 @@ visibile.
   Servono almeno 3 coppie `(x, y)`. `color` è facoltativo e accetta qualsiasi
   nome di colore o valore esadecimale; per impostazione predefinita usa il colore
   della penna attiva.
-- `fullrectangle(x, y, w, h)` — rettangolo pieno.
-- `fullcircle(cx, cy, r, color?)` — cerchio pieno. `color` è facoltativo e
+- `fullrectangle(x, y, w, h[, color])` — rettangolo pieno.
+- `fullcircle(cx, cy, r[, color])` — cerchio pieno. `color` è facoltativo e
   accetta qualsiasi nome di colore o valore esadecimale.
-- `fullarc(cx, cy, r, start_deg, end_deg, color?)` — settore pieno. `color` è
+- `fullellipse(cx, cy, rx, ry[, color])` — ellisse piena, con il raggio orizzontale `rx` e il raggio verticale `ry`. `fulloval` è un alias inglese (API versione 2).
+- `fullarc(cx, cy, r, start_deg, end_deg[, color])` — settore pieno. `color` è
   facoltativo e accetta qualsiasi nome di colore o valore esadecimale.
 - `dot(x, y, color?)` — un punto pieno all'opacità standard della cera (85%),
   usando la larghezza della penna corrente. `color` è facoltativo.
 - `plot(x, y, color?)` — alias di `dot` (mantenuto per compatibilità).
-- `blot(x, y)` — un tenue timbro del pennello con la penna corrente. Ripetilo per
+- `blot(x, y[, color])` — un tenue timbro del pennello con la penna corrente. Ripetilo per
   costruire i tuoi tratti texturizzati; `line`, `circle` e `arc` sono costruiti da
   sequenze di questi. (Questo era il vecchio comportamento di `plot`.)
-- `floodfill(x, y)` — riempie una regione contigua.
+- `floodfill(x, y[, color])` — riempie una regione contigua.
 - `clear([color])` — cancella la pagina corrente, eventualmente riempiendola con
   un colore.
 
@@ -248,6 +250,7 @@ il colore della penna attiva.
 - `mouse.window()` — restituisce `x, y` in pixel della finestra.
 - `mousedown(btn)` — vero mentre è tenuto premuto (`left`, `right`, `middle`).
 - `mouseclick(btn)` — vero nel passo in cui viene cliccato.
+- `cursor(name)` — sceglie il puntatore del mouse (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` ripristina `default`; `none` lo nasconde. **Richiede `-- version 2`.**
 
 Nomi dei tasti: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`,
 `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC è riservato al giro
@@ -499,8 +502,13 @@ silenzio; `music.playing()` resta allora falso.
 - `playsound(id or path)` — riproduce un id di suono oppure carica e riproduce un
   file. Quando viene fornito un percorso, viene risolto accanto allo script;
   vedi la sezione Percorsi dei file.
-- `playnote(note, duration?, volume?)` — riproduce una nota (numero in Hz o
+- `playnote(note, duration?, volume?, attack?, release?)` — riproduce una nota (numero in Hz o
   nome come `"C4"`); durata predefinita 0,3 s, volume predefinito 1,0 (0–1).
+  L'API versione 2 aggiunge i tempi di inviluppo opzionali `attack` e `release`
+  in secondi: la nota entra in `attack` ed esce negli ultimi `release` secondi,
+  mantenendo il volume pieno nel mezzo. `attack` vale 0,01 s per impostazione
+  predefinita e `release` il resto della nota. Passare uno dei due nella
+  versione 1 è un errore.
 
 ## Gamepad
 

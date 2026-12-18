@@ -2,13 +2,15 @@ pub const HELP_TEXT: &str = r##"
 Crayon API reference
 
 DRAWING
-  line(x1,y1,x2,y2)    circle(cx,cy,r)    dot(x,y)
-  rectangle(x,y,w,h)   fullrectangle(x,y,w,h)  arc(cx,cy,r,a0,a1)   -- degrees
-  polygon(x1,y1, x2,y2, x3,y3, ...)   closed outline
+  line(x1,y1,x2,y2[,color])    circle(cx,cy,r[,color])    dot(x,y[,color])
+  rectangle(x,y,w,h[,color])   fullrectangle(x,y,w,h[,color])
+  arc(cx,cy,r,a0,a1[,color])   -- degrees
+  ellipse(cx,cy,rx,ry[,color]) fullellipse(cx,cy,rx,ry[,color])
+  polygon(x1,y1, x2,y2, x3,y3, ...[,color])   closed outline
   fullpolygon(x1,y1, x2,y2, ...[,color])   filled polygon
-  blot(x,y)            one faint stamp (build your own strokes)
-  plot(x,y)            alias for dot
-  floodfill(x,y)
+  blot(x,y[,color])    one faint stamp (build your own strokes)
+  plot(x,y[,color])    alias for dot
+  floodfill(x,y[,color])
   clear([color])
 
 PEN
@@ -18,9 +20,11 @@ PEN
   pen("red", 8)     set color and width
   thickness(8)      set width 1..24
 
-TEXT  (embedded Noto Sans Mono)
+TEXT  (embedded Noto Sans Mono + SC/JP/KR CJK + Noto Color Emoji)
   drawtext("hello")       terminal print; advances down the page
   drawtext("hi", "bold", "red")
+  drawtext("Hi 😀🇨🇦")     color emoji are shaped and use their own palette
+  drawtext("你好 こんにちは 안녕하세요")  Han=SC, kana=JP, Hangul=KR
   text.print(str[,opts])  draw at cursor, advance horizontally
   text.println([str])     print then move to the next line
   text.draw(str,x,y[,opts])  draw without moving the cursor
@@ -35,7 +39,7 @@ TEXT  (embedded Noto Sans Mono)
          color="red"}
   styles: bold italic thin light medium semibold heavy black
           condensed expanded underline
-  color defaults to the active pen color.
+  color defaults to the active pen color and does not tint emoji.
 
 FLIPBOOK  (double buffering)
   flipon()         start double-buffering at the current fps (default 24)
@@ -122,6 +126,7 @@ EDITOR  (back of the page; ESC flips between drawing and editor)
 WINDOW & SCREEN
   mouse()                   cursor in canvas pixels
   mouse.window()            cursor in window pixels
+  cursor(name)              pointer style; cursor() resets; none hides
   window.width()/height()   client area, physical pixels
   window.scale()            DPI scale factor
   window.focused()
@@ -144,30 +149,33 @@ pub fn help_text() -> &'static str {
 
 pub fn help_topic_text(topic: &str) -> Option<&'static str> {
     let text = match topic {
-        "line" => "line(x1, y1, x2, y2)\n  Draw a straight line with the current pen.\n  Pacing applies: the crayon crawls along the line.",
-        "circle" => "circle(cx, cy, r)\n  Draw a circle outline (not filled).\n  Use fullrectangle for solid areas.",
-        "arc" => "arc(cx, cy, r, start_deg, end_deg)\n  0° is right, 90° is down. Example:\n    arc(400, 300, 200, 0, 180)  -- bottom half",
-        "rectangle" => "rectangle(x, y, w, h)\n  Rectangle outline. Origin is top-left.",
-        "polygon" => "polygon(x1, y1, x2, y2, x3, y3, ...)\n  Closed outline through the points: consecutive points are joined\n  and the last one connects back to the first. Needs at least 3\n  points and an even number of arguments.\n  Example:\n    polygon(400, 100, 700, 500, 100, 500)",
+        "line" => "line(x1, y1, x2, y2[, color])\n  Draw a straight line with the current pen. Color defaults to the pen.\n  Pacing applies: the crayon crawls along the line.",
+        "circle" => "circle(cx, cy, r[, color])\n  Draw a circle outline (not filled). Color defaults to the pen.\n  Use fullcircle or fullellipse for solid areas.",
+        "ellipse" | "oval" => "ellipse(cx, cy, rx, ry[, color])\n  Draw an ellipse outline (not filled). rx is the horizontal radius and\n  ry the vertical radius; color defaults to the pen. oval() is an alias.\n  Use fullellipse for solid areas.",
+        "arc" => "arc(cx, cy, r, start_deg, end_deg[, color])\n  0° is right, 90° is down. Color defaults to the pen. Example:\n    arc(400, 300, 200, 0, 180)  -- bottom half",
+        "rectangle" => "rectangle(x, y, w, h[, color])\n  Rectangle outline. Origin is top-left; color defaults to the pen.",
+        "polygon" => "polygon(x1, y1, x2, y2, x3, y3, ...[, color])\n  Closed outline through the points: consecutive points are joined\n  and the last one connects back to the first. Needs at least 3\n  points and an even number of arguments. Color defaults to the pen.\n  Example:\n    polygon(400, 100, 700, 500, 100, 500)",
         "fullpolygon" => "fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])\n  Filled polygon through the points (even-odd rule). Spans fill solid,\n  like fullrectangle. Needs at least 3 points; color defaults to the active\n  pen color.\n  Example:\n    fullpolygon(400, 100, 700, 500, 100, 500, 'coral')",
-        "fullrectangle" | "fullrect" | "fill_rect" => "fullrectangle(x, y, w, h)\n  Solid rectangle. Rows are filled directly.",
-        "floodfill" => "floodfill(x, y)\n  Fill the contiguous area around (x,y) whose color matches\n  the pixel at (x,y). Uses a 40-unit tolerance.",
+        "fullellipse" | "fulloval" => "fullellipse(cx, cy, rx, ry[, color])\n  Solid ellipse. rx is the horizontal radius and ry the vertical radius;\n  color defaults to the pen. fulloval() is an alias.\n  Example:\n    fullellipse(400, 300, 100, 60, 'coral')",
+        "fullrectangle" | "fullrect" | "fill_rect" => "fullrectangle(x, y, w, h[, color])\n  Solid rectangle. Rows are filled directly; color defaults to the pen.",
+        "floodfill" => "floodfill(x, y[, color])\n  Fill the contiguous area around (x,y) whose color matches\n  the pixel at (x,y). Uses a 40-unit tolerance; color defaults to the pen.",
         "dot" => "dot(x, y[, color])\n  One solid dot at standard opacity (85%), using the current pen width.\n  plot(x, y[, color]) is an alias. For textured strokes, use blot().",
         "plot" => "plot(x, y[, color])\n  Alias for dot().",
-        "blot" => "blot(x, y)\n  One faint brush stamp. line(), circle() and arc() are built from\n  sequences of these; call it repeatedly to build your own strokes.",
+        "blot" => "blot(x, y[, color])\n  One faint brush stamp. line(), circle(), arc() and ellipse() are built\n  from sequences of these; call it repeatedly to build your own strokes.",
         "colors" => "Colors\n  Any X11 name (red, skyblue, light goldenrod yellow, gray42, ...)\n  or hex (#f00, #FF0000). The table is assets/x11-colors.txt;\n  set CRAYON_COLORS=/path/to/file to override it.\n  Unknown names and bad hex raise an error.",
         "reset" => "canvas.reset(w, h)\n  Resize all pages to w×h and clear. Each dimension must be\n  1..4096. The canvas is scaled to the window.",
         "savepng" => "savepng(\"out.png\")\n  Save the current page to a PNG. Paper texture is not\n  included — just the crayon layer on white.",
+        "cursor" => "cursor(name)\n  Set the mouse pointer style on the drawing side. Names:\n  default, pointer, text, crosshair, move, wait, progress, help,\n  notallowed, grab, grabbing, ewresize, nsresize, neswresize,\n  nwseresize, colresize, rowresize, allresize, none.\n  cursor() restores default; none hides the pointer.\n  Requires API version 2.",
         "flipon" => "flipon([fps])\n  Enable double-buffering. All draw calls target a back buffer\n  that isn't displayed until flip() is called. Pacing is bypassed:\n  the frame is drawn as fast as possible.\n  Default frame rate is 24 fps; pass a number to override:\n    flipon(60)",
         "flip" => "flip()\n  Present the back buffer. A fresh blank back buffer is allocated\n  for the next frame, and the script yields until one interval\n  (1 / fps seconds) has elapsed. A script that runs more than 2 seconds\n  without yielding (for example, a loop that never calls flip()) is\n  stopped with an error. The event loop sleeps via\n  ControlFlow::WaitUntil in the meantime — no spin, no drift.",
         "flipoff" => "flipoff()\n  Exit flipbook mode. The last presented frame becomes the working\n  canvas, and normal single-buffered drawing resumes.",
         "fps" => "fps(n)\n  Set the flipbook frame rate to n (1..240). Affects the current\n  session and any subsequent flipon() that doesn't override it.\n  To set the rate at startup, prefer flipon(n).",
         "flipbook" => "flipbook — double-buffered frame-by-frame drawing\n\n  flipon()       start at the current fps (default 24)\n  flipon(60)     ...or pick a frame rate now\n  flip()          present frame; waits for next deadline to resume\n  flipoff()      exit\n\n  A script is stopped with an error after 2 seconds without a yield,\n  so an animation loop must call flip().\n\n  Example:\n    flipon(30)\n    for i=1,60 do\n      circle(400, 300, i*5)\n      flip()\n    end\n    flipoff()",
-        "text" => "text — embedded Noto Sans Mono variable font\n\n  drawtext(str[, attributes[, color]])\n    Terminal-style print: draws at the text cursor and moves to the next\n    line. Defaults to the active pen color.\n  text.print / println / draw / at / newline / pos / attributes\n  text.reset / measure\n  attributes: { size, weight, width, italic, underline, line_height,\n                letter_spacing, color }\n  styles: bold italic thin light medium semibold heavy black\n          condensed expanded underline\n  .crayon scripts use the flat drawtext command; text.* is Lua-only.\n  Note: `black` is a style keyword, so use #000000 for the color when the\n  second drawtext argument is ambiguous.",
-        "drawtext" => "drawtext(text[, attributes[, color]])\n  Prints terminal-style at the current text cursor, then advances to the\n  next line. Color defaults to the active pen color.\n  .crayon examples:\n    drawtext Hello\n    drawtext \"Game Over\" bold red\n    drawtext \"Subtitle\" #00ffaa\n    drawtext \"Bold italic\" \"bold italic\"\n  In Lua, attributes may also be a table; see help(\"text\").",
+        "text" => "text — embedded Noto Sans Mono + SC/JP/KR CJK + Color Emoji\n\n  drawtext(str[, attributes[, color]])\n    Terminal-style print: draws at the text cursor and moves to the next\n    line. Defaults to the active pen color.\n  text.print / println / draw / at / newline / pos / attributes\n  text.reset / measure\n  attributes: { size, weight, width, italic, underline, line_height,\n                letter_spacing, color }\n  styles: bold italic thin light medium semibold heavy black\n          condensed expanded underline\n  CJK fallback: Han uses SC, kana uses JP, Hangul uses KR.\n  weight applies to CJK; width does not.\n  Emoji use their own colors; color applies to mono text and underlines.\n  Sequences such as 😀, 👨‍👩‍👧‍👦, 🇨🇦, and 1️⃣ are shaped as one unit.\n  © stays text; add U+FE0F (©️) for color presentation.\n  .crayon scripts use the flat drawtext command; text.* is Lua-only.\n  Note: `black` is a style keyword, so use #000000 for the color when the\n  second drawtext argument is ambiguous.",
+        "drawtext" => "drawtext(text[, attributes[, color]])\n  Prints terminal-style at the current text cursor, then advances to the\n  next line. Color defaults to the active pen color; emoji keep their own\n  palette.\n  .crayon examples:\n    drawtext Hello\n    drawtext \"Game Over\" bold red\n    drawtext \"Subtitle\" #00ffaa\n    drawtext \"Bold italic\" \"bold italic\"\n    drawtext \"Hi 😀🇨🇦\"\n    drawtext \"你好 こんにちは 안녕하세요\"\n  In Lua, attributes may also be a table; see help(\"text\").",
         "menu" => "menu — native menu bar (Lua only)\n\n  local tools = menu.add(\"Tools\")\n  menu.item(tools, \"Red ink\", { on_click = function() pen(\"red\") end })\n  menu.separator(tools)\n  local grid = false\n  local grid_item\n  grid_item = menu.item(tools, \"Show grid\", {\n    checked = grid,\n    on_click = function()\n      grid = not grid\n      menu.set_checked(grid_item, grid)\n    end,\n  })\n\n  menu.add(title[, items])          top-level menu -> handle\n  menu.submenu(parent, title[, items])  nested menu -> handle\n  menu.item(parent, label, opts?)   entry -> handle\n  menu.separator(parent)            divider -> handle\n  menu.remove(handle)               remove an entry (and its children)\n  menu.clear()                      remove every script menu\n  menu.set_enabled / set_checked / set_label\n\n  opts: on_click, enabled (default true), checked (makes a check item),\n        accelerator/shortcut (\"Ctrl+S\", \"Shift+Alt+K\", \"CmdOrCtrl+Q\").\n  items: an array of labels, \"-\" separators, and option tables.\n\n  Callbacks run between frames, so they can draw and change menus.\n  canvas.reset() clears script menus. .crayon deliberately has no objects,\n  so the menu API is available only from Lua.",
         "music" => "music — background songs\n\n  music.load(\"song.mid\")\n  music.loop(true)\n  music.play()\n  music.pause() / music.stop()\n  music.tempo(1.0) / music.volume(0.7)\n  music.playing() -> true/false",
-        "sound" => "sound — sound effects and recorder notes\n\n  local s = sound.load(\"pop.wav\")\n  sound.play(s, { volume = 1.0, pitch = 1.0 })\n  local v = sound.start(s, { volume = 1.0, pitch = 1.0, loop = false })\n  sound.pitch(v, 1.25)\n  sound.volume(v, 0.5)\n  sound.stop(v)   -- or sound.stop() to stop all voices",
+        "sound" => "sound — sound effects and recorder notes\n\n  local s = sound.load(\"pop.wav\")\n  sound.play(s, { volume = 1.0, pitch = 1.0 })\n  local v = sound.start(s, { volume = 1.0, pitch = 1.0, loop = false })\n  sound.pitch(v, 1.25)\n  sound.volume(v, 0.5)\n  sound.stop(v)   -- or sound.stop() to stop all voices\n\n  playnote(\"C4\"[, seconds[, volume[, attack, release]]])\n    Play a synthesized note. attack and release are fade-in and fade-out\n    times in seconds; both require API version 2. Without them the note\n    fades linearly over its duration.",
         "setting" => "setting — persistent per-script values\n\n  setting()              sorted list of keys\n  setting(key)           value, or nil when missing\n  setting(key, value)    store a value; nil removes the key\n\n  Values: true/false, finite numbers, strings, and nested tables.\n  Functions, userdata, threads, cycles, and NaN/Inf are rejected.\n\n  Each script has its own file:\n    ~/.crayon/settings/<hash>.toml\n  The hash comes from the normalized script path; the untitled\n  editor script uses the <console> file. Moving or renaming a script starts a new file.\n\n  .crayon examples:\n    setting volume 0.7\n    volume = setting(\"volume\")\n\n  Lua example:\n    setting(\"window\", { width = 800, height = 600, grid = true })\n    local cfg = setting(\"window\")\n    setting(\"window\", nil)   -- remove",
         "editor" | "console" => "Crayon editor (back of the page)\n\n  ESC              close Find if open; otherwise flip the page\n                   (leaving the editor runs the script)\n  File menu        New Crayon, New Lua, Open, Save, Save As, Close Window\n  Edit menu        Select All, Find\n  Insert menu      color picker, color by name, language/API snippets\n  Cmd/Ctrl+,       open Settings (macOS)\n  Cmd/Ctrl+S       save the current script\n  Cmd/Ctrl+Z       undo (add Shift to redo)\n  Cmd/Ctrl+C/V/X   copy, paste, cut\n  Cmd/Ctrl+A       select all\n  Cmd/Ctrl+F       find; Enter next, Shift+Enter previous, Esc closes\n  Arrows/Home/End/PageUp/PageDown move; Shift extends the selection\n  Tab / Shift+Tab  indent / outdent the line or selection\n  Typing end, until, else or elseif first on a line outdents it\n  Mouse            click to place the caret, drag to select, wheel to scroll\n\n  When a run fails the page flips back to the editor, the line is tinted,\n  and the error appears in a panel below that line. Errors without a line\n  appear in a panel at the bottom. Unsaved edits are offered for saving\n  before New, Open, or Close Window.\n\nThe editor authors one script at a time and runs the flat .crayon API.\n  .crayon runs in a restricted environment: io, os, load, loadfile,\n  dofile, require, package, and debug are not available.\n  (Ordinary .lua scripts still have the full Lua standard library.)",
         "gamepad" => "gamepad — controllers\n\n  gp(\"abutton\")        true while a button is held\n  gpdown(\"abutton\")    true on the step pressed\n  gpup(\"abutton\")      true on the step released\n  gpaxis(\"leftx\")      axis value from -1 to 1\n  gpconnected()        true when a controller is connected\n\n  buttons: abutton bbutton xbutton ybutton cbutton zbutton\n           start select mode lt lt2 rt rt2\n           lthumb rthumb left right up down\n  axes: leftx lefty rightx righty lt rt\n\n  Triggers may arrive as buttons (lt/rt) or as axes;\n  checking both is the most portable option.\n\n  Example:\n    if gpconnected() then\n      local mx = gpaxis(\"leftx\")\n      if gpdown(\"abutton\") then fire() end\n    end",
@@ -186,18 +194,20 @@ pub const CRAYON_HELP_TEXT: &str = r##"
 Crayon help — the flat .crayon API
 
 DRAWING
-  line(x1,y1,x2,y2)      straight line
-  circle(cx,cy,r)        circle outline
-  arc(cx,cy,r,a0,a1)     arc; 0° is right, 90° is down
-  rectangle(x,y,w,h)     rectangle outline
-  polygon(x1,y1, x2,y2, ...)               closed outline
+  line(x1,y1,x2,y2[,color])      straight line
+  circle(cx,cy,r[,color])        circle outline
+  ellipse(cx,cy,rx,ry[,color])   ellipse outline (oval is an alias)
+  arc(cx,cy,r,a0,a1[,color])     arc; 0° is right, 90° is down
+  rectangle(x,y,w,h[,color])     rectangle outline
+  polygon(x1,y1, x2,y2, ...[,color])       closed outline
   dot(x,y[,color])       one solid dot (plot is an alias)
-  blot(x,y)              one faint stamp
-  fullrectangle(x,y,w,h)  solid rectangle
+  blot(x,y[,color])      one faint stamp
+  fullrectangle(x,y,w,h[,color])  solid rectangle
   fullcircle(cx,cy,r[,color])              solid circle
+  fullellipse(cx,cy,rx,ry[,color])         solid ellipse (fulloval alias)
   fullarc(cx,cy,r,a0,a1[,color])           solid pie slice
   fullpolygon(x1,y1, x2,y2, ...[,color])   solid polygon
-  floodfill(x,y)        fill matching area with the pen color
+  floodfill(x,y[,color]) fill matching area (pen color by default)
   clear([color])         wipe the page, optionally tinted
 
 PEN
@@ -209,6 +219,7 @@ TEXT
   drawtext("hello"[, style[, color]])
   styles: bold italic thin light medium semibold heavy black
           condensed expanded underline
+  color emoji keep their own palette: drawtext "Hi 😀"
   (text.* is Lua-only; drawtext is the whole text API here)
 
 FLIPBOOK
@@ -216,11 +227,13 @@ FLIPBOOK
 
 AUDIO
   playmusic("song.mid")   playsound("pop.wav")
-  playnote(C4[, seconds[, volume]])
+  playnote(C4[, seconds[, volume[, attack, release]]])
+                          attack/release are fade times in seconds (-- version 2)
 
 INPUT
   key(name)   keydown(name)   keyup(name)
   mousedown(button)   mouseclick(button)
+  cursor(name)   pointer: default, pointer, text, crosshair, resize..., none
   gp(name)   gpdown(name)   gpup(name)   gpaxis(name)   gpconnected()
 
 OUTPUT & SETTINGS
@@ -322,7 +335,16 @@ mod tests {
                 "{lua_topic} should stay in the full reference"
             );
         }
-        for flat_topic in ["line", "polygon", "fullpolygon", "drawtext", "setting"] {
+        for flat_topic in [
+            "line",
+            "ellipse",
+            "fullellipse",
+            "polygon",
+            "fullpolygon",
+            "drawtext",
+            "setting",
+            "cursor",
+        ] {
             assert!(
                 crayon_help_topic_text(flat_topic).is_some(),
                 "{flat_topic} should be available in editor help"

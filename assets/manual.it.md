@@ -36,6 +36,8 @@ Crayon ha comandi di disegno semplici. Molti usano coordinate in pixel. La tela 
 | `linea x1 y1 x2 y2` | Una linea retta |
 | `cerchio cx cy r` | Il contorno di un cerchio |
 | `cerchiopieno cx cy r` | Un cerchio pieno |
+| `ellisse cx cy rx ry` | Il contorno di un'ellisse (versione 2) |
+| `ellissepiena cx cy rx ry` | Un'ellisse piena (versione 2) |
 | `rettangolo x y w h` | Il contorno di un rettangolo |
 | `rettangolopieno x y w h` | Un rettangolo pieno |
 | `poligono x1 y1 x2 y2 ...` | Un contorno chiuso |

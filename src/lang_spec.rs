@@ -21,6 +21,8 @@ pub const FLAT_COMMANDS: &[&str] = &[
     "plot",
     "blot",
     "circle",
+    "ellipse",
+    "oval",
     "arc",
     "rectangle",
     "rect",
@@ -29,6 +31,8 @@ pub const FLAT_COMMANDS: &[&str] = &[
     "fullrect",
     "fullpolygon",
     "fullcircle",
+    "fullellipse",
+    "fulloval",
     "fullarc",
     "floodfill",
     "flipon",
@@ -55,6 +59,7 @@ pub const FLAT_COMMANDS: &[&str] = &[
     "help",
     "print",
     "language",
+    "cursor",
 ];
 
 /// Commands that can have a localized name in the current API version (2).
@@ -67,12 +72,14 @@ pub const PRIMARY_COMMANDS: &[&str] = &[
     "dot",
     "blot",
     "circle",
+    "ellipse",
     "arc",
     "rectangle",
     "polygon",
     "fullrectangle",
     "fullpolygon",
     "fullcircle",
+    "fullellipse",
     "fullarc",
     "floodfill",
     "flipon",
@@ -99,6 +106,7 @@ pub const PRIMARY_COMMANDS: &[&str] = &[
     "help",
     "print",
     "language",
+    "cursor",
 ];
 
 /// Version 1's frozen flat commands: the current list without the version-2
@@ -188,18 +196,35 @@ pub const V1_PRIMARY_COMMANDS: &[&str] = &[
     "print",
 ];
 
-/// Legacy English-only command aliases, as `(alias, canonical)`. Each alias is
-/// valid in English `.crayon`/`.lua` and must also appear in [`FLAT_COMMANDS`],
-/// but is excluded from [`PRIMARY_COMMANDS`] so it is never localized.
-pub const LEGACY_ALIASES: &[(&str, &str)] = &[
+/// Version 1's frozen English-only command aliases.
+pub const V1_LEGACY_ALIASES: &[(&str, &str)] = &[
     ("plot", "dot"),
     ("rect", "rectangle"),
     ("fullrect", "fullrectangle"),
 ];
 
+/// Legacy English-only command aliases in the current API version (2), as
+/// `(alias, canonical)`. Each alias is valid in English `.crayon`/`.lua` and
+/// must also appear in [`FLAT_COMMANDS`], but is excluded from
+/// [`PRIMARY_COMMANDS`] so it is never localized.
+pub const LEGACY_ALIASES: &[(&str, &str)] = &[
+    ("plot", "dot"),
+    ("rect", "rectangle"),
+    ("fullrect", "fullrectangle"),
+    ("oval", "ellipse"),
+    ("fulloval", "fullellipse"),
+];
+
 /// Commands whose implementation lives under a hidden Lua global, so a version
 /// that does not include them never exposes the public name.
-pub const HIDDEN_GLOBALS: &[(&str, &str)] = &[("language", "_language")];
+pub const HIDDEN_GLOBALS: &[(&str, &str)] = &[
+    ("language", "_language"),
+    ("cursor", "_cursor"),
+    ("ellipse", "_ellipse"),
+    ("oval", "_ellipse"),
+    ("fullellipse", "_fullellipse"),
+    ("fulloval", "_fullellipse"),
+];
 
 /// The hidden global backing a public command name, when it has one.
 pub fn hidden_global(name: &str) -> Option<&'static str> {
@@ -305,7 +330,7 @@ pub static V1: ApiVersion = ApiVersion {
     number: 1,
     keywords: KEYWORDS,
     primary_commands: V1_PRIMARY_COMMANDS,
-    legacy_aliases: LEGACY_ALIASES,
+    legacy_aliases: V1_LEGACY_ALIASES,
     flat_commands: V1_FLAT_COMMANDS,
     env_tables: CRAYON_ENV_TABLES,
     env_safe_libs: CRAYON_ENV_SAFE_LIBS,
@@ -318,7 +343,8 @@ pub static V1: ApiVersion = ApiVersion {
     text_styles: TEXT_STYLES,
 };
 
-/// Version 2 adds the `language()` call on top of version 1.
+/// Version 2 adds the `language()` and `cursor()` calls, the ellipse commands,
+/// and the `playnote` attack/release envelope arguments on top of version 1.
 pub static V2: ApiVersion = ApiVersion {
     number: 2,
     keywords: KEYWORDS,
@@ -415,7 +441,7 @@ mod tests {
                 "command name has an underscore: {word}"
             );
         }
-        for (alias, canonical) in LEGACY_ALIASES {
+        for (alias, canonical) in LEGACY_ALIASES.iter().chain(V1_LEGACY_ALIASES) {
             assert!(!alias.contains('_'), "alias has an underscore: {alias}");
             assert!(
                 !canonical.contains('_'),
@@ -428,31 +454,74 @@ mod tests {
     }
 
     #[test]
-    fn version_two_adds_only_the_language_call() {
-        let v2_only = ["language"];
-        assert!(!is_version_command(1, "language"));
-        assert!(!is_version_primary_command(1, "language"));
-        assert!(is_version_command(2, "language"));
-        assert!(is_version_primary_command(2, "language"));
-        assert!(!is_version_command(99, "language"));
+    fn version_two_adds_language_cursor_and_ellipse_commands() {
+        let v2_only_flat = [
+            "language",
+            "cursor",
+            "ellipse",
+            "fullellipse",
+            "oval",
+            "fulloval",
+        ];
+        let v2_only_primary = ["language", "cursor", "ellipse", "fullellipse"];
+
+        for word in v2_only_flat {
+            assert!(!is_version_command(1, word), "{word}");
+            assert!(is_version_command(2, word), "{word}");
+            assert!(!is_version_command(99, word), "{word}");
+            assert!(FLAT_COMMANDS.contains(&word), "{word}");
+        }
+        for word in v2_only_primary {
+            assert!(!is_version_primary_command(1, word), "{word}");
+            assert!(is_version_primary_command(2, word), "{word}");
+            assert!(PRIMARY_COMMANDS.contains(&word), "{word}");
+        }
+        for (alias, canonical) in [("oval", "ellipse"), ("fulloval", "fullellipse")] {
+            assert!(!PRIMARY_COMMANDS.contains(&alias), "{alias}");
+            assert_eq!(is_version_legacy_alias(1, alias), None, "{alias}");
+            assert_eq!(
+                is_version_legacy_alias(2, alias),
+                Some(canonical),
+                "{alias}"
+            );
+        }
         assert_eq!(supported_versions_text(), "1, 2");
 
         for word in V1.flat_commands {
             assert!(FLAT_COMMANDS.contains(word), "{word}");
-            assert!(!v2_only.contains(word), "{word}");
+            assert!(!v2_only_flat.contains(word), "{word}");
         }
-        for word in v2_only {
-            assert!(FLAT_COMMANDS.contains(&word), "{word}");
-            assert!(PRIMARY_COMMANDS.contains(&word), "{word}");
+        for word in V1.primary_commands {
+            assert!(PRIMARY_COMMANDS.contains(word), "{word}");
+            assert!(!v2_only_primary.contains(word), "{word}");
         }
         for word in FLAT_COMMANDS {
             assert!(
-                V1.flat_commands.contains(word) || v2_only.contains(word),
+                V1.flat_commands.contains(word) || v2_only_flat.contains(word),
                 "{word}"
             );
         }
-        assert_eq!(V1.flat_commands.len() + v2_only.len(), FLAT_COMMANDS.len());
+        for word in PRIMARY_COMMANDS {
+            assert!(
+                V1.primary_commands.contains(word) || v2_only_primary.contains(word),
+                "{word}"
+            );
+        }
+        assert_eq!(
+            V1.flat_commands.len() + v2_only_flat.len(),
+            FLAT_COMMANDS.len()
+        );
+        assert_eq!(
+            V1.primary_commands.len() + v2_only_primary.len(),
+            PRIMARY_COMMANDS.len()
+        );
+
         assert_eq!(hidden_global("language"), Some("_language"));
+        assert_eq!(hidden_global("cursor"), Some("_cursor"));
+        assert_eq!(hidden_global("ellipse"), Some("_ellipse"));
+        assert_eq!(hidden_global("oval"), Some("_ellipse"));
+        assert_eq!(hidden_global("fullellipse"), Some("_fullellipse"));
+        assert_eq!(hidden_global("fulloval"), Some("_fullellipse"));
         assert_eq!(hidden_global("pen"), None);
     }
 }

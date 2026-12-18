@@ -9,13 +9,19 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use swash::scale::{Render, ScaleContext, Source};
+use swash::text::cluster::{CharCluster, Emoji, Parser, Token};
+use swash::text::Script;
 use swash::zeno::{Angle, Transform};
 use swash::{CacheKey, FontRef, GlyphId};
 
 use crate::canvas::CrayonCanvas;
 use crate::config;
+use crate::emoji::{ColorBitmap, ColorGlyphKey, EmojiEngine, ShapedEmojiRun};
 
 static FONT_BYTES: &[u8] = include_bytes!("../assets/NotoSansMono-VariableFont_wdth,wght.ttf");
+static CJK_SC_BYTES: &[u8] = include_bytes!("../assets/NotoSansSC-VariableFont_wght.ttf");
+static CJK_JP_BYTES: &[u8] = include_bytes!("../assets/NotoSansJP-VariableFont_wght.ttf");
+static CJK_KR_BYTES: &[u8] = include_bytes!("../assets/NotoSansKR-VariableFont_wght.ttf");
 
 /// Styling for one text run.
 #[derive(Clone, Debug, PartialEq)]
@@ -163,7 +169,50 @@ impl LineMetrics {
 }
 
 #[derive(Clone, Copy, Debug, Hash, Eq, PartialEq)]
+pub(crate) enum FaceId {
+    Mono,
+    Sc,
+    Jp,
+    Kr,
+}
+
+impl FaceId {
+    fn has_width(self) -> bool {
+        matches!(self, FaceId::Mono)
+    }
+}
+
+struct FontFace {
+    data: &'static [u8],
+    offset: u32,
+    key: CacheKey,
+    has_width: bool,
+}
+
+impl FontFace {
+    fn load(data: &'static [u8]) -> Self {
+        let font = FontRef::from_index(data, 0).expect("embedded font is valid");
+        let has_width = font.variations().any(|v| v.tag().to_be_bytes() == *b"wdth");
+        Self {
+            data: font.data,
+            offset: font.offset,
+            key: font.key,
+            has_width,
+        }
+    }
+
+    fn font<'a>(&self) -> FontRef<'a> {
+        FontRef {
+            data: self.data,
+            offset: self.offset,
+            key: self.key,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Hash, Eq, PartialEq)]
 struct GlyphKey {
+    face: FaceId,
     ch: char,
     size_tenths: u16,
     weight_int: u16,
@@ -173,11 +222,20 @@ struct GlyphKey {
 
 impl GlyphKey {
     fn new(ch: char, attrs: &TextAttributes) -> Self {
+        Self::with_face(FaceId::Mono, ch, attrs)
+    }
+
+    fn with_face(face: FaceId, ch: char, attrs: &TextAttributes) -> Self {
         Self {
+            face,
             ch,
             size_tenths: (attrs.size * 10.0).round().clamp(0.0, u16::MAX as f32) as u16,
             weight_int: attrs.weight.round().clamp(0.0, u16::MAX as f32) as u16,
-            width_tenths: (attrs.width * 10.0).round().clamp(0.0, u16::MAX as f32) as u16,
+            width_tenths: if face.has_width() {
+                (attrs.width * 10.0).round().clamp(0.0, u16::MAX as f32) as u16
+            } else {
+                0
+            },
             italic: attrs.italic,
         }
     }
@@ -210,48 +268,185 @@ struct CachedGlyph {
     alpha: Vec<u8>,
 }
 
-/// Rasterizer + glyph cache shared by all text calls.
+/// One drawable/layout unit: either a single monochrome character or a shaped
+/// color-emoji cluster. `start`/`end` are character indices in the line.
+#[derive(Clone)]
+pub(crate) struct TextUnit {
+    pub start: usize,
+    pub end: usize,
+    pub advance: f32,
+    pub kind: TextUnitKind,
+}
+
+#[derive(Clone)]
+pub(crate) enum TextUnitKind {
+    Glyph { ch: char, face: FaceId },
+    Emoji(Rc<ShapedEmojiRun>),
+    ZeroWidth,
+}
+
+/// Cluster-aware horizontal layout for one editor line.
+#[derive(Clone, Default)]
+pub(crate) struct LineLayout {
+    units: Vec<TextUnit>,
+}
+
+impl LineLayout {
+    pub(crate) fn len(&self) -> usize {
+        self.units.last().map_or(0, |unit| unit.end)
+    }
+
+    /// Pen X at `col`, interpolating inside multi-character emoji clusters.
+    pub(crate) fn x_at(&self, col: usize) -> f32 {
+        let mut x = 0.0;
+        for unit in &self.units {
+            if col <= unit.start {
+                return x;
+            }
+            if col >= unit.end {
+                x += unit.advance;
+                continue;
+            }
+            let span = (unit.end - unit.start) as f32;
+            let within = (col - unit.start) as f32 / span;
+            return x + unit.advance * within;
+        }
+        x
+    }
+
+    /// Nearest character column for a pen X position.
+    pub(crate) fn col_at(&self, x: f32) -> usize {
+        if x <= 0.0 {
+            return 0;
+        }
+        let mut start_x = 0.0;
+        for unit in &self.units {
+            let end_x = start_x + unit.advance;
+            if x < end_x {
+                if unit.end <= unit.start + 1 || !unit.advance.is_finite() || unit.advance <= 0.0 {
+                    return if x < start_x + unit.advance * 0.5 {
+                        unit.start
+                    } else {
+                        unit.end
+                    };
+                }
+                let within = ((x - start_x) / unit.advance).clamp(0.0, 1.0);
+                let col = unit.start + (within * (unit.end - unit.start) as f32).round() as usize;
+                return col.min(unit.end);
+            }
+            start_x = end_x;
+        }
+        self.len()
+    }
+
+    /// Horizontal span covering the character range `from..to`, extended to
+    /// whole clusters.
+    pub(crate) fn span(&self, from: usize, to: usize) -> (f32, f32) {
+        if to <= from {
+            let x = self.x_at(from);
+            return (x, x);
+        }
+        let mut x = 0.0;
+        let mut start = None;
+        let mut end = x;
+        for unit in &self.units {
+            let unit_end = x + unit.advance;
+            if unit.end > from && unit.start < to {
+                start.get_or_insert(x);
+                end = unit_end;
+            }
+            x = unit_end;
+        }
+        (start.unwrap_or_else(|| self.x_at(from)), end)
+    }
+
+    /// Snap a draw range to cluster boundaries. A token starting inside a
+    /// multi-character unit is moved past it (an earlier token already drew
+    /// that cluster); an end inside a unit is extended to its end.
+    pub(crate) fn token_bounds(&self, start: usize, end: usize) -> Option<(usize, usize)> {
+        let mut start = start;
+        let mut end = end;
+        for unit in &self.units {
+            if start > unit.start && start < unit.end {
+                start = unit.end;
+            }
+            if end > unit.start && end < unit.end {
+                end = unit.end;
+            }
+        }
+        (end > start).then_some((start, end))
+    }
+}
+
+/// Rasterizer + glyph caches shared by all text calls.
 pub struct TextEngine {
-    font_data: &'static [u8],
-    font_offset: u32,
-    font_key: CacheKey,
+    faces: [FontFace; 4],
     scale_cx: ScaleContext,
     cache: HashMap<GlyphKey, Rc<CachedGlyph>>,
+    fallback_cache: HashMap<GlyphKey, Rc<CachedGlyph>>,
+    emoji: Option<EmojiEngine>,
+    emoji_runs: HashMap<(String, u16), Rc<ShapedEmojiRun>>,
+    color_cache: HashMap<ColorGlyphKey, Rc<ColorBitmap>>,
+    color_cache_bytes: usize,
 }
 
 impl TextEngine {
     pub fn new() -> Self {
-        let font = FontRef::from_index(FONT_BYTES, 0)
-            .expect("embedded NotoSansMono variable font is valid");
+        Self::build(false)
+    }
+
+    /// A text engine that can render color emoji (drawing API and editor).
+    pub fn with_color_emoji() -> Self {
+        Self::build(true)
+    }
+
+    fn build(with_emoji: bool) -> Self {
+        let faces = [
+            FontFace::load(FONT_BYTES),
+            FontFace::load(CJK_SC_BYTES),
+            FontFace::load(CJK_JP_BYTES),
+            FontFace::load(CJK_KR_BYTES),
+        ];
         Self {
-            font_data: font.data,
-            font_offset: font.offset,
-            font_key: font.key,
+            faces,
             scale_cx: ScaleContext::new(),
             cache: HashMap::new(),
+            fallback_cache: HashMap::new(),
+            emoji: with_emoji.then(EmojiEngine::new).flatten(),
+            emoji_runs: HashMap::new(),
+            color_cache: HashMap::new(),
+            color_cache_bytes: 0,
         }
+    }
+
+    fn face(&self, face: FaceId) -> &FontFace {
+        &self.faces[face as usize]
     }
 
     /// A font handle with a caller-chosen (usually short) lifetime over the
     /// embedded bytes. The cache key is stable so `ScaleContext` reuses it.
     fn font<'a>(&self) -> FontRef<'a> {
-        FontRef {
-            data: self.font_data,
-            offset: self.font_offset,
-            key: self.font_key,
-        }
+        self.face(FaceId::Mono).font()
     }
 
-    fn normalized_coords(font: &FontRef<'_>, attrs: &TextAttributes) -> Vec<i16> {
-        font.variations()
-            .normalized_coords([("wght", attrs.weight), ("wdth", attrs.width)])
-            .collect()
+    fn normalized_coords(face: &FontFace, attrs: &TextAttributes) -> Vec<i16> {
+        let font = face.font();
+        if face.has_width {
+            font.variations()
+                .normalized_coords([("wght", attrs.weight), ("wdth", attrs.width)])
+                .collect()
+        } else {
+            font.variations()
+                .normalized_coords([("wght", attrs.weight)])
+                .collect()
+        }
     }
 
     pub fn line_metrics(&self, attrs: &TextAttributes) -> LineMetrics {
         let attrs = attrs.clone().clamped();
-        let font = self.font();
-        let coords = Self::normalized_coords(&font, &attrs);
+        let face = self.face(FaceId::Mono);
+        let font = face.font();
+        let coords = Self::normalized_coords(face, &attrs);
         let m = font.metrics(&coords).scale(attrs.size);
         LineMetrics {
             ascent: m.ascent,
@@ -267,7 +462,9 @@ impl TextEngine {
 
     fn rasterize(&mut self, key: GlyphKey) -> CachedGlyph {
         let style = key.attrs();
-        let font = self.font();
+        let face = self.face(key.face);
+        let has_width = face.has_width;
+        let font = face.font();
         let attrs = TextAttributes {
             size: style.size,
             weight: style.weight,
@@ -275,19 +472,23 @@ impl TextEngine {
             italic: style.italic,
             ..TextAttributes::default()
         };
-        let coords = Self::normalized_coords(&font, &attrs);
+        let coords = Self::normalized_coords(face, &attrs);
         let glyph_id: GlyphId = font.charmap().map(key.ch);
         let advance_x = font
             .glyph_metrics(&coords)
             .scale(style.size)
             .advance_width(glyph_id);
 
+        let mut variations = vec![("wght", style.weight)];
+        if has_width {
+            variations.push(("wdth", style.width));
+        }
         let mut scaler = self
             .scale_cx
             .builder(font)
             .size(style.size)
             .hint(true)
-            .variations([("wght", style.weight), ("wdth", style.width)])
+            .variations(variations)
             .build();
 
         let sources = [Source::Outline];
@@ -323,15 +524,330 @@ impl TextEngine {
     }
 
     fn glyph(&mut self, key: GlyphKey) -> Rc<CachedGlyph> {
-        if let Some(g) = self.cache.get(&key) {
-            return g.clone();
+        let primary = key.face == FaceId::Mono;
+        let cached = if primary {
+            self.cache.get(&key).cloned()
+        } else {
+            self.fallback_cache.get(&key).cloned()
+        };
+        if let Some(glyph) = cached {
+            return glyph;
         }
         let glyph = Rc::new(self.rasterize(key));
-        if self.cache.len() >= config::TEXT_GLYPH_CACHE_MAX {
-            self.cache.clear();
+        let max = if primary {
+            config::TEXT_GLYPH_CACHE_MAX
+        } else {
+            config::TEXT_FALLBACK_GLYPH_CACHE_MAX
+        };
+        let cache = if primary {
+            &mut self.cache
+        } else {
+            &mut self.fallback_cache
+        };
+        if cache.len() >= max {
+            cache.clear();
         }
-        self.cache.insert(key, glyph.clone());
+        cache.insert(key, glyph.clone());
         glyph
+    }
+
+    fn mono_units(&mut self, text: &str, attrs: &TextAttributes) -> Vec<TextUnit> {
+        let mut units = Vec::new();
+        for (index, ch) in text.chars().enumerate() {
+            if ch == '\n' {
+                break;
+            }
+            let key = GlyphKey::new(ch, attrs);
+            let advance = self.glyph(key).advance_x + attrs.letter_spacing;
+            units.push(TextUnit {
+                start: index,
+                end: index + 1,
+                advance,
+                kind: TextUnitKind::Glyph {
+                    ch,
+                    face: FaceId::Mono,
+                },
+            });
+        }
+        units
+    }
+
+    fn char_units(
+        &mut self,
+        text: &str,
+        base_index: usize,
+        attrs: &TextAttributes,
+    ) -> Vec<TextUnit> {
+        let mut units = Vec::new();
+        let mut index = base_index;
+        for ch in text.chars() {
+            if ch == '\n' {
+                break;
+            }
+            if is_default_ignorable(ch) {
+                units.push(TextUnit {
+                    start: index,
+                    end: index + 1,
+                    advance: 0.0,
+                    kind: TextUnitKind::ZeroWidth,
+                });
+                index += 1;
+                continue;
+            }
+            let face = self.unit_face(ch);
+            let key = GlyphKey::with_face(face, ch, attrs);
+            let advance = self.glyph(key).advance_x + attrs.letter_spacing;
+            units.push(TextUnit {
+                start: index,
+                end: index + 1,
+                advance,
+                kind: TextUnitKind::Glyph { ch, face },
+            });
+            index += 1;
+        }
+        units
+    }
+
+    fn face_maps(&self, face: FaceId, ch: char) -> bool {
+        self.face(face).font().charmap().map(ch) != 0
+    }
+
+    fn first_face(&self, ch: char, candidates: &[FaceId]) -> FaceId {
+        candidates
+            .iter()
+            .copied()
+            .find(|face| self.face_maps(*face, ch))
+            .unwrap_or(FaceId::Mono)
+    }
+
+    fn unit_face(&self, ch: char) -> FaceId {
+        if is_kana(ch) {
+            return self.first_face(ch, &[FaceId::Jp, FaceId::Sc, FaceId::Kr]);
+        }
+        if is_hangul(ch) {
+            return self.first_face(ch, &[FaceId::Kr, FaceId::Sc, FaceId::Jp]);
+        }
+        if is_han_or_shared_cjk(ch) {
+            return self.first_face(ch, &[FaceId::Sc, FaceId::Jp, FaceId::Kr]);
+        }
+        self.first_face(ch, &[FaceId::Mono, FaceId::Sc, FaceId::Jp, FaceId::Kr])
+    }
+
+    fn emoji_run(&mut self, text: &str, attrs: &TextAttributes) -> Option<Rc<ShapedEmojiRun>> {
+        let size_tenths = (attrs.size * 10.0).round().clamp(0.0, u16::MAX as f32) as u16;
+        let key = (text.to_string(), size_tenths);
+        if let Some(run) = self.emoji_runs.get(&key) {
+            return Some(run.clone());
+        }
+        let size = size_tenths as f32 / 10.0;
+        let run = self.emoji.as_mut()?.shape(text, size);
+        if run.glyphs.is_empty() {
+            return None;
+        }
+        let run = Rc::new(run);
+        if self.emoji_runs.len() >= config::EMOJI_SHAPED_RUN_CACHE_MAX {
+            self.emoji_runs.clear();
+        }
+        self.emoji_runs.insert(key, run.clone());
+        Some(run)
+    }
+
+    fn color_glyph(&mut self, glyph_id: u16, attrs: &TextAttributes) -> Option<Rc<ColorBitmap>> {
+        let size_tenths = (attrs.size * 10.0).round().clamp(0.0, u16::MAX as f32) as u16;
+        let key = ColorGlyphKey {
+            glyph_id,
+            size_tenths,
+            italic: attrs.italic,
+        };
+        if let Some(glyph) = self.color_cache.get(&key) {
+            return Some(glyph.clone());
+        }
+        let size = size_tenths as f32 / 10.0;
+        let bitmap = self
+            .emoji
+            .as_mut()?
+            .rasterize(glyph_id, size, attrs.italic)?;
+        let bitmap = Rc::new(bitmap);
+        if self.color_cache.len() >= config::EMOJI_COLOR_GLYPH_CACHE_MAX
+            || self.color_cache_bytes + bitmap.rgba.len() > config::EMOJI_COLOR_CACHE_MAX_BYTES
+        {
+            self.color_cache.clear();
+            self.color_cache_bytes = 0;
+        }
+        self.color_cache_bytes += bitmap.rgba.len();
+        self.color_cache.insert(key, bitmap.clone());
+        Some(bitmap)
+    }
+
+    /// Split a line into monochrome characters and shaped emoji clusters.
+    fn units(&mut self, text: &str, attrs: &TextAttributes) -> Vec<TextUnit> {
+        if text.is_ascii() {
+            return self.mono_units(text, attrs);
+        }
+        if self.emoji.is_none() {
+            return self.char_units(text, 0, attrs);
+        }
+
+        let chars: Vec<char> = text.chars().collect();
+        let mut tokens = Vec::new();
+        for (index, ch) in chars.iter().copied().enumerate() {
+            if ch == '\n' {
+                break;
+            }
+            tokens.push(Token {
+                ch,
+                offset: index as u32,
+                len: 1,
+                info: ch.into(),
+                data: 0,
+            });
+        }
+        if tokens.is_empty() {
+            return Vec::new();
+        }
+
+        let mut ranges = Vec::new();
+        {
+            let mut parser = Parser::new(Script::Latin, tokens.iter().copied());
+            let mut cluster = CharCluster::new();
+            while parser.next(&mut cluster) {
+                let range = cluster.range();
+                let start = range.start as usize;
+                let end = (range.end as usize).min(chars.len());
+                if start < end {
+                    ranges.push((start, end, cluster.info().emoji()));
+                }
+            }
+        }
+
+        // swash emits a regional-indicator pair as two clusters and may split
+        // keycap sequences; merge both so GSUB can form their ligatures.
+        let mut merged: Vec<(usize, usize, Emoji)> = Vec::new();
+        let mut index = 0;
+        while index < ranges.len() {
+            let (start, end, info) = ranges[index];
+            if end == start + 1 && is_regional_indicator(chars[start]) {
+                if let Some(&(next_start, next_end, _)) = ranges.get(index + 1) {
+                    if next_end == next_start + 1 && is_regional_indicator(chars[next_start]) {
+                        merged.push((start, next_end, Emoji::Color));
+                        index += 2;
+                        continue;
+                    }
+                }
+            }
+            if let Some(keycap_end) = keycap_end(&chars, start) {
+                let mut covered = end;
+                let mut next = index + 1;
+                while next < ranges.len() && ranges[next].0 < keycap_end {
+                    covered = covered.max(ranges[next].1);
+                    next += 1;
+                }
+                if covered >= keycap_end {
+                    merged.push((start, covered.max(keycap_end), Emoji::Color));
+                    index = next;
+                    continue;
+                }
+            }
+            merged.push((start, end, info));
+            index += 1;
+        }
+
+        let mut units = Vec::new();
+        for (start, end, info) in merged {
+            let slice: String = chars[start..end].iter().collect();
+            if self.classify_emoji(&slice, info).is_some() {
+                if let Some(run) = self.emoji_run(&slice, attrs) {
+                    units.push(TextUnit {
+                        start,
+                        end,
+                        advance: run.advance + attrs.letter_spacing,
+                        kind: TextUnitKind::Emoji(run),
+                    });
+                    continue;
+                }
+            }
+            units.extend(self.char_units(&slice, start, attrs));
+        }
+        units
+    }
+
+    fn classify_emoji(&self, slice: &str, info: Emoji) -> Option<()> {
+        let engine = self.emoji.as_ref()?;
+        if info == Emoji::Text || slice.contains('\u{FE0E}') {
+            return None;
+        }
+        if !slice.chars().any(|ch| engine.glyph_for(ch).is_some()) {
+            return None;
+        }
+        let forced =
+            info == Emoji::Color || slice.contains('\u{FE0F}') || slice.contains('\u{20E3}');
+        if forced {
+            return Some(());
+        }
+        let primary = self.font();
+        let primary_ok = slice.chars().all(|ch| {
+            matches!(ch, '\u{FE0E}' | '\u{FE0F}' | '\u{200D}') || primary.charmap().map(ch) != 0
+        });
+        if primary_ok {
+            None
+        } else {
+            Some(())
+        }
+    }
+
+    /// Cluster-aware layout for the editor.
+    pub(crate) fn layout(&mut self, text: &str, attrs: &TextAttributes) -> LineLayout {
+        let attrs = attrs.clone().clamped();
+        LineLayout {
+            units: self.units(text, &attrs),
+        }
+    }
+
+    fn blit_color(
+        canvas: &mut CrayonCanvas,
+        glyph: &ColorBitmap,
+        dst_x: i32,
+        dst_y: i32,
+        clip: Option<(i32, i32, i32, i32)>,
+    ) {
+        if glyph.width == 0 || glyph.height == 0 {
+            return;
+        }
+        let cw = canvas.width as i32;
+        let ch = canvas.height as i32;
+        let mut x0 = dst_x.max(0);
+        let mut y0 = dst_y.max(0);
+        let mut x1 = dst_x.saturating_add(glyph.width as i32).min(cw);
+        let mut y1 = dst_y.saturating_add(glyph.height as i32).min(ch);
+        if let Some((cx0, cy0, cx1, cy1)) = clip {
+            x0 = x0.max(cx0);
+            y0 = y0.max(cy0);
+            x1 = x1.min(cx1);
+            y1 = y1.min(cy1);
+        }
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+
+        for py in y0..y1 {
+            let row = (py as i64 - dst_y as i64) as u32;
+            for px in x0..x1 {
+                let col = (px as i64 - dst_x as i64) as u32;
+                let src = ((row * glyph.width + col) * 4) as usize;
+                let alpha = glyph.rgba[src + 3] as u32;
+                if alpha == 0 {
+                    continue;
+                }
+                let inv = 255 - alpha;
+                let dst = ((py as u32 * canvas.width + px as u32) * 4) as usize;
+                for channel in 0..3 {
+                    let blended = glyph.rgba[src + channel] as u32
+                        + (canvas.pixels[dst + channel] as u32 * inv + 127) / 255;
+                    canvas.pixels[dst + channel] = blended.min(255) as u8;
+                }
+                canvas.pixels[dst + 3] = 255;
+            }
+        }
     }
 
     fn blit(
@@ -423,6 +939,32 @@ impl TextEngine {
         }
     }
 
+    #[allow(clippy::too_many_arguments)] // style, position, color, and clip
+    fn draw_run_mono(
+        &mut self,
+        canvas: &mut CrayonCanvas,
+        text: &str,
+        x: f32,
+        baseline: f32,
+        attrs: &TextAttributes,
+        color: [u8; 3],
+        clip: Option<(i32, i32, i32, i32)>,
+    ) -> f32 {
+        let mut pen_x = x;
+        for ch in text.chars() {
+            if ch == '\n' {
+                break;
+            }
+            let key = GlyphKey::new(ch, attrs);
+            let glyph = self.glyph(key);
+            let dst_x = (pen_x + glyph.left as f32).round() as i32;
+            let dst_y = (baseline - glyph.top as f32).round() as i32;
+            Self::blit(canvas, &glyph, dst_x, dst_y, color, clip);
+            pen_x += glyph.advance_x + attrs.letter_spacing;
+        }
+        pen_x
+    }
+
     /// Draw one line (no newlines) and return the pen X after the run.
     #[allow(clippy::too_many_arguments)] // style, position, color, and clip
     fn draw_run_impl(
@@ -438,19 +980,35 @@ impl TextEngine {
         let attrs = attrs.clone().clamped();
         let baseline = y + self.line_metrics(&attrs).ascent;
         let start_x = x;
-        let mut pen_x = x;
 
-        for ch in text.chars() {
-            if ch == '\n' {
-                break;
+        let pen_x = if text.is_ascii() {
+            self.draw_run_mono(canvas, text, x, baseline, &attrs, color, clip)
+        } else {
+            let mut pen = x;
+            for unit in self.units(text, &attrs) {
+                match &unit.kind {
+                    TextUnitKind::Glyph { ch, face } => {
+                        let glyph = self.glyph(GlyphKey::with_face(*face, *ch, &attrs));
+                        let dst_x = (pen + glyph.left as f32).round() as i32;
+                        let dst_y = (baseline - glyph.top as f32).round() as i32;
+                        Self::blit(canvas, &glyph, dst_x, dst_y, color, clip);
+                    }
+                    TextUnitKind::Emoji(run) => {
+                        for shaped in &run.glyphs {
+                            let Some(glyph) = self.color_glyph(shaped.glyph_id, &attrs) else {
+                                continue;
+                            };
+                            let dst_x = (pen + shaped.x + glyph.left as f32).round() as i32;
+                            let dst_y = (baseline - shaped.y - glyph.top as f32).round() as i32;
+                            Self::blit_color(canvas, &glyph, dst_x, dst_y, clip);
+                        }
+                    }
+                    TextUnitKind::ZeroWidth => {}
+                }
+                pen += unit.advance;
             }
-            let key = GlyphKey::new(ch, &attrs);
-            let glyph = self.glyph(key);
-            let dst_x = (pen_x + glyph.left as f32).round() as i32;
-            let dst_y = (baseline - glyph.top as f32).round() as i32;
-            Self::blit(canvas, &glyph, dst_x, dst_y, color, clip);
-            pen_x += glyph.advance_x + attrs.letter_spacing;
-        }
+            pen
+        };
 
         if attrs.underline && pen_x > start_x {
             let thickness = if attrs.size >= 20.0 { 2 } else { 1 };
@@ -504,7 +1062,7 @@ impl TextEngine {
         end
     }
 
-    fn run_width(&mut self, text: &str, attrs: &TextAttributes) -> f32 {
+    fn run_width_mono(&mut self, text: &str, attrs: &TextAttributes) -> f32 {
         let mut width = 0.0;
         for ch in text.chars() {
             if ch == '\n' {
@@ -514,6 +1072,17 @@ impl TextEngine {
             width += self.glyph(key).advance_x + attrs.letter_spacing;
         }
         width
+    }
+
+    fn run_width(&mut self, text: &str, attrs: &TextAttributes) -> f32 {
+        if text.is_ascii() {
+            return self.run_width_mono(text, attrs);
+        }
+        let attrs = attrs.clone().clamped();
+        self.units(text, &attrs)
+            .iter()
+            .map(|unit| unit.advance)
+            .sum()
     }
 
     /// Terminal-style print: draws from the current cursor and advances it,
@@ -601,6 +1170,103 @@ impl TextEngine {
     #[cfg(test)]
     fn cache_len(&self) -> usize {
         self.cache.len()
+    }
+
+    #[cfg(test)]
+    fn fallback_cache_len(&self) -> usize {
+        self.fallback_cache.len()
+    }
+}
+
+fn is_regional_indicator(ch: char) -> bool {
+    matches!(ch, '\u{1F1E6}'..='\u{1F1FF}')
+}
+
+fn is_kana(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{3031}'..='\u{3035}'
+            | '\u{303C}'
+            | '\u{3040}'..='\u{309F}'
+            | '\u{30A0}'..='\u{30FF}'
+            | '\u{31F0}'..='\u{31FF}'
+            | '\u{1AFF0}'..='\u{1AFFF}'
+            | '\u{1B000}'..='\u{1B16F}'
+            | '\u{FF61}'..='\u{FF9F}'
+    )
+}
+
+fn is_hangul(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{1100}'..='\u{11FF}'
+            | '\u{3130}'..='\u{318F}'
+            | '\u{A960}'..='\u{A97F}'
+            | '\u{AC00}'..='\u{D7A3}'
+            | '\u{D7B0}'..='\u{D7FF}'
+            | '\u{FFA0}'..='\u{FFDC}'
+    )
+}
+
+fn is_han_or_shared_cjk(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{2E80}'..='\u{2FFF}'
+            | '\u{3000}'..='\u{303F}'
+            | '\u{3100}'..='\u{312F}'
+            | '\u{3190}'..='\u{31EF}'
+            | '\u{3200}'..='\u{33FF}'
+            | '\u{3400}'..='\u{4DBF}'
+            | '\u{4E00}'..='\u{9FFF}'
+            | '\u{F900}'..='\u{FAFF}'
+            | '\u{FE10}'..='\u{FE1F}'
+            | '\u{FE30}'..='\u{FE6F}'
+            | '\u{FF01}'..='\u{FF60}'
+            | '\u{FFE0}'..='\u{FFEE}'
+            | '\u{1F200}'..='\u{1F2FF}'
+            | '\u{20000}'..='\u{2FA1F}'
+            | '\u{30000}'..='\u{3134F}'
+    )
+}
+
+/// Default-ignorable code points that must not draw a glyph or advance.
+fn is_default_ignorable(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{00AD}'
+            | '\u{034F}'
+            | '\u{061C}'
+            | '\u{115F}'..='\u{1160}'
+            | '\u{17B4}'..='\u{17B5}'
+            | '\u{180B}'..='\u{180F}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2060}'..='\u{206F}'
+            | '\u{3164}'
+            | '\u{FE00}'..='\u{FE0F}'
+            | '\u{FEFF}'
+            | '\u{FFA0}'
+            | '\u{FFF0}'..='\u{FFF8}'
+            | '\u{1BCA0}'..='\u{1BCA3}'
+            | '\u{1D173}'..='\u{1D17A}'
+            | '\u{E0000}'..='\u{E0FFF}'
+    )
+}
+
+/// End (exclusive) of a keycap sequence starting at `start`, if any.
+fn keycap_end(chars: &[char], start: usize) -> Option<usize> {
+    let base = *chars.get(start)?;
+    if !matches!(base, '0'..='9' | '#' | '*') {
+        return None;
+    }
+    let mut index = start + 1;
+    if matches!(chars.get(index), Some('\u{FE0E}' | '\u{FE0F}')) {
+        index += 1;
+    }
+    if chars.get(index) == Some(&'\u{20E3}') {
+        Some(index + 1)
+    } else {
+        None
     }
 }
 
@@ -745,6 +1411,218 @@ mod tests {
             }
         }
         assert!(found, "underline not found at y={y}");
+    }
+
+    fn color_spread(canvas: &CrayonCanvas) -> u32 {
+        canvas
+            .pixels
+            .chunks(4)
+            .map(|p| {
+                let max = p[0].max(p[1]).max(p[2]);
+                let min = p[0].min(p[1]).min(p[2]);
+                (max - min) as u32
+            })
+            .max()
+            .unwrap_or(0)
+    }
+
+    #[test]
+    fn emoji_draws_in_its_own_colors() {
+        let mut engine = TextEngine::with_color_emoji();
+        let attrs = test_attrs(32.0);
+        let mut canvas = CrayonCanvas::new(300, 120);
+        engine.draw(&mut canvas, "😀", 10.0, 10.0, &attrs, [0, 0, 255]);
+        assert!(color_spread(&canvas) > 40, "emoji was tinted mono");
+        assert!(engine.measure("😀", &attrs).0 > engine.measure("M", &attrs).0);
+    }
+
+    #[test]
+    fn emoji_sequences_shape_as_one_unit() {
+        let mut engine = TextEngine::with_color_emoji();
+        let attrs = test_attrs(32.0);
+        let one = engine.measure("😀", &attrs).0;
+        for sequence in ["👨‍👩‍👧‍👦", "🇨🇦", "1️⃣", "👍🏽"] {
+            let width = engine.measure(sequence, &attrs).0;
+            assert!(
+                (width - one).abs() < 1.5,
+                "{sequence}: width {width} vs {one}"
+            );
+            let layout = engine.layout(sequence, &attrs);
+            assert_eq!(layout.len(), sequence.chars().count());
+            assert_eq!(
+                layout.units.len(),
+                1,
+                "{sequence}: expected one cluster, got {}",
+                layout.units.len()
+            );
+        }
+    }
+
+    #[test]
+    fn emoji_presentation_uses_color() {
+        let mut engine = TextEngine::with_color_emoji();
+        let attrs = test_attrs(32.0);
+        let mono = engine.layout("©", &attrs);
+        assert!(matches!(
+            mono.units[0].kind,
+            TextUnitKind::Glyph {
+                ch: '©',
+                face: FaceId::Mono
+            }
+        ));
+        let color = engine.layout("©\u{FE0F}", &attrs);
+        assert!(matches!(color.units[0].kind, TextUnitKind::Emoji(_)));
+        assert!(color.units[0].advance > mono.units[0].advance * 1.4);
+    }
+
+    fn unit_face(kind: &TextUnitKind) -> Option<FaceId> {
+        match kind {
+            TextUnitKind::Glyph { face, .. } => Some(*face),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn cjk_faces_follow_script() {
+        let mut engine = TextEngine::new();
+        let attrs = test_attrs(32.0);
+        for (text, expected) in [
+            ("中", FaceId::Sc),
+            ("こ", FaceId::Jp),
+            ("한", FaceId::Kr),
+            ("，", FaceId::Sc),
+            ("　", FaceId::Sc),
+            ("ｶ", FaceId::Jp),
+            ("①", FaceId::Sc),
+            ("\u{20BB7}", FaceId::Jp),
+            ("é", FaceId::Mono),
+            ("д", FaceId::Mono),
+            ("©", FaceId::Mono),
+            ("Ω", FaceId::Mono),
+        ] {
+            let layout = engine.layout(text, &attrs);
+            assert_eq!(layout.units.len(), 1, "{text}: {:?}", layout.units.len());
+            assert_eq!(unit_face(&layout.units[0].kind), Some(expected), "{text}");
+        }
+    }
+
+    #[test]
+    fn cjk_draws_ink_and_uses_full_width_advances() {
+        let mut engine = TextEngine::new();
+        let attrs = test_attrs(32.0);
+        let han = engine.measure("中", &attrs).0;
+        let hangul = engine.measure("안", &attrs).0;
+        let latin = engine.measure("M", &attrs).0;
+        assert!((han - 32.0).abs() < 1.5, "han advance {han}");
+        assert!(
+            (hangul - 32.0 * 0.92).abs() < 1.5,
+            "hangul advance {hangul}"
+        );
+        assert!(han > latin && hangul > latin);
+
+        let mut canvas = CrayonCanvas::new(640, 120);
+        engine.draw(
+            &mut canvas,
+            "你好 こんにちは 안녕하세요",
+            10.0,
+            10.0,
+            &attrs,
+            [0, 0, 0],
+        );
+        assert!(ink_count(&canvas) > 200, "CJK produced no ink");
+    }
+
+    #[test]
+    fn cjk_cache_is_face_specific() {
+        let mut engine = TextEngine::new();
+        let attrs = test_attrs(32.0);
+        let sc = engine.glyph(GlyphKey::with_face(FaceId::Sc, '中', &attrs));
+        let jp = engine.glyph(GlyphKey::with_face(FaceId::Jp, '中', &attrs));
+        assert!(!Rc::ptr_eq(&sc, &jp), "faces shared a cached glyph");
+        let again = engine.glyph(GlyphKey::with_face(FaceId::Sc, '中', &attrs));
+        assert!(Rc::ptr_eq(&sc, &again));
+        assert_eq!(engine.fallback_cache_len(), 2);
+    }
+
+    #[test]
+    fn cjk_width_axis_is_ignored() {
+        let mut engine = TextEngine::new();
+        let narrow = TextAttributes {
+            width: 62.5,
+            ..test_attrs(32.0)
+        };
+        let wide = TextAttributes {
+            width: 100.0,
+            ..test_attrs(32.0)
+        };
+        let a = engine.advance("中", &narrow);
+        let b = engine.advance("中", &wide);
+        assert!((a - b).abs() < 0.01);
+        assert_eq!(engine.fallback_cache_len(), 1);
+    }
+
+    #[test]
+    fn cjk_weight_changes_glyph_masks() {
+        let mut engine = TextEngine::new();
+        let light = TextAttributes {
+            weight: 100.0,
+            ..test_attrs(40.0)
+        };
+        let heavy = TextAttributes {
+            weight: 900.0,
+            ..test_attrs(40.0)
+        };
+        let a = engine.glyph(GlyphKey::with_face(FaceId::Sc, '中', &light));
+        let b = engine.glyph(GlyphKey::with_face(FaceId::Sc, '中', &heavy));
+        assert!(
+            a.alpha != b.alpha || a.width != b.width || a.height != b.height,
+            "wght did not change the CJK glyph"
+        );
+    }
+
+    #[test]
+    fn default_ignorables_are_zero_width() {
+        let mut engine = TextEngine::new();
+        let attrs = test_attrs(32.0);
+        let layout = engine.layout("中\u{200B}\u{E0100}文", &attrs);
+        assert_eq!(layout.units.len(), 4);
+        assert!(matches!(layout.units[1].kind, TextUnitKind::ZeroWidth));
+        assert!(matches!(layout.units[2].kind, TextUnitKind::ZeroWidth));
+        assert_eq!(layout.units[1].advance, 0.0);
+        assert_eq!(layout.units[2].advance, 0.0);
+        assert!((layout.x_at(2) - layout.x_at(1)).abs() < 0.01);
+        let with = engine.advance("中\u{200B}\u{E0100}文", &attrs);
+        let without = engine.advance("中文", &attrs);
+        assert!((with - without).abs() < 0.01);
+
+        let joined = engine.layout("a\u{200D}b", &attrs);
+        assert_eq!(joined.units.len(), 3);
+        assert!(matches!(joined.units[1].kind, TextUnitKind::ZeroWidth));
+    }
+
+    #[test]
+    fn cjk_measure_height_uses_primary_line_step() {
+        let mut engine = TextEngine::new();
+        let attrs = test_attrs(24.0);
+        let step = engine.line_step(&attrs);
+        let (_, height) = engine.measure("中\n文", &attrs);
+        assert!((height - step * 2.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn plain_engine_skips_ignorables_without_emoji() {
+        let mut engine = TextEngine::new();
+        let attrs = test_attrs(32.0);
+        let layout = engine.layout("©\u{FE0E}", &attrs);
+        assert_eq!(layout.units.len(), 2);
+        assert!(matches!(
+            layout.units[0].kind,
+            TextUnitKind::Glyph {
+                ch: '©',
+                face: FaceId::Mono
+            }
+        ));
+        assert!(matches!(layout.units[1].kind, TextUnitKind::ZeroWidth));
     }
 }
 

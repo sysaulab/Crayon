@@ -12,9 +12,14 @@ mod color_picker;
 mod colors;
 mod config;
 mod cram;
+mod crapp;
+#[cfg(target_os = "macos")]
+mod crapp_window;
 mod crayon_lang;
+mod cursor;
 mod editor;
 mod editor_state;
+mod emoji;
 mod file_ops;
 mod folder_access;
 mod hash;
@@ -292,6 +297,10 @@ struct App {
     #[cfg(target_os = "macos")]
     color_palette: Option<color_palette::ColorPaletteWindow>,
     #[cfg(target_os = "macos")]
+    crapp_window: Option<crapp_window::CrappWindow>,
+    #[cfg(target_os = "macos")]
+    crapp_key: bool,
+    #[cfg(target_os = "macos")]
     color_target: Option<u64>,
     #[cfg(target_os = "macos")]
     share_picker: Option<share::SharePicker>,
@@ -479,7 +488,10 @@ impl App {
             state.refresh_file_actions();
         }
         #[cfg(target_os = "macos")]
-        self.install_focused_menus();
+        {
+            self.crapp_key = false;
+            self.install_focused_menus();
+        }
     }
 
     fn on_focus_lost(&mut self, id: WindowId) {
@@ -524,6 +536,31 @@ impl App {
         if let Some(fallback) = self.fallback_menu.as_mut() {
             fallback.detach();
         }
+
+        if self
+            .crapp_window
+            .as_ref()
+            .is_some_and(crapp_window::CrappWindow::is_key)
+        {
+            self.crapp_key = true;
+            self.ensure_fallback_menu();
+            let can_save = self
+                .crapp_window
+                .as_ref()
+                .is_some_and(crapp_window::CrappWindow::can_save);
+            if let Some(fallback) = self.fallback_menu.as_mut() {
+                fallback.set_crapp_actions_enabled(true, can_save);
+                if let Err(error) = fallback.attach() {
+                    eprintln!("{error}");
+                }
+            }
+            return;
+        }
+
+        self.crapp_key = false;
+        if let Some(fallback) = self.fallback_menu.as_mut() {
+            fallback.set_crapp_actions_enabled(false, false);
+        }
         let target = self.focused.filter(|id| self.windows.contains_key(id));
         if let Some(id) = target {
             let mut error = None;
@@ -544,6 +581,7 @@ impl App {
         } else {
             self.ensure_fallback_menu();
             if let Some(fallback) = self.fallback_menu.as_mut() {
+                fallback.set_crapp_actions_enabled(false, false);
                 if let Err(error) = fallback.attach() {
                     eprintln!("{error}");
                 }
@@ -596,8 +634,21 @@ impl App {
         match action {
             AppAction::NewCrayon => self.new_script(event_loop, Language::Crayon),
             AppAction::NewLua => self.new_script(event_loop, Language::Lua),
+            AppAction::NewCrapp => {
+                #[cfg(target_os = "macos")]
+                self.new_crapp();
+            }
             AppAction::Open => self.open_dialog(event_loop),
             AppAction::ImportCram => self.import_dialog(event_loop),
+            AppAction::ImportFiles =>
+            {
+                #[cfg(target_os = "macos")]
+                if self.crapp_key {
+                    if let Some(window) = self.crapp_window.as_ref() {
+                        window.import_files();
+                    }
+                }
+            }
             AppAction::ExportCram => {
                 if let Some(id) = owner.or(self.focused) {
                     let request = self
@@ -636,6 +687,13 @@ impl App {
                 }
             }
             AppAction::Save => {
+                #[cfg(target_os = "macos")]
+                if self.crapp_key {
+                    if let Some(window) = self.crapp_window.as_ref() {
+                        window.save();
+                    }
+                    return;
+                }
                 if let Some(id) = owner.or(self.focused) {
                     if let Some(state) = self.windows.get_mut(&id) {
                         state.save_from_menu();
@@ -643,6 +701,13 @@ impl App {
                 }
             }
             AppAction::SaveAs => {
+                #[cfg(target_os = "macos")]
+                if self.crapp_key {
+                    if let Some(window) = self.crapp_window.as_ref() {
+                        window.save_as();
+                    }
+                    return;
+                }
                 if let Some(id) = owner.or(self.focused) {
                     if let Some(state) = self.windows.get_mut(&id) {
                         state.save_as_from_menu();
@@ -682,6 +747,13 @@ impl App {
                 }
             }
             AppAction::CloseWindow => {
+                #[cfg(target_os = "macos")]
+                if self.crapp_key {
+                    if let Some(window) = self.crapp_window.as_ref() {
+                        window.request_close();
+                    }
+                    return;
+                }
                 #[cfg(target_os = "macos")]
                 if self
                     .color_picker
@@ -1008,6 +1080,9 @@ impl App {
                     }
                     if let Some(window) = self.color_palette.as_ref() {
                         window.set_locale(&self.ui_locale);
+                    }
+                    if let Some(window) = self.crapp_window.as_ref() {
+                        window.set_locale(self.ui_locale.clone());
                     }
                 }
                 self.schedule_preferences_save(true);
@@ -1336,6 +1411,7 @@ impl App {
         }
         state.apply_pending_reset();
         state.tick_lua();
+        state.sync_cursor();
         if !state.back_visible {
             state.draw_telemetry();
         }
@@ -1571,6 +1647,93 @@ impl App {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    fn new_crapp(&mut self) {
+        if let Some(window) = self.crapp_window.as_ref() {
+            if !window.confirm_close() {
+                return;
+            }
+        }
+        if let Some(window) = self.crapp_window.take() {
+            window.shutdown();
+        }
+        self.crapp_key = false;
+        let project = match crate::crapp::default_project(&self.ui_locale) {
+            Ok(project) => project,
+            Err(error) => {
+                self.show_alert(error.message(&self.ui_locale));
+                return;
+            }
+        };
+        let bytes = match project.to_bytes() {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                self.show_alert(error.message(&self.ui_locale));
+                return;
+            }
+        };
+        let path = match crate::storage::create_unique_application(&bytes) {
+            Ok(path) => path,
+            Err(error) => {
+                self.show_alert(error);
+                return;
+            }
+        };
+        let document = crate::crapp::CrappDocument::new(project, Some(path));
+        self.show_crapp(document);
+    }
+
+    #[cfg(target_os = "macos")]
+    fn show_crapp(&mut self, document: crate::crapp::CrappDocument) {
+        let Some(window) =
+            crapp_window::CrappWindow::new(self.proxy.clone(), self.ui_locale.clone(), document)
+        else {
+            self.show_alert("The application editor could not be created.".to_string());
+            return;
+        };
+        self.close_welcome();
+        window.make_key();
+        self.crapp_window = Some(window);
+        self.crapp_key = true;
+        self.install_focused_menus();
+    }
+
+    #[cfg(target_os = "macos")]
+    fn open_crapp(&mut self, path: &std::path::Path) -> bool {
+        if let Some(window) = self.crapp_window.as_ref() {
+            if window
+                .path()
+                .as_deref()
+                .is_some_and(|open| crate::file_ops::same_file(open, path))
+            {
+                window.make_key();
+                self.crapp_key = true;
+                self.install_focused_menus();
+                return true;
+            }
+            if !window.confirm_close() {
+                return false;
+            }
+        }
+        let loaded = match crate::crapp::load(path) {
+            Ok(loaded) => loaded,
+            Err(error) => {
+                self.show_alert(error.message(&self.ui_locale));
+                return false;
+            }
+        };
+        for warning in &loaded.warnings {
+            eprintln!("crayon: {}", warning.0);
+        }
+        if let Some(window) = self.crapp_window.take() {
+            window.shutdown();
+        }
+        self.crapp_key = false;
+        let document = crate::crapp::CrappDocument::new(loaded.project, Some(path.to_path_buf()));
+        self.show_crapp(document);
+        true
+    }
+
     fn open_dialog(&mut self, event_loop: &ActiveEventLoop) {
         let mut dialog = rfd::FileDialog::new()
             .set_title(self.ui_locale.app_text("dialogs.open_title"))
@@ -1579,6 +1742,10 @@ impl App {
                 &["crayon", "lua"],
             )
             .add_filter(self.ui_locale.app_text("dialogs.filter_cram"), &["cram"]);
+        #[cfg(target_os = "macos")]
+        {
+            dialog = dialog.add_filter(self.ui_locale.app_text("dialogs.filter_crapp"), &["crapp"]);
+        }
         if let Ok(dir) = crate::storage::ensure_scripts_dir() {
             dialog = dialog.set_directory(dir);
         }
@@ -1589,8 +1756,19 @@ impl App {
     }
 
     fn open_path(&mut self, event_loop: &ActiveEventLoop, path: &str) {
-        if crate::cram::is_cram_path(std::path::Path::new(path)) {
-            self.import_cram(event_loop, std::path::Path::new(path));
+        let path_ref = std::path::Path::new(path);
+        #[cfg(target_os = "macos")]
+        if crate::crapp::is_crapp_path(path_ref) {
+            self.open_crapp(path_ref);
+            return;
+        }
+        #[cfg(not(target_os = "macos"))]
+        if crate::crapp::is_crapp_path(path_ref) {
+            self.show_alert("The application editor is only available on macOS.".to_string());
+            return;
+        }
+        if crate::cram::is_cram_path(path_ref) {
+            self.import_cram(event_loop, path_ref);
             return;
         }
         self.close_welcome();
@@ -2058,7 +2236,9 @@ impl App {
         #[cfg(target_os = "macos")]
         {
             if self.windows.is_empty() {
-                self.show_welcome(event_loop);
+                if self.crapp_window.is_none() {
+                    self.show_welcome(event_loop);
+                }
                 self.install_focused_menus();
             } else if was_focused {
                 if let Some(next) = self.order.last().copied() {
@@ -2095,6 +2275,12 @@ impl App {
     }
 
     fn quit(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(target_os = "macos")]
+        if let Some(window) = self.crapp_window.as_ref() {
+            if !window.confirm_close() {
+                return;
+            }
+        }
         for id in self.order.clone() {
             let proceed = match self.windows.get_mut(&id) {
                 Some(state) => state.confirm_discard(),
@@ -2123,6 +2309,10 @@ impl App {
         }
         #[cfg(target_os = "macos")]
         if let Some(window) = self.color_palette.take() {
+            window.shutdown();
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(window) = self.crapp_window.take() {
             window.shutdown();
         }
         #[cfg(target_os = "macos")]
@@ -2158,9 +2348,36 @@ impl ApplicationHandler<UserEvent> for App {
         let file = self.initial_file.take();
         let interactive = self.interactive;
         if let Some(path) = &file {
-            if crate::cram::is_cram_path(std::path::Path::new(path)) {
+            let path_ref = std::path::Path::new(path);
+            if crate::crapp::is_crapp_path(path_ref) {
                 self.startup_file = Some((path.clone(), Instant::now()));
-                if !self.import_cram(event_loop, std::path::Path::new(path)) {
+                #[cfg(target_os = "macos")]
+                {
+                    if !self.open_crapp(path_ref) {
+                        self.show_welcome(event_loop);
+                    }
+                }
+                #[cfg(not(target_os = "macos"))]
+                {
+                    self.show_alert(
+                        "The application editor is only available on macOS.".to_string(),
+                    );
+                    self.show_welcome(event_loop);
+                }
+                #[cfg(target_os = "macos")]
+                if self.windows.is_empty() && !self.welcome_visible() && self.crapp_window.is_none()
+                {
+                    event_loop.exit();
+                }
+                #[cfg(not(target_os = "macos"))]
+                if self.windows.is_empty() && !self.welcome_visible() {
+                    event_loop.exit();
+                }
+                return;
+            }
+            if crate::cram::is_cram_path(path_ref) {
+                self.startup_file = Some((path.clone(), Instant::now()));
+                if !self.import_cram(event_loop, path_ref) {
                     self.show_welcome(event_loop);
                 }
                 if self.windows.is_empty() && !self.welcome_visible() {
@@ -2403,6 +2620,15 @@ impl ApplicationHandler<UserEvent> for App {
             #[cfg(any(target_os = "windows", target_os = "linux"))]
             UserEvent::Tray(action) => self.handle_tray_action(event_loop, action),
             UserEvent::Reopen => {
+                #[cfg(target_os = "macos")]
+                if self.windows.is_empty() {
+                    if let Some(window) = self.crapp_window.as_ref() {
+                        window.make_key();
+                        self.crapp_key = true;
+                        self.install_focused_menus();
+                        return;
+                    }
+                }
                 if let Some(id) = self
                     .last_focused
                     .filter(|id| self.windows.contains_key(id))
@@ -2444,6 +2670,34 @@ impl ApplicationHandler<UserEvent> for App {
                 }
             }
             #[cfg(target_os = "macos")]
+            UserEvent::Crapp(event) => match event {
+                menu::CrappEvent::Focused => {
+                    self.crapp_key = true;
+                    self.install_focused_menus();
+                }
+                menu::CrappEvent::Blurred => {
+                    self.crapp_key = false;
+                    self.install_focused_menus();
+                }
+                menu::CrappEvent::Closed => {
+                    if let Some(window) = self.crapp_window.take() {
+                        window.shutdown();
+                    }
+                    self.crapp_key = false;
+                    if !self.quitting && self.windows.is_empty() {
+                        self.show_welcome(event_loop);
+                    }
+                    self.install_focused_menus();
+                }
+                menu::CrappEvent::StateChanged { can_save } => {
+                    if self.crapp_key {
+                        if let Some(fallback) = self.fallback_menu.as_mut() {
+                            fallback.set_crapp_actions_enabled(true, can_save);
+                        }
+                    }
+                }
+            },
+            #[cfg(target_os = "macos")]
             UserEvent::ColorPickerClosed => self.on_color_window_closed(),
             #[cfg(target_os = "macos")]
             UserEvent::ColorPaletteClosed => self.on_color_window_closed(),
@@ -2455,6 +2709,17 @@ impl ApplicationHandler<UserEvent> for App {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(target_os = "macos")]
+        {
+            let key = self
+                .crapp_window
+                .as_ref()
+                .is_some_and(crapp_window::CrappWindow::is_key);
+            if key != self.crapp_key {
+                self.crapp_key = key;
+                self.install_focused_menus();
+            }
+        }
         #[cfg(target_os = "macos")]
         if let Some(path) = self.pending_share.take() {
             self.share_user_script(&path);
@@ -2795,6 +3060,10 @@ fn main() {
         color_picker: None,
         #[cfg(target_os = "macos")]
         color_palette: None,
+        #[cfg(target_os = "macos")]
+        crapp_window: None,
+        #[cfg(target_os = "macos")]
+        crapp_key: false,
         #[cfg(target_os = "macos")]
         color_target: None,
         #[cfg(target_os = "macos")]

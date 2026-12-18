@@ -34,12 +34,14 @@ line = "viiva"
 dot = "piste"
 blot = "tahra"
 circle = "ympyrä"
+ellipse = "ellipsi"
 arc = "kaari"
 rectangle = "suorakaide"
 polygon = "monikulmio"
 fullrectangle = "suorakaidetäytetty"
 fullpolygon = "monikulmiotäytetty"
 fullcircle = "ympyrätäytetty"
+fullellipse = "ellipsitäytetty"
 fullarc = "kaaritäytetty"
 floodfill = "täytä"
 flipon = "animaatio"
@@ -66,6 +68,7 @@ setting = "asetus"
 help = "ohje"
 print = "tulosta"
 language = "kieli"
+cursor = "kursori"
 
 [values.keys]
 "väli" = "space"
@@ -160,6 +163,8 @@ others = "Muut"
 import_cram = "Tuo Cram…"
 export_cram = "Vie Cram-muodossa…"
 replace = "Korvaa…"
+new_crapp = "New Application…"
+import_files = "Import Files…"
 
 [app.find]
 placeholder = "Kirjoita haku"
@@ -242,6 +247,7 @@ export_cram_title = "Vie Cram-muodossa"
 import_cram_title = "Tuo Cram-projekti"
 filter_cram = "Cram-projekti"
 export_save_text = "Tallennetaanko {name}-tiedoston muutokset ennen vientiä?"
+filter_crapp = "Crayon Application"
 
 [app.file]
 untitled = "Tällä skriptillä ei ole vielä tiedostoa."
@@ -341,6 +347,7 @@ audio_unavailable = "äänilaite »{requested}« ei ole saatavilla; käytetään
 "api.arg.string" = "argumentin {pos} ({name}) täytyy olla merkkijono (saatiin: {got})"
 "api.arg.finite" = "argumentin ({name}) täytyy olla äärellinen luku välillä -1e9 ja 1e9"
 "api.color.unknown" = "tuntematon väri »{name}« (käytä X11-nimeä tai muotoa #RGB/#RRGGBB)"
+"api.cursor.unknown" = "tuntematon kursori »{name}« (käytä arvoa default, pointer, text, crosshair, move, wait, progress, help, notallowed, grab, grabbing, ewresize, nsresize, neswresize, nwseresize, colresize, rowresize, allresize tai none)"
 "api.color.hex" = "virheellinen heksadesimaaliväri »{value}« (käytä muotoa #RGB tai #RRGGBB)"
 "api.polygon.pairs" = "odotettiin x,y-pareja, mutta saatiin {count} lukua"
 "api.polygon.min" = "tarvitaan vähintään 3 pistettä x,y-pareina (6 lukua), saatiin: {count}"
@@ -375,6 +382,8 @@ audio_unavailable = "äänilaite »{requested}« ei ole saatavilla; käytetään
 "api.playnote.missing" = "nuotti puuttuu (käytä nimeä kuten »C4« tai taajuutta hertseinä)"
 "api.playnote.type" = "nuotin täytyy olla nimi tai taajuus (saatiin: {got})"
 "api.playnote.range" = "nuotti »{name}« on kantaman ulkopuolella"
+"api.playnote.envelope" = "verhokäyrän {name} on oltava äärellinen sekuntimäärä, vähintään 0 (saatiin {n})"
+"api.playnote.envelope_version" = "nuottiverhokäyrät (attack ja release) vaativat API-version 2"
 "audio.open" = "{what} »{path}« ei voitu avata: {detail}"
 "audio.not_regular" = "{what} »{path}« ei voitu avata: se ei ole tavallinen tiedosto"
 "audio.too_large" = "{what} »{path}« on liian suuri (raja: {limit} tavua)"
@@ -403,18 +412,20 @@ flat = """
 Crayon-ohje — .crayon-kielen tasainen API
 
 PIIRTÄMINEN
-  viiva(x1,y1,x2,y2)     suora viiva
-  ympyrä(cx,cy,r)        ympyrän ääriviiva
-  kaari(cx,cy,r,a0,a1)   kaari; 0° on oikealla, 90° alaspäin
-  suorakaide(x,y,w,h)     suorakaiteen ääriviiva
-  monikulmio(x1,y1, x2,y2, ...)              suljettu ääriviiva
+  viiva(x1,y1,x2,y2[,väri])     suora viiva
+  ympyrä(cx,cy,r[,väri])        ympyrän ääriviiva
+  ellipsi(cx,cy,rx,ry[,väri])   ellipsin ääriviiva
+  kaari(cx,cy,r,a0,a1[,väri])   kaari; 0° on oikealla, 90° alaspäin
+  suorakaide(x,y,w,h[,väri])     suorakaiteen ääriviiva
+  monikulmio(x1,y1, x2,y2, ...[,väri])      suljettu ääriviiva
   piste(x,y[,väri])      yksi kiinteä piste
-  tahra(x,y)             vaalea jälki
-  suorakaidetäytetty(x,y,w,h)                  kiinteä suorakaide
+  tahra(x,y[,väri])      vaalea jälki
+  suorakaidetäytetty(x,y,w,h[,väri])          kiinteä suorakaide
   ympyrätäytetty(cx,cy,r[,väri])           kiinteä kiekko
+  ellipsitäytetty(cx,cy,rx,ry[,väri])      kiinteä ellipsi
   kaaritäytetty(cx,cy,r,a0,a1[,väri])        kiinteä sektori
   monikulmiotäytetty(x1,y1, x2,y2, ...[,väri])  kiinteä monikulmio
-  täytä(x,y)             täyttää alueen kynän värillä
+  täytä(x,y[,väri])      täyttää alueen (kynän väri oletuksena)
   tyhjennä([väri])       tyhjentää sivun, halutessasi värillä
 
 KYNÄ
@@ -432,11 +443,13 @@ ANIMAATIO
 
 ÄÄNI
   soitamusiikki("kappale.mid")   soitaääni("pop.wav")
-  soitanuotti(C4[, sekuntia[, äänenvoimakkuus]])
+  soitanuotti(C4[, sekuntia[, äänenvoimakkuus[, attack, release]]])
+                          attack/release ovat sisään-/ulosvaimennuksen aikoja sekunteina (-- versio 2)
 
 SYÖTTEET
   näppäin(nimi)   näppäinpainettu(nimi)   näppäinvapautettu(nimi)
   hiiripainettu(painike)   hiirenklikkaus(painike)
+  kursori(nimi)   osoittimen tyyli (text, pointer, crosshair..., none piilottaa)
   ohjain(nimi)   ohjainpainettu(nimi)   ohjainvapautettu(nimi)
   ohjainakseli(nimi)   ohjainyhdistetty()
 
@@ -468,6 +481,22 @@ aliases = []
 text = """
 ympyrä(cx, cy, r)
   Piirtää ympyrän ääriviivan, jonka keskipiste on (cx, cy) ja säde r.
+"""
+
+[help.topics.ellipse]
+name = "ellipsi"
+aliases = []
+text = """
+ellipsi(cx, cy, rx, ry[, väri])
+  Piirtää ellipsin ääriviivan, jonka keskipiste on (cx, cy) ja säteet rx ja ry.
+"""
+
+[help.topics.fullellipse]
+name = "ellipsitäytetty"
+aliases = []
+text = """
+ellipsitäytetty(cx, cy, rx, ry[, väri])
+  Täyttää ellipsin, jonka keskipiste on (cx, cy) ja säteet rx ja ry.
 """
 
 [help.topics.dot]
@@ -505,6 +534,18 @@ näppäin(nimi) / näppäinpainettu(nimi) / näppäinvapautettu(nimi)
   Nimet: vasen, oikea, ylös, alas, väli, enter, escape, tab, ...
 """
 
+[help.topics.cursor]
+name = "kursori"
+aliases = []
+text = """
+kursori(nimi)
+  Valitsee hiiren osoittimen tyylin. Nimet: default, pointer, text,
+  crosshair, move, wait, progress, help, notallowed, grab, grabbing,
+  ewresize, nsresize, neswresize, nwseresize, colresize, rowresize,
+  allresize, none. kursori() palauttaa default; none piilottaa sen.
+  Vaatii version 2.
+"""
+
 [starter]
 crayon = """
 -- Ensimmäinen Crayon-kuvani!
@@ -517,3 +558,60 @@ ympyrä 800 600 220
 [app.sandbox]
 folder_title = "Saako Crayon lukea {dir}?"
 folder_denied = "Crayon ei voi lukea {dir}. Myönnä pääsy tähän kansioon, jotta komentosarjan moduulit ja resurssit latautuvat."
+[app.crapp]
+move = "Move…"
+window_title = "Crayon Application"
+project = "Project"
+details = "Application Details"
+new_folder = "New Folder"
+import_files = "Import Files…"
+rename = "Rename…"
+delete = "Delete"
+set_icon = "Set as Icon"
+choose = "Choose…"
+clear = "Clear"
+save = "Save"
+cancel = "Cancel"
+dont_save = "Don't Save"
+api_version = "API version"
+id = "Identifier"
+name = "Name"
+version = "Version"
+description = "Description"
+license = "License"
+min_host = "Minimum host"
+tags = "Tags"
+authors = "Authors"
+add_author = "Add Author"
+entry = "Entry file"
+icon = "Icon"
+created = "Created"
+modified = "Modified"
+localization = "Localization"
+add_localization = "Add Localization"
+remove_localization = "Remove Localization"
+default_language = "Default language"
+supported_languages = "Supported languages"
+add_language_entry = "Add Language Entry"
+remove = "Remove"
+unknown_identifier = "Unknown identifier"
+host_pins = "The host pins this value."
+editor_maintains = "The editor maintains this value."
+help_id = "A stable identifier such as com.example.game."
+help_name = "The name players see."
+help_version = "The application version, such as 1.0.0."
+help_description = "A short sentence about the application."
+help_license = "Optional license text."
+help_min_host = "Optional minimum Crayon version, such as 1.0.0."
+help_tags = "Optional words that describe the application."
+help_authors = "People who made the application."
+help_entry = "The file that starts the application."
+help_icon = "An image shown for the application."
+choose_entry = "Choose Entry File"
+choose_icon = "Choose Icon"
+new_folder_prompt = "Folder name"
+rename_prompt = "New name"
+delete_title = "Delete Entry"
+delete_message = "Delete '{path}'?"
+clear_reference = "Clear Reference and Delete"
+status_unreferenced = "{count} unreferenced file(s)"

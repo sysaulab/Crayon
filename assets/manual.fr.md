@@ -36,6 +36,8 @@ Crayon a des commandes de dessin simples. La plupart prennent des coordonnées e
 | `ligne x1 y1 x2 y2` | Une ligne droite |
 | `cercle cx cy r` | Le contour d'un cercle |
 | `cercleplein cx cy r` | Un cercle plein |
+| `ellipse cx cy rx ry` | Le contour d'une ellipse (version 2) |
+| `ellipsepleine cx cy rx ry` | Une ellipse pleine (version 2) |
 | `rectangle x y w h` | Le contour d'un rectangle |
 | `rectangleplein x y w h` | Un rectangle plein |
 | `polygone x1 y1 x2 y2 ...` | Un contour fermé |

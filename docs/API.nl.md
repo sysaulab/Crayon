@@ -57,19 +57,21 @@ Opties zijn strikt: booleans vereisen `true` of `false`, getallen vereisen een g
 
 Tekencoördinaten en stralen moeten eindig en binnen ±1e9 zijn. Segmenten en gevulde vormen worden op het doek bijgesneden, zodat zeer grote waarden de app niet kunnen blokkeren; ze tekenen gewoon hun zichtbare deel.
 
-- `line(x1, y1, x2, y2)` — rechte lijn met de huidige pen.
-- `arc(cx, cy, r, start_deg, end_deg)` — boog. 0° is rechts, 90° is naar beneden.
-- `circle(cx, cy, r)` — omtrek van een cirkel.
-- `rectangle(x, y, w, h)` — omtrek van een rechthoek.
-- `polygon(x1, y1, x2, y2, x3, y3, ...)` — gesloten polygoonomtrek door de punten; opeenvolgende punten worden verbonden en het laatste sluit weer aan op het eerste. Vereist minstens 3 `(x, y)`-paren en een even aantal argumenten.
+- `line(x1, y1, x2, y2[, color])` — rechte lijn met de huidige pen.
+- `arc(cx, cy, r, start_deg, end_deg[, color])` — boog. 0° is rechts, 90° is naar beneden.
+- `circle(cx, cy, r[, color])` — omtrek van een cirkel.
+- `ellipse(cx, cy, rx, ry[, color])` — omtrek van een ellips, met horizontale straal `rx` en verticale straal `ry`. `oval` is een Engelse alias (API-versie 2).
+- `rectangle(x, y, w, h[, color])` — omtrek van een rechthoek.
+- `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — gesloten polygoonomtrek door de punten; opeenvolgende punten worden verbonden en het laatste sluit weer aan op het eerste. Vereist minstens 3 `(x, y)`-paren en een even aantal argumenten.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — gevulde polygoon volgens de even-onevenregel. Vult solide stukken (zoals `fullrectangle`) in plaats van de vage crayonkwast, zodat grote vormen dekkend en goedkoop blijven. Vereist minstens 3 `(x, y)`-paren. `color` is optioneel en accepteert elke kleurnaam of hexwaarde; standaard is de kleur van de actieve pen.
-- `fullrectangle(x, y, w, h)` — solide rechthoek.
-- `fullcircle(cx, cy, r, color?)` — gevulde cirkel. `color` is optioneel en accepteert elke kleurnaam of hexwaarde.
-- `fullarc(cx, cy, r, start_deg, end_deg, color?)` — gevulde sector. `color` is optioneel en accepteert elke kleurnaam of hexwaarde.
+- `fullrectangle(x, y, w, h[, color])` — solide rechthoek.
+- `fullcircle(cx, cy, r[, color])` — gevulde cirkel. `color` is optioneel en accepteert elke kleurnaam of hexwaarde.
+- `fullellipse(cx, cy, rx, ry[, color])` — gevulde ellips, met horizontale straal `rx` en verticale straal `ry`. `fulloval` is een Engelse alias (API-versie 2).
+- `fullarc(cx, cy, r, start_deg, end_deg[, color])` — gevulde sector. `color` is optioneel en accepteert elke kleurnaam of hexwaarde.
 - `dot(x, y, color?)` — één solide stip met de standaard crayonopaciteit (85%), met de huidige penbreedte. `color` is optioneel.
 - `plot(x, y, color?)` — alias voor `dot` (behouden voor compatibiliteit).
-- `blot(x, y)` — één vage kwaststempel met de huidige pen. Herhaal hem om je eigen getextureerde streken op te bouwen; `line`, `circle` en `arc` bestaan uit reeksen van zulke stempels. (Dit was het oude gedrag van `plot`.)
-- `floodfill(x, y)` — vult het aaneengesloten gebied.
+- `blot(x, y[, color])` — één vage kwaststempel met de huidige pen. Herhaal hem om je eigen getextureerde streken op te bouwen; `line`, `circle` en `arc` bestaan uit reeksen van zulke stempels. (Dit was het oude gedrag van `plot`.)
+- `floodfill(x, y[, color])` — vult het aaneengesloten gebied.
 - `clear([color])` — wist de huidige pagina, optioneel gevuld met een kleur.
 
 ## Pen
@@ -135,6 +137,7 @@ Kleurprioriteit: een `color` in de optietabel, dan een expliciete positionele kl
 - `mouse.window()` — retourneert `x, y` in vensterpixels.
 - `mousedown(btn)` — waar zolang de knop ingedrukt is (`left`, `right`, `middle`).
 - `mouseclick(btn)` — waar op de stap waarin op de knop werd geklikt.
+- `cursor(name)` — kiest de muisaanwijzer (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` herstelt `default`; `none` verbergt hem. **Vereist `-- version 2`.**
 
 Toetsnamen: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC is gereserveerd voor het omdraaien van de pagina en wordt niet aan scripts gegeven.
 
@@ -285,7 +288,7 @@ Muziek pauzeert automatisch wanneer het venster de focus verliest (met „Blijf 
 
 - `playmusic(path)` — laadt en speelt een muziekbestand. Relatieve paden worden naast het script opgelost; zie het gedeelte Bestandspaden.
 - `playsound(id or path)` — speelt een geluids-id of laadt en speelt een bestand. Als een pad wordt opgegeven, wordt het naast het script opgelost; zie het gedeelte Bestandspaden.
-- `playnote(note, duration?, volume?)` — speelt een noot (getal in Hz of naam zoals "C4"); standaardduur 0,3 s, standaardvolume 1,0 (0–1).
+- `playnote(note, duration?, volume?, attack?, release?)` — speelt een noot (getal in Hz of naam zoals "C4"); standaardduur 0,3 s, standaardvolume 1,0 (0–1). API-versie 2 voegt de optionele enveloptijden `attack` en `release` in seconden toe: de noot fadet in gedurende `attack` en uit gedurende de laatste `release` seconden, met vol volume daartussen. `attack` is standaard 0,01 s en `release` de rest van de noot. Een van beide doorgeven in versie 1 is een fout.
 
 ## Gamepad
 

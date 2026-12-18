@@ -57,19 +57,21 @@ Indstillinger er strenge: boolske værdier kræver `true` eller `false`, tal kr�
 
 Tegnekoordinater og radier skal være endelige og inden for ±1e9. Segmenter og fyldte former klippes til lærredet, så store værdier ikke kan blokere appen; de tegner simpelthen den synlige del.
 
-- `line(x1, y1, x2, y2)` — lige linje med den aktuelle pen.
-- `arc(cx, cy, r, start_deg, end_deg)` — bue. 0° er til højre, 90° nedad.
-- `circle(cx, cy, r)` — cirkelkontur.
-- `rectangle(x, y, w, h)` — rektangelkontur.
-- `polygon(x1, y1, x2, y2, x3, y3, ...)` — lukket polygonkontur gennem punkterne; på hinanden følgende punkter forbindes, og det sidste forbindes tilbage til det første. Kræver mindst 3 `(x, y)`-par og et lige antal argumenter.
+- `line(x1, y1, x2, y2[, color])` — lige linje med den aktuelle pen.
+- `arc(cx, cy, r, start_deg, end_deg[, color])` — bue. 0° er til højre, 90° nedad.
+- `circle(cx, cy, r[, color])` — cirkelkontur.
+- `ellipse(cx, cy, rx, ry[, color])` — ellipsekontur, med vandret radius `rx` og lodret radius `ry`. `oval` er et engelsk alias (API-version 2).
+- `rectangle(x, y, w, h[, color])` — rektangelkontur.
+- `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — lukket polygonkontur gennem punkterne; på hinanden følgende punkter forbindes, og det sidste forbindes tilbage til det første. Kræver mindst 3 `(x, y)`-par og et lige antal argumenter.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — fyldt polygon efter even-odd-reglen. Fylder faste stræk (som `fullrectangle`) i stedet for den svage crayonpensel, så store former forbliver uigennemsigtige og billige. Kræver mindst 3 `(x, y)`-par. `color` er valgfri og accepterer ethvert farvenavn eller hex-værdi; den bruger som standard den aktive penfarve.
-- `fullrectangle(x, y, w, h)` — fast rektangel.
-- `fullcircle(cx, cy, r, color?)` — fyldt cirkel. `color` er valgfri og accepterer ethvert farvenavn eller hex-værdi.
-- `fullarc(cx, cy, r, start_deg, end_deg, color?)` — fyldt sektor. `color` er valgfri og accepterer ethvert farvenavn eller hex-værdi.
+- `fullrectangle(x, y, w, h[, color])` — fast rektangel.
+- `fullcircle(cx, cy, r[, color])` — fyldt cirkel. `color` er valgfri og accepterer ethvert farvenavn eller hex-værdi.
+- `fullellipse(cx, cy, rx, ry[, color])` — fyldt ellipse, med vandret radius `rx` og lodret radius `ry`. `fulloval` er et engelsk alias (API-version 2).
+- `fullarc(cx, cy, r, start_deg, end_deg[, color])` — fyldt sektor. `color` er valgfri og accepterer ethvert farvenavn eller hex-værdi.
 - `dot(x, y, color?)` — en fast prik med standard-crayonopacitet (85%), med den aktuelle penbredde. `color` er valgfri.
 - `plot(x, y, color?)` — alias for `dot` (beholdt for kompatibilitet).
-- `blot(x, y)` — ét svagt penselstempel med den aktuelle pen. Gentag det for at bygge dine egne teksturerede strøg; `line`, `circle` og `arc` er bygget af sekvenser af disse. (Dette var `plot`s gamle adfærd.)
-- `floodfill(x, y)` — udfyld sammenhængende område.
+- `blot(x, y[, color])` — ét svagt penselstempel med den aktuelle pen. Gentag det for at bygge dine egne teksturerede strøg; `line`, `circle` og `arc` er bygget af sekvenser af disse. (Dette var `plot`s gamle adfærd.)
+- `floodfill(x, y[, color])` — udfyld sammenhængende område.
 - `clear([color])` — ryd den aktuelle side, eventuelt med en farve.
 
 ## Pen
@@ -135,6 +137,7 @@ Farveprioritet: en `color` i indstillingstabellen, derefter en eksplicit positio
 - `mouse.window()` — returnerer `x, y` i vinduespixels.
 - `mousedown(btn)` — sand, mens den holdes nede (`left`, `right`, `middle`).
 - `mouseclick(btn)` — sand i det trin, der klikkes.
+- `cursor(name)` — vælger musemarkøren (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` gendanner `default`; `none` skjuler den. **Kræver `-- version 2`.**
 
 Tastenavne: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC er reserveret til at vende siden og sendes ikke til scripts.
 
@@ -285,7 +288,7 @@ Musik sættes automatisk på pause, når vinduet mister fokus (med »Kør videre
 
 - `playmusic(path)` — indlæs og afspil en musikfil. Relative stier løses ved siden af scriptet; se afsnittet Filstier.
 - `playsound(id or path)` — afspil et lyd-id eller indlæs+afspil en fil. Når en sti angives, løses den ved siden af scriptet; se afsnittet Filstier.
-- `playnote(note, duration?, volume?)` — afspil en node (tal i Hz eller navn som "C4"); standardvarighed 0,3 s, standardvolumen 1,0 (0–1).
+- `playnote(note, duration?, volume?, attack?, release?)` — afspil en node (tal i Hz eller navn som "C4"); standardvarighed 0,3 s, standardvolumen 1,0 (0–1). API-version 2 tilføjer de valgfrie kuvertider `attack` og `release` i sekunder: noden toner ind over `attack` og ud over de sidste `release` sekunder og holder fuld lydstyrke imellem; `attack` er som standard 0,01 s, og `release` er resten af noden. Angives en af dem i version 1, er det en fejl.
 
 ## Gamepad
 

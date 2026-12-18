@@ -34,12 +34,14 @@ line = "линия"
 dot = "точка"
 blot = "пятно"
 circle = "круг"
+ellipse = "эллипс"
 arc = "дуга"
 rectangle = "прямоугольник"
 polygon = "многоугольник"
 fullrectangle = "залитьпрямоугольник"
 fullpolygon = "залитьмногоугольник"
 fullcircle = "залитькруг"
+fullellipse = "залитьэллипс"
 fullarc = "залитьсектор"
 floodfill = "заливка"
 flipon = "анимация"
@@ -66,6 +68,7 @@ setting = "настройка"
 help = "помощь"
 print = "напечатать"
 language = "язык"
+cursor = "курсор"
 
 [values.keys]
 "пробел" = "space"
@@ -160,6 +163,8 @@ others = "Прочее"
 import_cram = "Импортировать Cram…"
 export_cram = "Экспортировать как Cram…"
 replace = "Заменить…"
+new_crapp = "New Application…"
+import_files = "Import Files…"
 
 [app.find]
 placeholder = "Введите для поиска"
@@ -242,6 +247,7 @@ export_cram_title = "Экспортировать как Cram"
 import_cram_title = "Импортировать проект Cram"
 filter_cram = "Проект Cram"
 export_save_text = "Сохранить изменения в {name} перед экспортом?"
+filter_crapp = "Crayon Application"
 
 [app.file]
 untitled = "У этого скрипта пока нет файла."
@@ -341,6 +347,7 @@ audio_unavailable = "аудиоустройство «{requested}» недост
 "api.arg.string" = "аргумент {pos} ({name}) должен быть строкой (получено: {got})"
 "api.arg.finite" = "аргумент ({name}) должен быть конечным числом от -1e9 до 1e9"
 "api.color.unknown" = "неизвестный цвет «{name}» (используйте имя X11 или #RGB/#RRGGBB)"
+"api.cursor.unknown" = "неизвестный курсор «{name}» (используй default, pointer, text, crosshair, move, wait, progress, help, notallowed, grab, grabbing, ewresize, nsresize, neswresize, nwseresize, colresize, rowresize, allresize или none)"
 "api.color.hex" = "неверный шестнадцатеричный цвет «{value}» (используйте #RGB или #RRGGBB)"
 "api.polygon.pairs" = "ожидались пары x,y; количество чисел: {count}"
 "api.polygon.min" = "нужно не менее 3 точек парами x,y (6 чисел); получено: {count}"
@@ -375,6 +382,8 @@ audio_unavailable = "аудиоустройство «{requested}» недост
 "api.playnote.missing" = "нота отсутствует (используйте имя вроде «C4» или частоту в Гц)"
 "api.playnote.type" = "нота должна быть именем или частотой (получено: {got})"
 "api.playnote.range" = "нота «{name}» вне диапазона"
+"api.playnote.envelope" = "время огибающей {name} должно быть конечным числом секунд не меньше 0 (получено: {n})"
+"api.playnote.envelope_version" = "огибающие нот (attack и release) требуют API версии 2"
 "audio.open" = "не удалось открыть {what} «{path}»: {detail}"
 "audio.not_regular" = "не удалось открыть {what} «{path}»: это не обычный файл"
 "audio.too_large" = "{what} «{path}» слишком большой (предел {limit} байт)"
@@ -403,18 +412,20 @@ flat = """
 Справка Crayon — плоский API .crayon
 
 РИСОВАНИЕ
-  линия(x1,y1,x2,y2)     прямая линия
-  круг(cx,cy,r)          контур круга
-  дуга(cx,cy,r,a0,a1)    дуга; 0° вправо, 90° вниз
-  прямоугольник(x,y,w,h) контур прямоугольника
-  многоугольник(x1,y1, x2,y2, ...)          замкнутый контур
+  линия(x1,y1,x2,y2[,цвет])     прямая линия
+  круг(cx,cy,r[,цвет])          контур круга
+  эллипс(cx,cy,rx,ry[,цвет])    контур эллипса
+  дуга(cx,cy,r,a0,a1[,цвет])    дуга; 0° вправо, 90° вниз
+  прямоугольник(x,y,w,h[,цвет]) контур прямоугольника
+  многоугольник(x1,y1, x2,y2, ...[,цвет])  замкнутый контур
   точка(x,y[,цвет])      сплошная точка
-  пятно(x,y)             бледный отпечаток
-  залитьпрямоугольник(x,y,w,h)             сплошной прямоугольник
+  пятно(x,y[,цвет])      бледный отпечаток
+  залитьпрямоугольник(x,y,w,h[,цвет])      сплошной прямоугольник
   залитькруг(cx,cy,r[,цвет])               сплошной круг
+  залитьэллипс(cx,cy,rx,ry[,цвет])         сплошной эллипс
   залитьсектор(cx,cy,r,a0,a1[,цвет])       сплошной сектор
   залитьмногоугольник(x1,y1, x2,y2, ...[,цвет])  сплошной многоугольник
-  заливка(x,y)           заливает область цветом карандаша
+  заливка(x,y[,цвет])    заливает область (цвет карандаша по умолчанию)
   очистить([цвет])       очищает страницу, необязательно с цветом
 
 КАРАНДАШ
@@ -432,11 +443,13 @@ flat = """
 
 ЗВУК
   игратьмузыку("песня.mid")   игратьзвук("pop.wav")
-  игратьноту(C4[, секунды[, громкость]])
+  игратьноту(C4[, секунды[, громкость[, attack, release]]])
+                          attack/release — время атаки/затухания в секундах (-- версия 2)
 
 ВВОД
   клавиша(имя)   клавишанажата(имя)   клавишаотпущена(имя)
   кнопкамышинажата(кнопка)   кликмыши(кнопка)
+  курсор(имя)   вид указателя (text, pointer, crosshair..., none скрывает)
   геймпад(имя)   кнопкагеймпаданажата(имя)   кнопкагеймпадаотпущена(имя)
   осьгеймпада(имя)   геймпадподключён()
 
@@ -468,6 +481,22 @@ aliases = []
 text = """
 круг(cx, cy, r)
   Рисует контур круга с центром в (cx, cy) и радиусом r.
+"""
+
+[help.topics.ellipse]
+name = "эллипс"
+aliases = []
+text = """
+эллипс(cx, cy, rx, ry[, цвет])
+  Рисует контур эллипса с центром в (cx, cy) и радиусами rx и ry.
+"""
+
+[help.topics.fullellipse]
+name = "залитьэллипс"
+aliases = []
+text = """
+залитьэллипс(cx, cy, rx, ry[, цвет])
+  Заполняет эллипс с центром в (cx, cy) и радиусами rx и ry.
 """
 
 [help.topics.dot]
@@ -505,6 +534,18 @@ text = """
   Имена: влево, вправо, вверх, вниз, пробел, ввод, эскейп, табуляция, ...
 """
 
+[help.topics.cursor]
+name = "курсор"
+aliases = []
+text = """
+курсор(имя)
+  Задаёт вид указателя мыши. Имена: default, pointer, text, crosshair,
+  move, wait, progress, help, notallowed, grab, grabbing, ewresize,
+  nsresize, neswresize, nwseresize, colresize, rowresize, allresize,
+  none. курсор() возвращает default; none скрывает указатель.
+  Требуется версия 2.
+"""
+
 [starter]
 crayon = """
 -- Моя первая картинка на Crayon!
@@ -517,3 +558,60 @@ crayon = """
 [app.sandbox]
 folder_title = "Разрешить Crayon читать {dir}?"
 folder_denied = "Crayon не может прочитать {dir}. Предоставьте доступ к этой папке, чтобы загрузить модули и ресурсы скрипта."
+[app.crapp]
+move = "Move…"
+window_title = "Crayon Application"
+project = "Project"
+details = "Application Details"
+new_folder = "New Folder"
+import_files = "Import Files…"
+rename = "Rename…"
+delete = "Delete"
+set_icon = "Set as Icon"
+choose = "Choose…"
+clear = "Clear"
+save = "Save"
+cancel = "Cancel"
+dont_save = "Don't Save"
+api_version = "API version"
+id = "Identifier"
+name = "Name"
+version = "Version"
+description = "Description"
+license = "License"
+min_host = "Minimum host"
+tags = "Tags"
+authors = "Authors"
+add_author = "Add Author"
+entry = "Entry file"
+icon = "Icon"
+created = "Created"
+modified = "Modified"
+localization = "Localization"
+add_localization = "Add Localization"
+remove_localization = "Remove Localization"
+default_language = "Default language"
+supported_languages = "Supported languages"
+add_language_entry = "Add Language Entry"
+remove = "Remove"
+unknown_identifier = "Unknown identifier"
+host_pins = "The host pins this value."
+editor_maintains = "The editor maintains this value."
+help_id = "A stable identifier such as com.example.game."
+help_name = "The name players see."
+help_version = "The application version, such as 1.0.0."
+help_description = "A short sentence about the application."
+help_license = "Optional license text."
+help_min_host = "Optional minimum Crayon version, such as 1.0.0."
+help_tags = "Optional words that describe the application."
+help_authors = "People who made the application."
+help_entry = "The file that starts the application."
+help_icon = "An image shown for the application."
+choose_entry = "Choose Entry File"
+choose_icon = "Choose Icon"
+new_folder_prompt = "Folder name"
+rename_prompt = "New name"
+delete_title = "Delete Entry"
+delete_message = "Delete '{path}'?"
+clear_reference = "Clear Reference and Delete"
+status_unreferenced = "{count} unreferenced file(s)"

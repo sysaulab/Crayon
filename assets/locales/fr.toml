@@ -34,12 +34,14 @@ line = "ligne"
 dot = "point"
 blot = "tache"
 circle = "cercle"
+ellipse = "ellipse"
 arc = "arc"
 rectangle = "rectangle"
 polygon = "polygone"
 fullrectangle = "rectangleplein"
 fullpolygon = "polygoneplein"
 fullcircle = "cercleplein"
+fullellipse = "ellipsepleine"
 fullarc = "arcplein"
 floodfill = "remplir"
 flipon = "animation"
@@ -66,6 +68,7 @@ setting = "réglage"
 help = "aide"
 print = "afficher"
 language = "langue"
+cursor = "curseur"
 
 [values.keys]
 espace = "space"
@@ -160,6 +163,8 @@ others = "Autres"
 import_cram = "Importer un Cram…"
 export_cram = "Exporter en Cram…"
 replace = "Remplacer…"
+new_crapp = "New Application…"
+import_files = "Import Files…"
 
 [app.find]
 placeholder = "Tapez pour rechercher"
@@ -242,6 +247,7 @@ export_cram_title = "Exporter en Cram"
 import_cram_title = "Importer un projet Cram"
 filter_cram = "Projet Cram"
 export_save_text = "Enregistrer les modifications à {name} avant l'exportation ?"
+filter_crapp = "Crayon Application"
 
 [app.file]
 untitled = "Ce script n'a pas encore de fichier."
@@ -341,6 +347,7 @@ audio_unavailable = "le périphérique audio « {requested} » est indisponible 
 "api.arg.string" = "l'argument {pos} ({name}) doit être une chaîne (reçu : {got})"
 "api.arg.finite" = "l'argument ({name}) doit être un nombre fini entre -1e9 et 1e9"
 "api.color.unknown" = "couleur inconnue « {name} » (utilise un nom X11 ou #RGB/#RRGGBB)"
+"api.cursor.unknown" = "curseur inconnu « {name} » (utilise default, pointer, text, crosshair, move, wait, progress, help, notallowed, grab, grabbing, ewresize, nsresize, neswresize, nwseresize, colresize, rowresize, allresize ou none)"
 "api.color.hex" = "couleur hexadécimale invalide « {value} » (utilise #RGB ou #RRGGBB)"
 "api.polygon.pairs" = "paires x,y attendues, mais {count} nombres reçus"
 "api.polygon.min" = "il faut au moins 3 points en paires x,y (6 nombres), reçu : {count}"
@@ -375,6 +382,8 @@ audio_unavailable = "le périphérique audio « {requested} » est indisponible 
 "api.playnote.missing" = "la note est manquante (utilise un nom comme « C4 » ou une fréquence en Hz)"
 "api.playnote.type" = "la note doit être un nom ou une fréquence (reçu : {got})"
 "api.playnote.range" = "la note « {name} » est hors portée"
+"api.playnote.envelope" = "le temps d'enveloppe « {name} » doit être un nombre fini de secondes supérieur ou égal à 0 (reçu : {n})"
+"api.playnote.envelope_version" = "les enveloppes de note (attack et release) exigent l'API version 2"
 "audio.open" = "impossible d'ouvrir {what} « {path} » : {detail}"
 "audio.not_regular" = "impossible d'ouvrir {what} « {path} » : ce n'est pas un fichier régulier"
 "audio.too_large" = "{what} « {path} » est trop volumineux (limite : {limit} octets)"
@@ -403,18 +412,20 @@ flat = """
 Aide Crayon — l'API plate .crayon
 
 DESSIN
-  ligne(x1,y1,x2,y2)     ligne droite
-  cercle(cx,cy,r)        contour de cercle
-  arc(cx,cy,r,a0,a1)     arc ; 0° est à droite, 90° vers le bas
-  rectangle(x,y,w,h)     contour de rectangle
-  polygone(x1,y1, x2,y2, ...)              contour fermé
+  ligne(x1,y1,x2,y2[,couleur])     ligne droite
+  cercle(cx,cy,r[,couleur])        contour de cercle
+  ellipse(cx,cy,rx,ry[,couleur])   contour d'ellipse
+  arc(cx,cy,r,a0,a1[,couleur])     arc ; 0° est à droite, 90° vers le bas
+  rectangle(x,y,w,h[,couleur])     contour de rectangle
+  polygone(x1,y1, x2,y2, ...[,couleur])    contour fermé
   point(x,y[,couleur])   un point solide
-  tache(x,y)             une marque pâle
-  rectangleplein(x,y,w,h)                  rectangle solide
+  tache(x,y[,couleur])   une marque pâle
+  rectangleplein(x,y,w,h[,couleur])        rectangle solide
   cercleplein(cx,cy,r[,couleur])           disque plein
+  ellipsepleine(cx,cy,rx,ry[,couleur])     ellipse pleine
   arcplein(cx,cy,r,a0,a1[,couleur])        secteur plein
   polygoneplein(x1,y1, x2,y2, ...[,couleur])  polygone solide
-  remplir(x,y)           remplit la zone de la couleur du crayon
+  remplir(x,y[,couleur]) remplit la zone (couleur du crayon par défaut)
   effacer([couleur])     efface la page, optionnellement teintée
 
 CRAYON
@@ -432,11 +443,13 @@ ANIMATION
 
 AUDIO
   jouermusique("chanson.mid")   jouerson("pop.wav")
-  jouernote(C4[, secondes[, volume]])
+  jouernote(C4[, secondes[, volume[, attack, release]]])
+                          attack/release sont les durées d'attaque et de relâchement en secondes (-- version 2)
 
 ENTRÉES
   touche(nom)   toucheenfoncée(nom)   touchelâchée(nom)
   sourisboutonenfoncé(bouton)   sourisclic(bouton)
+  curseur(nom)   style du pointeur (texte, main, croix..., none le cache)
   manette(nom)   boutonmanetteenfoncé(nom)   boutonmanettelâché(nom)
   manetteaxe(nom)   manetteconnectée()
 
@@ -468,6 +481,22 @@ aliases = []
 text = """
 cercle(cx, cy, r)
   Trace le contour d'un cercle centré à (cx, cy) avec le rayon r.
+"""
+
+[help.topics.ellipse]
+name = "ellipse"
+aliases = []
+text = """
+ellipse(cx, cy, rx, ry[, couleur])
+  Trace le contour d'une ellipse centrée à (cx, cy) avec les rayons rx et ry.
+"""
+
+[help.topics.fullellipse]
+name = "ellipsepleine"
+aliases = []
+text = """
+ellipsepleine(cx, cy, rx, ry[, couleur])
+  Remplit une ellipse centrée à (cx, cy) avec les rayons rx et ry.
 """
 
 [help.topics.dot]
@@ -505,6 +534,18 @@ touche(nom) / toucheenfoncée(nom) / touchelâchée(nom)
   Noms : gauche, droite, haut, bas, espace, entrée, échap, tabulation, ...
 """
 
+[help.topics.cursor]
+name = "curseur"
+aliases = []
+text = """
+curseur(nom)
+  Choisit le style du pointeur de la souris. Noms : default, pointer,
+  text, crosshair, move, wait, progress, help, notallowed, grab,
+  grabbing, ewresize, nsresize, neswresize, nwseresize, colresize,
+  rowresize, allresize, none. curseur() restaure default ; none le
+  cache. Nécessite la version 2.
+"""
+
 [starter]
 crayon = """
 -- Ma première image Crayon !
@@ -517,3 +558,60 @@ cercle 800 600 220
 [app.sandbox]
 folder_title = "Autoriser Crayon à lire {dir} ?"
 folder_denied = "Crayon ne peut pas lire {dir}. Autorise l’accès à ce dossier pour charger les modules et ressources du script."
+[app.crapp]
+move = "Move…"
+window_title = "Crayon Application"
+project = "Project"
+details = "Application Details"
+new_folder = "New Folder"
+import_files = "Import Files…"
+rename = "Rename…"
+delete = "Delete"
+set_icon = "Set as Icon"
+choose = "Choose…"
+clear = "Clear"
+save = "Save"
+cancel = "Cancel"
+dont_save = "Don't Save"
+api_version = "API version"
+id = "Identifier"
+name = "Name"
+version = "Version"
+description = "Description"
+license = "License"
+min_host = "Minimum host"
+tags = "Tags"
+authors = "Authors"
+add_author = "Add Author"
+entry = "Entry file"
+icon = "Icon"
+created = "Created"
+modified = "Modified"
+localization = "Localization"
+add_localization = "Add Localization"
+remove_localization = "Remove Localization"
+default_language = "Default language"
+supported_languages = "Supported languages"
+add_language_entry = "Add Language Entry"
+remove = "Remove"
+unknown_identifier = "Unknown identifier"
+host_pins = "The host pins this value."
+editor_maintains = "The editor maintains this value."
+help_id = "A stable identifier such as com.example.game."
+help_name = "The name players see."
+help_version = "The application version, such as 1.0.0."
+help_description = "A short sentence about the application."
+help_license = "Optional license text."
+help_min_host = "Optional minimum Crayon version, such as 1.0.0."
+help_tags = "Optional words that describe the application."
+help_authors = "People who made the application."
+help_entry = "The file that starts the application."
+help_icon = "An image shown for the application."
+choose_entry = "Choose Entry File"
+choose_icon = "Choose Icon"
+new_folder_prompt = "Folder name"
+rename_prompt = "New name"
+delete_title = "Delete Entry"
+delete_message = "Delete '{path}'?"
+clear_reference = "Clear Reference and Delete"
+status_unreferenced = "{count} unreferenced file(s)"

@@ -36,6 +36,8 @@ Crayon tiene comandos de dibujo sencillos. Casi todos usan coordenadas en píxel
 | `línea x1 y1 x2 y2` | Una línea recta |
 | `círculo cx cy r` | El contorno de un círculo |
 | `círculolleno cx cy r` | Un círculo relleno |
+| `elipse cx cy rx ry` | El contorno de una elipse (versión 2) |
+| `elipsellena cx cy rx ry` | Una elipse rellena (versión 2) |
 | `rectángulo x y w h` | El contorno de un rectángulo |
 | `rectángulolleno x y w h` | Un rectángulo relleno |
 | `polígono x1 y1 x2 y2 ...` | Un contorno cerrado |

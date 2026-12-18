@@ -1,7 +1,9 @@
+-- version 2
 -- Kid-Friendly LogoWriter Interpreter for Crayon (.lua)
 -- Type commands in the bottom bar and press Enter.
 -- Pen starts at the center of the drawing area, pen-down, facing up (0 deg).
 -- Drag the console divider (or use Ctrl+Up / Ctrl+Down) to resize the console.
+-- The divider shows a resize pointer; the console shows a text pointer.
 -- Press Ctrl+Z to undo steps.
 
 flipon(60)
@@ -451,6 +453,19 @@ local function is_over_divider(mx, my)
   return math.abs(my - draw_h) <= 7 and mx >= 0 and mx <= W
 end
 
+-- The divider is a vertical drag target; the console below it is the text area.
+local function update_cursor(mx, my)
+  if mx < 0 or mx > W or my < 0 or my > H then
+    cursor("default")
+  elseif dragging_divider or is_over_divider(mx, my) then
+    cursor("nsresize")
+  elseif my > draw_h then
+    cursor("text")
+  else
+    cursor("default")
+  end
+end
+
 local function update_console_resize(dt)
   local mx, my = mouse()
 
@@ -701,6 +716,8 @@ while true do
   end
 
   update_console_resize(dt)
+  local mx, my = mouse()
+  update_cursor(mx, my)
   update_console_input(dt)
 
   clear()

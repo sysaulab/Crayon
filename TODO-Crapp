@@ -1,0 +1,165 @@
+# Implementation Brief: `.crapp` Container and Crayon Host Editor
+
+**Revision:** per-file headers removed entirely
+
+You are implementing the Crayon Application Container (`.crapp`) and the editor half of the Crayon host. This brief is authoritative. Where it is silent, prefer the simplest design that satisfies the stated principles. Do not invent language semantics, runtime APIs, or capabilities — those are out of scope.
+
+## 1. Guiding principles
+
+- **The manifest is not a file inside the archive.** It lives in a prelude before the ZIP data.
+- **Reading the manifest must never require decoding the ZIP.** A single forward scan to a terminator byte is the whole read path.
+- **The manifest is the sole metadata surface.** There are **no per-file headers**, no per-file metadata, and no per-file comment directives anywhere in the container or the editor. All application metadata — identity, language-surface localization, anything else the manifest carries — lives in the manifest prelude. Source files are opaque bytes to the container and to the editor.
+- **The manifest is machine-generated and machine-consumed.** The user never sees or types TOML. Every manifest edit goes through structured UI.
+- **Determinism is a hard requirement.** Identical inputs and identical manifest text must produce a byte-identical `.crapp`.
+- **The editor has exactly two surfaces for editing an application:** a project tree and a manifest form. Anything that does not fit one of those two surfaces does not belong in the editor.
+- **Localization is the language surface only.** Do not build a string-translation system, a locale-aware runtime, or metadata translation.
+- **The host sandbox is the security boundary.** The container carries no permission or capability metadata. Do not add any.
+- **Do not specify the language.** File extensions are opaque to the container; the host maps them to a runtime. The container does not know what "crayon" or "lua" means, and it does not interpret source files.
+
+## 2. Container format
+
+**Layout.** At offset 0: UTF-8 TOML manifest with no BOM. At some offset `M`: one `0x00` byte. At `M + 1`: the first ZIP local file header. The ZIP data and central directory follow. The archive comment field is empty.
+
+**Read path.** Scan from offset 0 to the first `0x00`. Bytes before it are the manifest. Fail if there is no `0x00`, if the bytes are not valid UTF-8, if the bytes are not valid TOML, or if byte `M + 1` is not `PK\x03\x04`. Do not read the ZIP to validate the manifest.
+
+**ZIP offsets.** Every central-directory local-header offset and the EOCD central-directory offset are **absolute file offsets that include the prelude length**. This is the offset-adjusted preamble convention. Standard ZIP readers must be able to list entries. Benign "extra bytes at beginning" warnings from third-party tools are acceptable and expected.
+
+**Entry rules.** UTF-8 paths, forward slashes, relative, no `..`, no leading `/`, no backslashes, no duplicates, case-sensitive. Fixed timestamp `1980-01-01 00:00:00`. No data descriptors. DEFLATE or STORE only. ZIP64 permitted. No encryption. Empty directories are directory entries with a trailing slash.
+
+**Entries carry no metadata beyond their path and bytes.** There is no per-file header, no per-file comment, no per-file TOML, no per-file translation table, no per-file metadata of any kind. If a file needs to know something about itself, that information is looked up in the manifest by path — the container does not provide it, and the editor does not edit it.
+
+**Crate.** Use `rawzip` for all ZIP reading and writing. Writing must declare the prelude offset so emitted offsets are prelude-correct by construction — no post-pass, no offset patching, no custom writer. If `rawzip` cannot do something, do not switch crates; report the gap. Do not adopt `zip-extract` (deprecated), `zip`, `zipcore`, or `fixzt`.
+
+**Invariants a reader must check:** manifest terminator exists and is preceded by valid UTF-8 TOML; a ZIP local header follows the terminator; central-directory offsets account for the prelude.
+
+## 3. Manifest
+
+The manifest is TOML, produced by the Header Editor and consumed by the host. It has three concerns:
+
+- **Container identity.** An integer `api_version` at the top level. This is the API contract version, not a schema version and not semver. A host supports a set of `api_version` values; an unsupported value is a refusal naming the supported set. Do not add a `format_version` field.
+- **Application metadata.** A required `[app]` table (`id`, `name`, `version`, `description`) and a `[app.meta]` table (`license`, `tags`, `authors`, `created`, `modified`, `entry`, `icon`, `min_host`). `entry` names a file that must exist in the archive. `created` and `modified` are RFC 3339 UTC and are set by the editor, not typed by the user.
+- **Language-surface localization.** An optional `[localization]` table, described in §5.
+
+**Anything that used to live in a per-file header now lives here.** Per-file translation tables, per-file metadata, per-file comments, and per-file declarations are all gone from the source files. If a file's content was accompanied by header data, that data is now a table in the manifest, keyed by the file's path. If the manifest's shape does not currently have a home for some piece of per-file data, stop and flag it — do not invent a new per-file mechanism.
+
+Unknown fields are ignored with a warning. Canonical serialization is the editor's responsibility: stable key order, single trailing newline, no trailing whitespace variance, no NUL bytes. `api_version` is read-only in the UI.
+
+Do not add capability tables, permission declarations, platform tables, language-profile tables, or signing tables. Do not add a per-file section. If a future feature needs metadata, extend the manifest then.
+
+## 4. Editor
+
+The editor has two first-class surfaces sharing one in-memory model. Both mutate that model; save serializes it once.
+
+### 4.1 Project Editor (left panel)
+
+A tree of the archive's entries grouped by directory, with file-type icons, sizes for files, and a marker for entries referenced by the manifest (`entry`, `icon`). Unreferenced entries are a packaging warning, not an error. The panel is the sole surface for adding, removing, and reorganizing entries.
+
+**The tree shows nothing about a file beyond its path, its size, and whether the manifest references it.** There is no file-properties panel, no file-header editor, no per-file metadata view, no per-file metadata context menu. If a file needs metadata, the manifest is the place to look and the Header Editor is the place to edit — never the tree.
+
+Required operations, all reachable from the tree:
+
+- **Create folder.** Sanitize names (UTF-8, forward slashes, no `..`, no leading slash, no reserved names).
+- **Import files.** Reachable from a file menu item and from drag-and-drop. Files dropped on a directory land there; files dropped on the panel background land in the default asset directory. Reject collisions with existing entries — never silently overwrite. Reject unsafe paths. Sanitize filenames.
+- **Rename.** Inline or context menu. Renaming a folder rewrites the prefix of every entry beneath it. If the renamed entry is referenced by the manifest, update the manifest model to match — never leave a dangling reference.
+- **Delete.** Deleting a folder deletes everything beneath it. If the entry is referenced by the manifest, block the delete with a message naming the field and offer to clear the reference first.
+- **Move.** Drag a file or folder to a new directory. Update manifest references.
+- **Set as icon.** Available on image entries. Routes through the manifest model, not text.
+
+Every operation updates the tree immediately and marks the archive dirty.
+
+### 4.2 Header Editor
+
+A form presenting every manifest field as a labelled control. This is the only place manifest fields are edited. There is no raw TOML view, no text import, no paste path.
+
+Field-by-field, what the user gets:
+
+- Read-only display for `api_version` with a short note that the host pins it.
+- Text fields with validation and plain-language error messages for `id`, `name`, `version`, `description`, `license`, `min_host`. Version fields validate as semver and show an example.
+- A tag-chip input for `tags` and a repeatable list editor for `authors`.
+- **Tree pickers** for `entry` and `icon`: they open the Project Editor tree and the user picks a file. The user cannot type a path. If a chosen file is later deleted from the tree, the field flags itself as needing attention.
+- Read-only display for `created` and `modified` with a note that the editor maintains them.
+- A Localization section, per §5.
+
+Validation runs on blur and on save. Save is disabled while any required field is empty or invalid. Help text under each field explains its purpose in beginner-facing language.
+
+Do not implement: raw TOML editing, a manifest text view, a "paste manifest" feature, any path that lets a user produce invalid manifest text, or any per-file header editing surface. A `.crapp` whose prelude cannot be parsed is a load error, not a text-editing recovery flow.
+
+### 4.3 Save path
+
+On save the editor:
+
+1. Validates the manifest model against §3.
+2. Serializes the manifest to canonical TOML.
+3. Computes the prelude length as the TOML byte length plus one.
+4. Writes the archive with `rawzip` using the prelude offset.
+5. Writes the manifest, the `0x00`, and the ZIP to the output file.
+
+There is no manifest size cap and no comment-size limit to check. The only content restriction on the manifest is that it must not contain `0x00`.
+
+## 5. Localization (language surface only)
+
+Localization is an optional pair of tables in the manifest, and a grid in the Header Editor. It does not touch app strings, metadata, or runtime lookup. It replaces the per-file translation comment directives, which are removed entirely.
+
+**Schema.** `[localization]` requires `default` (a BCP 47 tag) and `supported` (a list of BCP 47 tags; `default` must be in it; no duplicates). `[localization.language]` is a map from canonical crayon identifier → map of `locale → alias`. Example shape:
+
+```toml
+[localization]
+default   = "en"
+supported = ["en", "fr", "si"]
+
+[localization.language]
+say = { fr = "dis", si = "කියන්න" }
+```
+
+Validation rules:
+
+- Canonical identifiers are validated against the host's known localizable identifiers. Unknown identifiers warn, not fail.
+- Aliases must be valid crayon identifiers.
+- An alias must not collide with another alias or with a canonical identifier, in any locale. Collisions are errors.
+- A key present for a locale not in `supported` is an error.
+
+**Editor UI.** A Localization section in the Header Editor:
+
+- Default locale dropdown, defaulting to `"en"`.
+- Supported-locales chip input. Adding a locale adds a column; removing a locale clears its cells with confirmation.
+- An alias grid: one row per canonical identifier, one column per supported locale, cells as plain text inputs. Empty cell means no alias for that locale.
+- The canonical identifier column is a dropdown populated from the host's known identifiers. The user cannot invent one.
+- An "Add language entry" button offers the same dropdown for a new row.
+
+No TOML is shown. The section serializes with the rest of the manifest on save.
+
+**Do not build:** an app string table, a translation function, locale-aware metadata, plural rules, fallback chains, per-file translation comments, per-file translation tables, or any mechanism that reads translation data from a source file. Per-file translation headers are removed; the runtime does not interpret them, and the editor does not produce them.
+
+## 6. Error handling
+
+The host must produce a clear, actionable message for: missing `0x00` terminator; prelude bytes not UTF-8; prelude not TOML (line and column); manifest contains `0x00`; no ZIP local header after the terminator; unsupported `api_version` (name the supported set); missing `entry` file; duplicate ZIP entries; unsafe paths; central-directory offsets that do not account for the prelude.
+
+For every error, the message must name the offending byte offset, path, or field. Do not swallow errors, do not silently fall back, and do not offer to "fix" the file by rewriting it.
+
+## 7. Explicitly out of scope
+
+Do not implement any of the following, regardless of how convenient they seem:
+
+- **Per-file headers of any kind.** No per-file metadata, no per-file comments, no per-file translation tables, no per-file declarations, no per-file editor. All metadata is in the manifest.
+- Language semantics, a language specification, or a runtime API for `.crapp` applications. The container format does not know what language an entry is in, and does not interpret source files.
+- Capability declarations, permission prompts, consent flows, or sandbox configuration.
+- Application string translation, locale-aware metadata, or a runtime translation function.
+- Manual TOML editing in the UI in any form.
+- Signing, encryption, or remote dependency resolution.
+- A `format_version` field, a `language` field in the manifest, or a platform declaration table.
+- Custom ZIP writers or offset-patching passes; use `rawzip` directly.
+
+If an implementation need seems to require one of these, stop and flag it rather than inventing a design.
+
+## 8. Definition of done
+
+- A `.crapp` produced by the editor is byte-identical across repeated saves of the same state.
+- The manifest can be read from a `.crapp` without invoking the ZIP reader.
+- `unzip` lists the entries of a `.crapp`; the benign "extra bytes" warning is acceptable.
+- The editor exposes only the Project Editor and the Header Editor for modifying an application.
+- The Project Editor displays nothing about a file beyond its path, size, and manifest reference status.
+- No UI string in the editor prompts the user to enter, view, or paste TOML.
+- No per-file header exists in the container, in the editor, or in any UI path.
+- Renaming or moving a manifest-referenced entry updates the manifest; deleting one is blocked.
+- Localization exists only as the `[localization]` manifest tables and the Header Editor grid, and validates per §5.
+- The code contains no capability model, no runtime, no language implementation, no per-file metadata handling, and no `format_version`.

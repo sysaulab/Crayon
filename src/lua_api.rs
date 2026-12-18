@@ -236,6 +236,20 @@ fn opt_arg_string(
     }
 }
 
+/// Validate one `playnote` envelope time: finite, non-negative seconds, capped
+/// at the longest note.
+fn note_envelope_time(name: &str, value: f64) -> mlua::Result<f32> {
+    if !value.is_finite() || value < 0.0 {
+        return Err(api_error(
+            "playnote",
+            api_msg(
+                "api.playnote.envelope",
+                &[("name", name), ("n", &value.to_string())],
+            ),
+        ));
+    }
+    Ok(value.min(config::MAX_NOTE_DURATION as f64) as f32)
+}
 /// Validate a number that feeds drawing geometry. Rejecting non-finite and
 /// absurd magnitudes keeps the clipping/Bresenham arithmetic in range and
 /// prevents a single call from asking for an unbounded amount of work.
@@ -310,24 +324,25 @@ fn clip_segment(
     Some((x0 + t0 * dx, y0 + t0 * dy, x0 + t1 * dx, y0 + t1 * dy))
 }
 
-/// Integer bounding box of a circle, clipped to the current canvas. Iterating
-/// only this box makes a filled shape cost O(canvas), independent of its
-/// radius. Returns `None` when the circle is entirely off-canvas.
+/// Integer bounding box of an ellipse, clipped to the current canvas.
+/// Iterating only this box makes a filled shape cost O(canvas), independent of
+/// its radii. Returns `None` when the shape is entirely off-canvas.
 fn filled_bounds(
     pages: &Rc<RefCell<PageManager>>,
     cx: f64,
     cy: f64,
-    rr: f64,
+    rx: f64,
+    ry: f64,
 ) -> Option<(i32, i32, i32, i32)> {
     let (cw, ch) = {
         let pm = pages.borrow();
         let c = pm.current_ref();
         (c.width as f64, c.height as f64)
     };
-    let x0 = (cx - rr).ceil().max(-1.0).min(cw);
-    let x1 = (cx + rr).floor().max(-1.0).min(cw);
-    let y0 = (cy - rr).ceil().max(-1.0).min(ch);
-    let y1 = (cy + rr).floor().max(-1.0).min(ch);
+    let x0 = (cx - rx).ceil().max(-1.0).min(cw);
+    let x1 = (cx + rx).floor().max(-1.0).min(cw);
+    let y0 = (cy - ry).ceil().max(-1.0).min(ch);
+    let y1 = (cy + ry).floor().max(-1.0).min(ch);
     if x0 > x1 || y0 > y1 {
         None
     } else {
@@ -836,6 +851,7 @@ pub fn install_lua_api(
     pages: Rc<RefCell<PageManager>>,
     pacing: Rc<PacingState>,
     input: Rc<crate::input::InputState>,
+    cursor: Rc<crate::cursor::CursorState>,
     pending_reset: Rc<RefCell<Option<(u32, u32)>>>,
     audio: Rc<AudioEngine>,
     menu: Rc<RefCell<MenuManager>>,
@@ -849,6 +865,7 @@ pub fn install_lua_api(
         pages,
         pacing,
         input,
+        cursor,
         pending_reset,
         audio,
         menu,
@@ -865,6 +882,7 @@ fn install_body(
     pages: Rc<RefCell<PageManager>>,
     pacing: Rc<PacingState>,
     input: Rc<crate::input::InputState>,
+    cursor: Rc<crate::cursor::CursorState>,
     _pending_reset: Rc<RefCell<Option<(u32, u32)>>>,
     audio: Rc<AudioEngine>,
     menu: Rc<RefCell<MenuManager>>,
@@ -897,7 +915,7 @@ fn install_body(
     }
     let pen = Rc::new(RefCell::new(Pen::new()));
     let colors = Rc::new(crate::colors::ColorTable::load().map_err(mlua::Error::RuntimeError)?);
-    let text_engine = Rc::new(RefCell::new(TextEngine::new()));
+    let text_engine = Rc::new(RefCell::new(TextEngine::with_color_emoji()));
 
     // ── Pen ──
     let p = pen.clone();
@@ -928,15 +946,22 @@ fn install_body(
     let pg = pages.clone();
     let pc = pen.clone();
     let pa = pacing.clone();
+    let cols = colors.clone();
     globals.set(
         "line",
-        lua.create_function(move |lua, (x0, y0, x1, y1): (f64, f64, f64, f64)| {
-            let x0 = draw_number("line", "x1", x0)?;
-            let y0 = draw_number("line", "y1", y0)?;
-            let x1 = draw_number("line", "x2", x1)?;
-            let y1 = draw_number("line", "y2", y1)?;
-            draw_line_paced(lua, &pg, &pa, &pc, x0, y0, x1, y1)
-        })?,
+        lua.create_function(
+            move |lua, (x0, y0, x1, y1, color): (f64, f64, f64, f64, Option<String>)| {
+                let x0 = draw_number("line", "x1", x0)?;
+                let y0 = draw_number("line", "y1", y0)?;
+                let x1 = draw_number("line", "x2", x1)?;
+                let y1 = draw_number("line", "y2", y1)?;
+                let color = match color {
+                    Some(name) => Some(resolve_color(&cols, &name, "line")?),
+                    None => None,
+                };
+                draw_line_paced(lua, &pg, &pa, &pc, x0, y0, x1, y1, color)
+            },
+        )?,
     )?;
 
     // ── Dots ──
@@ -970,14 +995,19 @@ fn install_body(
     let pg = pages.clone();
     let pc = pen.clone();
     let pa = pacing.clone();
+    let cols = colors.clone();
     globals.set(
         "blot",
-        lua.create_function(move |_, (x, y): (f64, f64)| {
+        lua.create_function(move |_, (x, y, color): (f64, f64, Option<String>)| {
             let x = draw_number("blot", "x", x)?;
             let y = draw_number("blot", "y", y)?;
-            let (brush, color) = {
+            let (brush, cur) = {
                 let p = pc.borrow();
                 (p.brush.clone(), p.color)
+            };
+            let color = match color {
+                Some(name) => resolve_color(&cols, &name, "blot")?,
+                None => cur,
             };
             {
                 let mut pm = pg.borrow_mut();
@@ -991,70 +1021,91 @@ fn install_body(
     let pg = pages.clone();
     let pc = pen.clone();
     let pa = pacing.clone();
+    let cols = colors.clone();
     globals.set(
         "circle",
-        lua.create_function(move |lua, (cx, cy, r): (f64, f64, f64)| {
-            let cx = draw_number("circle", "cx", cx)?;
-            let cy = draw_number("circle", "cy", cy)?;
-            let r = draw_number("circle", "r", r)?;
-            let segs = (r.abs() * config::CIRCLE_SEGMENTS_PER_RADIUS)
-                .clamp(config::MIN_CIRCLE_SEGMENTS, config::MAX_CIRCLE_SEGMENTS)
-                as u32;
-            for i in 0..segs {
-                let a0 = (i as f64) * std::f64::consts::TAU / segs as f64;
-                let a1 = ((i + 1) as f64) * std::f64::consts::TAU / segs as f64;
-                let x0 = cx + r * a0.cos();
-                let y0 = cy + r * a0.sin();
-                let x1 = cx + r * a1.cos();
-                let y1 = cy + r * a1.sin();
-                draw_line_paced(lua, &pg, &pa, &pc, x0, y0, x1, y1)?;
-            }
-            Ok(())
-        })?,
+        lua.create_function(
+            move |lua, (cx, cy, r, color): (f64, f64, f64, Option<String>)| {
+                let cx = draw_number("circle", "cx", cx)?;
+                let cy = draw_number("circle", "cy", cy)?;
+                let r = draw_number("circle", "r", r)?;
+                let color = match color {
+                    Some(name) => Some(resolve_color(&cols, &name, "circle")?),
+                    None => None,
+                };
+                let segs = (r.abs() * config::CIRCLE_SEGMENTS_PER_RADIUS)
+                    .clamp(config::MIN_CIRCLE_SEGMENTS, config::MAX_CIRCLE_SEGMENTS)
+                    as u32;
+                for i in 0..segs {
+                    let a0 = (i as f64) * std::f64::consts::TAU / segs as f64;
+                    let a1 = ((i + 1) as f64) * std::f64::consts::TAU / segs as f64;
+                    let x0 = cx + r * a0.cos();
+                    let y0 = cy + r * a0.sin();
+                    let x1 = cx + r * a1.cos();
+                    let y1 = cy + r * a1.sin();
+                    draw_line_paced(lua, &pg, &pa, &pc, x0, y0, x1, y1, color)?;
+                }
+                Ok(())
+            },
+        )?,
     )?;
 
     let pg = pages.clone();
     let pc = pen.clone();
     let pa = pacing.clone();
+    let cols = colors.clone();
     globals.set(
         "arc",
-        lua.create_function(move |lua, (cx, cy, r, a0, a1): (f64, f64, f64, f64, f64)| {
-            let cx = draw_number("arc", "cx", cx)?;
-            let cy = draw_number("arc", "cy", cy)?;
-            let r = draw_number("arc", "r", r)?;
-            let a0 = draw_number("arc", "start", a0)?;
-            let a1 = draw_number("arc", "end", a1)?;
-            let a0 = a0.to_radians();
-            let a1 = a1.to_radians();
-            let span = (a1 - a0).abs();
-            let segs = (span * r.abs() / config::ARC_SEGMENTS_PER_RADIUS)
-                .clamp(config::MIN_ARC_SEGMENTS, config::MAX_ARC_SEGMENTS)
-                as u32;
-            let mut prev = (cx + r * a0.cos(), cy + r * a0.sin());
-            for i in 1..=segs {
-                let t = a0 + (a1 - a0) * (i as f64) / (segs as f64);
-                let p = (cx + r * t.cos(), cy + r * t.sin());
-                draw_line_paced(lua, &pg, &pa, &pc, prev.0, prev.1, p.0, p.1)?;
-                prev = p;
-            }
-            Ok(())
-        })?,
+        lua.create_function(
+            move |lua, (cx, cy, r, a0, a1, color): (f64, f64, f64, f64, f64, Option<String>)| {
+                let cx = draw_number("arc", "cx", cx)?;
+                let cy = draw_number("arc", "cy", cy)?;
+                let r = draw_number("arc", "r", r)?;
+                let a0 = draw_number("arc", "start", a0)?;
+                let a1 = draw_number("arc", "end", a1)?;
+                let color = match color {
+                    Some(name) => Some(resolve_color(&cols, &name, "arc")?),
+                    None => None,
+                };
+                let a0 = a0.to_radians();
+                let a1 = a1.to_radians();
+                let span = (a1 - a0).abs();
+                let segs = (span * r.abs() / config::ARC_SEGMENTS_PER_RADIUS)
+                    .clamp(config::MIN_ARC_SEGMENTS, config::MAX_ARC_SEGMENTS)
+                    as u32;
+                let mut prev = (cx + r * a0.cos(), cy + r * a0.sin());
+                for i in 1..=segs {
+                    let t = a0 + (a1 - a0) * (i as f64) / (segs as f64);
+                    let p = (cx + r * t.cos(), cy + r * t.sin());
+                    draw_line_paced(lua, &pg, &pa, &pc, prev.0, prev.1, p.0, p.1, color)?;
+                    prev = p;
+                }
+                Ok(())
+            },
+        )?,
     )?;
 
     let pg = pages.clone();
     let pc = pen.clone();
     let pa = pacing.clone();
-    let rect_fn = lua.create_function(move |lua, (x, y, w, h): (f64, f64, f64, f64)| {
-        let x = draw_number("rectangle", "x", x)?;
-        let y = draw_number("rectangle", "y", y)?;
-        let w = draw_number("rectangle", "w", w)?;
-        let h = draw_number("rectangle", "h", h)?;
-        draw_line_paced(lua, &pg, &pa, &pc, x, y, x + w, y)?;
-        draw_line_paced(lua, &pg, &pa, &pc, x + w, y, x + w, y + h)?;
-        draw_line_paced(lua, &pg, &pa, &pc, x + w, y + h, x, y + h)?;
-        draw_line_paced(lua, &pg, &pa, &pc, x, y + h, x, y)?;
-        Ok(())
-    })?;
+    let cols = colors.clone();
+    let rect_fn = lua.create_function(
+        move |lua, (x, y, w, h, color): (f64, f64, f64, f64, Option<String>)| {
+            let x = draw_number("rectangle", "x", x)?;
+            let y = draw_number("rectangle", "y", y)?;
+            let w = draw_number("rectangle", "w", w)?;
+            let h = draw_number("rectangle", "h", h)?;
+            let color = match color {
+                Some(name) => Some(resolve_color(&cols, &name, "rectangle")?),
+                None => None,
+            };
+            draw_line_paced(lua, &pg, &pa, &pc, x, y, x + w, y, color)?;
+            draw_line_paced(lua, &pg, &pa, &pc, x + w, y, x + w, y + h, color)?;
+            draw_line_paced(lua, &pg, &pa, &pc, x + w, y + h, x, y + h, color)?;
+            draw_line_paced(lua, &pg, &pa, &pc, x, y + h, x, y, color)?;
+            Ok(())
+        },
+    )?;
     globals.set("rectangle", rect_fn.clone())?;
     globals.set("rect", rect_fn)?;
 
@@ -1064,18 +1115,36 @@ fn install_body(
     let pg = pages.clone();
     let pc = pen.clone();
     let pa = pacing.clone();
+    let cols = colors.clone();
     globals.set(
         "polygon",
         lua.create_function(move |lua, args: mlua::MultiValue| {
-            let points = polygon_points("polygon", &args, args.len())?;
+            let color_index = if matches!(
+                args.get(args.len().saturating_sub(1)),
+                Some(Value::String(_))
+            ) {
+                Some(args.len() - 1)
+            } else {
+                None
+            };
+            let count = color_index.unwrap_or(args.len());
+            let points = polygon_points("polygon", &args, count)?;
+            let color = match color_index {
+                Some(index) => {
+                    let name =
+                        opt_arg_string("polygon", &args, index, "color")?.expect("string argument");
+                    Some(resolve_color(&cols, &name, "polygon")?)
+                }
+                None => None,
+            };
             for pair in points.windows(2) {
                 draw_line_paced(
-                    lua, &pg, &pa, &pc, pair[0].0, pair[0].1, pair[1].0, pair[1].1,
+                    lua, &pg, &pa, &pc, pair[0].0, pair[0].1, pair[1].0, pair[1].1, color,
                 )?;
             }
             let (first_x, first_y) = points[0];
             let &(last_x, last_y) = points.last().expect("at least three points");
-            draw_line_paced(lua, &pg, &pa, &pc, last_x, last_y, first_x, first_y)
+            draw_line_paced(lua, &pg, &pa, &pc, last_x, last_y, first_x, first_y, color)
         })?,
     )?;
 
@@ -1158,18 +1227,24 @@ fn install_body(
     let pg = pages.clone();
     let pc = pen.clone();
     let pa = pacing.clone();
-    let fullrect_fn = lua.create_function(move |_lua, (x, y, w, h): (f64, f64, f64, f64)| {
-        let x = draw_number("fullrectangle", "x", x)?;
-        let y = draw_number("fullrectangle", "y", y)?;
-        let w = draw_number("fullrectangle", "w", w)?;
-        let h = draw_number("fullrectangle", "h", h)?;
-        let color = pc.borrow().color;
-        let mut pm = pg.borrow_mut();
-        let c = pm.current_mut();
-        c.fill_rect(x as i32, y as i32, w as i32, h as i32, color);
-        pa.tick();
-        Ok(())
-    })?;
+    let cols = colors.clone();
+    let fullrect_fn = lua.create_function(
+        move |_lua, (x, y, w, h, color): (f64, f64, f64, f64, Option<String>)| {
+            let x = draw_number("fullrectangle", "x", x)?;
+            let y = draw_number("fullrectangle", "y", y)?;
+            let w = draw_number("fullrectangle", "w", w)?;
+            let h = draw_number("fullrectangle", "h", h)?;
+            let color = match color {
+                Some(name) => resolve_color(&cols, &name, "fullrectangle")?,
+                None => pc.borrow().color,
+            };
+            let mut pm = pg.borrow_mut();
+            let c = pm.current_mut();
+            c.fill_rect(x as i32, y as i32, w as i32, h as i32, color);
+            pa.tick();
+            Ok(())
+        },
+    )?;
     globals.set("fullrectangle", fullrect_fn.clone())?;
     globals.set("fullrect", fullrect_fn)?;
 
@@ -1190,7 +1265,7 @@ fn install_body(
             };
             let brush = pc.borrow().brush.clone();
             let rr = r.abs();
-            let Some((x0, x1, y0, y1)) = filled_bounds(&pg, cx, cy, rr) else {
+            let Some((x0, x1, y0, y1)) = filled_bounds(&pg, cx, cy, rr, rr) else {
                 return Ok(());
             };
             let mut pm = pg.borrow_mut();
@@ -1236,7 +1311,7 @@ fn install_body(
                     a >= s || a <= e
                 }
             };
-            let Some((x0, x1, y0, y1)) = filled_bounds(&pg, cx, cy, rr) else {
+            let Some((x0, x1, y0, y1)) = filled_bounds(&pg, cx, cy, rr, rr) else {
                 return Ok(());
             };
             let mut pm = pg.borrow_mut();
@@ -1261,15 +1336,100 @@ fn install_body(
         })?,
     )?;
 
+    // ── Ellipse ──
+    // The public names are version-gated by `lang_spec`, so the functions live
+    // under hidden globals (see `language` above).
     let pg = pages.clone();
     let pc = pen.clone();
     let pa = pacing.clone();
+    let cols = colors.clone();
+    globals.set(
+        "_ellipse",
+        lua.create_function(
+            move |lua, (cx, cy, rx, ry, color): (f64, f64, f64, f64, Option<String>)| {
+                let cx = draw_number("ellipse", "cx", cx)?;
+                let cy = draw_number("ellipse", "cy", cy)?;
+                let rx = draw_number("ellipse", "rx", rx)?;
+                let ry = draw_number("ellipse", "ry", ry)?;
+                let color = match color {
+                    Some(name) => Some(resolve_color(&cols, &name, "ellipse")?),
+                    None => None,
+                };
+                let rx = rx.abs();
+                let ry = ry.abs();
+                let segs = (rx.max(ry) * config::CIRCLE_SEGMENTS_PER_RADIUS)
+                    .clamp(config::MIN_CIRCLE_SEGMENTS, config::MAX_CIRCLE_SEGMENTS)
+                    as u32;
+                for i in 0..segs {
+                    let a0 = (i as f64) * std::f64::consts::TAU / segs as f64;
+                    let a1 = ((i + 1) as f64) * std::f64::consts::TAU / segs as f64;
+                    let x0 = cx + rx * a0.cos();
+                    let y0 = cy + ry * a0.sin();
+                    let x1 = cx + rx * a1.cos();
+                    let y1 = cy + ry * a1.sin();
+                    draw_line_paced(lua, &pg, &pa, &pc, x0, y0, x1, y1, color)?;
+                }
+                Ok(())
+            },
+        )?,
+    )?;
+
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let pa = pacing.clone();
+    let cols = colors.clone();
+    globals.set(
+        "_fullellipse",
+        lua.create_function(move |_lua, args: mlua::MultiValue| {
+            let cx = arg_draw_number("fullellipse", &args, 0, "cx")?;
+            let cy = arg_draw_number("fullellipse", &args, 1, "cy")?;
+            let rx = arg_draw_number("fullellipse", &args, 2, "rx")?;
+            let ry = arg_draw_number("fullellipse", &args, 3, "ry")?;
+            let color = match opt_arg_string("fullellipse", &args, 4, "color")? {
+                Some(name) => resolve_color(&cols, &name, "fullellipse")?,
+                None => pc.borrow().color,
+            };
+            let brush = pc.borrow().brush.clone();
+            let rx = rx.abs();
+            let ry = ry.abs();
+            let Some((x0, x1, y0, y1)) = filled_bounds(&pg, cx, cy, rx, ry) else {
+                return Ok(());
+            };
+            // Cross-multiplied ellipse test: no division, so a zero radius
+            // degenerates to a line or a point instead of producing NaN.
+            let rx2 = rx * rx;
+            let ry2 = ry * ry;
+            let rhs = rx2 * ry2;
+            let mut pm = pg.borrow_mut();
+            for yy in y0..=y1 {
+                let dy = yy as f64 - cy;
+                for xx in x0..=x1 {
+                    let dx = xx as f64 - cx;
+                    if dx * dx * ry2 + dy * dy * rx2 <= rhs {
+                        let c = pm.current_mut();
+                        c.stamp_fill(xx, yy, &brush, color);
+                    }
+                }
+                pa.tick();
+            }
+            Ok(())
+        })?,
+    )?;
+
+    let pg = pages.clone();
+    let pc = pen.clone();
+    let pa = pacing.clone();
+    let cols = colors.clone();
     globals.set(
         "floodfill",
-        lua.create_function(move |lua, (x, y): (f64, f64)| {
+        lua.create_function(move |lua, (x, y, color): (f64, f64, Option<String>)| {
             let x = draw_number("floodfill", "x", x)?;
             let y = draw_number("floodfill", "y", y)?;
-            floodfill_paced(lua, &pg, &pa, &pc, x as i32, y as i32)
+            let color = match color {
+                Some(name) => Some(resolve_color(&cols, &name, "floodfill")?),
+                None => None,
+            };
+            floodfill_paced(lua, &pg, &pa, &pc, x as i32, y as i32, color)
         })?,
     )?;
 
@@ -1981,7 +2141,29 @@ fn install_body(
                 .unwrap_or(config::DEFAULT_NOTE_DURATION as f64);
             let volume = opt_arg_number("playnote", &args, 2, "volume")?
                 .unwrap_or(config::DEFAULT_SOUND_VOLUME as f64);
-            au.play_note(freq, dur as f32, volume as f32);
+            let attack = opt_arg_number("playnote", &args, 3, "attack")?;
+            let release = opt_arg_number("playnote", &args, 4, "release")?;
+            let envelope = if attack.is_some() || release.is_some() {
+                // The envelope arguments are an API version 2 addition.
+                if crate::i18n::script_version() < 2 {
+                    return Err(api_error(
+                        "playnote",
+                        api_msg("api.playnote.envelope_version", &[]),
+                    ));
+                }
+                Some(crate::audio::NoteEnvelope {
+                    attack: note_envelope_time(
+                        "attack",
+                        attack.unwrap_or(config::NOTE_ATTACK as f64),
+                    )?,
+                    release: release
+                        .map(|seconds| note_envelope_time("release", seconds))
+                        .transpose()?,
+                })
+            } else {
+                None
+            };
+            au.play_note(freq, dur as f32, volume as f32, envelope);
             Ok(())
         })?,
     )?;
@@ -2107,6 +2289,22 @@ fn install_body(
     globals.set(
         "mouseclick",
         lua.create_function(move |_, name: String| Ok(inp.was_mouse_clicked(&name)))?,
+    )?;
+
+    // Hidden global: only API versions that list `cursor` expose the name.
+    let cur = cursor;
+    globals.set(
+        "_cursor",
+        lua.create_function(move |_, name: Option<String>| {
+            let wanted = match name {
+                None => crate::cursor::MouseCursor::Default,
+                Some(name) => crate::cursor::MouseCursor::from_name(&name).ok_or_else(|| {
+                    api_error("cursor", api_msg("api.cursor.unknown", &[("name", &name)]))
+                })?,
+            };
+            cur.request(wanted);
+            Ok(())
+        })?,
     )?;
 
     lua.load("function flip() if _flip() then coroutine.yield() end end")
@@ -2434,11 +2632,13 @@ pub fn draw_line_paced(
     y0: f64,
     x1: f64,
     y1: f64,
+    color: Option<[u8; 3]>,
 ) -> mlua::Result<()> {
-    let (brush, color) = {
+    let (brush, pen_color) = {
         let p = pen.borrow();
         (p.brush.clone(), p.color)
     };
+    let color = color.unwrap_or(pen_color);
 
     // Clip to the canvas expanded by the brush so a huge coordinate cannot
     // drive an unbounded (or, with wrapped i32 arithmetic, infinite) loop.
@@ -2493,11 +2693,13 @@ pub fn floodfill_paced(
     pen: &Rc<RefCell<Pen>>,
     x: i32,
     y: i32,
+    color: Option<[u8; 3]>,
 ) -> mlua::Result<()> {
-    let (brush, color) = {
+    let (brush, pen_color) = {
         let p = pen.borrow();
         (p.brush.clone(), p.color)
     };
+    let color = color.unwrap_or(pen_color);
 
     let (src, w, h, snapshot) = {
         let pm = pages.borrow();
@@ -2907,6 +3109,24 @@ mod tests {
     }
 
     #[test]
+    fn emoji_example_renders_a_frame() {
+        let games = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/games");
+        let (lua, _pages, input) = lua_with_input_in(900, 650, Some(games));
+
+        let function = lua
+            .load(include_str!("../examples/games/Emoji.lua"))
+            .set_name("Emoji.lua")
+            .into_function()
+            .expect("Emoji.lua compiles");
+        let thread = lua.create_thread(function).expect("emoji thread");
+        for _ in 0..3 {
+            thread.resume::<()>(()).expect("Emoji.lua renders a frame");
+            input.clear_edges();
+        }
+        assert_eq!(thread.status(), mlua::ThreadStatus::Resumable);
+    }
+
+    #[test]
     fn gorilla_example_compiles() {
         let lua = mlua::Lua::new();
         let src = include_str!("../examples/games/gorilla.lua");
@@ -3052,11 +3272,11 @@ mod tests {
         script_dir: Option<PathBuf>,
     ) -> (Lua, Rc<RefCell<PageManager>>, Rc<crate::input::InputState>) {
         let ui = Rc::new(RefCell::new("en".to_string()));
-        let (lua, pages, input, _) = lua_with_input_in_locale(w, h, script_dir, ui);
+        let (lua, pages, input, _, _) = lua_with_input_in_locale(w, h, script_dir, ui);
         (lua, pages, input)
     }
 
-    #[allow(clippy::type_complexity)] // the extra handle is what the test mutates
+    #[allow(clippy::type_complexity)] // the extra handles are what the tests mutate
     fn lua_with_input_in_locale(
         w: u32,
         h: u32,
@@ -3067,11 +3287,13 @@ mod tests {
         Rc<RefCell<PageManager>>,
         Rc<crate::input::InputState>,
         Rc<RefCell<String>>,
+        Rc<crate::cursor::CursorState>,
     ) {
         let lua = Lua::new();
         let pages = Rc::new(RefCell::new(PageManager::new(w, h)));
         let pacing = Rc::new(PacingState::new());
         let input = Rc::new(crate::input::InputState::new(w, h));
+        let cursor = Rc::new(crate::cursor::CursorState::new());
         let pending_reset = Rc::new(RefCell::new(None));
         let audio = Rc::new(AudioEngine::new_with_output(None));
         let menu = Rc::new(RefCell::new(MenuManager::new(None, 0)));
@@ -3083,6 +3305,7 @@ mod tests {
             pages.clone(),
             pacing,
             input.clone(),
+            cursor.clone(),
             pending_reset,
             audio,
             menu,
@@ -3092,13 +3315,13 @@ mod tests {
             output,
         )
         .expect("install lua api");
-        (lua, pages, input, ui)
+        (lua, pages, input, ui, cursor)
     }
 
     #[test]
     fn language_returns_the_live_ui_locale_code() {
         let ui = Rc::new(RefCell::new("fr".to_string()));
-        let (lua, _pages, _input, ui) = lua_with_input_in_locale(40, 40, None, ui);
+        let (lua, _pages, _input, ui, _cursor) = lua_with_input_in_locale(40, 40, None, ui);
         let env = install_crayon_sandbox(&lua, 2).expect("sandbox");
         let code: String = lua
             .load("return language()")
@@ -3120,7 +3343,7 @@ mod tests {
     #[test]
     fn language_is_available_only_from_version_two() {
         let ui = Rc::new(RefCell::new("es".to_string()));
-        let (lua, _pages, _input, _ui) = lua_with_input_in_locale(40, 40, None, ui);
+        let (lua, _pages, _input, _ui, _cursor) = lua_with_input_in_locale(40, 40, None, ui);
         let v2 = install_crayon_sandbox(&lua, 2).expect("v2 sandbox");
         let code: String = lua
             .load("return language()")
@@ -3141,7 +3364,7 @@ mod tests {
     #[test]
     fn lua_proxy_exposes_language_only_from_version_two() {
         let ui = Rc::new(RefCell::new("it".to_string()));
-        let (lua, _pages, _input, _ui) = lua_with_input_in_locale(40, 40, None, ui);
+        let (lua, _pages, _input, _ui, _cursor) = lua_with_input_in_locale(40, 40, None, ui);
         let v2 = install_lua_proxy(&lua, 2).expect("v2 proxy");
         let code: String = lua
             .load("return language()")
@@ -3168,6 +3391,111 @@ mod tests {
         assert!(error.to_string().contains("renamed"), "{error}");
     }
 
+    #[test]
+    fn cursor_is_available_only_from_version_two() {
+        let ui = Rc::new(RefCell::new("en".to_string()));
+        let (lua, _pages, _input, _ui, _cursor) = lua_with_input_in_locale(40, 40, None, ui);
+
+        let v2 = install_crayon_sandbox(&lua, 2).expect("v2 sandbox");
+        let value: Value = lua
+            .load("return cursor")
+            .set_environment(v2)
+            .eval()
+            .expect("v2 lookup");
+        assert!(matches!(value, Value::Function(_)), "{value:?}");
+
+        let v1 = install_crayon_sandbox(&lua, 1).expect("v1 sandbox");
+        let value: Value = lua
+            .load("return cursor")
+            .set_environment(v1)
+            .eval()
+            .expect("v1 lookup");
+        assert!(matches!(value, Value::Nil), "{value:?}");
+
+        let v2 = install_lua_proxy(&lua, 2).expect("v2 proxy");
+        let value: Value = lua
+            .load("return cursor")
+            .set_environment(v2)
+            .eval()
+            .expect("v2 proxy lookup");
+        assert!(matches!(value, Value::Function(_)), "{value:?}");
+
+        let v1 = install_lua_proxy(&lua, 1).expect("v1 proxy");
+        let value: Value = lua
+            .load("return cursor")
+            .set_environment(v1)
+            .eval()
+            .expect("v1 proxy lookup");
+        assert!(matches!(value, Value::Nil), "{value:?}");
+    }
+
+    #[test]
+    fn cursor_sets_and_resets_the_shared_state() {
+        let ui = Rc::new(RefCell::new("en".to_string()));
+        let (lua, _pages, _input, _ui, cursor) = lua_with_input_in_locale(40, 40, None, ui);
+        let env = install_crayon_sandbox(&lua, 2).expect("v2 sandbox");
+
+        lua.load("cursor('pointer')")
+            .set_environment(env.clone())
+            .exec()
+            .expect("pointer");
+        assert_eq!(cursor.want(), crate::cursor::MouseCursor::Pointer);
+
+        lua.load("cursor('none')")
+            .set_environment(env.clone())
+            .exec()
+            .expect("none");
+        assert_eq!(cursor.want(), crate::cursor::MouseCursor::Hidden);
+        assert!(!cursor.want().visible());
+
+        lua.load("cursor()")
+            .set_environment(env.clone())
+            .exec()
+            .expect("reset");
+        assert_eq!(cursor.want(), crate::cursor::MouseCursor::Default);
+
+        lua.load("cursor('text'); cursor(nil)")
+            .set_environment(env)
+            .exec()
+            .expect("nil reset");
+        assert_eq!(cursor.want(), crate::cursor::MouseCursor::Default);
+    }
+
+    #[test]
+    fn cursor_reports_unknown_names() {
+        let ui = Rc::new(RefCell::new("en".to_string()));
+        let (lua, _pages, _input, _ui, _cursor) = lua_with_input_in_locale(40, 40, None, ui);
+        let env = install_crayon_sandbox(&lua, 2).expect("v2 sandbox");
+        let error = lua
+            .load("cursor('blurple')")
+            .set_environment(env)
+            .exec()
+            .expect_err("unknown cursor");
+        let message = error.to_string();
+        assert!(message.contains("cursor"), "{message}");
+        assert!(message.contains("unknown cursor"), "{message}");
+        assert!(message.contains("blurple"), "{message}");
+    }
+
+    #[test]
+    fn french_cursor_error_is_localized() {
+        let ui = Rc::new(RefCell::new("fr".to_string()));
+        let (lua, _pages, _input, _ui, _cursor) = lua_with_input_in_locale(40, 40, None, ui);
+        let french = crate::i18n::LocaleRegistry::embedded()
+            .resolve("fr")
+            .expect("french");
+        let _guard = crate::i18n::enter_script(french, crate::i18n::ScriptKind::Crayon, 2);
+        let env = install_crayon_sandbox(&lua, 2).expect("v2 sandbox");
+        let error = lua
+            .load("cursor('blurple')")
+            .set_environment(env)
+            .exec()
+            .expect_err("unknown cursor");
+        let message = error.to_string();
+        assert!(message.contains("curseur inconnu"), "{message}");
+        assert!(message.contains("blurple"), "{message}");
+    }
+
     fn has_color(pages: &Rc<RefCell<PageManager>>, predicate: impl Fn([u8; 4]) -> bool) -> bool {
         pages
             .borrow()
@@ -3187,6 +3515,277 @@ mod tests {
         (0..3)
             .filter(|&i| i != channel)
             .all(|i| value > p[i] as i32 + margin)
+    }
+
+    #[test]
+    fn outline_commands_accept_an_optional_color() {
+        for (script, x, y) in [
+            ("line(20, 100, 180, 100, 'red')", 100, 100),
+            ("blot(100, 100, 'red')", 100, 100),
+            ("circle(100, 100, 60, 'red')", 160, 100),
+            ("arc(100, 100, 60, 0, 180, 'red')", 100, 160),
+            ("rectangle(40, 40, 120, 120, 'red')", 100, 40),
+            ("polygon(40, 40, 160, 40, 100, 160, 'red')", 100, 40),
+        ] {
+            let (lua, pages) = lua_with_text(200, 200);
+            lua.load(&format!("pen('black', 4)\nclear()\n{script}"))
+                .exec()
+                .expect(script);
+            let pages = pages.borrow();
+            let p = px(pages.current_ref(), x, y);
+            assert!(dominates(p, 0, 20), "{script}: {p:?}");
+        }
+    }
+
+    #[test]
+    fn drawing_commands_fall_back_to_the_pen_color() {
+        for (script, x, y) in [
+            ("line(20, 100, 180, 100)", 100, 100),
+            ("blot(100, 100)", 100, 100),
+            ("circle(100, 100, 60)", 160, 100),
+            ("arc(100, 100, 60, 0, 180)", 100, 160),
+            ("rectangle(40, 40, 120, 120)", 100, 40),
+            ("polygon(40, 40, 160, 40, 100, 160)", 100, 40),
+        ] {
+            let (lua, pages) = lua_with_text(200, 200);
+            lua.load(&format!("pen('blue', 4)\nclear()\n{script}"))
+                .exec()
+                .expect(script);
+            let pages = pages.borrow();
+            let p = px(pages.current_ref(), x, y);
+            assert!(dominates(p, 2, 20), "{script}: {p:?}");
+        }
+
+        let (lua, pages) = lua_with_text(200, 200);
+        lua.load("pen('blue')\nfullrectangle(40, 40, 120, 120)")
+            .exec()
+            .expect("fullrectangle pen color");
+        let p = px(pages.borrow().current_ref(), 100, 100);
+        assert_eq!([p[0], p[1], p[2]], [0, 0, 255]);
+    }
+
+    #[test]
+    fn filled_commands_accept_an_optional_color() {
+        let (lua, pages) = lua_with_text(200, 200);
+        lua.load("pen('black')\nfullrectangle(20, 20, 100, 60, 'red')")
+            .exec()
+            .expect("colored fullrectangle");
+        let p = px(pages.borrow().current_ref(), 70, 50);
+        assert_eq!([p[0], p[1], p[2]], [255, 0, 0]);
+
+        let (lua, pages) = lua_with_text(40, 40);
+        lua.load("pen('black', 1)\nclear('white')\nfloodfill(10, 10, 'red')")
+            .exec()
+            .expect("colored floodfill");
+        let p = px(pages.borrow().current_ref(), 10, 10);
+        assert!(dominates(p, 0, 20), "{p:?}");
+    }
+
+    #[test]
+    fn drawing_commands_report_invalid_colors() {
+        let (lua, _pages) = lua_with_text(40, 40);
+        for script in [
+            "line(0, 0, 10, 10, 'blurple')",
+            "blot(0, 0, 'blurple')",
+            "circle(0, 0, 10, 'blurple')",
+            "arc(0, 0, 10, 0, 90, 'blurple')",
+            "rectangle(0, 0, 10, 10, 'blurple')",
+            "polygon(0, 0, 10, 0, 0, 10, 'blurple')",
+            "fullrectangle(0, 0, 10, 10, 'blurple')",
+            "floodfill(0, 0, 'blurple')",
+        ] {
+            let error = lua.load(script).exec().expect_err(script).to_string();
+            assert!(
+                error.contains("unknown color 'blurple'"),
+                "{script}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn ellipse_draws_an_outline() {
+        let (lua, pages) = lua_with_text(200, 200);
+        let env = install_crayon_sandbox(&lua, 2).expect("v2 sandbox");
+        lua.load("pen('black', 2)\nellipse(100, 100, 80, 40)")
+            .set_environment(env.clone())
+            .exec()
+            .expect("ellipse");
+
+        let page_ref = pages.borrow();
+        let c = page_ref.current_ref();
+        let inked = |x, y| {
+            let p = px(c, x, y);
+            p[0] != 255 || p[1] != 255 || p[2] != 255
+        };
+        assert!(inked(180, 100), "right extreme");
+        assert!(inked(20, 100), "left extreme");
+        assert!(inked(100, 60), "top extreme");
+        assert!(inked(100, 140), "bottom extreme");
+        assert!(!inked(100, 100), "ellipse is an outline, not a fill");
+        drop(page_ref);
+
+        lua.load("clear()\npen('black', 2)\nellipse(100, 100, 80, 40, 'red')")
+            .set_environment(env)
+            .exec()
+            .expect("colored ellipse");
+        let p = px(pages.borrow().current_ref(), 180, 100);
+        assert!(dominates(p, 0, 20), "{p:?}");
+    }
+
+    #[test]
+    fn fullellipse_fills_the_interior() {
+        let (lua, pages) = lua_with_text(200, 200);
+        let env = install_crayon_sandbox(&lua, 2).expect("v2 sandbox");
+        lua.load("pen('black', 2)\nfullellipse(100, 100, 60, 30, 'red')")
+            .set_environment(env.clone())
+            .exec()
+            .expect("fullellipse");
+
+        let page_ref = pages.borrow();
+        let c = page_ref.current_ref();
+        assert!(dominates(px(c, 100, 100), 0, 20), "center should be red");
+        assert!(dominates(px(c, 130, 100), 0, 20), "interior should be red");
+        let outside = px(c, 170, 140);
+        assert_eq!(
+            [outside[0], outside[1], outside[2]],
+            [255, 255, 255],
+            "outside should stay clear: {outside:?}"
+        );
+        drop(page_ref);
+
+        lua.load("clear()\npen('blue', 2)\nfullellipse(100, 100, 60, 30)")
+            .set_environment(env)
+            .exec()
+            .expect("fullellipse pen color");
+        let p = px(pages.borrow().current_ref(), 100, 100);
+        assert!(dominates(p, 2, 20), "{p:?}");
+    }
+
+    #[test]
+    fn ellipse_handles_degenerate_and_huge_radii() {
+        let (lua, pages) = lua_with_text(200, 200);
+        let env = install_crayon_sandbox(&lua, 2).expect("v2 sandbox");
+        let inked = |x, y| {
+            let pages = pages.borrow();
+            let p = px(pages.current_ref(), x, y);
+            p[0] != 255 || p[1] != 255 || p[2] != 255
+        };
+
+        lua.load("pen('black', 2)\nellipse(100, 100, 0, 40)")
+            .set_environment(env.clone())
+            .exec()
+            .expect("zero rx");
+        assert!(inked(100, 60) && inked(100, 140));
+        assert!(!inked(60, 100));
+
+        lua.load("clear()\nellipse(100, 100, 80, 0)")
+            .set_environment(env.clone())
+            .exec()
+            .expect("zero ry");
+        assert!(inked(20, 100) && inked(180, 100));
+        assert!(!inked(100, 60));
+
+        lua.load("clear()\nellipse(100, 100, 0, 0)")
+            .set_environment(env.clone())
+            .exec()
+            .expect("zero radii");
+        assert!(inked(100, 100));
+
+        lua.load("clear()\nellipse(100, 100, -80, -40)")
+            .set_environment(env.clone())
+            .exec()
+            .expect("negative radii");
+        assert!(inked(180, 100) && inked(100, 60));
+
+        lua.load("clear()\nfullellipse(100, 100, 0, 40, 'red')")
+            .set_environment(env.clone())
+            .exec()
+            .expect("filled zero rx");
+        let p = px(pages.borrow().current_ref(), 100, 60);
+        assert!(dominates(p, 0, 20), "{p:?}");
+
+        lua.load("clear()\nfullellipse(100, 100, 80, 0, 'red')")
+            .set_environment(env.clone())
+            .exec()
+            .expect("filled zero ry");
+        let p = px(pages.borrow().current_ref(), 20, 100);
+        assert!(dominates(p, 0, 20), "{p:?}");
+
+        lua.load("clear()\nellipse(100, 100, 1e9, 50)")
+            .set_environment(env.clone())
+            .exec()
+            .expect("huge outline");
+        assert!(has_ink(&pages));
+        lua.load("clear()\nfullellipse(100, 100, 1e9, 50, 'red')")
+            .set_environment(env.clone())
+            .exec()
+            .expect("huge filled");
+        assert!(has_color(&pages, |p| dominates(p, 0, 20)));
+        lua.load("clear()\nellipse(100, 100, 1e9, 1e9)")
+            .set_environment(env)
+            .exec()
+            .expect("huge both radii");
+    }
+
+    #[test]
+    fn ellipse_commands_are_version_two_only() {
+        let (lua, _pages) = lua_with_text(40, 40);
+
+        let v2 = install_crayon_sandbox(&lua, 2).expect("v2 sandbox");
+        let present: (Value, Value, Value, Value) = lua
+            .load("return ellipse, fullellipse, oval, fulloval")
+            .set_environment(v2.clone())
+            .eval()
+            .expect("v2 ellipse names");
+        for value in [&present.0, &present.1, &present.2, &present.3] {
+            assert!(matches!(value, Value::Function(_)), "{value:?}");
+        }
+        let same: (bool, bool) = lua
+            .load("return oval == ellipse, fulloval == fullellipse")
+            .set_environment(v2)
+            .eval()
+            .expect("aliases");
+        assert!(same.0 && same.1);
+
+        for env in [
+            install_crayon_sandbox(&lua, 1).expect("v1 sandbox"),
+            install_lua_proxy(&lua, 1).expect("v1 proxy"),
+        ] {
+            let missing: (Value, Value, Value, Value) = lua
+                .load("return ellipse, fullellipse, oval, fulloval")
+                .set_environment(env)
+                .eval()
+                .expect("v1 names");
+            for value in [&missing.0, &missing.1, &missing.2, &missing.3] {
+                assert!(matches!(value, Value::Nil), "{value:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn ellipse_commands_validate_arguments() {
+        let (lua, _pages) = lua_with_text(40, 40);
+        let env = install_crayon_sandbox(&lua, 2).expect("v2 sandbox");
+        for (script, needle) in [
+            ("fullellipse(1, 2, 3)", "argument 4 (ry) is missing"),
+            (
+                "fullellipse(1, 2, 1e10, 3)",
+                "must be a finite number between -1e9 and 1e9",
+            ),
+            (
+                "fullellipse(1, 2, 3, 4, 'blurple')",
+                "unknown color 'blurple'",
+            ),
+            ("ellipse(1, 2, 3, 4, 'blurple')", "unknown color 'blurple'"),
+        ] {
+            let error = lua
+                .load(script)
+                .set_environment(env.clone())
+                .exec()
+                .expect_err(script)
+                .to_string();
+            assert!(error.contains(needle), "{script}: {error}");
+        }
     }
 
     #[test]
@@ -3223,6 +3822,59 @@ mod tests {
             has_color(&pages, |p| dominates(p, 2, 30)),
             "table attributes plus explicit color should apply"
         );
+    }
+
+    #[test]
+    fn text_draws_color_emoji_in_scripts() {
+        let (lua, pages) = lua_with_text(400, 200);
+        lua.load("text.attributes{ size = 32 }\nclear()\ntext.draw('😀', 20, 20)")
+            .exec()
+            .unwrap();
+        assert!(
+            has_color(&pages, |p| {
+                let max = p[0].max(p[1]).max(p[2]);
+                let min = p[0].min(p[1]).min(p[2]);
+                max - min > 40
+            }),
+            "emoji should draw in its own colors"
+        );
+    }
+
+    #[test]
+    fn emoji_measure_matches_cursor_advance() {
+        let (lua, _pages) = lua_with_text(400, 200);
+        lua.load(
+            r#"
+                text.attributes{ size = 32 }
+                local w = text.measure("👨‍👩‍👧‍👦")
+                text.at(20, 20)
+                text.print("👨‍👩‍👧‍👦")
+                local x = text.pos()
+                assert(math.abs(x - (20 + w)) < 0.5, x .. " vs " .. w)
+            "#,
+        )
+        .exec()
+        .unwrap();
+    }
+
+    #[test]
+    fn text_draws_and_measures_cjk() {
+        let (lua, pages) = lua_with_text(600, 240);
+        lua.load(
+            r#"
+                text.attributes{ size = 28 }
+                assert(text.measure("中文") > text.measure("MM"),
+                       "CJK should be wider than monospace")
+                text.at(20, 20)
+                text.print("你好 こんにちは 안녕하세요")
+                local x = text.pos()
+                assert(math.abs(x - (20 + text.measure("你好 こんにちは 안녕하세요"))) < 0.5,
+                       x)
+            "#,
+        )
+        .exec()
+        .unwrap();
+        assert!(has_ink(&pages), "CJK text should draw ink");
     }
 
     #[test]
@@ -3396,6 +4048,41 @@ mod tests {
                    tostring(err7))
         "#;
         lua.load(script).exec().unwrap();
+    }
+
+    #[test]
+    fn playnote_envelope_is_version_two_only() {
+        let (lua, _pages) = lua_with_text(20, 20);
+
+        // The default context is API version 1.
+        let error = lua
+            .load("playnote('C4', 0.5, 1, 0.1)")
+            .exec()
+            .expect_err("v1 envelope");
+        assert!(
+            error.to_string().contains("require API version 2"),
+            "{error}"
+        );
+
+        let english = crate::i18n::LocaleRegistry::embedded().english();
+        let _guard = crate::i18n::enter_script(english, crate::i18n::ScriptKind::Crayon, 2);
+        lua.load("playnote('C4', 0.5, 1, 0.05, 0.2)")
+            .exec()
+            .expect("v2 envelope");
+        lua.load("playnote('C4', 0.5, 1, nil, 0.2)")
+            .exec()
+            .expect("v2 release only");
+
+        let error = lua
+            .load("playnote('C4', 0.5, 1, -0.1)")
+            .exec()
+            .expect_err("negative attack");
+        assert!(
+            error
+                .to_string()
+                .contains("envelope attack must be a finite number"),
+            "{error}"
+        );
     }
 
     #[test]

@@ -35,6 +35,10 @@ if [ -n "${BUNDLE_ID:-}" ]; then
         -string "$BUNDLE_ID.cram" ./Crayon.app/Contents/Info.plist
     plutil -replace CFBundleDocumentTypes.2.LSItemContentTypes.0 \
         -string "$BUNDLE_ID.cram" ./Crayon.app/Contents/Info.plist
+    plutil -replace UTExportedTypeDeclarations.2.UTTypeIdentifier \
+        -string "$BUNDLE_ID.crapp" ./Crayon.app/Contents/Info.plist
+    plutil -replace CFBundleDocumentTypes.3.LSItemContentTypes.0 \
+        -string "$BUNDLE_ID.crapp" ./Crayon.app/Contents/Info.plist
 fi
 if [ -n "${PROVISIONING_PROFILE:-}" ] && [ -f "$PROVISIONING_PROFILE" ]; then
     cp "$PROVISIONING_PROFILE" ./Crayon.app/Contents/embedded.provisionprofile

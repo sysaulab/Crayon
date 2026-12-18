@@ -34,12 +34,14 @@ line = "linje"
 dot = "prikk"
 blot = "flekk"
 circle = "sirkel"
+ellipse = "ellipse"
 arc = "bue"
 rectangle = "rektangel"
 polygon = "polygon"
 fullrectangle = "rektangelfylt"
 fullpolygon = "polygonfylt"
 fullcircle = "sirkelfylt"
+fullellipse = "ellipsefylt"
 fullarc = "buefylt"
 floodfill = "fyll"
 flipon = "animasjon"
@@ -66,6 +68,7 @@ setting = "innstilling"
 help = "hjelp"
 print = "skrivut"
 language = "språk"
+cursor = "peker"
 
 [values.keys]
 mellomrom = "space"
@@ -160,6 +163,8 @@ others = "Annet"
 import_cram = "Importer Cram…"
 export_cram = "Eksporter som Cram…"
 replace = "Erstatt…"
+new_crapp = "New Application…"
+import_files = "Import Files…"
 
 [app.find]
 placeholder = "Skriv for å søke"
@@ -242,6 +247,7 @@ export_cram_title = "Eksporter som Cram"
 import_cram_title = "Importer et Cram-prosjekt"
 filter_cram = "Cram-prosjekt"
 export_save_text = "Lagre endringer i {name} før eksport?"
+filter_crapp = "Crayon Application"
 
 [app.file]
 untitled = "Dette skriptet har ingen fil ennå."
@@ -341,6 +347,7 @@ audio_unavailable = "lydenheten «{requested}» er utilgjengelig; «{actual}» b
 "api.arg.string" = "argument {pos} ({name}) må være en tekststreng (fikk: {got})"
 "api.arg.finite" = "argumentet ({name}) må være et endelig tall mellom -1e9 og 1e9"
 "api.color.unknown" = "ukjent farge «{name}» (bruk et X11-navn eller #RGB/#RRGGBB)"
+"api.cursor.unknown" = "ukjent peker «{name}» (bruk default, pointer, text, crosshair, move, wait, progress, help, notallowed, grab, grabbing, ewresize, nsresize, neswresize, nwseresize, colresize, rowresize, allresize eller none)"
 "api.color.hex" = "ugyldig heksfarge «{value}» (bruk #RGB eller #RRGGBB)"
 "api.polygon.pairs" = "forventet x,y-par, men fikk {count} tall"
 "api.polygon.min" = "det trengs minst 3 punkter som x,y-par (6 tall), fikk: {count}"
@@ -375,6 +382,8 @@ audio_unavailable = "lydenheten «{requested}» er utilgjengelig; «{actual}» b
 "api.playnote.missing" = "noten mangler (bruk et navn som «C4» eller en frekvens i Hz)"
 "api.playnote.type" = "noten må være et navn eller en frekvens (fikk: {got})"
 "api.playnote.range" = "noten «{name}» er utenfor området"
+"api.playnote.envelope" = "konvolutten {name} må være et endelig antall sekunder på 0 eller mer (fikk: {n})"
+"api.playnote.envelope_version" = "notekonvolutter (attack og release) krever API-versjon 2"
 "audio.open" = "kunne ikke åpne {what} «{path}»: {detail}"
 "audio.not_regular" = "kunne ikke åpne {what} «{path}»: det er ikke en vanlig fil"
 "audio.too_large" = "{what} «{path}» er for stor (grense: {limit} byte)"
@@ -403,18 +412,20 @@ flat = """
 Crayon-hjelp – den flate .crayon-API-en
 
 TEGNING
-  linje(x1,y1,x2,y2)     rett linje
-  sirkel(cx,cy,r)        sirkelomriss
-  bue(cx,cy,r,a0,a1)     bue; 0° er til høyre, 90° nedover
-  rektangel(x,y,w,h)     rektangelomriss
-  polygon(x1,y1, x2,y2, ...)               lukket omriss
+  linje(x1,y1,x2,y2[,farge])     rett linje
+  sirkel(cx,cy,r[,farge])        sirkelomriss
+  ellipse(cx,cy,rx,ry[,farge])   ellipseomriss
+  bue(cx,cy,r,a0,a1[,farge])     bue; 0° er til høyre, 90° nedover
+  rektangel(x,y,w,h[,farge])     rektangelomriss
+  polygon(x1,y1, x2,y2, ...[,farge])       lukket omriss
   prikk(x,y[,farge])     en fast prikk
-  flekk(x,y)             et svakt merke
-  rektangelfylt(x,y,w,h)                  fylt rektangel
+  flekk(x,y[,farge])     et svakt merke
+  rektangelfylt(x,y,w,h[,farge])          fylt rektangel
   sirkelfylt(cx,cy,r[,farge])             fylt sirkel
+  ellipsefylt(cx,cy,rx,ry[,farge])        fylt ellipse
   buefylt(cx,cy,r,a0,a1[,farge])          fylt sektor
   polygonfylt(x1,y1, x2,y2, ...[,farge])  fylt polygon
-  fyll(x,y)              fyller området med pennens farge
+  fyll(x,y[,farge])      fyller området (pennens farge som standard)
   tøm([farge])           tømmer siden, eventuelt med farge
 
 PENN
@@ -432,11 +443,13 @@ ANIMASJON
 
 LYD
   spillmusikk("sang.mid")   spilllyd("pop.wav")
-  spillnote(C4[, sekunder[, volum]])
+  spillnote(C4[, sekunder[, volum[, attack, release]]])
+                          attack/release er inn-/uttoningstider i sekunder (-- versjon 2)
 
 INNDATA
   tast(navn)   tastned(navn)   tastopp(navn)
   musned(knapp)   musklikk(knapp)
+  peker(navn)   pekerstil (text, pointer, crosshair..., none skjuler)
   gamepad(navn)   gamepadned(navn)   gamepadopp(navn)
   gamepadakse(navn)   gamepadtilkoblet()
 
@@ -468,6 +481,22 @@ aliases = []
 text = """
 sirkel(cx, cy, r)
   Tegner omrisset av en sirkel med sentrum i (cx, cy) og radius r.
+"""
+
+[help.topics.ellipse]
+name = "ellipse"
+aliases = []
+text = """
+ellipse(cx, cy, rx, ry[, farge])
+  Tegner omrisset av en ellipse med sentrum i (cx, cy) og radiene rx og ry.
+"""
+
+[help.topics.fullellipse]
+name = "ellipsefylt"
+aliases = []
+text = """
+ellipsefylt(cx, cy, rx, ry[, farge])
+  Fyller en ellipse med sentrum i (cx, cy) og radiene rx og ry.
 """
 
 [help.topics.dot]
@@ -505,6 +534,17 @@ tast(navn) / tastned(navn) / tastopp(navn)
   Navn: venstre, høyre, opp, ned, mellomrom, enter, escape, tab, ...
 """
 
+[help.topics.cursor]
+name = "peker"
+aliases = []
+text = """
+peker(navn)
+  Velger pekerstilen. Navn: default, pointer, text, crosshair, move,
+  wait, progress, help, notallowed, grab, grabbing, ewresize, nsresize,
+  neswresize, nwseresize, colresize, rowresize, allresize, none.
+  peker() gjenoppretter default; none skjuler den. Krever versjon 2.
+"""
+
 [starter]
 crayon = """
 -- Det første Crayon-bildet mitt!
@@ -517,3 +557,60 @@ sirkel 800 600 220
 [app.sandbox]
 folder_title = "La Crayon lese {dir}?"
 folder_denied = "Crayon kan ikke lese {dir}. Gi tilgang til denne mappen for å laste skriptets moduler og ressurser."
+[app.crapp]
+move = "Move…"
+window_title = "Crayon Application"
+project = "Project"
+details = "Application Details"
+new_folder = "New Folder"
+import_files = "Import Files…"
+rename = "Rename…"
+delete = "Delete"
+set_icon = "Set as Icon"
+choose = "Choose…"
+clear = "Clear"
+save = "Save"
+cancel = "Cancel"
+dont_save = "Don't Save"
+api_version = "API version"
+id = "Identifier"
+name = "Name"
+version = "Version"
+description = "Description"
+license = "License"
+min_host = "Minimum host"
+tags = "Tags"
+authors = "Authors"
+add_author = "Add Author"
+entry = "Entry file"
+icon = "Icon"
+created = "Created"
+modified = "Modified"
+localization = "Localization"
+add_localization = "Add Localization"
+remove_localization = "Remove Localization"
+default_language = "Default language"
+supported_languages = "Supported languages"
+add_language_entry = "Add Language Entry"
+remove = "Remove"
+unknown_identifier = "Unknown identifier"
+host_pins = "The host pins this value."
+editor_maintains = "The editor maintains this value."
+help_id = "A stable identifier such as com.example.game."
+help_name = "The name players see."
+help_version = "The application version, such as 1.0.0."
+help_description = "A short sentence about the application."
+help_license = "Optional license text."
+help_min_host = "Optional minimum Crayon version, such as 1.0.0."
+help_tags = "Optional words that describe the application."
+help_authors = "People who made the application."
+help_entry = "The file that starts the application."
+help_icon = "An image shown for the application."
+choose_entry = "Choose Entry File"
+choose_icon = "Choose Icon"
+new_folder_prompt = "Folder name"
+rename_prompt = "New name"
+delete_title = "Delete Entry"
+delete_message = "Delete '{path}'?"
+clear_reference = "Clear Reference and Delete"
+status_unreferenced = "{count} unreferenced file(s)"

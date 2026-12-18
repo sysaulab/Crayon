@@ -43,6 +43,8 @@ pub enum ApiItem {
     Blot,
     Circle,
     FullCircle,
+    Ellipse,
+    FullEllipse,
     Arc,
     FullArc,
     Rect,
@@ -74,6 +76,7 @@ pub enum ApiItem {
     KeyUp,
     MouseDown,
     MouseClick,
+    MouseCursor,
     TextPrintln,
     TextDraw,
     TextAt,
@@ -92,6 +95,8 @@ impl ApiItem {
             Self::Blot => "blot",
             Self::Circle => "circle",
             Self::FullCircle => "fullcircle",
+            Self::Ellipse => "ellipse",
+            Self::FullEllipse => "fullellipse",
             Self::Arc => "arc",
             Self::FullArc => "fullarc",
             Self::Rect => "rectangle",
@@ -120,6 +125,7 @@ impl ApiItem {
             Self::KeyUp => "keyup",
             Self::MouseDown => "mousedown",
             Self::MouseClick => "mouseclick",
+            Self::MouseCursor => "cursor",
             Self::TextPrintln => "text_println",
             Self::TextDraw => "text_draw",
             Self::TextAt => "text_at",
@@ -191,7 +197,7 @@ const LUA_LANGUAGE: [LanguageItem; 6] = [
     LanguageItem::Break,
 ];
 
-const GRAPHICS_ITEMS: [ApiItem; 16] = [
+const GRAPHICS_ITEMS: [ApiItem; 18] = [
     ApiItem::Pen,
     ApiItem::Thickness,
     ApiItem::Line,
@@ -199,6 +205,8 @@ const GRAPHICS_ITEMS: [ApiItem; 16] = [
     ApiItem::Blot,
     ApiItem::Circle,
     ApiItem::FullCircle,
+    ApiItem::Ellipse,
+    ApiItem::FullEllipse,
     ApiItem::Arc,
     ApiItem::FullArc,
     ApiItem::Rect,
@@ -220,7 +228,7 @@ const ANIMATION_ITEMS: [ApiItem; 4] = [
 ];
 
 /// Flat-only items both languages share, before the Lua-only table APIs.
-const OTHER_ITEMS: [ApiItem; 12] = [
+const OTHER_ITEMS: [ApiItem; 13] = [
     ApiItem::SavePng,
     ApiItem::Setting,
     ApiItem::Gamepad,
@@ -233,11 +241,12 @@ const OTHER_ITEMS: [ApiItem; 12] = [
     ApiItem::KeyUp,
     ApiItem::MouseDown,
     ApiItem::MouseClick,
+    ApiItem::MouseCursor,
 ];
 
-const CRAYON_OTHER_ITEMS: [ApiItem; 12] = OTHER_ITEMS;
+const CRAYON_OTHER_ITEMS: [ApiItem; 13] = OTHER_ITEMS;
 
-const LUA_OTHER_ITEMS: [ApiItem; 18] = [
+const LUA_OTHER_ITEMS: [ApiItem; 19] = [
     ApiItem::SavePng,
     ApiItem::Setting,
     ApiItem::Gamepad,
@@ -250,6 +259,7 @@ const LUA_OTHER_ITEMS: [ApiItem; 18] = [
     ApiItem::KeyUp,
     ApiItem::MouseDown,
     ApiItem::MouseClick,
+    ApiItem::MouseCursor,
     ApiItem::TextPrintln,
     ApiItem::TextDraw,
     ApiItem::TextAt,
@@ -402,18 +412,20 @@ fn crayon_api_parts(item: ApiItem) -> Option<(&'static str, &'static str)> {
     let parts = match item {
         ApiItem::Pen => ("pen", " red 4"),
         ApiItem::Thickness => ("thickness", " 4"),
-        ApiItem::Line => ("line", " 100 100 300 300"),
+        ApiItem::Line => ("line", " 100 100 300 300 red"),
         ApiItem::Dot => ("dot", " 400 300 red"),
-        ApiItem::Blot => ("blot", " 420 300"),
-        ApiItem::Circle => ("circle", " 400 300 100"),
+        ApiItem::Blot => ("blot", " 420 300 red"),
+        ApiItem::Circle => ("circle", " 400 300 100 red"),
         ApiItem::FullCircle => ("fullcircle", " 400 300 50 yellow"),
-        ApiItem::Arc => ("arc", " 400 300 100 0 180"),
+        ApiItem::Ellipse => ("ellipse", " 400 300 100 60 red"),
+        ApiItem::FullEllipse => ("fullellipse", " 400 300 100 60 yellow"),
+        ApiItem::Arc => ("arc", " 400 300 100 0 180 red"),
         ApiItem::FullArc => ("fullarc", " 400 300 100 0 180 yellow"),
-        ApiItem::Rect => ("rectangle", " 100 100 300 200"),
-        ApiItem::FullRect => ("fullrectangle", " 100 100 300 200"),
-        ApiItem::Polygon => ("polygon", " 100 100 300 100 200 300"),
+        ApiItem::Rect => ("rectangle", " 100 100 300 200 red"),
+        ApiItem::FullRect => ("fullrectangle", " 100 100 300 200 yellow"),
+        ApiItem::Polygon => ("polygon", " 100 100 300 100 200 300 red"),
         ApiItem::FullPolygon => ("fullpolygon", " 100 100 300 100 200 300 coral"),
-        ApiItem::FloodFill => ("floodfill", " 400 300"),
+        ApiItem::FloodFill => ("floodfill", " 400 300 red"),
         ApiItem::Clear => ("clear", " white"),
         ApiItem::DrawText => ("drawtext", " \"Hello\" red"),
         ApiItem::PlayMusic => ("playmusic", " music.mid"),
@@ -435,6 +447,7 @@ fn crayon_api_parts(item: ApiItem) -> Option<(&'static str, &'static str)> {
         ApiItem::KeyUp => ("keyup", " space"),
         ApiItem::MouseDown => ("mousedown", " left"),
         ApiItem::MouseClick => ("mouseclick", " left"),
+        ApiItem::MouseCursor => ("cursor", " pointer"),
         _ => return None,
     };
     Some(parts)
@@ -450,6 +463,8 @@ fn lua_api_name(item: ApiItem) -> Option<&'static str> {
         ApiItem::Blot => "blot",
         ApiItem::Circle => "circle",
         ApiItem::FullCircle => "fullcircle",
+        ApiItem::Ellipse => "ellipse",
+        ApiItem::FullEllipse => "fullellipse",
         ApiItem::Arc => "arc",
         ApiItem::FullArc => "fullarc",
         ApiItem::Rect => "rectangle",
@@ -478,6 +493,7 @@ fn lua_api_name(item: ApiItem) -> Option<&'static str> {
         ApiItem::KeyUp => "keyup",
         ApiItem::MouseDown => "mousedown",
         ApiItem::MouseClick => "mouseclick",
+        ApiItem::MouseCursor => "cursor",
         ApiItem::TextPrintln => "text.println",
         ApiItem::TextDraw => "text.draw",
         ApiItem::TextAt => "text.at",
@@ -508,18 +524,20 @@ pub fn api_snippet(item: ApiItem, language: Language, locale: &LocaleData) -> Sn
         Language::Lua => Snippet::new(match item {
             ApiItem::Pen => "pen(\"red\", 4)",
             ApiItem::Thickness => "thickness(4)",
-            ApiItem::Line => "line(100, 100, 300, 300)",
+            ApiItem::Line => "line(100, 100, 300, 300, \"red\")",
             ApiItem::Dot => "dot(400, 300, \"red\")",
-            ApiItem::Blot => "blot(420, 300)",
-            ApiItem::Circle => "circle(400, 300, 100)",
+            ApiItem::Blot => "blot(420, 300, \"red\")",
+            ApiItem::Circle => "circle(400, 300, 100, \"red\")",
             ApiItem::FullCircle => "fullcircle(400, 300, 50, \"yellow\")",
-            ApiItem::Arc => "arc(400, 300, 100, 0, 180)",
+            ApiItem::Ellipse => "ellipse(400, 300, 100, 60, \"red\")",
+            ApiItem::FullEllipse => "fullellipse(400, 300, 100, 60, \"yellow\")",
+            ApiItem::Arc => "arc(400, 300, 100, 0, 180, \"red\")",
             ApiItem::FullArc => "fullarc(400, 300, 100, 0, 180, \"yellow\")",
-            ApiItem::Rect => "rectangle(100, 100, 300, 200)",
-            ApiItem::FullRect => "fullrectangle(100, 100, 300, 200)",
-            ApiItem::Polygon => "polygon(100, 100, 300, 100, 200, 300)",
+            ApiItem::Rect => "rectangle(100, 100, 300, 200, \"red\")",
+            ApiItem::FullRect => "fullrectangle(100, 100, 300, 200, \"yellow\")",
+            ApiItem::Polygon => "polygon(100, 100, 300, 100, 200, 300, \"red\")",
             ApiItem::FullPolygon => "fullpolygon(100, 100, 300, 100, 200, 300, \"coral\")",
-            ApiItem::FloodFill => "floodfill(400, 300)",
+            ApiItem::FloodFill => "floodfill(400, 300, \"red\")",
             ApiItem::Clear => "clear(\"white\")",
             ApiItem::DrawText => "drawtext(\"Hello\", \"bold\", \"red\")",
             ApiItem::PlayMusic => "playmusic(\"music.mid\")",
@@ -541,6 +559,7 @@ pub fn api_snippet(item: ApiItem, language: Language, locale: &LocaleData) -> Sn
             ApiItem::KeyUp => "keyup(\"space\")",
             ApiItem::MouseDown => "mousedown(\"left\")",
             ApiItem::MouseClick => "mouseclick(\"left\")",
+            ApiItem::MouseCursor => "cursor(\"pointer\")",
             ApiItem::TextPrintln => "text.println(\"Hello\")",
             ApiItem::TextDraw => "text.draw(\"Hello\", 100, 100)",
             ApiItem::TextAt => "text.at(16, 16)",
@@ -606,7 +625,7 @@ mod tests {
 
     /// A self-contained localized snippet: version + translate block + body.
     fn localized(body: &str, locale: &LocaleData) -> String {
-        let mut source = String::from("-- version 1\n");
+        let mut source = String::from("-- version 2\n");
         for line in crate::editor::translate_block(body, locale) {
             source.push_str(&line);
             source.push('\n');
@@ -621,6 +640,14 @@ mod tests {
         let (_registry, en) = english();
         let fr = LocaleRegistry::embedded().resolve("fr").expect("french");
         assert_eq!(api_label(ApiItem::Circle, Language::Crayon, &fr), "cercle");
+        assert_eq!(
+            api_label(ApiItem::Ellipse, Language::Crayon, &fr),
+            "ellipse"
+        );
+        assert_eq!(
+            api_label(ApiItem::FullEllipse, Language::Crayon, &fr),
+            "ellipsepleine"
+        );
         assert_eq!(api_label(ApiItem::Rect, Language::Crayon, &fr), "rectangle");
         assert_eq!(
             api_label(ApiItem::FullRect, Language::Crayon, &fr),
@@ -638,7 +665,7 @@ mod tests {
         );
         assert_eq!(
             api_snippet(ApiItem::FloodFill, Language::Lua, &en).text,
-            "floodfill(400, 300)"
+            "floodfill(400, 300, \"red\")"
         );
     }
 
@@ -725,7 +752,7 @@ mod tests {
         );
         assert_eq!(
             api_snippet(ApiItem::Circle, Language::Lua, &en).text,
-            "circle(400, 300, 100)"
+            "circle(400, 300, 100, \"red\")"
         );
         assert_eq!(
             language_label(LanguageItem::For, Language::Lua, &en),
@@ -767,8 +794,9 @@ mod tests {
         let language = Language::Crayon;
         for item in all_api_items(language) {
             let snippet = api_snippet(*item, language, &locale);
+            let source = format!("-- version 2\n{}", snippet.text);
             assert!(
-                crayon_lang::transpile(&snippet.text, registry, None).is_ok(),
+                crayon_lang::transpile(&source, registry, None).is_ok(),
                 "{} does not transpile",
                 snippet.text
             );
@@ -793,6 +821,11 @@ mod tests {
     fn russian_labels_use_localized_commands() {
         let ru = LocaleRegistry::embedded().resolve("ru").expect("russian");
         assert_eq!(api_label(ApiItem::Circle, Language::Crayon, &ru), "круг");
+        assert_eq!(api_label(ApiItem::Ellipse, Language::Crayon, &ru), "эллипс");
+        assert_eq!(
+            api_label(ApiItem::FullEllipse, Language::Crayon, &ru),
+            "залитьэллипс"
+        );
         assert_eq!(
             api_label(ApiItem::FullRect, Language::Crayon, &ru),
             "залитьпрямоугольник"

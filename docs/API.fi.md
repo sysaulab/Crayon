@@ -57,19 +57,21 @@ Asetukset ovat tiukkoja: totuusarvot vaativat `true` tai `false`, luvut vaativat
 
 Piirtokoordinaattien ja säteiden täytyy olla äärellisiä ja välillä ±1e9. Janat ja täytetyt muodot leikataan piirtoalueeseen, joten hyvin suuret arvot eivät voi estää sovellusta; ne piirtävät yksinkertaisesti näkyvän osansa.
 
-- `line(x1, y1, x2, y2)` — suora viiva nykyisellä kynällä.
-- `arc(cx, cy, r, start_deg, end_deg)` — kaari. 0° on oikealla, 90° alaspäin.
-- `circle(cx, cy, r)` — ympyrän ääriviiva.
-- `rectangle(x, y, w, h)` — suorakaiteen ääriviiva.
-- `polygon(x1, y1, x2, y2, x3, y3, ...)` — suljettu monikulmion ääriviiva pisteiden kautta; peräkkäiset pisteet yhdistetään ja viimeinen yhdistetään takaisin ensimmäiseen. Tarvitaan vähintään 3 `(x, y)`-paria ja parillinen määrä argumentteja.
+- `line(x1, y1, x2, y2[, color])` — suora viiva nykyisellä kynällä.
+- `arc(cx, cy, r, start_deg, end_deg[, color])` — kaari. 0° on oikealla, 90° alaspäin.
+- `circle(cx, cy, r[, color])` — ympyrän ääriviiva.
+- `ellipse(cx, cy, rx, ry[, color])` — ellipsin ääriviiva, jossa vaakasäde `rx` ja pystysäde `ry`. `oval` on englanninkielinen alias (API-versio 2).
+- `rectangle(x, y, w, h[, color])` — suorakaiteen ääriviiva.
+- `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — suljettu monikulmion ääriviiva pisteiden kautta; peräkkäiset pisteet yhdistetään ja viimeinen yhdistetään takaisin ensimmäiseen. Tarvitaan vähintään 3 `(x, y)`-paria ja parillinen määrä argumentteja.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — täytetty monikulmio even-odd-säännöllä. Täyttää kiinteät alueet (kuten `fullrectangle`) eikä vaaleaa kynänjälkeä, joten suuret muodot pysyvät peittävinä ja edullisina. Tarvitaan vähintään 3 `(x, y)`-paria. `color` on valinnainen ja hyväksyy minkä tahansa värinimen tai heksa-arvon; se käyttää oletuksena aktiivisen kynän väriä.
-- `fullrectangle(x, y, w, h)` — kiinteä suorakaide.
-- `fullcircle(cx, cy, r, color?)` — täytetty ympyrä. `color` on valinnainen ja hyväksyy minkä tahansa värinimen tai heksa-arvon.
-- `fullarc(cx, cy, r, start_deg, end_deg, color?)` — täytetty sektori. `color` on valinnainen ja hyväksyy minkä tahansa värinimen tai heksa-arvon.
+- `fullrectangle(x, y, w, h[, color])` — kiinteä suorakaide.
+- `fullcircle(cx, cy, r[, color])` — täytetty ympyrä. `color` on valinnainen ja hyväksyy minkä tahansa värinimen tai heksa-arvon.
+- `fullellipse(cx, cy, rx, ry[, color])` — täytetty ellipsi, jossa vaakasäde `rx` ja pystysäde `ry`. `fulloval` on englanninkielinen alias (API-versio 2).
+- `fullarc(cx, cy, r, start_deg, end_deg[, color])` — täytetty sektori. `color` on valinnainen ja hyväksyy minkä tahansa värinimen tai heksa-arvon.
 - `dot(x, y, color?)` — yksi kiinteä piste tavallisella väriliidun peittävyydellä (85 %) nykyistä kynän leveyttä käyttäen. `color` on valinnainen.
 - `plot(x, y, color?)` — `dot`-komennon alias (säilytetty yhteensopivuuden vuoksi).
-- `blot(x, y)` — yksi vaalea kynänjälki nykyisellä kynällä. Toista se rakentaaksesi omia teksturoituja vetoja; `line`, `circle` ja `arc` rakentuvat näiden sarjoista. (Tämä oli `plot`-komennon vanha toiminta.)
-- `floodfill(x, y)` — täytä yhtenäinen alue.
+- `blot(x, y[, color])` — yksi vaalea kynänjälki nykyisellä kynällä. Toista se rakentaaksesi omia teksturoituja vetoja; `line`, `circle` ja `arc` rakentuvat näiden sarjoista. (Tämä oli `plot`-komennon vanha toiminta.)
+- `floodfill(x, y[, color])` — täytä yhtenäinen alue.
 - `clear([color])` — tyhjennä nykyinen sivu ja täytä se halutessasi värillä.
 
 ## Kynä
@@ -135,6 +137,7 @@ Värin prioriteetti: asetustaulukon `color`, sitten nimenomainen sijaintiväri, 
 - `mouse.window()` — palauttaa `x, y` ikkunan pikseleinä.
 - `mousedown(btn)` — tosi, kun sitä pidetään painettuna (`left`, `right`, `middle`).
 - `mouseclick(btn)` — tosi askeleella, jolla sitä klikattiin.
+- `cursor(name)` — valitsee hiiren osoittimen (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` palauttaa `default`; `none` piilottaa sen. **Vaatii `-- version 2`.**
 
 Näppäinten nimet: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC on varattu sivun kääntämiselle, eikä sitä välitetä skripteille.
 
@@ -285,7 +288,7 @@ Musiikki pysähtyy automaattisesti, kun ikkuna menettää kohdistuksen (kun ”J
 
 - `playmusic(path)` — lataa ja toista musiikkitiedosto. Suhteelliset polut ratkaistaan skriptin vieressä; katso Tiedostopolut-osio.
 - `playsound(id or path)` — toista äänen id tai lataa ja toista tiedosto. Kun polku annetaan, se ratkaistaan skriptin vieressä; katso Tiedostopolut-osio.
-- `playnote(note, duration?, volume?)` — toista nuotti (luku hertseinä tai nimi kuten "C4"); oletuskesto 0,3 s ja oletusäänenvoimakkuus 1,0 (0–1).
+- `playnote(note, duration?, volume?, attack?, release?)` — toista nuotti (luku hertseinä tai nimi kuten "C4"); oletuskesto 0,3 s ja oletusäänenvoimakkuus 1,0 (0–1). API-versio 2 lisää valinnaiset verhokäyräajat `attack` ja `release` sekunteina: nuotti häivytetään sisään `attack`-ajan ja ulos viimeisten `release`-sekuntien aikana täydellä äänenvoimakkuudella välissä. `attack` on oletuksena 0,01 s ja `release` nuotin loppuosa. Kummankin antaminen versiossa 1 on virhe.
 
 ## Ohjain
 

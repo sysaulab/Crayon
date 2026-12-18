@@ -219,8 +219,20 @@ pub const TEXT_ITALIC_SKEW_DEGREES: f32 = 12.0;
 /// Distance below the baseline and thickness for underlined text.
 pub const TEXT_UNDERLINE_OFFSET: f32 = 2.0;
 
-/// Maximum number of rasterized glyphs kept in the cache.
+/// Maximum number of rasterized primary-font glyphs kept in the cache.
 pub const TEXT_GLYPH_CACHE_MAX: usize = 4096;
+
+/// Maximum number of rasterized CJK fallback glyphs kept in the fallback cache.
+pub const TEXT_FALLBACK_GLYPH_CACHE_MAX: usize = 4096;
+
+/// Color-emoji caches and rasterization limits.
+pub const EMOJI_COLOR_GLYPH_CACHE_MAX: usize = 256;
+pub const EMOJI_COLOR_CACHE_MAX_BYTES: usize = 8 * 1024 * 1024;
+pub const EMOJI_SHAPED_RUN_CACHE_MAX: usize = 512;
+pub const EMOJI_OUTLINE_CACHE_MAX: usize = 1024;
+pub const EMOJI_MAX_RASTER_DIMENSION: u32 = 2048;
+pub const EMOJI_LAYER_DEPTH_MAX: usize = 16;
+pub const EMOJI_RASTER_PADDING: i32 = 1;
 
 /// Maximum number of characters accepted by one text call (`drawtext` and the
 /// `text.*` functions). Keeps a single call from blocking the event loop for an
@@ -293,6 +305,8 @@ pub const EDITOR_CARET_BLINK_MS: u64 = 530;
 pub const EDITOR_ERROR_PANEL_PAD_Y: f32 = 6.0;
 /// Width of the left accent rule on the error panels.
 pub const EDITOR_ERROR_PANEL_ACCENT: f32 = 3.0;
+/// Duration the inline error panel tints after its text is copied.
+pub const EDITOR_ERROR_PANEL_COPY_FLASH_MS: u64 = 220;
 /// Lines scrolled per wheel notch (line-based wheel devices).
 pub const EDITOR_WHEEL_LINES_PER_NOTCH: f32 = 3.0;
 /// Duration of eased editor scrolling (wheel, pages, caret follow).
@@ -372,7 +386,8 @@ pub const MIN_NOTE_DURATION: f32 = 0.05;
 pub const MAX_NOTE_DURATION: f32 = 5.0;
 pub const DEFAULT_NOTE_DURATION: f32 = 0.3;
 
-/// Attack time, in seconds, for the `playnote` envelope.
+/// Default attack time, in seconds, for the `playnote` envelope. API version 2
+/// scripts can override it (and the release) per note.
 pub const NOTE_ATTACK: f32 = 0.01;
 
 /// Maximum `playnote` volume (values above 1.0 would clip).

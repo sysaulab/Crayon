@@ -35,6 +35,8 @@ Crayon heeft eenvoudige tekenopdrachten. De meeste gebruiken coördinaten in pix
 | `lijn x1 y1 x2 y2` | Een rechte lijn |
 | `cirkel cx cy r` | De omtrek van een cirkel |
 | `cirkelgevuld cx cy r` | Een gevulde cirkel |
+| `ellips cx cy rx ry` | De omtrek van een ellips (versie 2) |
+| `ellipsgevuld cx cy rx ry` | Een gevulde ellips (versie 2) |
 | `rechthoek x y w h` | De omtrek van een rechthoek |
 | `rechthoekgevuld x y w h` | Een gevulde rechthoek |
 | `veelhoek x1 y1 x2 y2 ...` | Een gesloten omtrek |

@@ -100,9 +100,13 @@ current new names (`floodfill`, `flipon`, `flipoff`, `savepng`, `mousedown`,
 `xbutton`, `ybutton`, `cbutton`, `zbutton`); the old underscore spellings and
 the single-letter button names are not aliases. The documented
 `plot`/`rect`/`fullrect` aliases remain part of v1. Version 2 adds the
-`language()` call; in version 1 `language` is not reserved and can be used as an
-ordinary identifier. The version manifest covers the flat commands, keywords,
-namespace tables, safe libraries, base functions, and argument-value words.
+`language()` and `cursor()` calls, the `ellipse`/`fullellipse` commands
+(with English-only `oval`/`fulloval` aliases), and the `attack`/`release`
+envelope arguments to `playnote`; in version 1 `language`,
+`cursor`, `ellipse` and `fullellipse` are not reserved and can be used as
+ordinary identifiers. The version manifest
+covers the flat commands, keywords, namespace tables, safe libraries, base
+functions, and argument-value words.
 
 `-- translate <canonical> <word>` defines a per-script custom spelling for a
 keyword, primary command, or argument-value word. Custom words are single
@@ -120,9 +124,9 @@ proxy that reports removed API names and withholds version-gated calls (such as
 Embedded UI locales are `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`,
 `sv`, `da`, and `fi`. Localized `.crayon` scripts still emit canonical Lua, so
 the API tables and Lua behavior do not change. Key names, gamepad buttons/axes,
-mouse buttons, and text styles can be customized with `-- translate`; colors and
-note names stay canonical English. The flat `.crayon` help and API errors follow
-the script's custom vocabulary.
+mouse buttons, and text styles can be customized with `-- translate`; colors,
+note names, and cursor names stay canonical English. The flat `.crayon` help
+and API errors follow the script's custom vocabulary.
 
 `.crayon` variable names may use non-ASCII characters (for example Cyrillic
 `счёт`). The transpiler replaces them with stable internal `_cz_…` names and
@@ -157,38 +161,45 @@ Drawing coordinates and radii must be finite and within ±1e9. Segments and
 filled shapes are clipped to the canvas, so very large values cannot block the
 app; they simply draw their visible portion.
 
-- `line(x1, y1, x2, y2)` — straight line with current pen.
-- `arc(cx, cy, r, start_deg, end_deg)` — arc. 0° is right, 90° is down.
-- `circle(cx, cy, r)` — circle outline.
-- `rectangle(x, y, w, h)` — rectangle outline.
-- `polygon(x1, y1, x2, y2, x3, y3, ...)` — closed polygon outline through the
-  points; consecutive points are joined and the last one connects back to the
-  first. Requires at least 3 `(x, y)` pairs and an even number of arguments.
+Whenever `color` is optional it accepts any color name or hex value and defaults
+to the active pen color; `clear()` is the exception and clears to white when no
+color is given.
+
+- `line(x1, y1, x2, y2[, color])` — straight line with current pen.
+- `arc(cx, cy, r, start_deg, end_deg[, color])` — arc. 0° is right, 90° is down.
+- `circle(cx, cy, r[, color])` — circle outline.
+- `ellipse(cx, cy, rx, ry[, color])` — ellipse outline, with horizontal radius
+  `rx` and vertical radius `ry`. `oval` is an English-only alias (API version 2).
+- `rectangle(x, y, w, h[, color])` — rectangle outline.
+- `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — closed polygon outline
+  through the points; consecutive points are joined and the last one connects
+  back to the first. Requires at least 3 `(x, y)` pairs and an even number of
+  arguments.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — filled polygon using
   the even-odd rule. Fills solid spans (like `fullrectangle`) rather than the faint
   crayon brush, so large shapes stay opaque and cheap. Needs at least 3
-  `(x, y)` pairs. `color` is optional and accepts any color name or hex value;
-  it defaults to the active pen color.
-- `fullrectangle(x, y, w, h)` — solid rectangle.
-- `fullcircle(cx, cy, r, color?)` — filled circle. `color` is optional and
-  accepts any color name or hex value.
-- `fullarc(cx, cy, r, start_deg, end_deg, color?)` — filled sector. `color` is
-  optional and accepts any color name or hex value.
+  `(x, y)` pairs.
+- `fullrectangle(x, y, w, h[, color])` — solid rectangle.
+- `fullcircle(cx, cy, r[, color])` — filled circle.
+- `fullellipse(cx, cy, rx, ry[, color])` — filled ellipse, with horizontal
+  radius `rx` and vertical radius `ry`. `fulloval` is an English-only alias
+  (API version 2).
+- `fullarc(cx, cy, r, start_deg, end_deg[, color])` — filled sector.
 - `dot(x, y, color?)` — one solid dot at standard crayon opacity (85%),
-  using the current pen width. `color` is optional.
+  using the current pen width.
 - `plot(x, y, color?)` — alias for `dot` (kept for compatibility).
-- `blot(x, y)` — one faint brush stamp with the current pen. Repeat it to
-  build your own textured strokes; `line`, `circle` and `arc` are built from
-  sequences of these. (This was `plot`'s old behavior.)
-- `floodfill(x, y)` — fill contiguous region.
+- `blot(x, y[, color])` — one faint brush stamp with the current pen. Repeat it
+  to build your own textured strokes; `line`, `circle`, `arc` and `ellipse` are
+  built from sequences of these. (This was `plot`'s old behavior.)
+- `floodfill(x, y[, color])` — fill contiguous region.
 - `clear([color])` — clear the current page, optionally filling it with a color.
 
 ## Pen
 
 - `pen(color)` or `pen(color, radius)` — set color (and optional width 1..24).
 - `thickness(n)` — set brush radius.
-- Colors: wherever a color is accepted — `pen`, `dot`, `fullcircle`,
-  `fullarc`, `fullpolygon` — use any X11 color name, e.g. `red`, `skyblue`,
+- Colors: wherever a color is accepted — `pen`, all drawing and filled
+  commands, `clear`, and `drawtext` — use any X11 color name, e.g. `red`, `skyblue`,
   `light goldenrod yellow`, `gray42`, or hex notation `#f00` / `#FF0000`
   (3 or 6 digits, case-insensitive). Lookup is case-insensitive and ignores
   spaces, hyphens and underscores. The complete table lives in
@@ -200,10 +211,34 @@ app; they simply draw their visible portion.
 
 ## Text
 
-Text uses the embedded **Noto Sans Mono** variable font. Coordinates are the
-top-left of the line box (like `rectangle`), and the terminal cursor starts at
-`(16, 16)`. A single text call accepts at most 10,000 characters; longer
-strings raise an error rather than blocking the event loop.
+Text uses the embedded **Noto Sans Mono** variable font for Latin, Greek, and
+Cyrillic; the embedded **Noto Sans SC/JP/KR** fonts as CJK fallback; and the
+embedded **Noto Color Emoji** font for emoji. Coordinates are the top-left of
+the line box (like `rectangle`), and the terminal cursor starts at `(16, 16)`.
+A single text call accepts at most 10,000 characters; longer strings raise an
+error rather than blocking the event loop.
+
+Chinese, Japanese, and Korean text is selected per character: Han ideographs
+use Noto Sans SC (Traditional Chinese codepoints also render with SC-style
+glyphs), kana uses Noto Sans JP, and Hangul uses Noto Sans KR. If SC lacks a
+Han glyph, JP and then KR are tried. `weight` applies to CJK through the
+variable `wght` axis; `width` has no effect on CJK because those fonts have no
+width axis. CJK advances are full-width (Hangul is slightly narrower), and
+`text.measure` reports the real shaped width. Default-ignorable code points
+(variation selectors, ZWJ, IVS U+E0100–E01EF, zero-width joiners/spaces, tags)
+draw nothing and take no space unless they are part of a color-emoji sequence.
+The editor and the UI windows use the same fallback. Line height still comes
+from Noto Sans Mono, so mixed lines keep the editor’s uniform row grid.
+
+Emoji are drawn in their own palette, so `color` applies only to monochrome
+glyphs and underlines. `size` applies to emoji; `weight` and `width` do not
+(the emoji font is static), and `italic` adds the same synthetic slant as
+monochrome text. Emoji sequences are shaped as one unit: ZWJ families, flags,
+keycaps (`1️⃣`), and skin tones keep a single advance, and `text.measure`
+reports that shaped width. A character that has a text form stays monochrome
+unless it requests color presentation, so `©` is text and `©️` (with U+FE0F)
+is color. The editor back also renders color emoji; its caret, selection,
+Find highlights, and mouse positions follow the shaped cluster width.
 
 - `drawtext(text, attributes?, color?)` — terminal-style print: draws at the
   cursor and moves to the next line (like `println`). Defaults to the active
@@ -283,6 +318,12 @@ the next frame gets a fresh budget.
 - `mouse.window()` — returns `x, y` in window pixels.
 - `mousedown(btn)` — true while held (`left`, `right`, `middle`).
 - `mouseclick(btn)` — true on the step clicked.
+- `cursor(name)` — set the mouse pointer on the drawing side (`default`,
+  `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`,
+  `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`,
+  `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()`
+  restores `default`; `none` hides the pointer. **Requires `-- version 2`.**
+  The editor side always shows a visible text cursor.
 
 Key names: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC is reserved for flipping the page and is not delivered to scripts.
 
@@ -534,8 +575,13 @@ stays false.
   to the script; see the File paths section.
 - `playsound(id or path)` — play a sound id or load+play a file. When given a
   path, relative paths resolve next to the script; see the File paths section.
-- `playnote(note, duration?, volume?)` — play a note (number Hz or name like
-  "C4"); duration defaults to 0.3s, volume is `0` to `1` and defaults to `1.0`.
+- `playnote(note, duration?, volume?, attack?, release?)` — play a note (number
+  Hz or name like "C4"); duration defaults to 0.3s, volume is `0` to `1` and
+  defaults to `1.0`. API version 2 adds the optional `attack` and `release`
+  envelope times in seconds: the note fades in over `attack` and out over the
+  last `release` seconds, holding full volume in between. `attack` defaults to
+  0.01s and `release` to the rest of the note. Passing either one in version 1
+  is an error.
 
 ## Gamepad
 

@@ -12,7 +12,8 @@ Created by **Sylvain Saucier**.
 - **Crayon rendering** — waxy brushes, paper grain, soft feathering, and
   translucent accumulation on a generated paper texture.
 - **Lua 5.4 scripting** — a compact drawing API (`line`, `dot`, `blot`,
-  `circle`, `fullrectangle`, …) plus keyboard, mouse, gamepad, music, and sound.
+  `circle`, `ellipse`, `fullrectangle`, …) plus keyboard, mouse, gamepad, music,
+  and sound.
 - **`.crayon`** — a punctuation-light language for kids, transpiled to Lua and
   run in a restricted environment (`io`, `os`, `load`, `dofile`, `require`, and
   friends are unavailable); `.lua` scripts keep the full standard library.
@@ -20,6 +21,10 @@ Created by **Sylvain Saucier**.
   zip, and import it into `Documents/Crayon`. Imports reject folders, `..`,
   links, and unsafe names, and ask before replacing existing files or keeping
   both under a new name.
+- **`.crapp` applications** — a manifest-prelude container and a macOS
+  application editor: a project list for files/folders and a structured form
+  for identity, entry/icon, tags, authors, and language aliases. Manifest
+  bytes are never shown as TOML.
 - **Flipbook animation** — double-buffered frames with `flipon(fps)` and
   `flip()`.
 - **X11 colors and hex** — every X11 color name plus `#RGB`/`#RRGGBB`, from one
@@ -28,7 +33,11 @@ Created by **Sylvain Saucier**.
 - **Text & variable-font typography** — an embedded Noto Sans Mono variable
   font rasterized with `swash`: flat `drawtext` for `.crayon` and a full
   `text.*` API with weight/width axes, measurement, alignment, and a terminal
-  cursor.
+  cursor. Embedded Noto Sans SC/JP/KR fonts provide Chinese, Japanese, and
+  Korean fallback (Han uses SC, kana JP, Hangul KR). Color emoji from the
+  embedded Noto Color Emoji font are shaped into whole clusters (families,
+  flags, keycaps, skin tones) and drawn in their own palette in both the
+  drawing and the editor.
 - **Native menus** — Lua scripts can build top-level menus, submenus, check
   items, separators, and shortcut hints with `menu.*` (Lua-only; `.crayon`
   deliberately has no object syntax).
@@ -69,6 +78,7 @@ cargo run -- f1.lua            # run a Lua script
 cargo run --release -- f1.lua  # smoother frame rate
 cargo run -- my_drawing.crayon # run the kid-friendly language
 cargo run -- my_project.cram   # import a Cram project, then run its script
+cargo run -- my_app.crapp      # open the .crapp application editor (macOS)
 cargo run -- --crayon-to-lua my_drawing.crayon my_drawing.lua  # transpile only
 cargo run -- --paper parchment my_drawing.lua  # warm, visibly textured paper
 cargo run -- --paper none my_drawing.lua       # plain white, no texture
@@ -98,8 +108,8 @@ The script installs the Xcode Command Line Tools (for `cc`) and Rust (via
 rustup) first if they are missing, runs `cargo build --release`, assembles
 `Crayon.app` with `apple_app.sh`, and copies it to the chosen directory. If
 `/Applications` cannot be written, it installs into `~/Applications` instead.
-The bundle declares `.crayon` and `.cram` documents and gives both the Crayon
-app icon in Finder.
+The bundle declares `.crayon`, `.cram`, and `.crapp` documents and gives all
+three the Crayon app icon in Finder.
 
 On Windows, `./package_windows.sh` builds `dist/Crayon-<version>.msi`; the
 installer registers `.crayon` and `.cram` with Crayon, installs `crayon.ico`,
@@ -369,8 +379,9 @@ cercle 800 600 220
 
 `-- version <n>` freezes the API surface: versions 1 and 2 are supported, no
 version means version 1, and unknown versions are errors. Version 2 adds the
-`language()` call; in version 1 `language` is not reserved and can be a
-variable. `-- translate <canonical> <word>` gives a keyword,
+`language()` call and the `ellipse`/`fullellipse` commands (with `oval`/`fulloval`
+English aliases); in version 1 those names are not reserved and can be
+variables. `-- translate <canonical> <word>` gives a keyword,
 primary command, or argument-value word a single-token custom spelling. Custom
 words are reserved and cannot be variables; a translated concept's English name
 is rejected with a suggestion, while untranslated concepts stay English.
@@ -421,7 +432,9 @@ way; the newest one is shown. That panel never takes more than half the editor
 height, and longer messages scroll inside it with the wheel, trackpad, or its
 own scrollbar. Errors already shown inline are not repeated below, and normal
 `print`/`help` output is not displayed in the window (it is printed to the
-terminal for command-line launches).
+terminal for command-line launches). Clicking the inline panel copies the whole
+error message to the clipboard and briefly tints the panel to confirm; the
+bottom-docked panel is not clickable.
 
 Ordinary Lua errors keep their script location:
 
@@ -437,6 +450,8 @@ to the original `.crayon` file; commands typed on stdin are reported as
 
 - `assets/x11-colors.txt` — named-color table (from the X.org X11 `rgb.txt`).
 - `assets/SC-55 SoundFont v1.2b.sf2` — SoundFont used for MIDI music.
+- `assets/NotoSans*.ttf` — embedded text fonts: Mono, SC/JP/KR CJK fallback,
+  and Color Emoji.
 - `br.mid` — example MIDI file.
 
 Third-party assets retain their original terms; see

@@ -10,6 +10,7 @@ use winit::window::{CursorIcon, Window};
 
 use crate::audio::AudioEngine;
 use crate::config as cfg;
+use crate::cursor::CursorState;
 use crate::editor::{Editor, Language};
 use crate::i18n::{enter_script, LocaleData, LocaleRegistry, ScriptKind};
 use crate::input::InputState;
@@ -287,6 +288,13 @@ fn friendly_lua_type<'a>(locale: &'a LocaleData, lua_type: &'a str) -> &'a str {
 
 /// Turn bare table-field callbacks into their documented API names.
 fn api_display_name(locale: &LocaleData, function: &str) -> String {
+    // Version-gated calls live under hidden globals; errors should name the
+    // public spelling.
+    let function = match function {
+        "_cursor" => "cursor",
+        "_language" => "language",
+        other => other,
+    };
     if !locale.is_english() {
         if let Some(localized) = locale.command_local.get(function) {
             return localized.clone();
@@ -325,15 +333,17 @@ fn api_param(function: &str, pos: usize) -> Option<&'static str> {
     let params: &[&str] = match function {
         "pen" => &["color", "radius"],
         "thickness" => &["radius"],
-        "line" => &["x1", "y1", "x2", "y2"],
+        "line" => &["x1", "y1", "x2", "y2", "color"],
         "dot" | "plot" => &["x", "y", "color"],
-        "blot" => &["x", "y"],
-        "circle" => &["cx", "cy", "r"],
-        "arc" => &["cx", "cy", "r", "start", "end"],
-        "rectangle" | "rect" | "fullrectangle" | "fullrect" => &["x", "y", "w", "h"],
+        "blot" => &["x", "y", "color"],
+        "circle" => &["cx", "cy", "r", "color"],
+        "ellipse" | "oval" => &["cx", "cy", "rx", "ry", "color"],
+        "arc" => &["cx", "cy", "r", "start", "end", "color"],
+        "rectangle" | "rect" | "fullrectangle" | "fullrect" => &["x", "y", "w", "h", "color"],
         "fullcircle" => &["cx", "cy", "r", "color"],
+        "fullellipse" | "fulloval" => &["cx", "cy", "rx", "ry", "color"],
         "fullarc" => &["cx", "cy", "r", "start", "end", "color"],
-        "floodfill" => &["x", "y"],
+        "floodfill" => &["x", "y", "color"],
         "flipon" => &["fps"],
         "fps" => &["fps"],
         "savepng" => &["path"],
@@ -348,6 +358,7 @@ fn api_param(function: &str, pos: usize) -> Option<&'static str> {
         "reset" => &["width", "height"],
         "key" | "keydown" | "keyup" | "mousedown" | "mouseclick" | "gp" | "gpdown" | "gpup"
         | "gpaxis" => &["name"],
+        "cursor" | "_cursor" => &["name"],
         "add" => &["title", "items"],
         "submenu" => &["parent", "title", "items"],
         "item" => &["parent", "label", "options"],
@@ -357,7 +368,7 @@ fn api_param(function: &str, pos: usize) -> Option<&'static str> {
         "set_label" => &["handle", "label"],
         "playmusic" => &["path"],
         "playsound" => &["sound"],
-        "playnote" => &["note", "duration", "volume"],
+        "playnote" => &["note", "duration", "volume", "attack", "release"],
         "help" => &["topic"],
         "loop" => &["enabled"],
         "tempo" => &["tempo"],
@@ -601,6 +612,8 @@ pub struct State {
     pub pages: Rc<RefCell<PageManager>>,
     pub pacing: Rc<PacingState>,
     pub input: Rc<InputState>,
+    /// Pointer style requested by the running script (drawing side only).
+    pub cursor: Rc<CursorState>,
     pub audio: Rc<AudioEngine>,
     /// Persistent values for the current script (`<console>` for the untitled one).
     pub settings: Rc<RefCell<crate::settings::SettingsStore>>,
@@ -845,11 +858,13 @@ impl State {
         }
         let script_dir: Rc<RefCell<Option<PathBuf>>> = Rc::new(RefCell::new(None));
         let ui_language = Rc::new(RefCell::new(ui_locale.code.clone()));
+        let cursor = Rc::new(CursorState::new());
         install_lua_api(
             &lua,
             pages.clone(),
             pacing.clone(),
             input.clone(),
+            cursor.clone(),
             pending_reset.clone(),
             audio.clone(),
             menu.clone(),
@@ -886,6 +901,7 @@ impl State {
             pages,
             pacing,
             input,
+            cursor,
             audio,
             settings,
             active_thread: None,
@@ -929,22 +945,22 @@ impl State {
                 state.flip = None;
                 state.texture_side = None;
                 state.window.set_ime_allowed(false);
-                state.window.set_cursor(CursorIcon::Default);
+                state.apply_front_cursor();
             } else {
                 state.back_visible = true;
                 state.angle = std::f32::consts::PI;
                 state.flip = None;
                 state.texture_side = None;
                 state.window.set_ime_allowed(true);
-                state.window.set_cursor(CursorIcon::Text);
+                state.apply_editor_cursor();
             }
         } else {
             state.window.set_ime_allowed(start_back);
-            state.window.set_cursor(if start_back {
-                CursorIcon::Text
+            if start_back {
+                state.apply_editor_cursor();
             } else {
-                CursorIcon::Default
-            });
+                state.apply_front_cursor();
+            }
         }
         let menu_mode = if state.back_visible {
             MenuMode::Editor
@@ -994,12 +1010,39 @@ impl State {
         self.input.clear_keys();
         self.pending.clear();
         self.pages.borrow_mut().flipoff();
+        self.cursor.reset();
     }
 
     /// Stop the drawing thread and the app's shared audio.
     fn stop_script(&mut self) {
         self.halt_script();
         self.audio.stop_all();
+    }
+
+    /// Show the script's pointer on the drawing front (`none` hides it).
+    fn apply_front_cursor(&self) {
+        let cursor = self.cursor.want();
+        self.window.set_cursor_visible(cursor.visible());
+        self.window.set_cursor(cursor.icon());
+    }
+
+    /// The editor always shows its text caret and a visible pointer, even if
+    /// the script hid the mouse.
+    fn apply_editor_cursor(&self) {
+        self.window.set_cursor_visible(true);
+        self.window.set_cursor(CursorIcon::Text);
+    }
+
+    /// Apply a cursor requested by Lua on the next event-loop pass.
+    pub fn sync_cursor(&mut self) {
+        if !self.cursor.take_dirty() {
+            return;
+        }
+        if self.back_visible {
+            self.apply_editor_cursor();
+        } else {
+            self.apply_front_cursor();
+        }
     }
 
     /// Tear down a window that is being closed. Shared audio is stopped by the
@@ -1021,11 +1064,11 @@ impl State {
         self.input.set_focused(true);
         if self.back_visible {
             self.window.set_ime_allowed(true);
-            self.window.set_cursor(CursorIcon::Text);
+            self.apply_editor_cursor();
             self.editor.set_focused(true);
         } else {
             self.window.set_ime_allowed(false);
-            self.window.set_cursor(CursorIcon::Default);
+            self.apply_front_cursor();
         }
         self.window.request_redraw();
     }
@@ -1362,7 +1405,7 @@ impl State {
         self.flip = None;
         self.texture_side = None;
         self.window.set_ime_allowed(true);
-        self.window.set_cursor(CursorIcon::Text);
+        self.apply_editor_cursor();
         self.editor.set_focused(true);
         self.window.request_redraw();
     }
@@ -1438,9 +1481,9 @@ impl State {
             }
             self.menu.borrow_mut().set_mode(MenuMode::Editor);
             self.back_visible = true;
+            self.apply_editor_cursor();
             if focused {
                 self.window.set_ime_allowed(true);
-                self.window.set_cursor(CursorIcon::Text);
                 self.editor.set_focused(true);
             }
             self.start_flip(std::f32::consts::PI);
@@ -1464,9 +1507,9 @@ impl State {
             }
             self.menu.borrow_mut().set_mode(MenuMode::Editor);
             self.back_visible = true;
+            self.apply_editor_cursor();
             if focused {
                 self.window.set_ime_allowed(true);
-                self.window.set_cursor(CursorIcon::Text);
                 self.editor.set_focused(true);
             }
             self.start_flip(std::f32::consts::PI);
@@ -1493,7 +1536,7 @@ impl State {
                 self.back_visible = false;
                 self.editor.release_pointer();
                 self.window.set_ime_allowed(false);
-                self.window.set_cursor(CursorIcon::Default);
+                self.apply_front_cursor();
                 self.texture_side = None;
                 self.start_flip(0.0);
             } else {
@@ -1505,7 +1548,7 @@ impl State {
             self.menu.borrow_mut().set_mode(MenuMode::Editor);
             self.back_visible = true;
             self.window.set_ime_allowed(true);
-            self.window.set_cursor(CursorIcon::Text);
+            self.apply_editor_cursor();
             self.editor.mark_dirty();
             self.start_flip(std::f32::consts::PI);
         }
@@ -1522,7 +1565,7 @@ impl State {
         self.flip = None;
         self.texture_side = None;
         self.window.set_ime_allowed(false);
-        self.window.set_cursor(CursorIcon::Default);
+        self.apply_front_cursor();
         self.window.request_redraw();
     }
 
@@ -2435,7 +2478,9 @@ pub fn build_bind_group(
 #[cfg(test)]
 #[allow(clippy::arc_with_non_send_sync)] // mlua's error type stores Arc internally
 mod tests {
-    use super::{api_param, format_lua_error, format_lua_error_for, page_viewport};
+    use super::{
+        api_display_name, api_param, format_lua_error, format_lua_error_for, page_viewport,
+    };
     use mlua::Error;
     use std::collections::HashMap;
     use std::sync::Arc;
@@ -2586,6 +2631,12 @@ mod tests {
         assert_eq!(api_param("savepng", 1), Some("path"));
         assert_eq!(api_param("mousedown", 1), Some("name"));
         assert_eq!(api_param("mouseclick", 1), Some("name"));
+        assert_eq!(api_param("cursor", 1), Some("name"));
+        assert_eq!(api_param("_cursor", 1), Some("name"));
+        // Version-gated calls are hidden globals; errors name the public word.
+        let english = crate::i18n::LocaleData::english();
+        assert_eq!(api_display_name(&english, "_cursor"), "cursor");
+        assert_eq!(api_display_name(&english, "_language"), "language");
         for old in [
             "flood_fill",
             "flip_on",

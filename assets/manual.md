@@ -31,12 +31,18 @@ Crayon has simple drawing commands. Most take coordinates in pixels. The canvas 
 | `line x1 y1 x2 y2` | A straight line |
 | `circle cx cy r` | A circle outline |
 | `fullcircle cx cy r` | A filled circle |
+| `ellipse cx cy rx ry` | An ellipse outline (needs version 2) |
+| `fullellipse cx cy rx ry` | A filled ellipse (needs version 2) |
 | `rectangle x y w h` | A rectangle outline |
 | `fullrectangle x y w h` | A filled rectangle |
 | `polygon x1 y1 x2 y2 ...` | A closed outline |
 | `fullpolygon x1 y1 x2 y2 ...` | A filled shape |
 | `dot x y` | One solid dot |
 | `blot x y` | One faint dot |
+
+Every drawing command also takes an optional trailing color, for example
+`circle 400 300 100 red` or `fullrectangle 100 100 300 200 coral`. Without one
+it uses the current pen color.
 
 Here is a simple house:
 
@@ -238,6 +244,10 @@ Text styles are words such as `bold`, `italic`, `underline`, `thin`, `heavy`, `c
 drawtext "Big news" bold
 drawtext "A quiet note" italic
 ```
+
+Color emoji work too, and keep their own colors: `drawtext "Hi 😀🇨🇦1️⃣"`. Emoji families, flags, keycaps and skin tones are drawn as one shape.
+
+Chinese, Japanese and Korean work as well: `drawtext "你好 こんにちは 안녕하세요"`. Han characters use the Chinese font, kana uses Japanese, and Hangul uses Korean.
 
 ## 10. When something goes wrong
 

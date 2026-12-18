@@ -55,19 +55,21 @@ Las opciones son estrictas: los booleanos exigen `true` o `false`, los números 
 
 Las coordenadas de dibujo y los radios deben ser finitos y estar dentro de ±1e9. Los segmentos y las formas rellenas se recortan al lienzo, así que los valores muy grandes no pueden bloquear la aplicación; simplemente dibujan su parte visible.
 
-- `line(x1, y1, x2, y2)` — línea recta con el lápiz actual.
-- `arc(cx, cy, r, start_deg, end_deg)` — arco. 0° está a la derecha, 90° hacia abajo.
-- `circle(cx, cy, r)` — contorno de círculo.
-- `rectangle(x, y, w, h)` — contorno de rectángulo.
-- `polygon(x1, y1, x2, y2, x3, y3, ...)` — contorno de polígono cerrado que pasa por los puntos; los puntos consecutivos se unen y el último conecta de nuevo con el primero. Requiere al menos 3 pares `(x, y)` y un número par de argumentos.
+- `line(x1, y1, x2, y2[, color])` — línea recta con el lápiz actual.
+- `arc(cx, cy, r, start_deg, end_deg[, color])` — arco. 0° está a la derecha, 90° hacia abajo.
+- `circle(cx, cy, r[, color])` — contorno de círculo.
+- `ellipse(cx, cy, rx, ry[, color])` — contorno de elipse, con el radio horizontal `rx` y el radio vertical `ry`. `oval` es un alias inglés (API versión 2).
+- `rectangle(x, y, w, h[, color])` — contorno de rectángulo.
+- `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — contorno de polígono cerrado que pasa por los puntos; los puntos consecutivos se unen y el último conecta de nuevo con el primero. Requiere al menos 3 pares `(x, y)` y un número par de argumentos.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — polígono relleno con la regla par-impar. Rellena tramos sólidos (como `fullrectangle`) en lugar de la tenue brocha de cera, así que las formas grandes quedan opacas y baratas. Necesita al menos 3 pares `(x, y)`. `color` es opcional y acepta cualquier nombre de color o valor hexadecimal; por defecto usa el color del lápiz activo.
-- `fullrectangle(x, y, w, h)` — rectángulo sólido.
-- `fullcircle(cx, cy, r, color?)` — círculo relleno. `color` es opcional y acepta cualquier nombre de color o valor hexadecimal.
-- `fullarc(cx, cy, r, start_deg, end_deg, color?)` — sector relleno. `color` es opcional y acepta cualquier nombre de color o valor hexadecimal.
+- `fullrectangle(x, y, w, h[, color])` — rectángulo sólido.
+- `fullcircle(cx, cy, r[, color])` — círculo relleno. `color` es opcional y acepta cualquier nombre de color o valor hexadecimal.
+- `fullellipse(cx, cy, rx, ry[, color])` — elipse rellena, con el radio horizontal `rx` y el radio vertical `ry`. `fulloval` es un alias inglés (API versión 2).
+- `fullarc(cx, cy, r, start_deg, end_deg[, color])` — sector relleno. `color` es opcional y acepta cualquier nombre de color o valor hexadecimal.
 - `dot(x, y, color?)` — un punto sólido con la opacidad estándar de Crayon (85 %), usando el ancho del lápiz actual. `color` es opcional.
 - `plot(x, y, color?)` — alias de `dot` (se conserva por compatibilidad).
-- `blot(x, y)` — una marca tenue de la brocha con el lápiz actual. Repítela para crear tus propios trazos texturizados; `line`, `circle` y `arc` se construyen a partir de secuencias de estas. (Este era el comportamiento antiguo de `plot`.)
-- `floodfill(x, y)` — rellena la región contigua.
+- `blot(x, y[, color])` — una marca tenue de la brocha con el lápiz actual. Repítela para crear tus propios trazos texturizados; `line`, `circle` y `arc` se construyen a partir de secuencias de estas. (Este era el comportamiento antiguo de `plot`.)
+- `floodfill(x, y[, color])` — rellena la región contigua.
 - `clear([color])` — borra la página actual y, opcionalmente, la rellena con un color.
 
 ## Lápiz
@@ -133,6 +135,7 @@ Prioridad de color: un `color` de la tabla de opciones, luego un color posiciona
 - `mouse.window()` — devuelve `x, y` en píxeles de la ventana.
 - `mousedown(btn)` — verdadero mientras está pulsado (`left`, `right`, `middle`).
 - `mouseclick(btn)` — verdadero en el paso en que se hace clic.
+- `cursor(name)` — elige el puntero del ratón (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` restaura `default`; `none` lo oculta. **Requiere `-- version 2`.**
 
 Nombres de teclas: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC está reservado para girar la página y no se entrega a los scripts.
 
@@ -283,7 +286,7 @@ La música se pausa automáticamente cuando la ventana pierde el foco (con «Seg
 
 - `playmusic(path)` — carga y reproduce un archivo de música. Las rutas relativas se resuelven junto al script; consulta la sección Rutas de archivos.
 - `playsound(id or path)` — reproduce un id de sonido o carga y reproduce un archivo. Cuando se da una ruta, se resuelve junto al script; consulta la sección Rutas de archivos.
-- `playnote(note, duration?, volume?)` — reproduce una nota (número en Hz o nombre como "C4"); duración predeterminada 0,3 s, volumen predeterminado 1,0 (0–1).
+- `playnote(note, duration?, volume?, attack?, release?)` — reproduce una nota (número en Hz o nombre como "C4"); duración predeterminada 0,3 s, volumen predeterminado 1,0 (0–1). La API versión 2 añade los tiempos de envolvente opcionales `attack` y `release` en segundos: la nota aparece durante `attack` y se desvanece durante los últimos `release` segundos, manteniendo el volumen completo entre ambos. `attack` vale 0,01 s por defecto y `release` el resto de la nota. Pasar cualquiera de ellos en la versión 1 es un error.
 
 ## Mando
 

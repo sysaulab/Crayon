@@ -36,6 +36,8 @@ Crayon har enkla ritkommandon. De flesta tar koordinater i pixlar. Duken är **1
 | `linje x1 y1 x2 y2` | En rak linje |
 | `cirkel cx cy r` | En cirkelkontur |
 | `cirkelfylld cx cy r` | En fylld cirkel |
+| `ellips cx cy rx ry` | En ellipskontur (version 2) |
+| `ellipsfylld cx cy rx ry` | En fylld ellips (version 2) |
 | `rektangel x y w h` | En rektangelkontur |
 | `rektangelfylld x y w h` | En fylld rektangel |
 | `polygon x1 y1 x2 y2 ...` | En sluten kontur |

@@ -55,19 +55,21 @@ Optionen sind strikt: Wahrheitswerte erfordern `true` oder `false`, Zahlen erfor
 
 Zeichenkoordinaten und Radien müssen endlich und innerhalb von ±1e9 liegen. Segmente und gefüllte Formen werden auf die Leinwand zugeschnitten, sodass sehr große Werte die App nicht blockieren können; sie zeichnen einfach ihren sichtbaren Teil.
 
-- `line(x1, y1, x2, y2)` — gerade Linie mit dem aktuellen Stift.
-- `arc(cx, cy, r, start_deg, end_deg)` — Bogen. 0° ist rechts, 90° ist unten.
-- `circle(cx, cy, r)` — Kreisumriss.
-- `rectangle(x, y, w, h)` — Rechteckumriss.
-- `polygon(x1, y1, x2, y2, x3, y3, ...)` — geschlossener Vieleckumriss durch die Punkte; aufeinanderfolgende Punkte werden verbunden und der letzte wird wieder mit dem ersten verbunden. Erfordert mindestens 3 `(x, y)`-Paare und eine gerade Anzahl von Argumenten.
+- `line(x1, y1, x2, y2[, color])` — gerade Linie mit dem aktuellen Stift.
+- `arc(cx, cy, r, start_deg, end_deg[, color])` — Bogen. 0° ist rechts, 90° ist unten.
+- `circle(cx, cy, r[, color])` — Kreisumriss.
+- `ellipse(cx, cy, rx, ry[, color])` — Ellipsenumriss mit horizontalem Radius `rx` und vertikalem Radius `ry`. `oval` ist ein englischer Alias (API-Version 2).
+- `rectangle(x, y, w, h[, color])` — Rechteckumriss.
+- `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — geschlossener Vieleckumriss durch die Punkte; aufeinanderfolgende Punkte werden verbunden und der letzte wird wieder mit dem ersten verbunden. Erfordert mindestens 3 `(x, y)`-Paare und eine gerade Anzahl von Argumenten.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — gefülltes Vieleck nach der Gerade-ungerade-Regel. Füllt feste Spannen (wie `fullrectangle`) statt des schwachen Crayon-Pinsels, damit große Formen deckend und kostengünstig bleiben. Benötigt mindestens 3 `(x, y)`-Paare. `color` ist optional und akzeptiert jeden Farbnamen oder Hex-Wert; standardmäßig wird die aktive Stiftfarbe verwendet.
-- `fullrectangle(x, y, w, h)` — gefülltes Rechteck.
-- `fullcircle(cx, cy, r, color?)` — gefüllter Kreis. `color` ist optional und akzeptiert jeden Farbnamen oder Hex-Wert.
-- `fullarc(cx, cy, r, start_deg, end_deg, color?)` — gefüllter Sektor. `color` ist optional und akzeptiert jeden Farbnamen oder Hex-Wert.
+- `fullrectangle(x, y, w, h[, color])` — gefülltes Rechteck.
+- `fullcircle(cx, cy, r[, color])` — gefüllter Kreis. `color` ist optional und akzeptiert jeden Farbnamen oder Hex-Wert.
+- `fullellipse(cx, cy, rx, ry[, color])` — gefüllte Ellipse mit horizontalem Radius `rx` und vertikalem Radius `ry`. `fulloval` ist ein englischer Alias (API-Version 2).
+- `fullarc(cx, cy, r, start_deg, end_deg[, color])` — gefüllter Sektor. `color` ist optional und akzeptiert jeden Farbnamen oder Hex-Wert.
 - `dot(x, y, color?)` — ein fester Punkt mit der Standard-Crayon-Deckkraft (85 %), unter Verwendung der aktuellen Stiftbreite. `color` ist optional.
 - `plot(x, y, color?)` — Alias für `dot` (aus Kompatibilitätsgründen beibehalten).
-- `blot(x, y)` — ein schwacher Pinselabdruck mit dem aktuellen Stift. Wiederhole ihn, um eigene strukturierte Striche aufzubauen; `line`, `circle` und `arc` werden aus Folgen dieser Abdrücke erzeugt. (Dies war das frühere Verhalten von `plot`.)
-- `floodfill(x, y)` — füllt einen zusammenhängenden Bereich.
+- `blot(x, y[, color])` — ein schwacher Pinselabdruck mit dem aktuellen Stift. Wiederhole ihn, um eigene strukturierte Striche aufzubauen; `line`, `circle` und `arc` werden aus Folgen dieser Abdrücke erzeugt. (Dies war das frühere Verhalten von `plot`.)
+- `floodfill(x, y[, color])` — füllt einen zusammenhängenden Bereich.
 - `clear([color])` — leert die aktuelle Seite und füllt sie optional mit einer Farbe.
 
 ## Stift
@@ -133,6 +135,7 @@ Farbpriorität: zuerst `color` in der Optionstabelle, dann eine ausdrückliche P
 - `mouse.window()` — gibt `x, y` in Fensterpixeln zurück.
 - `mousedown(btn)` — wahr, solange die Taste gedrückt ist (`left`, `right`, `middle`).
 - `mouseclick(btn)` — wahr in dem Schritt, in dem geklickt wird.
+- `cursor(name)` — wählt den Mauszeiger (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` setzt `default` zurück; `none` blendet ihn aus. **Erfordert `-- version 2`.**
 
 Tastennamen: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC ist für das Umblättern der Seite reserviert und wird nicht an Skripte übergeben.
 
@@ -283,7 +286,7 @@ Die Musik pausiert automatisch, wenn das Fenster den Fokus verliert (bei deaktiv
 
 - `playmusic(path)` — lädt eine Musikdatei und spielt sie ab. Relative Pfade werden neben dem Skript aufgelöst; siehe den Abschnitt Dateipfade.
 - `playsound(id or path)` — spielt eine Sound-ID ab oder lädt eine Datei und spielt sie ab. Wenn ein Pfad angegeben wird, wird er neben dem Skript aufgelöst; siehe den Abschnitt Dateipfade.
-- `playnote(note, duration?, volume?)` — spielt eine Note (Zahl in Hz oder Name wie `"C4"`); Standarddauer 0,3 s, Standardlautstärke 1,0 (0–1).
+- `playnote(note, duration?, volume?, attack?, release?)` — spielt eine Note (Zahl in Hz oder Name wie `"C4"`); Standarddauer 0,3 s, Standardlautstärke 1,0 (0–1). API-Version 2 ergänzt die optionalen Hüllkurvenzeiten `attack` und `release` in Sekunden: Die Note blendet über `attack` ein und über die letzten `release` Sekunden aus und hält dazwischen volle Lautstärke. `attack` ist standardmäßig 0,01 s und `release` der Rest der Note. In Version 1 führt die Angabe einer der beiden zu einem Fehler.
 
 ## Gamepad
 

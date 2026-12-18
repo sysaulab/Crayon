@@ -36,6 +36,8 @@ Crayonissa on yksinkertaisia piirtokäskyjä. Useimmat ottavat koordinaatteja pi
 | `viiva x1 y1 x2 y2` | Suora viiva |
 | `ympyrä cx cy r` | Ympyrän ääriviiva |
 | `ympyrätäytetty cx cy r` | Täytetty ympyrä |
+| `ellipsi cx cy rx ry` | Ellipsin ääriviiva (versio 2) |
+| `ellipsitäytetty cx cy rx ry` | Täytetty ellipsi (versio 2) |
 | `suorakaide x y w h` | Suorakaiteen ääriviiva |
 | `suorakaidetäytetty x y w h` | Täytetty suorakaide |
 | `monikulmio x1 y1 x2 y2 ...` | Suljettu ääriviiva |

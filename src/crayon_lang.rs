@@ -1962,6 +1962,38 @@ end
     }
 
     #[test]
+    fn cursor_is_version_gated_and_not_reserved_in_v1() {
+        let registry = LocaleRegistry::embedded();
+
+        let error = transpile("cursor('text')\n", registry, None).expect_err("v1 call");
+        assert!(error.message.contains("version 1"), "{}", error.message);
+
+        // In v1 the name is an ordinary identifier.
+        let variable = transpile(
+            "-- version 1\ncursor = 5\nline 1 1 cursor 4\n",
+            registry,
+            None,
+        )
+        .expect("v1 variable");
+        assert!(variable.lua.contains("cursor = 5"), "{}", variable.lua);
+        assert!(
+            variable.lua.contains("line(1, 1, cursor, 4)"),
+            "{}",
+            variable.lua
+        );
+
+        // v2 reserves the localized command spelling.
+        let error = transpile("-- version 2\ncurseur = 5\n", registry, Some("fr"))
+            .expect_err("v2 command is reserved");
+        assert!(error.message.contains("curseur"), "{}", error.message);
+
+        // ...while v1 keeps it usable as an ordinary identifier.
+        let localized =
+            transpile("-- version 1\ncurseur = 5\n", registry, Some("fr")).expect("localized v1");
+        assert!(localized.lua.contains("curseur = 5"), "{}", localized.lua);
+    }
+
+    #[test]
     fn english_rectangle_and_legacy_rect_alias_transpile() {
         let lua = tr("rectangle 100 100 300 200\nrect 100 100 300 200\n\
              fullrectangle 100 100 300 200\nfullrect 100 100 300 200\n");

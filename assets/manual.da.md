@@ -35,6 +35,8 @@ Crayon har enkle tegnekommandoer. De fleste tager koordinater i pixels. Lærrede
 | `linje x1 y1 x2 y2` | En lige linje |
 | `cirkel cx cy r` | En cirkelkontur |
 | `cirkelfyldt cx cy r` | En fyldt cirkel |
+| `ellipse cx cy rx ry` | En ellipsekontur (version 2) |
+| `ellipsefyldt cx cy rx ry` | Et fyldt ellipse (version 2) |
 | `rektangel x y w h` | En rektangelkontur |
 | `rektangelfyldt x y w h` | Et fyldt rektangel |
 | `polygon x1 y1 x2 y2 ...` | En lukket kontur |
