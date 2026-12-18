@@ -1,67 +1,98 @@
-//! Shared welcome-screen model. Platform UI shells (AppKit on macOS, winit
-//! elsewhere, UIKit later) render this snapshot and emit `WelcomeAction`s; the
-//! app performs the actions through its normal document paths.
+//! Shared welcome-screen model: a kids-friendly list of projects.
+//!
+//! Platform UI shells render this snapshot and emit `WelcomeAction`s; the app
+//! performs the actions through its normal project paths.
 
 use crate::i18n::LocaleData;
 use crate::storage;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WelcomeAction {
-    New(crate::editor::Language),
+    NewProject,
     Open,
-    OpenPath(String),
+    OpenProject(String),
+    PlayProject(String),
+    OpenBundled(String),
+    PlayBundled(String),
     Tutorial,
+    Manual,
     Reference,
     Settings,
     OpenFolder,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Share(String),
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Delete(String),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WelcomeEntryKind {
-    UserScript,
-    Game,
+    UserProject,
+    BundledProject,
     Tutorial,
-    Reference,
+    Manual,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WelcomeEntry {
     pub label: String,
     pub path: Option<String>,
+    /// Bundled source-directory stem.
+    pub stem: Option<String>,
     pub kind: WelcomeEntryKind,
+    pub description: String,
+    pub version: String,
+    pub authors: Vec<String>,
+    pub tags: Vec<String>,
+    pub entry: String,
+    pub subtitle: String,
+    pub read_only: bool,
 }
 
 impl WelcomeEntry {
-    pub fn action(&self) -> Option<WelcomeAction> {
+    pub fn open_action(&self) -> WelcomeAction {
         match self.kind {
-            WelcomeEntryKind::UserScript | WelcomeEntryKind::Game => {
-                self.path.clone().map(WelcomeAction::OpenPath)
-            }
-            WelcomeEntryKind::Tutorial => Some(WelcomeAction::Tutorial),
-            WelcomeEntryKind::Reference => Some(WelcomeAction::Reference),
+            WelcomeEntryKind::UserProject => self
+                .path
+                .clone()
+                .map(WelcomeAction::PlayProject)
+                .unwrap_or(WelcomeAction::Open),
+            WelcomeEntryKind::BundledProject => self
+                .stem
+                .clone()
+                .map(WelcomeAction::PlayBundled)
+                .unwrap_or(WelcomeAction::Open),
+            WelcomeEntryKind::Tutorial => WelcomeAction::Tutorial,
+            WelcomeEntryKind::Manual => WelcomeAction::Manual,
         }
     }
 
-    /// User-script rows only, and only while the file is a writable user script.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub fn is_shareable(&self) -> bool {
-        self.kind == WelcomeEntryKind::UserScript
-            && self.path.as_deref().is_some_and(|path| {
-                crate::file_ops::script_status(Some(std::path::Path::new(path))).is_user()
-            })
+    /// Edit opens the project editor; bundled projects are copied first.
+    pub fn edit_action(&self) -> WelcomeAction {
+        match self.kind {
+            WelcomeEntryKind::UserProject => self
+                .path
+                .clone()
+                .map(WelcomeAction::OpenProject)
+                .unwrap_or(WelcomeAction::Open),
+            WelcomeEntryKind::BundledProject => self
+                .stem
+                .clone()
+                .map(WelcomeAction::OpenBundled)
+                .unwrap_or(WelcomeAction::Open),
+            WelcomeEntryKind::Tutorial => self
+                .stem
+                .clone()
+                .map(WelcomeAction::OpenBundled)
+                .unwrap_or(WelcomeAction::Tutorial),
+            WelcomeEntryKind::Manual => WelcomeAction::Manual,
+        }
     }
 
-    /// User-script rows only, and only while the file is a writable user script.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub fn is_deletable(&self) -> bool {
-        self.kind == WelcomeEntryKind::UserScript
-            && self.path.as_deref().is_some_and(|path| {
-                crate::file_ops::script_status(Some(std::path::Path::new(path))).is_user()
-            })
+    pub fn can_share(&self) -> bool {
+        self.kind == WelcomeEntryKind::UserProject && self.path.is_some()
+    }
+
+    pub fn can_delete(&self) -> bool {
+        self.kind == WelcomeEntryKind::UserProject && self.path.is_some()
     }
 }
 
@@ -69,192 +100,167 @@ impl WelcomeEntry {
 pub struct WelcomeSnapshot {
     pub title: String,
     pub subtitle: String,
-    pub new_crayon: String,
-    pub new_lua: String,
+    pub new_project: String,
     pub open: String,
     pub settings: String,
     pub open_folder: String,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub play: String,
+    pub edit: String,
     pub share: String,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub delete: String,
-    pub user_scripts_label: String,
-    pub user_scripts_empty: String,
-    pub included_label: String,
-    pub copy_hint: String,
-    pub user_scripts: Vec<WelcomeEntry>,
-    pub included: Vec<WelcomeEntry>,
+    pub list_label: String,
+    pub details_label: String,
+    pub user_label: String,
+    pub bundled_label: String,
+    pub learn_label: String,
+    pub empty: String,
+    pub details_hint: String,
+    pub read_only: String,
+    pub user_projects: Vec<WelcomeEntry>,
+    pub bundled_projects: Vec<WelcomeEntry>,
+    pub learn: Vec<WelcomeEntry>,
 }
 
 impl WelcomeSnapshot {
     pub fn new(locale: &LocaleData) -> Self {
-        let user_scripts = storage::list_user_scripts()
+        let user_projects = storage::list_user_projects()
             .into_iter()
-            .map(|script| WelcomeEntry {
-                label: script.label,
-                path: Some(script.path),
-                kind: WelcomeEntryKind::UserScript,
+            .map(|project| WelcomeEntry {
+                label: project.label,
+                path: Some(project.path),
+                stem: None,
+                kind: WelcomeEntryKind::UserProject,
+                description: project.description,
+                version: project.version,
+                authors: project.authors,
+                tags: project.tags,
+                entry: project.entry,
+                subtitle: locale.app_text("welcome.project_subtitle"),
+                read_only: false,
             })
             .collect();
-        let games = crate::list_games();
-        let tutorial =
-            crate::tutorial_path(&locale.code).map(|path| path.to_string_lossy().into_owned());
-        let included = included_entries(locale, games, tutorial);
-        Self::from_parts(locale, user_scripts, included)
-    }
-
-    pub(crate) fn from_parts(
-        locale: &LocaleData,
-        user_scripts: Vec<WelcomeEntry>,
-        included: Vec<WelcomeEntry>,
-    ) -> Self {
-        #[cfg(target_os = "macos")]
-        let open_folder = locale.app_text("welcome.open_in_finder");
-        #[cfg(not(target_os = "macos"))]
-        let open_folder = locale.app_text("welcome.open_folder");
+        let bundled_projects = crate::bundled::list()
+            .into_iter()
+            .filter(|project| !project.stem.starts_with("tutorial"))
+            .map(|project| WelcomeEntry {
+                label: project.name,
+                path: None,
+                stem: Some(project.stem),
+                kind: WelcomeEntryKind::BundledProject,
+                description: project.description,
+                version: project.version,
+                authors: project.authors,
+                tags: project.tags,
+                entry: project.entry,
+                subtitle: locale.app_text("welcome.included_subtitle"),
+                read_only: true,
+            })
+            .collect();
+        let mut learn = Vec::new();
+        if let Some(tutorial) = crate::bundled::tutorial_for(&locale.code) {
+            learn.push(WelcomeEntry {
+                label: locale.app_text("menu.tutorial"),
+                path: None,
+                stem: Some(tutorial.stem),
+                kind: WelcomeEntryKind::Tutorial,
+                description: tutorial.description,
+                version: tutorial.version,
+                authors: tutorial.authors,
+                tags: tutorial.tags,
+                entry: tutorial.entry,
+                subtitle: locale.app_text("welcome.tutorial_subtitle"),
+                read_only: true,
+            });
+        }
+        learn.push(WelcomeEntry {
+            label: locale.app_text("menu.manual"),
+            path: None,
+            stem: None,
+            kind: WelcomeEntryKind::Manual,
+            description: locale.app_text("welcome.manual_description"),
+            version: String::new(),
+            authors: Vec::new(),
+            tags: Vec::new(),
+            entry: String::new(),
+            subtitle: locale.app_text("welcome.manual_subtitle"),
+            read_only: true,
+        });
         Self {
             title: "Crayon".to_string(),
             subtitle: locale.app_text("welcome.subtitle"),
-            new_crayon: locale.app_text("menu.new_crayon"),
-            new_lua: locale.app_text("menu.new_lua"),
+            new_project: locale.app_text("menu.new_crapp"),
             open: locale.app_text("menu.open"),
             settings: locale.app_text("menu.settings"),
-            open_folder,
+            open_folder: {
+                #[cfg(target_os = "macos")]
+                {
+                    locale.app_text("welcome.open_in_finder")
+                }
+                #[cfg(not(target_os = "macos"))]
+                {
+                    locale.app_text("welcome.open_folder")
+                }
+            },
+            play: locale.app_text("welcome.play"),
+            edit: locale.app_text("welcome.edit"),
             share: locale.app_text("menu.share"),
             delete: locale.app_text("menu.delete"),
-            user_scripts_label: locale.app_text("welcome.your_scripts"),
-            user_scripts_empty: locale.app_text("welcome.no_scripts"),
-            included_label: locale.app_text("welcome.included"),
-            copy_hint: locale.app_text("welcome.copy_hint"),
-            user_scripts,
-            included,
+            list_label: locale.app_text("welcome.projects"),
+            details_label: locale.app_text("welcome.project_details"),
+            user_label: locale.app_text("welcome.your_projects"),
+            bundled_label: locale.app_text("welcome.bundled_projects"),
+            learn_label: locale.app_text("welcome.learn"),
+            empty: locale.app_text("welcome.no_projects"),
+            details_hint: locale.app_text("welcome.details_hint"),
+            read_only: locale.app_text("welcome.read_only"),
+            user_projects,
+            bundled_projects,
+            learn,
         }
     }
+
+    /// All list rows in display order, including the group headings used by
+    /// the list renderer.
+    pub fn rows(&self) -> Vec<WelcomeRow> {
+        let mut rows = Vec::new();
+        for (label, entries) in [
+            (&self.user_label, &self.user_projects),
+            (&self.bundled_label, &self.bundled_projects),
+            (&self.learn_label, &self.learn),
+        ] {
+            if entries.is_empty() {
+                continue;
+            }
+            rows.push(WelcomeRow::Heading(label.clone()));
+            for (index, entry) in entries.iter().enumerate() {
+                rows.push(WelcomeRow::Entry {
+                    label: label.clone(),
+                    index,
+                    entry: entry.clone(),
+                });
+            }
+        }
+        rows
+    }
+
+    pub fn entry(&self, group: &str, index: usize) -> Option<&WelcomeEntry> {
+        let entries = if group == self.user_label {
+            &self.user_projects
+        } else if group == self.bundled_label {
+            &self.bundled_projects
+        } else {
+            &self.learn
+        };
+        entries.get(index)
+    }
 }
 
-/// Bundled entries in display order: games, the localized tutorial, then the
-/// Lua API Reference. Nothing else belongs here.
-pub(crate) fn included_entries(
-    locale: &LocaleData,
-    games: Vec<(String, String)>,
-    tutorial: Option<String>,
-) -> Vec<WelcomeEntry> {
-    let mut entries: Vec<WelcomeEntry> = games
-        .into_iter()
-        .map(|(label, path)| WelcomeEntry {
-            label,
-            path: Some(path),
-            kind: WelcomeEntryKind::Game,
-        })
-        .collect();
-    if let Some(path) = tutorial {
-        entries.push(WelcomeEntry {
-            label: locale.app_text("menu.tutorial"),
-            path: Some(path),
-            kind: WelcomeEntryKind::Tutorial,
-        });
-    }
-    entries.push(WelcomeEntry {
-        label: locale.app_text("menu.reference"),
-        path: None,
-        kind: WelcomeEntryKind::Reference,
-    });
-    entries
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn french() -> std::sync::Arc<LocaleData> {
-        crate::i18n::LocaleRegistry::embedded()
-            .resolve("fr")
-            .expect("french")
-    }
-
-    #[test]
-    fn included_entries_are_games_then_tutorial_then_reference() {
-        let locale = french();
-        let entries = included_entries(
-            &locale,
-            vec![("f1".into(), "/games/f1.lua".into())],
-            Some("/examples/tutorial.fr.crayon".into()),
-        );
-        let kinds: Vec<WelcomeEntryKind> = entries.iter().map(|entry| entry.kind).collect();
-        assert_eq!(
-            kinds,
-            vec![
-                WelcomeEntryKind::Game,
-                WelcomeEntryKind::Tutorial,
-                WelcomeEntryKind::Reference
-            ]
-        );
-        assert_eq!(entries[1].label, "Tutoriel");
-        assert_eq!(entries[2].label, "Référence de l'API Lua");
-        assert_eq!(
-            entries[0].action(),
-            Some(WelcomeAction::OpenPath("/games/f1.lua".into()))
-        );
-        assert_eq!(entries[1].action(), Some(WelcomeAction::Tutorial));
-        assert_eq!(entries[2].action(), Some(WelcomeAction::Reference));
-    }
-
-    #[test]
-    fn included_entries_omit_tutorial_when_missing() {
-        let entries = included_entries(&french(), Vec::new(), None);
-        assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].kind, WelcomeEntryKind::Reference);
-    }
-
-    #[test]
-    fn snapshot_uses_localized_headings_and_hints() {
-        let locale = french();
-        let snapshot = WelcomeSnapshot::from_parts(
-            &locale,
-            Vec::new(),
-            included_entries(&locale, Vec::new(), None),
-        );
-        assert_eq!(snapshot.title, "Crayon");
-        assert_eq!(snapshot.new_crayon, "Nouveau Crayon");
-        assert_eq!(snapshot.user_scripts_label, "Vos scripts");
-        assert_eq!(snapshot.included_label, "Inclus");
-        assert!(snapshot.user_scripts_empty.contains("script"));
-        assert!(!snapshot.copy_hint.is_empty());
-        assert_eq!(snapshot.share, "Partager…");
-        #[cfg(target_os = "macos")]
-        assert_eq!(snapshot.open_folder, "Ouvrir dans le Finder");
-        #[cfg(not(target_os = "macos"))]
-        assert_eq!(snapshot.open_folder, "Ouvrir le dossier");
-    }
-
-    #[test]
-    fn only_user_script_entries_can_be_shareable() {
-        let game = WelcomeEntry {
-            label: "game.lua".into(),
-            path: Some("/tmp/game.lua".into()),
-            kind: WelcomeEntryKind::Game,
-        };
-        assert!(!game.is_shareable());
-
-        let user = WelcomeEntry {
-            label: "mine.crayon".into(),
-            path: Some("/tmp/mine.crayon".into()),
-            kind: WelcomeEntryKind::UserScript,
-        };
-        // A path outside the real Crayon folder is not a user script.
-        assert!(!user.is_shareable());
-    }
-
-    #[test]
-    fn user_script_entries_open_their_path() {
-        let entry = WelcomeEntry {
-            label: "mine.crayon".into(),
-            path: Some("/docs/mine.crayon".into()),
-            kind: WelcomeEntryKind::UserScript,
-        };
-        assert_eq!(
-            entry.action(),
-            Some(WelcomeAction::OpenPath("/docs/mine.crayon".into()))
-        );
-    }
+#[derive(Clone, Debug)]
+pub enum WelcomeRow {
+    Heading(String),
+    Entry {
+        label: String,
+        index: usize,
+        entry: WelcomeEntry,
+    },
 }

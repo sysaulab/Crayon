@@ -1,0 +1,178 @@
+-- version 2
+-- translate and och
+-- translate arc båge
+-- translate backspace backsteg
+-- translate black svart
+-- translate blot fläck
+-- translate bold fet
+-- translate break bryt
+-- translate circle cirkel
+-- translate ellipse ellips
+-- translate clear rensa
+-- translate condensed kondenserad
+-- translate continue fortsätt
+-- translate cursor pekare
+-- translate do gör
+-- translate dot prick
+-- translate down ned
+-- translate drawtext skrivtext
+-- translate else annars
+-- translate elseif annarsom
+-- translate end slut
+-- translate expanded expanderad
+-- translate false falskt
+-- translate flip vänd
+-- translate flipoff animeringav
+-- translate flipon animering
+-- translate floodfill fyll
+-- translate for för
+-- translate fps ips
+-- translate fullarc bågefylld
+-- translate fullcircle cirkelfylld
+-- translate fullellipse ellipsfylld
+-- translate fullpolygon polygonfylld
+-- translate fullrectangle rektangelfylld
+-- translate function funktion
+-- translate gp gamepad
+-- translate gpaxis gamepadaxel
+-- translate gpconnected gamepadansluten
+-- translate gpdown gamepadned
+-- translate gpup gamepadupp
+-- translate heavy tung
+-- translate help hjälp
+-- translate if om
+-- translate in i
+-- translate italic kursiv
+-- translate key tangent
+-- translate keydown tangentned
+-- translate keyup tangentupp
+-- translate language språk
+-- translate left vänster
+-- translate leftx vänsterx
+-- translate lefty vänstery
+-- translate light ljus
+-- translate line linje
+-- translate local lokal
+-- translate loop slinga
+-- translate lthumb vänsterspak
+-- translate medium medel
+-- translate middle mitten
+-- translate mouseclick musklick
+-- translate mousedown musned
+-- translate nil inget
+-- translate not inte
+-- translate or eller
+-- translate pen penna
+-- translate playmusic spelamusik
+-- translate playnote spelanot
+-- translate playsound spelaljud
+-- translate print skrivut
+-- translate rectangle rektangel
+-- translate regular vanlig
+-- translate repeat upprepa
+-- translate return returnera
+-- translate right höger
+-- translate rightx högerx
+-- translate righty högery
+-- translate rthumb högerspak
+-- translate savepng sparapng
+-- translate select välj
+-- translate semibold halvfet
+-- translate setting inställning
+-- translate shift skift
+-- translate space mellanslag
+-- translate then då
+-- translate thickness tjocklek
+-- translate thin tunn
+-- translate true sant
+-- translate underline understruken
+-- translate until till
+-- translate up upp
+-- translate while medan
+
+-- =============================================================================
+-- Crayon-handledning
+--
+-- En liten animerad scen för att lära sig språket .crayon: ett hus under solen,
+-- ett träd och en kantig bil som kör över gräset.
+--
+-- Koordinater: sidan är 1600 pixlar bred och 1200 hög. (0, 0) är hörnet UPPE
+-- TILL VÄNSTER. x växer åt HÖGER och y växer NEDÅT, så y = 0 är himlen och
+-- y = 1200 är sidans nederkant.
+--
+-- Ett `.crayon`-program är en lista med kommandon. Allt efter `--` på en rad är
+-- en kommentar och ignoreras. Prova att ändra ett tal och gå tillbaka till
+-- ritningen (Esc-tangenten) för att se vad som händer.
+-- =============================================================================
+
+-- `animering` sätter på animeringen. Talet är hur många bilder som ritas per
+-- sekund. Utan det skulle programmet rita en gång och sedan stanna.
+animering 30
+
+-- Variabler kommer ihåg värden. Här sätter vi bilens startposition. Den ändras
+-- för varje bild.
+car_x = -300      -- bilen börjar utanför vänsterkanten
+
+-- `slinga ... slut` upprepar allt däremellan, för alltid. Så fungerar en
+-- animering: rita en hel bild, låt `vänd` visa den, och börja sedan på nästa.
+slinga
+
+    -- `rensa` tömmer sidan. Med en färg målar det hela himlen på en gång.
+    rensa lightskyblue
+
+    -- ── Solen ─────────────────────────────────────────────────────────
+    -- `penna` väljer färgen som allt efterföljande ritas med.
+    penna yellow
+    -- `cirkelfylld cx cy r` ritar en FYLLD skiva med mittpunkt i (cx, cy).
+    cirkelfylld 1400 120 80
+
+    -- ── Trädet ────────────────────────────────────────────────────────
+    penna sienna                          -- brunt till stammen
+    rektangelfylld 220 700 60 240         -- stam: x, y, bredd, höjd
+    penna forestgreen                     -- grönt till bladen
+    cirkelfylld 250 640 90                -- tre bladklumpar
+    cirkelfylld 200 700 70
+    cirkelfylld 300 700 70
+
+    -- ── Huset ─────────────────────────────────────────────────────────
+    penna white
+    rektangelfylld 700 700 320 240        -- väggarna
+    penna firebrick
+    -- `polygonfylld x1 y1 x2 y2 ...` fyller en form genom dess hörnpunkter.
+    polygonfylld 640 700 1080 700 850 560 -- ett trekantigt tak
+    penna saddlebrown
+    rektangelfylld 820 820 80 120         -- dörren
+    penna lightblue
+    rektangelfylld 740 740 60 60          -- ett fönster
+    rektangelfylld 915 740 60 60          -- ett fönster
+
+    -- ── Marken ─────────────────────────────────────────────────────────
+    penna limegreen
+    rektangelfylld 0 940 1600 260         -- gräs längst ner på sidan
+
+    -- ── Den körande bilen ────────────────────────────────────────────
+    -- Bilen består av några rektanglar och två cirklar, alla placerade med
+    -- `car_x`, så att `car_x` flyttar hela bilen.
+    penna red
+    rektangelfylld car_x 880 220 60              -- karossen
+    rektangelfylld (car_x + 30) 840 120 40       -- kupén
+    penna black
+    cirkelfylld (car_x + 40) 940 30              -- framhjulet
+    cirkelfylld (car_x + 180) 940 30             -- bakhjulet
+
+    -- Flytta bilen åt höger och sätt tillbaka den till vänster när den kört ut
+    -- ur sidan (sidan är 1600 bred).
+    car_x = car_x + 6
+    om car_x > 1700
+        car_x = -300
+    slut
+
+    -- `skrivtext` skriver en textrad. Eftersom `rensa` nollställde textmarkören
+    -- stannar den här titeln uppe till vänster i varje bild.
+    penna darkblue
+    skrivtext "Mitt Crayon-hus" fet
+
+    -- `vänd` är slutet på bilden: visa det som ritades och vänta på nästa bild.
+    -- Varje animeringsslinga bör sluta med `vänd`.
+    vänd
+slut

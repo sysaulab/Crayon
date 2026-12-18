@@ -21,6 +21,27 @@ pub struct UserScript {
     pub path: String,
 }
 
+/// A `.crapp` project in `Documents/Crayon`, shown by the welcome screen.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UserProject {
+    pub label: String,
+    pub path: String,
+    pub description: String,
+    pub version: String,
+    pub authors: Vec<String>,
+    pub tags: Vec<String>,
+    pub entry: String,
+    pub modified: String,
+    pub size: u64,
+}
+
+/// How to install an application file that may already exist.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppInstallMode {
+    Replace,
+    KeepBoth,
+}
+
 /// The user's home directory, which is the app container root when sandboxed.
 pub(crate) fn home_dir() -> Option<PathBuf> {
     let var = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
@@ -132,13 +153,113 @@ pub fn create_default_script(
 /// Create a new unique `.crapp` application in `Documents/Crayon` with the
 /// caller-supplied archive bytes. Existing files are never overwritten.
 pub fn create_unique_application(bytes: &[u8]) -> Result<PathBuf, String> {
+    create_unique_application_named(bytes, "untitled")
+}
+
+/// Create a new unique `<stem>.crapp` application in `Documents/Crayon`.
+pub fn create_unique_application_named(bytes: &[u8], stem: &str) -> Result<PathBuf, String> {
     let dir = ensure_scripts_dir()?;
-    let (path, mut file) = reserve_unique(&dir, "untitled", "crapp")?;
-    if let Err(error) = file.write_all(bytes) {
+    install_application(bytes, stem, &dir, AppInstallMode::KeepBoth)
+}
+
+/// Write `<stem>.crapp` into `dir`, replacing it or reserving a unique name.
+pub fn install_application(
+    bytes: &[u8],
+    stem: &str,
+    dir: &Path,
+    mode: AppInstallMode,
+) -> Result<PathBuf, String> {
+    fs::create_dir_all(dir)
+        .map_err(|error| format!("cannot create '{}': {error}", dir.display()))?;
+    let stem = if stem.trim().is_empty() {
+        "untitled"
+    } else {
+        stem
+    };
+    let path = match mode {
+        AppInstallMode::Replace => dir.join(format!("{stem}.crapp")),
+        AppInstallMode::KeepBoth => reserve_unique(dir, stem, "crapp")?.0,
+    };
+    if let Err(error) = crate::crapp::write_atomic(&path, bytes) {
         let _ = fs::remove_file(&path);
         return Err(format!("cannot write '{}': {error}", path.display()));
     }
     Ok(path)
+}
+
+/// The `.crapp` projects in `Documents/Crayon`, sorted by label.
+pub fn list_user_projects() -> Vec<UserProject> {
+    let Some(dir) = scripts_dir() else {
+        return Vec::new();
+    };
+    list_projects_in(&dir)
+}
+
+/// The `.crapp` projects directly inside `dir`, reading only the manifest
+/// prelude (never the ZIP payload).
+pub fn list_projects_in(dir: &Path) -> Vec<UserProject> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut projects = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() || !crate::crapp::is_crapp_path(&path) {
+            continue;
+        }
+        let Some(text) = path.to_str() else {
+            continue;
+        };
+        let file_stem = path
+            .file_stem()
+            .and_then(|value| value.to_str())
+            .unwrap_or_default()
+            .to_string();
+        let size = entry.metadata().map(|meta| meta.len()).unwrap_or(0);
+        match crate::crapp::read_manifest_prelude(&path) {
+            Ok((manifest, _, _)) => projects.push(UserProject {
+                label: manifest.app.name,
+                path: text.to_string(),
+                description: manifest.app.description,
+                version: manifest.app.version,
+                authors: manifest.meta.authors,
+                tags: manifest.meta.tags,
+                entry: manifest.meta.entry,
+                modified: manifest.meta.modified,
+                size,
+            }),
+            Err(_) => projects.push(UserProject {
+                label: file_stem,
+                path: text.to_string(),
+                description: String::new(),
+                version: String::new(),
+                authors: Vec::new(),
+                tags: Vec::new(),
+                entry: String::new(),
+                modified: String::new(),
+                size,
+            }),
+        }
+    }
+    projects.sort_by(|a, b| {
+        a.label
+            .to_lowercase()
+            .cmp(&b.label.to_lowercase())
+            .then_with(|| a.path.cmp(&b.path))
+    });
+    projects
+}
+
+/// The root of the private run cache (`app_data_dir()/run`).
+pub fn run_cache_root() -> Option<PathBuf> {
+    app_data_dir().map(|dir| dir.join("run"))
+}
+
+/// Remove every materialized project run. Called once at startup.
+pub fn clear_run_cache() {
+    if let Some(root) = run_cache_root() {
+        let _ = fs::remove_dir_all(root);
+    }
 }
 
 fn create_unique_script(dir: &Path, extension: &str, source: &str) -> Result<PathBuf, String> {

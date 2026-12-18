@@ -330,6 +330,25 @@ pub const EDITOR_SCROLLBAR_LANE: f32 = 12.0;
 /// Duration of the front/back page flip.
 pub const FLIP_DURATION_MS: u64 = 450;
 
+// ── Project tree panel ──────────────────────────────────────────────────
+
+/// Default width of the project tree on the editor's left side.
+pub const PROJECT_PANEL_WIDTH: f32 = 360.0;
+/// Narrowest usable tree panel.
+pub const PROJECT_PANEL_MIN_WIDTH: f32 = 240.0;
+/// Largest fraction of the window the tree may occupy.
+pub const PROJECT_PANEL_MAX_FRACTION: f32 = 0.45;
+/// Below this window width the tree auto-collapses.
+pub const PROJECT_PANEL_MIN_WINDOW_WIDTH: f32 = 700.0;
+/// Height of one tree row.
+pub const PROJECT_PANEL_ROW_HEIGHT: f32 = 38.0;
+/// Indentation per tree depth level.
+pub const PROJECT_PANEL_INDENT: f32 = 20.0;
+/// Height of the panel's own header (title, tabs, toolbar).
+pub const PROJECT_PANEL_HEADER_HEIGHT: f32 = 92.0;
+/// Width of the divider between the tree and the editing surface.
+pub const PROJECT_DIVIDER_WIDTH: f32 = 2.0;
+
 // ── Output error log ────────────────────────────────────────────────────
 
 /// Maximum number of recent errors retained for the editor's bottom panel.

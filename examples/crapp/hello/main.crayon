@@ -1,0 +1,21 @@
+-- Hello Crayon!
+-- Press ESC to flip the page and run this project.
+
+pen yellow 10
+circle 1180 300 150
+pen orange 6
+circle 1180 300 175
+
+pen brown 8
+line 520 620 1080 620
+line 520 620 520 980
+line 1080 620 1080 980
+line 520 980 1080 980
+
+pen red 8
+line 740 980 740 760
+line 740 760 820 760
+line 820 760 820 980
+
+pen black 5
+drawtext "Hello, Crayon!"

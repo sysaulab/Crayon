@@ -7,9 +7,15 @@
     <glob pattern="*.crayon"/>
   </mime-type>
   <mime-type type="application/x-crayon-cram">
-    <comment>Crayon program</comment>
+    <comment>Crayon program (legacy import)</comment>
     <sub-class-of type="application/zip"/>
     <icon name="crayon"/>
     <glob pattern="*.cram"/>
+  </mime-type>
+  <mime-type type="application/x-crayon-crapp">
+    <comment>Crayon application</comment>
+    <sub-class-of type="public.data"/>
+    <icon name="crayon"/>
+    <glob pattern="*.crapp"/>
   </mime-type>
 </mime-info>

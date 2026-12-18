@@ -163,7 +163,7 @@ others = "Andet"
 import_cram = "Importér Cram…"
 export_cram = "Eksportér som Cram…"
 replace = "Erstat…"
-new_crapp = "New Application…"
+new_crapp = "Nyt projekt…"
 import_files = "Import Files…"
 
 [app.find]

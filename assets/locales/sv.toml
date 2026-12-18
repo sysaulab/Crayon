@@ -163,7 +163,7 @@ others = "Övrigt"
 import_cram = "Importera Cram…"
 export_cram = "Exportera som Cram…"
 replace = "Ersätt…"
-new_crapp = "New Application…"
+new_crapp = "Nytt projekt…"
 import_files = "Import Files…"
 
 [app.find]

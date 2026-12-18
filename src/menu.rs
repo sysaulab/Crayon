@@ -61,22 +61,10 @@ pub enum UserEvent {
     /// The macOS color-name palette closed without inserting.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     ColorPaletteClosed,
-    /// The macOS `.crapp` editor changed focus, state, or closed.
-    #[cfg(target_os = "macos")]
-    Crapp(CrappEvent),
     /// A tray-menu item (or a left-click on the tray icon) was chosen
     /// (Windows and Linux).
     #[cfg(any(target_os = "windows", target_os = "linux"))]
     Tray(crate::tray::TrayAction),
-}
-
-#[cfg(target_os = "macos")]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CrappEvent {
-    Focused,
-    Blurred,
-    Closed,
-    StateChanged { can_save: bool },
 }
 
 /// Application-level File menu commands, handled by `App` rather than Lua.
@@ -404,22 +392,6 @@ impl MenuManager {
                 MenuSlot::ExportCram => handle.set_enabled(export),
                 MenuSlot::Rename => handle.set_enabled(rename),
                 MenuSlot::Delete => handle.set_enabled(delete),
-                _ => {}
-            }
-        }
-    }
-
-    /// Enable the File items used by the standalone `.crapp` editor. The
-    /// Save items also require a valid form.
-    pub fn set_crapp_actions_enabled(&mut self, active: bool, can_save: bool) {
-        for (slot, handle) in self.editor_builtin.iter() {
-            match slot {
-                MenuSlot::Save | MenuSlot::SaveAs => {
-                    handle.set_enabled(active && can_save);
-                }
-                MenuSlot::ImportFiles | MenuSlot::CloseWindow => {
-                    handle.set_enabled(active);
-                }
                 _ => {}
             }
         }
@@ -1267,52 +1239,18 @@ fn add_app_file_menu(
     let file = Submenu::new(locale.app_text("menu.file"), true);
     builtin.push((MenuSlot::File, BuiltinHandle::Submenu(file.clone())));
 
-    // New Crayon, New Lua, Open.
-    for (slot, slug, accelerator, action, separator_after) in [
-        (
-            MenuSlot::NewCrayon,
-            "new_crayon",
-            "CmdOrCtrl+N",
-            AppAction::NewCrayon,
-            false,
-        ),
-        (
-            MenuSlot::NewLua,
-            "new_lua",
-            "CmdOrCtrl+Shift+N",
-            AppAction::NewLua,
-            true,
-        ),
-    ] {
-        let id = MenuId::new(format!("crayon.w{key}.app.{slug}"));
-        let item = MenuItem::with_id(
-            id.clone(),
-            builtin_label(slot, locale),
-            true,
-            accelerator.parse::<Accelerator>().ok(),
-        );
-        file.append(&item)?;
-        builtin.push((slot, BuiltinHandle::Item(item)));
-        app_by_id.insert(id, action);
-        if separator_after {
-            file.append(&PredefinedMenuItem::separator())?;
-        }
-    }
-
-    #[cfg(target_os = "macos")]
-    {
-        let id = MenuId::new(format!("crayon.w{key}.app.new_crapp"));
-        let item = MenuItem::with_id(
-            id.clone(),
-            builtin_label(MenuSlot::NewCrapp, locale),
-            true,
-            "CmdOrCtrl+Alt+N".parse::<Accelerator>().ok(),
-        );
-        file.append(&item)?;
-        builtin.push((MenuSlot::NewCrapp, BuiltinHandle::Item(item)));
-        app_by_id.insert(id, AppAction::NewCrapp);
-        file.append(&PredefinedMenuItem::separator())?;
-    }
+    // New Project, Open, Import Cram.
+    let id = MenuId::new(format!("crayon.w{key}.app.new_crapp"));
+    let item = MenuItem::with_id(
+        id.clone(),
+        builtin_label(MenuSlot::NewCrapp, locale),
+        true,
+        "CmdOrCtrl+N".parse::<Accelerator>().ok(),
+    );
+    file.append(&item)?;
+    builtin.push((MenuSlot::NewCrapp, BuiltinHandle::Item(item)));
+    app_by_id.insert(id, AppAction::NewCrapp);
+    file.append(&PredefinedMenuItem::separator())?;
 
     for (slot, slug, accelerator, action, separator_after) in [
         (
@@ -1356,17 +1294,8 @@ fn add_app_file_menu(
     file.append(&item)?;
     builtin.push((MenuSlot::Tutorial, BuiltinHandle::Item(item)));
     app_by_id.insert(id, AppAction::Tutorial);
-
-    // Games: one entry per bundled `.lua` game.
-    let games_menu = Submenu::new(locale.app_text("menu.games"), true);
-    builtin.push((MenuSlot::Games, BuiltinHandle::Submenu(games_menu.clone())));
-    for (n, (label, path)) in games.iter().enumerate() {
-        let gid = MenuId::new(format!("crayon.w{key}.game.{n}"));
-        let gitem = MenuItem::with_id(gid.clone(), label, true, None);
-        games_menu.append(&gitem)?;
-        games_by_id.insert(gid, path.clone());
-    }
-    file.append(&games_menu)?;
+    let _ = games;
+    let _ = games_by_id;
     file.append(&PredefinedMenuItem::separator())?;
 
     if document_actions {
@@ -1386,14 +1315,6 @@ fn add_app_file_menu(
                 Some("CmdOrCtrl+Shift+S"),
                 AppAction::SaveAs,
                 true,
-                false,
-            ),
-            (
-                MenuSlot::ExportCram,
-                "export_cram",
-                Some("CmdOrCtrl+Shift+E"),
-                AppAction::ExportCram,
-                false,
                 false,
             ),
         ];
@@ -1439,57 +1360,6 @@ fn add_app_file_menu(
                 id.clone(),
                 builtin_label(slot, locale),
                 enabled,
-                accelerator.and_then(|value| value.parse::<Accelerator>().ok()),
-            );
-            file.append(&item)?;
-            builtin.push((slot, BuiltinHandle::Item(item)));
-            app_by_id.insert(id, action);
-            if separator_after {
-                file.append(&PredefinedMenuItem::separator())?;
-            }
-        }
-    }
-
-    // The key-0 fallback menu also serves the standalone `.crapp` editor,
-    // whose AppKit window is not a winit document. These items are enabled
-    // only while that window is key.
-    #[cfg(target_os = "macos")]
-    if !document_actions {
-        for (slot, slug, accelerator, action, separator_after) in [
-            (
-                MenuSlot::Save,
-                "save",
-                Some("CmdOrCtrl+S"),
-                AppAction::Save,
-                false,
-            ),
-            (
-                MenuSlot::SaveAs,
-                "save_as",
-                Some("CmdOrCtrl+Shift+S"),
-                AppAction::SaveAs,
-                false,
-            ),
-            (
-                MenuSlot::ImportFiles,
-                "import_files",
-                None,
-                AppAction::ImportFiles,
-                true,
-            ),
-            (
-                MenuSlot::CloseWindow,
-                "close",
-                Some("CmdOrCtrl+W"),
-                AppAction::CloseWindow,
-                false,
-            ),
-        ] {
-            let id = MenuId::new(format!("crayon.w{key}.app.{slug}"));
-            let item = MenuItem::with_id(
-                id.clone(),
-                builtin_label(slot, locale),
-                false,
                 accelerator.and_then(|value| value.parse::<Accelerator>().ok()),
             );
             file.append(&item)?;

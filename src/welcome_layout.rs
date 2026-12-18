@@ -1,277 +1,244 @@
-//! Platform-neutral geometry for the welcome screen's two script columns.
-//! The winit view uses it directly; tests use it on every platform.
+//! Shared geometry for the project-list welcome screen.
+//!
+//! Dimensions are physical pixels; every logical size is multiplied by the
+//! window's scale factor. The list is left of the details pane.
 
-#![allow(dead_code)]
+use crate::welcome::WelcomeRow;
 
 pub(crate) type Rect = (f32, f32, f32, f32);
 
+const TOP_MARGIN: f32 = 14.0;
+
 #[derive(Clone)]
-pub(crate) struct ColumnGeometry {
-    pub heading: Rect,
-    pub viewport: Rect,
-    pub rows: Vec<Rect>,
-    pub max_scroll: f32,
-    pub content_height: f32,
+pub(crate) struct RowGeometry {
+    pub rect: Rect,
+    pub index: usize,
+    pub heading: bool,
+    pub group: String,
 }
 
 #[derive(Clone)]
 pub(crate) struct WelcomeGeometry {
-    /// New Crayon, New Lua, Open, Settings, Open Folder.
-    pub actions: [Rect; 5],
-    pub left: ColumnGeometry,
-    pub right: ColumnGeometry,
-    pub copy_hint: Rect,
+    /// New Project, Open, Settings, Open Folder.
+    pub actions: [Rect; 4],
+    pub list_heading: Rect,
+    pub list_viewport: Rect,
+    pub rows: Vec<RowGeometry>,
+    pub content_height: f32,
+    pub max_scroll: f32,
+    pub details: Rect,
+    pub details_heading: Rect,
+    pub details_body: Rect,
+    /// Play, Edit, Share, Delete.
+    pub details_actions: [Rect; 4],
     pub row_height: f32,
     pub row_stride: f32,
+    pub heading_height: f32,
 }
 
-/// Distance above the welcome title. Half the side/bottom margin so the title
-/// block sits higher with more breathing room below it.
-pub(crate) const TOP_MARGIN: f32 = 15.0;
-
-pub(crate) fn layout(
-    width: f32,
-    height: f32,
-    scale: f32,
-    left_rows: usize,
-    right_rows: usize,
-) -> WelcomeGeometry {
+pub(crate) fn layout(width: f32, height: f32, scale: f32, rows: &[WelcomeRow]) -> WelcomeGeometry {
     let s = scale.max(0.5);
-    let w = width.max(1.0);
-    let h = height.max(1.0);
     let margin = 30.0 * s;
-    let gap = 14.0 * s;
-    let title_h = 38.0 * s;
+    let gap = 12.0 * s;
+    let title_h = 44.0 * s;
     let subtitle_h = 22.0 * s;
-    let button_h = 36.0 * s;
-    let heading_h = 20.0 * s;
-    let row_height = 34.0 * s;
+    let button_h = 38.0 * s;
+    let heading_h = 26.0 * s;
+    let row_height = 46.0 * s;
     let row_gap = 4.0 * s;
     let row_stride = row_height + row_gap;
 
-    let primary_top = TOP_MARGIN * s + title_h + subtitle_h + gap * 2.1;
-    let button_w = ((w - 2.0 * margin - 2.0 * gap) / 3.0).max(1.0);
+    let w = width.max(320.0);
+    let h = height.max(320.0);
+
+    let primary_y = TOP_MARGIN * s + title_h + subtitle_h + gap;
+    let action_y = primary_y;
+    let new_w = 170.0 * s;
+    let small_w = 118.0 * s;
     let actions = [
-        (margin, primary_top, button_w, button_h),
-        (margin + button_w + gap, primary_top, button_w, button_h),
+        (margin, action_y, margin + new_w, action_y + button_h),
         (
-            margin + (button_w + gap) * 2.0,
-            primary_top,
-            button_w,
-            button_h,
+            margin + new_w + gap,
+            action_y,
+            margin + new_w + gap + small_w,
+            action_y + button_h,
         ),
-        (margin, primary_top + button_h + gap, button_w, button_h),
         (
-            margin + button_w + gap,
-            primary_top + button_h + gap,
-            button_w,
-            button_h,
+            margin + new_w + small_w + gap * 2.0,
+            action_y,
+            margin + new_w + small_w * 2.0 + gap * 2.0,
+            action_y + button_h,
+        ),
+        (
+            margin + new_w + small_w * 2.0 + gap * 3.0,
+            action_y,
+            margin + new_w + small_w * 3.0 + gap * 3.0,
+            action_y + button_h,
         ),
     ];
 
-    let copy_hint_y = (h - margin - 14.0 * s).max(0.0);
-    let columns_top = (primary_top + (button_h + gap) * 2.0 + gap * 1.4).max(0.0);
-    let columns_bottom = (copy_hint_y - gap).max(0.0);
-    let col_w = ((w - 2.0 * margin - gap) / 2.0).max(1.0);
+    let content_top = action_y + button_h + gap * 1.6;
+    let footer_h = 22.0 * s;
+    let content_bottom = (h - margin - footer_h).max(content_top + 80.0 * s);
+    let list_w = ((w - margin * 2.0 - gap) * 0.58).max(260.0 * s);
+    let list_x = margin;
+    let details_x = list_x + list_w + gap;
+    let details_w = (w - margin - details_x).max(200.0 * s);
 
-    let column = |x: f32, rows: usize| {
-        let heading = (x, columns_top, col_w, heading_h);
-        let viewport_y = (columns_top + heading_h + 4.0 * s).min(columns_bottom);
-        let viewport = (x, viewport_y, col_w, (columns_bottom - viewport_y).max(0.0));
-        let row_rects = (0..rows)
-            .map(|index| {
-                (
-                    x + 4.0 * s,
-                    viewport.1 + index as f32 * row_stride,
-                    (col_w - 8.0 * s).max(1.0),
-                    row_height,
-                )
-            })
-            .collect();
-        let content_height = rows as f32 * row_stride;
-        let max_scroll = (content_height - viewport.3).max(0.0);
-        ColumnGeometry {
-            heading,
-            viewport,
-            rows: row_rects,
-            max_scroll,
-            content_height,
+    let list_heading = (list_x, content_top, list_w, heading_h);
+    let viewport_y = content_top + heading_h + 6.0 * s;
+    let list_viewport = (list_x, viewport_y, list_x + list_w, content_bottom);
+
+    let mut y = viewport_y;
+    let mut row_geom = Vec::new();
+    for (index, row) in rows.iter().enumerate() {
+        match row {
+            WelcomeRow::Heading(label) => {
+                row_geom.push(RowGeometry {
+                    rect: (list_x, y, list_x + list_w, y + heading_h),
+                    index,
+                    heading: true,
+                    group: label.clone(),
+                });
+                y += heading_h + 2.0 * s;
+            }
+            WelcomeRow::Entry {
+                label,
+                index: entry_index,
+                ..
+            } => {
+                row_geom.push(RowGeometry {
+                    rect: (
+                        list_x + 4.0 * s,
+                        y,
+                        list_x + list_w - 4.0 * s,
+                        y + row_height,
+                    ),
+                    index: *entry_index,
+                    heading: false,
+                    group: label.clone(),
+                });
+                y += row_stride;
+            }
         }
-    };
+    }
+    let content_height = (y - viewport_y).max(0.0);
+    let max_scroll = (content_height - (content_bottom - viewport_y)).max(0.0);
+
+    let details = (details_x, content_top, w - margin, content_bottom);
+    let details_heading = (details_x, content_top, w - margin, content_top + heading_h);
+    let action_h = 38.0 * s;
+    let action_w = ((details_w - gap * 3.0) / 4.0).max(1.0);
+    let actions_y = content_bottom - action_h;
+    let details_actions = [
+        (
+            details_x,
+            actions_y,
+            details_x + action_w,
+            actions_y + action_h,
+        ),
+        (
+            details_x + action_w + gap,
+            actions_y,
+            details_x + action_w * 2.0 + gap,
+            actions_y + action_h,
+        ),
+        (
+            details_x + action_w * 2.0 + gap * 2.0,
+            actions_y,
+            details_x + action_w * 3.0 + gap * 2.0,
+            actions_y + action_h,
+        ),
+        (
+            details_x + action_w * 3.0 + gap * 3.0,
+            actions_y,
+            details_x + action_w * 4.0 + gap * 3.0,
+            actions_y + action_h,
+        ),
+    ];
 
     WelcomeGeometry {
         actions,
-        left: column(margin, left_rows),
-        right: column(margin + col_w + gap, right_rows),
-        copy_hint: (margin, copy_hint_y, w - 2.0 * margin, 14.0 * s),
+        list_heading,
+        list_viewport,
+        rows: row_geom,
+        content_height,
+        max_scroll,
+        details,
+        details_heading,
+        details_body: (
+            details_x,
+            content_top + heading_h,
+            w - margin,
+            actions_y - gap,
+        ),
+        details_actions,
         row_height,
         row_stride,
+        heading_height: heading_h,
     }
 }
 
-/// The row under `(x, y)` in a column, accounting for scrolling and row gaps.
-pub(crate) fn row_index_at(column: &ColumnGeometry, x: f32, y: f32, scroll: f32) -> Option<usize> {
-    let (vx, vy, vw, vh) = column.viewport;
-    if x < vx || x > vx + vw || y < vy || y > vy + vh {
+/// The row geometry under a point, accounting for scrolling.
+pub(crate) fn row_at(
+    geometry: &WelcomeGeometry,
+    x: f32,
+    y: f32,
+    scroll: f32,
+) -> Option<&RowGeometry> {
+    if x < geometry.list_viewport.0
+        || x > geometry.list_viewport.2
+        || y < geometry.list_viewport.1
+        || y > geometry.list_viewport.3
+    {
         return None;
     }
-    let stride = if column.rows.len() >= 2 {
-        column.rows[1].1 - column.rows[0].1
-    } else {
-        column.rows.first().map_or(0.0, |row| row.3 + 4.0)
-    };
-    if stride <= 0.0 {
-        return None;
-    }
-    let offset = y - vy + scroll;
-    let index = (offset / stride).floor();
-    if index < 0.0 {
-        return None;
-    }
-    let index = index as usize;
-    if index >= column.rows.len() {
-        return None;
-    }
-    let within = offset - index as f32 * stride;
-    (within <= column.rows[index].3).then_some(index)
+    let sy = y - geometry.list_viewport.1 + scroll;
+    geometry.rows.iter().find(|row| {
+        let top = row.rect.1 - geometry.list_viewport.1;
+        sy >= top && sy <= top + (row.rect.3 - row.rect.1)
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn rects_overlap(a: Rect, b: Rect) -> bool {
-        a.0 < b.0 + b.2 && b.0 < a.0 + a.2 && a.1 < b.1 + b.3 && b.1 < a.1 + a.3
+    fn rows() -> Vec<WelcomeRow> {
+        vec![
+            WelcomeRow::Heading("Mine".into()),
+            WelcomeRow::Entry {
+                label: "Mine".into(),
+                index: 0,
+                entry: crate::welcome::WelcomeEntry {
+                    label: "A".into(),
+                    path: None,
+                    stem: None,
+                    kind: crate::welcome::WelcomeEntryKind::UserProject,
+                    description: String::new(),
+                    version: String::new(),
+                    authors: Vec::new(),
+                    tags: Vec::new(),
+                    entry: String::new(),
+                    subtitle: String::new(),
+                    read_only: false,
+                },
+            },
+        ]
     }
 
     #[test]
-    fn columns_fill_width_and_grow_with_window() {
-        let small = layout(900.0, 680.0, 1.0, 3, 5);
-        let large = layout(1200.0, 900.0, 1.0, 3, 5);
-        assert!((large.left.viewport.2 - large.right.viewport.2).abs() < 0.01);
-        assert!(large.left.viewport.2 > small.left.viewport.2);
-        assert!(large.left.viewport.3 > small.left.viewport.3);
-        assert!(small.left.viewport.1 + small.left.viewport.3 <= small.copy_hint.1);
-        assert!(small.right.viewport.1 + small.right.viewport.3 <= small.copy_hint.1);
-        assert!(small.left.viewport.0 + small.left.viewport.2 <= small.right.viewport.0);
+    fn panes_do_not_overlap() {
+        let g = layout(900.0, 680.0, 2.0, &rows());
+        assert!(g.list_viewport.2 <= g.details.0);
+        assert!(g.details_actions[0].1 < g.details.3);
     }
 
     #[test]
-    fn minimum_size_layout_is_positive() {
-        let geo = layout(560.0, 460.0, 1.0, 10, 3);
-        for rect in [
-            geo.left.heading,
-            geo.left.viewport,
-            geo.right.heading,
-            geo.right.viewport,
-        ] {
-            assert!(rect.2 > 0.0 && rect.3 > 0.0, "{rect:?}");
-        }
-        assert!(geo.left.max_scroll > 0.0);
-    }
-
-    #[test]
-    fn row_hit_test_respects_scroll_and_clip() {
-        let geo = layout(900.0, 680.0, 1.0, 20, 3);
-        let column = &geo.left;
-        let x = column.viewport.0 + 2.0;
-        assert_eq!(
-            row_index_at(column, x, column.viewport.1 + 2.0, 0.0),
-            Some(0)
-        );
-        let scrolled_y = column.viewport.1 + 2.0;
-        assert_eq!(
-            row_index_at(column, x, scrolled_y, geo.row_stride * 5.0),
-            Some(5)
-        );
-        // A point in the gap between rows.
-        let gap_y = column.viewport.1 + geo.row_height + 1.0;
-        assert_eq!(row_index_at(column, x, gap_y, 0.0), None);
-        // Outside the viewport.
-        assert_eq!(row_index_at(column, x, column.viewport.1 - 5.0, 0.0), None);
-    }
-
-    #[test]
-    fn empty_column_does_not_scroll() {
-        let geo = layout(900.0, 680.0, 1.0, 0, 1);
-        assert_eq!(geo.left.max_scroll, 0.0);
-        assert!(geo.left.rows.is_empty());
-    }
-
-    #[test]
-    fn open_folder_sits_to_the_right_of_settings() {
-        let geo = layout(900.0, 680.0, 1.0, 2, 2);
-        let settings = geo.actions[3];
-        let open_folder = geo.actions[4];
-        assert!((open_folder.1 - settings.1).abs() < 0.01);
-        assert!(open_folder.0 > settings.0);
-        assert!(!rects_overlap(settings, open_folder));
-    }
-
-    #[test]
-    fn actions_are_above_the_columns() {
-        let geo = layout(900.0, 680.0, 1.0, 4, 4);
-        for action in geo.actions {
-            assert!(!rects_overlap(action, geo.left.viewport));
-            assert!(!rects_overlap(action, geo.right.viewport));
-        }
-    }
-
-    #[test]
-    fn rows_stay_inside_the_minimum_window_width() {
-        let geo = layout(560.0, 460.0, 1.0, 8, 12);
-        for column in [&geo.left, &geo.right] {
-            for row in &column.rows {
-                assert!(row.0 >= 0.0, "row starts left of the window: {row:?}");
-                assert!(
-                    row.0 + row.2 <= 560.0,
-                    "row extends past the window: {row:?}"
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn viewport_never_extends_below_the_footer() {
-        for height in [200.0, 300.0, 460.0, 680.0] {
-            let geo = layout(560.0, height, 1.0, 5, 5);
-            for column in [&geo.left, &geo.right] {
-                assert!(
-                    column.viewport.1 + column.viewport.3 <= geo.copy_hint.1 + 0.01,
-                    "viewport overlaps the footer at height {height}"
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn last_row_is_reachable_at_max_scroll() {
-        let geo = layout(560.0, 460.0, 1.0, 40, 40);
-        for column in [&geo.left, &geo.right] {
-            let last = column.rows.last().expect("rows");
-            let y = last.1 - column.max_scroll;
-            assert!(y >= column.viewport.1 - 0.01);
-            assert!(y + last.3 <= column.viewport.1 + column.viewport.3 + 0.01);
-        }
-    }
-
-    #[test]
-    fn geometry_is_contained_at_display_scales() {
-        for scale in [0.5, 1.0, 2.0] {
-            let width = 560.0 * scale;
-            let height = 460.0 * scale;
-            let geo = layout(width, height, scale, 6, 6);
-            for action in geo.actions {
-                assert!(action.0 >= 0.0 && action.1 >= 0.0);
-                assert!(action.0 + action.2 <= width + 0.01);
-                assert!(action.1 + action.3 <= height + 0.01);
-            }
-            for column in [&geo.left, &geo.right] {
-                assert!(column.viewport.2 > 0.0);
-                assert!(column.viewport.3 >= 0.0);
-                assert!(column.viewport.0 + column.viewport.2 <= width + 0.01);
-                assert!(column.viewport.1 + column.viewport.3 <= height + 0.01);
-            }
-        }
+    fn hit_testing_accounts_for_scroll() {
+        let g = layout(900.0, 680.0, 1.0, &rows());
+        let row = &g.rows[1];
+        assert!(row_at(&g, row.rect.0 + 5.0, row.rect.1 + 5.0, 0.0).is_some());
+        assert!(row_at(&g, row.rect.0 + 5.0, row.rect.1 + 5.0, 200.0).is_none());
     }
 }

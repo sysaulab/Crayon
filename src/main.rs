@@ -2,6 +2,7 @@
 
 mod audio;
 mod brush;
+mod bundled;
 mod canvas;
 #[cfg(target_os = "macos")]
 mod color_palette;
@@ -13,8 +14,6 @@ mod colors;
 mod config;
 mod cram;
 mod crapp;
-#[cfg(target_os = "macos")]
-mod crapp_window;
 mod crayon_lang;
 mod cursor;
 mod editor;
@@ -42,6 +41,7 @@ mod pacing;
 mod page;
 mod paper;
 mod preferences;
+mod project_run;
 mod render;
 mod settings;
 #[cfg(not(target_os = "macos"))]
@@ -60,10 +60,7 @@ mod viewer;
 mod watchdog;
 mod welcome;
 mod welcome_layout;
-#[cfg(not(target_os = "macos"))]
 mod welcome_view;
-#[cfg(target_os = "macos")]
-mod welcome_window;
 
 use std::collections::HashMap;
 #[cfg(all(not(target_os = "windows"), not(unix)))]
@@ -118,6 +115,27 @@ struct Cli {
         conflicts_with = "script"
     )]
     crayon_to_lua: Option<Vec<String>>,
+
+    /// Package a `.crapp` source directory (manifest.toml + files) into a
+    /// container and exit. Used to build bundled projects.
+    #[arg(
+        long = "pack-crapp",
+        value_names = ["SOURCE_DIR", "DESTINATION"],
+        num_args = 2,
+        conflicts_with_all = ["script", "crayon_to_lua"]
+    )]
+    pack_crapp: Option<Vec<String>>,
+}
+
+fn pack_crapp(source: &str, destination: &str) -> Result<(), String> {
+    let loaded = crate::crapp::load_project_dir(std::path::Path::new(source))
+        .map_err(|error| error.to_string())?;
+    let bytes = loaded
+        .project
+        .to_bytes()
+        .map_err(|error| error.to_string())?;
+    crate::crapp::write_atomic(std::path::Path::new(destination), &bytes)
+        .map_err(|error| error.to_string())
 }
 
 /// Transpile `source` and write the Lua to `destination`.
@@ -237,9 +255,16 @@ fn initial_window_size(
     (base_w * factor, base_h * factor)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ProjectOpenMode {
+    Edit,
+    Run,
+}
+
 #[derive(Clone)]
 struct WindowSpec {
     file: Option<String>,
+    project: Option<render::ProjectSpec>,
     new_language: Option<Language>,
     start_back: bool,
     focus: bool,
@@ -265,9 +290,6 @@ struct App {
     settings: Option<crate::settings_view::SettingsView>,
     #[cfg(not(target_os = "macos"))]
     color_palette: Option<crate::color_palette_view::ColorPaletteView>,
-    #[cfg(target_os = "macos")]
-    welcome_window: Option<welcome_window::WelcomeWindow>,
-    #[cfg(not(target_os = "macos"))]
     welcome_view: Option<welcome_view::WelcomeView>,
     next_key: u64,
     bootstrapped: bool,
@@ -296,10 +318,6 @@ struct App {
     color_picker: Option<color_picker::ColorPickerWindow>,
     #[cfg(target_os = "macos")]
     color_palette: Option<color_palette::ColorPaletteWindow>,
-    #[cfg(target_os = "macos")]
-    crapp_window: Option<crapp_window::CrappWindow>,
-    #[cfg(target_os = "macos")]
-    crapp_key: bool,
     #[cfg(target_os = "macos")]
     color_target: Option<u64>,
     #[cfg(target_os = "macos")]
@@ -384,6 +402,7 @@ impl App {
             gpu,
             key,
             spec.file.clone(),
+            spec.project.clone(),
             spec.new_language,
             self.paper,
             self.locales.clone(),
@@ -487,11 +506,6 @@ impl App {
             // Catch chmod/external deletes while unfocused.
             state.refresh_file_actions();
         }
-        #[cfg(target_os = "macos")]
-        {
-            self.crapp_key = false;
-            self.install_focused_menus();
-        }
     }
 
     fn on_focus_lost(&mut self, id: WindowId) {
@@ -537,19 +551,9 @@ impl App {
             fallback.detach();
         }
 
-        if self
-            .crapp_window
-            .as_ref()
-            .is_some_and(crapp_window::CrappWindow::is_key)
-        {
-            self.crapp_key = true;
+        if self.welcome_view.is_some() && self.focused.is_none() {
             self.ensure_fallback_menu();
-            let can_save = self
-                .crapp_window
-                .as_ref()
-                .is_some_and(crapp_window::CrappWindow::can_save);
             if let Some(fallback) = self.fallback_menu.as_mut() {
-                fallback.set_crapp_actions_enabled(true, can_save);
                 if let Err(error) = fallback.attach() {
                     eprintln!("{error}");
                 }
@@ -557,31 +561,16 @@ impl App {
             return;
         }
 
-        self.crapp_key = false;
-        if let Some(fallback) = self.fallback_menu.as_mut() {
-            fallback.set_crapp_actions_enabled(false, false);
-        }
-        let target = self.focused.filter(|id| self.windows.contains_key(id));
-        if let Some(id) = target {
-            let mut error = None;
-            if let Some(state) = self.windows.get(&id) {
-                let mut menu = state.menu.borrow_mut();
-                if let Err(failure) = menu.attach() {
-                    error = Some(failure);
+        if let Some(id) = self.focused.or(self.last_focused) {
+            if let Some(state) = self.windows.get_mut(&id) {
+                if let Err(error) = state.menu.borrow_mut().attach() {
+                    eprintln!("{error}");
                 }
-            }
-            match error {
-                Some(error) => {
-                    if let Some(state) = self.windows.get(&id) {
-                        state.output.error(error);
-                    }
-                }
-                None => self.installed_menu = Some(id),
+                self.installed_menu = Some(id);
             }
         } else {
             self.ensure_fallback_menu();
             if let Some(fallback) = self.fallback_menu.as_mut() {
-                fallback.set_crapp_actions_enabled(false, false);
                 if let Err(error) = fallback.attach() {
                     eprintln!("{error}");
                 }
@@ -634,51 +623,11 @@ impl App {
         match action {
             AppAction::NewCrayon => self.new_script(event_loop, Language::Crayon),
             AppAction::NewLua => self.new_script(event_loop, Language::Lua),
-            AppAction::NewCrapp => {
-                #[cfg(target_os = "macos")]
-                self.new_crapp();
-            }
+            AppAction::NewCrapp => self.new_project(event_loop),
             AppAction::Open => self.open_dialog(event_loop),
             AppAction::ImportCram => self.import_dialog(event_loop),
-            AppAction::ImportFiles =>
-            {
-                #[cfg(target_os = "macos")]
-                if self.crapp_key {
-                    if let Some(window) = self.crapp_window.as_ref() {
-                        window.import_files();
-                    }
-                }
-            }
-            AppAction::ExportCram => {
-                if let Some(id) = owner.or(self.focused) {
-                    let request = self
-                        .windows
-                        .get_mut(&id)
-                        .and_then(|state| state.export_cram_request());
-                    if let Some((source, destination)) = request {
-                        match crate::cram::export_script(&source, &destination) {
-                            Ok(outcome) => {
-                                if let Some(state) = self.windows.get(&id) {
-                                    let name = destination
-                                        .file_name()
-                                        .map(|name| name.to_string_lossy().into_owned())
-                                        .unwrap_or_else(|| destination.display().to_string());
-                                    let count = outcome.entries.to_string();
-                                    let message = crate::i18n::fill(
-                                        &self.ui_locale.app_text("cram.exported"),
-                                        &[("name", &name), ("count", &count)],
-                                    );
-                                    state.output.line(message);
-                                    state.window.request_redraw();
-                                }
-                            }
-                            Err(error) => {
-                                self.show_alert(error.message(&self.ui_locale));
-                            }
-                        }
-                    }
-                }
-            }
+            AppAction::ImportFiles => {}
+            AppAction::ExportCram => {}
             AppAction::Replace => {
                 if let Some(id) = owner.or(self.focused) {
                     if let Some(state) = self.windows.get_mut(&id) {
@@ -687,13 +636,6 @@ impl App {
                 }
             }
             AppAction::Save => {
-                #[cfg(target_os = "macos")]
-                if self.crapp_key {
-                    if let Some(window) = self.crapp_window.as_ref() {
-                        window.save();
-                    }
-                    return;
-                }
                 if let Some(id) = owner.or(self.focused) {
                     if let Some(state) = self.windows.get_mut(&id) {
                         state.save_from_menu();
@@ -701,13 +643,6 @@ impl App {
                 }
             }
             AppAction::SaveAs => {
-                #[cfg(target_os = "macos")]
-                if self.crapp_key {
-                    if let Some(window) = self.crapp_window.as_ref() {
-                        window.save_as();
-                    }
-                    return;
-                }
                 if let Some(id) = owner.or(self.focused) {
                     if let Some(state) = self.windows.get_mut(&id) {
                         state.save_as_from_menu();
@@ -747,13 +682,6 @@ impl App {
                 }
             }
             AppAction::CloseWindow => {
-                #[cfg(target_os = "macos")]
-                if self.crapp_key {
-                    if let Some(window) = self.crapp_window.as_ref() {
-                        window.request_close();
-                    }
-                    return;
-                }
                 #[cfg(target_os = "macos")]
                 if self
                     .color_picker
@@ -823,15 +751,8 @@ impl App {
                     }
                     return;
                 }
-                #[cfg(target_os = "macos")]
-                if self
-                    .welcome_window
-                    .as_ref()
-                    .is_some_and(|window| window.is_key())
-                {
-                    if let Some(window) = self.welcome_window.as_ref() {
-                        window.close();
-                    }
+                if self.focused.is_none() && self.welcome_view.is_some() {
+                    self.close_welcome();
                     return;
                 }
                 if let Some(id) = owner.or(self.focused) {
@@ -853,11 +774,8 @@ impl App {
                 self.show_reference(event_loop);
             }
             AppAction::Tutorial => {
-                let code = self.ui_locale.code.clone();
-                if let Some(path) =
-                    tutorial_path(&code).and_then(|p| p.to_str().map(str::to_string))
-                {
-                    self.open_path(event_loop, &path);
+                if let Some(project) = crate::bundled::tutorial_for(&self.ui_locale.code) {
+                    self.open_bundled(event_loop, &project, ProjectOpenMode::Run);
                 }
             }
             AppAction::ToggleTelemetry => {
@@ -902,8 +820,7 @@ impl App {
         use crate::tray::TrayAction;
         match action {
             TrayAction::ShowHide => self.toggle_window_visibility(event_loop),
-            TrayAction::NewCrayon => self.handle_app_action(event_loop, None, AppAction::NewCrayon),
-            TrayAction::NewLua => self.handle_app_action(event_loop, None, AppAction::NewLua),
+            TrayAction::NewProject => self.new_project(event_loop),
             TrayAction::Open => self.handle_app_action(event_loop, None, AppAction::Open),
             TrayAction::ImportCram => {
                 self.handle_app_action(event_loop, None, AppAction::ImportCram)
@@ -1002,6 +919,9 @@ impl App {
                 for state in self.windows.values_mut() {
                     state.set_paper_style(style);
                 }
+                if let Some(view) = self.welcome_view.as_mut() {
+                    view.set_paper_style(style);
+                }
                 self.schedule_preferences_save(true);
             }
             PreferencesChange::Gamepad(preference) => {
@@ -1057,11 +977,6 @@ impl App {
                 if let Some(menu) = self.fallback_menu.as_mut() {
                     menu.apply_language(locale.clone());
                 }
-                #[cfg(target_os = "macos")]
-                if let Some(window) = self.welcome_window.as_ref() {
-                    window.refresh(&crate::welcome::WelcomeSnapshot::new(&self.ui_locale));
-                }
-                #[cfg(not(target_os = "macos"))]
                 if let Some(view) = self.welcome_view.as_mut() {
                     view.refresh(&crate::welcome::WelcomeSnapshot::new(&self.ui_locale));
                 }
@@ -1080,9 +995,6 @@ impl App {
                     }
                     if let Some(window) = self.color_palette.as_ref() {
                         window.set_locale(&self.ui_locale);
-                    }
-                    if let Some(window) = self.crapp_window.as_ref() {
-                        window.set_locale(self.ui_locale.clone());
                     }
                 }
                 self.schedule_preferences_save(true);
@@ -1453,57 +1365,39 @@ impl App {
     }
 
     fn welcome_visible(&self) -> bool {
-        #[cfg(target_os = "macos")]
-        {
-            self.welcome_window.is_some()
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            self.welcome_view.is_some()
-        }
+        self.welcome_view.is_some()
     }
 
     fn show_welcome(&mut self, event_loop: &ActiveEventLoop) {
         let snapshot = crate::welcome::WelcomeSnapshot::new(&self.ui_locale);
+        let Some(gpu) = self.ensure_gpu() else {
+            return;
+        };
+        if self.welcome_view.is_none() {
+            self.welcome_view = welcome_view::WelcomeView::new(
+                event_loop,
+                &gpu,
+                self.proxy.clone(),
+                &snapshot,
+                self.paper,
+            );
+        }
+        if let Some(view) = &mut self.welcome_view {
+            view.refresh(&snapshot);
+            view.show();
+        }
+        // No document owns the menu bar; attach the fallback File/Help menu
+        // so Cmd+N/Cmd+O/Settings still work from the welcome screen.
+        self.focused = None;
         #[cfg(target_os = "macos")]
-        {
-            let _ = event_loop;
-            if self.welcome_window.is_none() {
-                self.welcome_window =
-                    welcome_window::WelcomeWindow::new(self.proxy.clone(), &snapshot);
-            }
-            if let Some(window) = &self.welcome_window {
-                window.show(&snapshot);
-            }
-            // No document owns the menu bar; attach the fallback File/Help menu
-            // so Cmd+N/Cmd+O/Settings still work from the welcome screen.
-            self.install_focused_menus();
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            let Some(gpu) = self.ensure_gpu() else {
-                return;
-            };
-            if self.welcome_view.is_none() {
-                self.welcome_view =
-                    welcome_view::WelcomeView::new(event_loop, &gpu, self.proxy.clone(), &snapshot);
-            }
-            if let Some(view) = &mut self.welcome_view {
-                view.refresh(&snapshot);
-                view.show();
-            }
-        }
+        self.install_focused_menus();
     }
 
     fn close_welcome(&mut self) {
+        self.welcome_view = None;
+        self.focused = None;
         #[cfg(target_os = "macos")]
-        if let Some(window) = &self.welcome_window {
-            window.close();
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            self.welcome_view = None;
-        }
+        self.install_focused_menus();
     }
 
     fn handle_welcome(
@@ -1513,16 +1407,42 @@ impl App {
     ) {
         use crate::welcome::WelcomeAction;
         match action {
-            WelcomeAction::New(language) => self.new_script(event_loop, language),
+            WelcomeAction::NewProject => self.new_project(event_loop),
             WelcomeAction::Open => self.open_dialog(event_loop),
-            WelcomeAction::OpenPath(path) => self.open_path(event_loop, &path),
-            WelcomeAction::Tutorial => {
-                let code = self.ui_locale.code.clone();
-                if let Some(path) =
-                    tutorial_path(&code).and_then(|p| p.to_str().map(str::to_string))
-                {
-                    self.open_path(event_loop, &path);
+            WelcomeAction::OpenProject(path) => {
+                self.open_project_path(
+                    event_loop,
+                    std::path::Path::new(&path),
+                    ProjectOpenMode::Edit,
+                );
+            }
+            WelcomeAction::PlayProject(path) => {
+                self.open_project_path(
+                    event_loop,
+                    std::path::Path::new(&path),
+                    ProjectOpenMode::Run,
+                );
+            }
+            WelcomeAction::OpenBundled(stem) => {
+                if let Some(project) = bundled_project_by_stem(&stem) {
+                    self.open_bundled(event_loop, &project, ProjectOpenMode::Edit);
                 }
+            }
+            WelcomeAction::PlayBundled(stem) => {
+                if let Some(project) = bundled_project_by_stem(&stem) {
+                    self.open_bundled(event_loop, &project, ProjectOpenMode::Run);
+                }
+            }
+            WelcomeAction::Tutorial => {
+                if let Some(project) = crate::bundled::tutorial_for(&self.ui_locale.code) {
+                    self.open_bundled(event_loop, &project, ProjectOpenMode::Run);
+                }
+            }
+            WelcomeAction::Manual => {
+                #[cfg(target_os = "macos")]
+                self.show_manual();
+                #[cfg(not(target_os = "macos"))]
+                self.show_manual(event_loop);
             }
             WelcomeAction::Reference => {
                 #[cfg(target_os = "macos")]
@@ -1532,64 +1452,71 @@ impl App {
             }
             WelcomeAction::Settings => self.show_settings(event_loop),
             WelcomeAction::OpenFolder => self.open_scripts_folder(),
-            #[cfg(target_os = "macos")]
-            WelcomeAction::Share(path) => {
-                self.pending_share = Some(std::path::PathBuf::from(path));
-            }
-            #[cfg(not(target_os = "macos"))]
-            WelcomeAction::Share(_) => {}
-            #[cfg(target_os = "macos")]
-            WelcomeAction::Delete(path) => self.delete_welcome_script(event_loop, &path),
-            #[cfg(not(target_os = "macos"))]
-            WelcomeAction::Delete(_) => {}
+            WelcomeAction::Share(path) => self.share_project(&path),
+            WelcomeAction::Delete(path) => self.delete_welcome_project(event_loop, &path),
         }
     }
 
-    /// Delete a user script chosen from the welcome screen's Delete button.
-    #[cfg(target_os = "macos")]
-    fn delete_welcome_script(&mut self, event_loop: &ActiveEventLoop, path: &str) {
+    fn share_project(&mut self, path: &str) {
         let path = std::path::PathBuf::from(path);
-        if let Some(id) = self.window_with_path(&path) {
-            // Reuse the full window flow (confirm, unsaved wording, cleanup).
-            self.delete_window_script(event_loop, id);
-        } else {
-            let name = path
-                .file_name()
-                .and_then(|value| value.to_str())
-                .unwrap_or_default()
-                .to_string();
-            let description = crate::i18n::fill(
-                &self.ui_locale.app_text("dialogs.delete_text"),
-                &[("name", &name)],
-            );
-            let answer = rfd::MessageDialog::new()
-                .set_title(self.ui_locale.app_text("dialogs.delete_title"))
-                .set_description(description)
-                .set_buttons(rfd::MessageButtons::YesNo)
-                .show();
-            if !matches!(answer, rfd::MessageDialogResult::Yes) {
-                return;
-            }
-            match crate::file_ops::delete_user_script(&path) {
-                Ok(outcome) => {
-                    if let Some(detail) = outcome.settings_error {
-                        self.show_alert(crate::i18n::fill(
-                            &self.ui_locale.app_text("file.settings_warning"),
-                            &[("detail", &detail)],
-                        ));
-                    }
-                    if let Some(detail) = outcome.assets_error {
-                        self.show_alert(crate::i18n::fill(
-                            &self.ui_locale.app_text("file.assets_warning"),
-                            &[("detail", &detail)],
-                        ));
-                    }
-                }
-                Err(error) => self.show_alert(error.message(&self.ui_locale)),
+        #[cfg(target_os = "macos")]
+        {
+            self.pending_share = Some(path);
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            if let Some(parent) = path.parent() {
+                let program = if cfg!(target_os = "windows") {
+                    "explorer"
+                } else {
+                    "xdg-open"
+                };
+                let _ = std::process::Command::new(program).arg(parent).spawn();
             }
         }
-        if let Some(window) = self.welcome_window.as_ref() {
-            window.refresh(&crate::welcome::WelcomeSnapshot::new(&self.ui_locale));
+    }
+
+    fn delete_welcome_project(&mut self, event_loop: &ActiveEventLoop, path: &str) {
+        let path = std::path::PathBuf::from(path);
+        let name = path
+            .file_name()
+            .and_then(|value| value.to_str())
+            .unwrap_or_default()
+            .to_string();
+        let description = crate::i18n::fill(
+            &self.ui_locale.app_text("dialogs.delete_text"),
+            &[("name", &name)],
+        );
+        let answer = rfd::MessageDialog::new()
+            .set_title(self.ui_locale.app_text("dialogs.delete_title"))
+            .set_description(description)
+            .set_buttons(rfd::MessageButtons::YesNo)
+            .show();
+        if !matches!(answer, rfd::MessageDialogResult::Yes) {
+            return;
+        }
+        if let Some(id) = self.window_with_path(&path) {
+            self.close_window_inner(event_loop, id);
+        }
+        if let Err(error) = std::fs::remove_file(&path) {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                self.show_alert(crate::i18n::fill(
+                    &self.ui_locale.app_text("file.delete_failed"),
+                    &[("name", &name), ("detail", &error.to_string())],
+                ));
+                return;
+            }
+        }
+        let _ = crate::settings::remove_settings_file(&path);
+        let key = path.to_string_lossy().into_owned();
+        crate::editor_state::remove_state(&key);
+        crate::project_run::cleanup(&key);
+        self.refresh_welcome();
+    }
+
+    fn refresh_welcome(&mut self) {
+        if let Some(view) = self.welcome_view.as_mut() {
+            view.refresh(&crate::welcome::WelcomeSnapshot::new(&self.ui_locale));
         }
     }
 
@@ -1620,6 +1547,7 @@ impl App {
                     event_loop,
                     WindowSpec {
                         file: Some(path),
+                        project: None,
                         new_language: None,
                         start_back: true,
                         focus: true,
@@ -1636,6 +1564,7 @@ impl App {
                     event_loop,
                     WindowSpec {
                         file: None,
+                        project: None,
                         new_language: Some(language),
                         start_back: true,
                         focus: true,
@@ -1647,17 +1576,7 @@ impl App {
         }
     }
 
-    #[cfg(target_os = "macos")]
-    fn new_crapp(&mut self) {
-        if let Some(window) = self.crapp_window.as_ref() {
-            if !window.confirm_close() {
-                return;
-            }
-        }
-        if let Some(window) = self.crapp_window.take() {
-            window.shutdown();
-        }
-        self.crapp_key = false;
+    fn new_project(&mut self, event_loop: &ActiveEventLoop) {
         let project = match crate::crapp::default_project(&self.ui_locale) {
             Ok(project) => project,
             Err(error) => {
@@ -1672,48 +1591,34 @@ impl App {
                 return;
             }
         };
-        let path = match crate::storage::create_unique_application(&bytes) {
+        let path = match crate::storage::create_unique_application_named(&bytes, "untitled") {
             Ok(path) => path,
             Err(error) => {
                 self.show_alert(error);
                 return;
             }
         };
-        let document = crate::crapp::CrappDocument::new(project, Some(path));
-        self.show_crapp(document);
+        self.open_project_path(event_loop, &path, ProjectOpenMode::Edit);
     }
 
-    #[cfg(target_os = "macos")]
-    fn show_crapp(&mut self, document: crate::crapp::CrappDocument) {
-        let Some(window) =
-            crapp_window::CrappWindow::new(self.proxy.clone(), self.ui_locale.clone(), document)
-        else {
-            self.show_alert("The application editor could not be created.".to_string());
-            return;
-        };
-        self.close_welcome();
-        window.make_key();
-        self.crapp_window = Some(window);
-        self.crapp_key = true;
-        self.install_focused_menus();
-    }
-
-    #[cfg(target_os = "macos")]
-    fn open_crapp(&mut self, path: &std::path::Path) -> bool {
-        if let Some(window) = self.crapp_window.as_ref() {
-            if window
-                .path()
-                .as_deref()
-                .is_some_and(|open| crate::file_ops::same_file(open, path))
-            {
-                window.make_key();
-                self.crapp_key = true;
-                self.install_focused_menus();
-                return true;
+    /// Open a `.crapp` (or a synthesized project) in a new window, focusing an
+    /// existing window for the same project.
+    fn open_project_path(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        path: &std::path::Path,
+        mode: ProjectOpenMode,
+    ) -> bool {
+        if let Some(id) = self.window_with_path(path) {
+            self.focus_window(id);
+            if let Some(state) = self.windows.get_mut(&id) {
+                if mode == ProjectOpenMode::Run {
+                    state.run_now();
+                } else {
+                    state.pause_for_edit();
+                }
             }
-            if !window.confirm_close() {
-                return false;
-            }
+            return true;
         }
         let loaded = match crate::crapp::load(path) {
             Ok(loaded) => loaded,
@@ -1725,27 +1630,91 @@ impl App {
         for warning in &loaded.warnings {
             eprintln!("crayon: {}", warning.0);
         }
-        if let Some(window) = self.crapp_window.take() {
-            window.shutdown();
+        let key = path.to_string_lossy().into_owned();
+        let spec = render::ProjectSpec {
+            document: crate::crapp::CrappDocument::new(loaded.project, Some(path.to_path_buf())),
+            key,
+            read_only: false,
+            warnings: loaded
+                .warnings
+                .iter()
+                .map(|warning| warning.0.clone())
+                .collect(),
+        };
+        self.close_welcome();
+        self.create_window(
+            event_loop,
+            WindowSpec {
+                file: None,
+                project: Some(spec),
+                new_language: None,
+                start_back: mode == ProjectOpenMode::Edit,
+                focus: true,
+                print_help: false,
+                reusable: false,
+            },
+        );
+        true
+    }
+
+    /// Open a read-only bundled project (Play) or copy it into Documents and
+    /// open the editable copy (Edit).
+    fn open_bundled(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        project: &crate::bundled::BundledProject,
+        mode: ProjectOpenMode,
+    ) -> bool {
+        if mode == ProjectOpenMode::Edit {
+            return match crate::bundled::copy_to_user(project) {
+                Ok(path) => self.open_project_path(event_loop, &path, ProjectOpenMode::Edit),
+                Err(error) => {
+                    self.show_alert(error);
+                    false
+                }
+            };
         }
-        self.crapp_key = false;
-        let document = crate::crapp::CrappDocument::new(loaded.project, Some(path.to_path_buf()));
-        self.show_crapp(document);
+        if let Some(id) = self.window_with_path(&project.dir) {
+            self.focus_window(id);
+            if let Some(state) = self.windows.get_mut(&id) {
+                state.run_now();
+            }
+            return true;
+        }
+        let loaded = match crate::bundled::load(project) {
+            Ok(project) => project,
+            Err(error) => {
+                self.show_alert(error.message(&self.ui_locale));
+                return false;
+            }
+        };
+        let spec = render::ProjectSpec {
+            document: crate::crapp::CrappDocument::new(loaded, None),
+            key: project.dir.to_string_lossy().into_owned(),
+            read_only: true,
+            warnings: Vec::new(),
+        };
+        self.close_welcome();
+        self.create_window(
+            event_loop,
+            WindowSpec {
+                file: None,
+                project: Some(spec),
+                new_language: None,
+                start_back: false,
+                focus: true,
+                print_help: false,
+                reusable: false,
+            },
+        );
         true
     }
 
     fn open_dialog(&mut self, event_loop: &ActiveEventLoop) {
-        let mut dialog = rfd::FileDialog::new()
+        let dialog = rfd::FileDialog::new()
             .set_title(self.ui_locale.app_text("dialogs.open_title"))
-            .add_filter(
-                self.ui_locale.app_text("dialogs.open_filter"),
-                &["crayon", "lua"],
-            )
-            .add_filter(self.ui_locale.app_text("dialogs.filter_cram"), &["cram"]);
-        #[cfg(target_os = "macos")]
-        {
-            dialog = dialog.add_filter(self.ui_locale.app_text("dialogs.filter_crapp"), &["crapp"]);
-        }
+            .add_filter(self.ui_locale.app_text("dialogs.filter_crapp"), &["crapp"]);
+        let mut dialog = dialog;
         if let Ok(dir) = crate::storage::ensure_scripts_dir() {
             dialog = dialog.set_directory(dir);
         }
@@ -1757,14 +1726,8 @@ impl App {
 
     fn open_path(&mut self, event_loop: &ActiveEventLoop, path: &str) {
         let path_ref = std::path::Path::new(path);
-        #[cfg(target_os = "macos")]
         if crate::crapp::is_crapp_path(path_ref) {
-            self.open_crapp(path_ref);
-            return;
-        }
-        #[cfg(not(target_os = "macos"))]
-        if crate::crapp::is_crapp_path(path_ref) {
-            self.show_alert("The application editor is only available on macOS.".to_string());
+            self.open_project_path(event_loop, path_ref, ProjectOpenMode::Run);
             return;
         }
         if crate::cram::is_cram_path(path_ref) {
@@ -1795,6 +1758,7 @@ impl App {
             event_loop,
             WindowSpec {
                 file: Some(path.to_string()),
+                project: None,
                 new_language: None,
                 start_back: false,
                 focus: true,
@@ -1836,14 +1800,21 @@ impl App {
     }
 
     /// Validate, optionally ask about collisions, extract, and open a `.cram`.
+    /// Convert a legacy `.cram` archive into a `.crapp` in `Documents/Crayon`,
+    /// then open and run it.
     fn import_cram(&mut self, event_loop: &ActiveEventLoop, input: &std::path::Path) -> bool {
-        let meta = match crate::cram::inspect(input) {
-            Ok(meta) => meta,
+        let project = match crate::cram::import_to_project(input, &self.ui_locale) {
+            Ok(project) => project,
             Err(error) => {
                 self.show_alert(error.message(&self.ui_locale));
                 return false;
             }
         };
+        let stem = input
+            .file_stem()
+            .and_then(|value| value.to_str())
+            .map(str::to_string)
+            .unwrap_or_else(|| "imported".to_string());
         let dir = match crate::storage::ensure_scripts_dir() {
             Ok(dir) => dir,
             Err(detail) => {
@@ -1854,173 +1825,64 @@ impl App {
                 return false;
             }
         };
-        let collisions = match crate::cram::collisions(&meta, &dir) {
-            Ok(collisions) => collisions,
-            Err(error) => {
-                self.show_alert(error.message(&self.ui_locale));
-                return false;
-            }
-        };
-
-        let mut mode = crate::cram::ImportMode::Replace;
-        let mut rename = None;
-        if !collisions.is_empty() {
-            let open_keys: std::collections::HashSet<String> = self
-                .windows
-                .values()
-                .filter_map(|state| state.editor.path())
-                .filter_map(|path| {
-                    std::path::Path::new(path)
-                        .file_name()
-                        .and_then(|name| name.to_str())
-                })
-                .map(crate::cram::collision_key)
-                .collect();
-            let blocked = collisions
-                .iter()
-                .any(|name| open_keys.contains(&crate::cram::collision_key(name)));
-            let names = self.cram_names(&collisions);
-            if blocked {
-                let description = crate::i18n::fill(
-                    &self.ui_locale.app_text("cram.collision_open"),
-                    &[("names", &names)],
-                );
+        let target = dir.join(format!("{stem}.crapp"));
+        let mut mode = crate::storage::AppInstallMode::Replace;
+        if target.exists() {
+            let open = self.window_with_path(&target).is_some();
+            let answer = if open {
                 let answer = rfd::MessageDialog::new()
                     .set_title(self.ui_locale.app_text("cram.collision_title"))
-                    .set_description(description)
+                    .set_description(crate::i18n::fill(
+                        &self.ui_locale.app_text("cram.collision_open"),
+                        &[("names", &format!("{stem}.crapp"))],
+                    ))
                     .set_buttons(rfd::MessageButtons::OkCancel)
                     .show();
                 if !matches!(answer, rfd::MessageDialogResult::Ok) {
                     return false;
                 }
-                mode = crate::cram::ImportMode::KeepBoth;
+                rfd::MessageDialogResult::No
             } else {
-                let description = crate::i18n::fill(
-                    &self.ui_locale.app_text("cram.collision_text"),
-                    &[("names", &names)],
-                );
-                let answer = rfd::MessageDialog::new()
+                rfd::MessageDialog::new()
                     .set_title(self.ui_locale.app_text("cram.collision_title"))
-                    .set_description(description)
+                    .set_description(crate::i18n::fill(
+                        &self.ui_locale.app_text("cram.collision_text"),
+                        &[("names", &format!("{stem}.crapp"))],
+                    ))
                     .set_buttons(rfd::MessageButtons::YesNoCancel)
-                    .show();
-                match answer {
-                    rfd::MessageDialogResult::Yes => mode = crate::cram::ImportMode::Replace,
-                    rfd::MessageDialogResult::No => mode = crate::cram::ImportMode::KeepBoth,
-                    _ => return false,
-                }
-            }
-            if mode == crate::cram::ImportMode::KeepBoth {
-                match crate::cram::keep_both_rename(&meta, &dir) {
-                    Ok(value) => rename = Some(value),
-                    Err(error) => {
-                        self.show_alert(error.message(&self.ui_locale));
-                        return false;
-                    }
-                }
+                    .show()
+            };
+            match answer {
+                rfd::MessageDialogResult::Yes => mode = crate::storage::AppInstallMode::Replace,
+                rfd::MessageDialogResult::No => mode = crate::storage::AppInstallMode::KeepBoth,
+                _ => return false,
             }
         }
-
-        let staging = match crate::cram::StagingDir::create(&dir) {
-            Ok(staging) => staging,
+        let bytes = match project.to_bytes() {
+            Ok(bytes) => bytes,
             Err(error) => {
                 self.show_alert(error.message(&self.ui_locale));
                 return false;
             }
         };
-        if let Err(error) = crate::cram::extract(input, &meta, staging.path()) {
-            self.show_alert(error.message(&self.ui_locale));
-            return false;
-        }
-
-        if let Some(rename) = &rename {
-            let mut rewrites = Vec::new();
-            for name in std::iter::once(&meta.entry).chain(meta.asset_names.iter()) {
-                let is_text = matches!(
-                    std::path::Path::new(name)
-                        .extension()
-                        .and_then(|extension| extension.to_str())
-                        .map(str::to_ascii_lowercase)
-                        .as_deref(),
-                    Some("crayon" | "lua")
-                );
-                if !is_text {
-                    continue;
-                }
-                let path = staging.path().join(name);
-                let Ok(bytes) = std::fs::read(&path) else {
-                    continue;
-                };
-                let Ok(source) = String::from_utf8(bytes) else {
-                    continue;
-                };
-                let (rewritten, count) = crate::cram::rewrite_stem_references(
-                    &source,
-                    &rename.old_stem,
-                    &rename.new_stem,
-                );
-                if count > 0 {
-                    rewrites.push((path, rewritten));
-                }
-            }
-            if !rewrites.is_empty() {
-                let answer = rfd::MessageDialog::new()
-                    .set_title(self.ui_locale.app_text("cram.rewrite_title"))
-                    .set_description(self.ui_locale.app_text("cram.rewrite_text"))
-                    .set_buttons(rfd::MessageButtons::YesNo)
-                    .show();
-                if matches!(answer, rfd::MessageDialogResult::Yes) {
-                    for (path, rewritten) in rewrites {
-                        if let Err(error) = std::fs::write(&path, rewritten) {
-                            self.show_alert(crate::i18n::fill(
-                                &self.ui_locale.app_text("cram.import_failed"),
-                                &[("detail", &error.to_string())],
-                            ));
-                            return false;
-                        }
-                    }
-                }
-            }
-        }
-
-        let plan = match crate::cram::plan_import(&meta, &dir, mode, rename.as_ref()) {
-            Ok(plan) => plan,
+        let path = match crate::storage::install_application(&bytes, &stem, &dir, mode) {
+            Ok(path) => path,
             Err(error) => {
-                self.show_alert(error.message(&self.ui_locale));
+                self.show_alert(error);
                 return false;
             }
         };
-        let outcome = match crate::cram::commit_import(&meta, &plan, staging.path(), &dir) {
-            Ok(outcome) => outcome,
-            Err(error) => {
-                self.show_alert(error.message(&self.ui_locale));
-                return false;
-            }
-        };
-        let entry = outcome.entry_path.to_string_lossy().into_owned();
-        let entry_name = outcome
-            .entry_path
+        let name = path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_else(|| entry.clone());
-        let message = if outcome.rename.is_some() {
-            let original = outcome
-                .renamed
-                .iter()
-                .find(|(old, _)| old == &meta.entry)
-                .map(|(_, new)| new.clone())
-                .unwrap_or_else(|| entry_name.clone());
-            crate::i18n::fill(
-                &self.ui_locale.app_text("cram.imported_renamed"),
-                &[("name", &meta.entry), ("new_name", &original)],
-            )
-        } else {
-            crate::i18n::fill(
-                &self.ui_locale.app_text("cram.imported"),
-                &[("name", &entry_name)],
-            )
-        };
-        self.open_path(event_loop, &entry);
+            .unwrap_or_else(|| stem.clone());
+        let message = crate::i18n::fill(
+            &self.ui_locale.app_text("cram.imported"),
+            &[("name", &name)],
+        );
+        if !self.open_project_path(event_loop, &path, ProjectOpenMode::Run) {
+            return false;
+        }
         if let Some(id) = self.focused {
             if let Some(state) = self.windows.get(&id) {
                 state.output.line(message);
@@ -2069,21 +1931,29 @@ impl App {
         if let Some(previous) = self.share_archive.take() {
             let _ = std::fs::remove_file(previous);
         }
-        // Share one `.cram` project instead of the script and its assets loose.
-        let archive = match crate::cram::share_archive(path) {
-            Ok(archive) => archive,
-            Err(error) => {
-                self.show_share_error(error.message(&self.ui_locale));
-                return;
+        if crate::crapp::is_crapp_path(path) {
+            if let Some(id) = self.window_with_path(path) {
+                if let Some(state) = self.windows.get_mut(&id) {
+                    if state.is_modified() && !state.save_project() {
+                        return;
+                    }
+                }
             }
-        };
-        match crate::share::share_paths(std::slice::from_ref(&archive)) {
-            Ok(picker) => {
-                self.share_archive = Some(archive);
-                self.share_picker = Some(picker);
+            match crate::share::share_paths(&[path.to_path_buf()]) {
+                Ok(picker) => self.share_picker = Some(picker),
+                Err(detail) => {
+                    self.show_share_error(crate::i18n::fill(
+                        &self.ui_locale.app_text("share.failed"),
+                        &[("detail", &detail)],
+                    ));
+                }
             }
+            return;
+        }
+        // Loose scripts are a compatibility path; share the file itself.
+        match crate::share::share_paths(&[path.to_path_buf()]) {
+            Ok(picker) => self.share_picker = Some(picker),
             Err(detail) => {
-                let _ = std::fs::remove_file(&archive);
                 self.show_share_error(crate::i18n::fill(
                     &self.ui_locale.app_text("share.failed"),
                     &[("detail", &detail)],
@@ -2152,6 +2022,15 @@ impl App {
     }
 
     fn delete_window_script(&mut self, event_loop: &ActiveEventLoop, id: WindowId) {
+        if let Some(path) = self
+            .windows
+            .get(&id)
+            .filter(|state| state.editor.is_hosted())
+            .and_then(|state| state.editor.path().map(str::to_string))
+        {
+            self.delete_welcome_project(event_loop, &path);
+            return;
+        }
         let Some(path) = self
             .windows
             .get_mut(&id)
@@ -2236,9 +2115,7 @@ impl App {
         #[cfg(target_os = "macos")]
         {
             if self.windows.is_empty() {
-                if self.crapp_window.is_none() {
-                    self.show_welcome(event_loop);
-                }
+                self.show_welcome(event_loop);
                 self.install_focused_menus();
             } else if was_focused {
                 if let Some(next) = self.order.last().copied() {
@@ -2275,12 +2152,6 @@ impl App {
     }
 
     fn quit(&mut self, event_loop: &ActiveEventLoop) {
-        #[cfg(target_os = "macos")]
-        if let Some(window) = self.crapp_window.as_ref() {
-            if !window.confirm_close() {
-                return;
-            }
-        }
         for id in self.order.clone() {
             let proceed = match self.windows.get_mut(&id) {
                 Some(state) => state.confirm_discard(),
@@ -2311,18 +2182,7 @@ impl App {
         if let Some(window) = self.color_palette.take() {
             window.shutdown();
         }
-        #[cfg(target_os = "macos")]
-        if let Some(window) = self.crapp_window.take() {
-            window.shutdown();
-        }
-        #[cfg(target_os = "macos")]
-        if let Some(window) = self.welcome_window.take() {
-            window.shutdown();
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            self.welcome_view = None;
-        }
+        self.welcome_view = None;
         self.audio.stop_all();
         for (_, mut state) in self.windows.drain() {
             state.shutdown();
@@ -2341,6 +2201,7 @@ impl ApplicationHandler<UserEvent> for App {
             return;
         }
         self.bootstrapped = true;
+        crate::storage::clear_run_cache();
         #[cfg(any(target_os = "windows", target_os = "linux"))]
         if self.tray.is_none() {
             self.tray = Some(crate::tray::install(self.proxy.clone(), &self.ui_locale));
@@ -2351,25 +2212,9 @@ impl ApplicationHandler<UserEvent> for App {
             let path_ref = std::path::Path::new(path);
             if crate::crapp::is_crapp_path(path_ref) {
                 self.startup_file = Some((path.clone(), Instant::now()));
-                #[cfg(target_os = "macos")]
-                {
-                    if !self.open_crapp(path_ref) {
-                        self.show_welcome(event_loop);
-                    }
-                }
-                #[cfg(not(target_os = "macos"))]
-                {
-                    self.show_alert(
-                        "The application editor is only available on macOS.".to_string(),
-                    );
+                if !self.open_project_path(event_loop, path_ref, ProjectOpenMode::Run) {
                     self.show_welcome(event_loop);
                 }
-                #[cfg(target_os = "macos")]
-                if self.windows.is_empty() && !self.welcome_visible() && self.crapp_window.is_none()
-                {
-                    event_loop.exit();
-                }
-                #[cfg(not(target_os = "macos"))]
                 if self.windows.is_empty() && !self.welcome_visible() {
                     event_loop.exit();
                 }
@@ -2400,6 +2245,7 @@ impl ApplicationHandler<UserEvent> for App {
                 event_loop,
                 WindowSpec {
                     file,
+                    project: None,
                     new_language: None,
                     start_back,
                     focus: true,
@@ -2414,7 +2260,6 @@ impl ApplicationHandler<UserEvent> for App {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
-        #[cfg(not(target_os = "macos"))]
         if let Some(welcome) = self.welcome_view.as_mut() {
             if welcome.window_id() == id {
                 if welcome.on_event(&event) {
@@ -2426,8 +2271,6 @@ impl ApplicationHandler<UserEvent> for App {
                                 event_loop.exit();
                             }
                         }
-                        #[cfg(not(any(target_os = "windows", target_os = "linux")))]
-                        event_loop.exit();
                     }
                 }
                 return;
@@ -2574,13 +2417,14 @@ impl ApplicationHandler<UserEvent> for App {
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 if state.editor_visible() {
+                    let pointer_x = state.pointer.0;
                     let pointer_y = state.pointer.1;
                     let changed = match delta {
                         MouseScrollDelta::LineDelta(_, y) => {
-                            state.editor_wheel_lines(*y, pointer_y)
+                            state.editor_wheel_lines(*y, pointer_x, pointer_y)
                         }
                         MouseScrollDelta::PixelDelta(pos) => {
-                            state.editor_wheel_pixels(pos.y as f32, pointer_y)
+                            state.editor_wheel_pixels(pos.y as f32, pointer_x, pointer_y)
                         }
                     };
                     if changed {
@@ -2620,15 +2464,6 @@ impl ApplicationHandler<UserEvent> for App {
             #[cfg(any(target_os = "windows", target_os = "linux"))]
             UserEvent::Tray(action) => self.handle_tray_action(event_loop, action),
             UserEvent::Reopen => {
-                #[cfg(target_os = "macos")]
-                if self.windows.is_empty() {
-                    if let Some(window) = self.crapp_window.as_ref() {
-                        window.make_key();
-                        self.crapp_key = true;
-                        self.install_focused_menus();
-                        return;
-                    }
-                }
                 if let Some(id) = self
                     .last_focused
                     .filter(|id| self.windows.contains_key(id))
@@ -2670,34 +2505,6 @@ impl ApplicationHandler<UserEvent> for App {
                 }
             }
             #[cfg(target_os = "macos")]
-            UserEvent::Crapp(event) => match event {
-                menu::CrappEvent::Focused => {
-                    self.crapp_key = true;
-                    self.install_focused_menus();
-                }
-                menu::CrappEvent::Blurred => {
-                    self.crapp_key = false;
-                    self.install_focused_menus();
-                }
-                menu::CrappEvent::Closed => {
-                    if let Some(window) = self.crapp_window.take() {
-                        window.shutdown();
-                    }
-                    self.crapp_key = false;
-                    if !self.quitting && self.windows.is_empty() {
-                        self.show_welcome(event_loop);
-                    }
-                    self.install_focused_menus();
-                }
-                menu::CrappEvent::StateChanged { can_save } => {
-                    if self.crapp_key {
-                        if let Some(fallback) = self.fallback_menu.as_mut() {
-                            fallback.set_crapp_actions_enabled(true, can_save);
-                        }
-                    }
-                }
-            },
-            #[cfg(target_os = "macos")]
             UserEvent::ColorPickerClosed => self.on_color_window_closed(),
             #[cfg(target_os = "macos")]
             UserEvent::ColorPaletteClosed => self.on_color_window_closed(),
@@ -2709,17 +2516,6 @@ impl ApplicationHandler<UserEvent> for App {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        #[cfg(target_os = "macos")]
-        {
-            let key = self
-                .crapp_window
-                .as_ref()
-                .is_some_and(crapp_window::CrappWindow::is_key);
-            if key != self.crapp_key {
-                self.crapp_key = key;
-                self.install_focused_menus();
-            }
-        }
         #[cfg(target_os = "macos")]
         if let Some(path) = self.pending_share.take() {
             self.share_user_script(&path);
@@ -2856,6 +2652,13 @@ fn stdin_is_pipe() -> bool {
     !std::io::stdin().is_terminal()
 }
 
+/// A bundled project source directory by its stem.
+pub(crate) fn bundled_project_by_stem(stem: &str) -> Option<crate::bundled::BundledProject> {
+    crate::bundled::list()
+        .into_iter()
+        .find(|project| project.stem == stem)
+}
+
 /// The directory holding the bundled (or checked-out) `examples/` scripts.
 pub(crate) fn examples_dir() -> Option<std::path::PathBuf> {
     if let Ok(exe) = std::env::current_exe() {
@@ -2932,6 +2735,16 @@ fn main() {
             std::process::exit(1);
         }
         println!("transpiled {source} -> {destination}");
+        return;
+    }
+
+    if let Some(paths) = cli.pack_crapp {
+        let (source, destination) = (&paths[0], &paths[1]);
+        if let Err(e) = pack_crapp(source, destination) {
+            eprintln!("error: {e}");
+            std::process::exit(1);
+        }
+        println!("packed {source} -> {destination}");
         return;
     }
 
@@ -3029,9 +2842,6 @@ fn main() {
         settings: None,
         #[cfg(not(target_os = "macos"))]
         color_palette: None,
-        #[cfg(target_os = "macos")]
-        welcome_window: None,
-        #[cfg(not(target_os = "macos"))]
         welcome_view: None,
         next_key: 1,
         bootstrapped: false,
@@ -3060,10 +2870,6 @@ fn main() {
         color_picker: None,
         #[cfg(target_os = "macos")]
         color_palette: None,
-        #[cfg(target_os = "macos")]
-        crapp_window: None,
-        #[cfg(target_os = "macos")]
-        crapp_key: false,
         #[cfg(target_os = "macos")]
         color_target: None,
         #[cfg(target_os = "macos")]
@@ -3109,12 +2915,24 @@ mod tests {
     #[test]
     fn games_are_scanned_from_the_directory_without_recursing() {
         let games = crate::list_games();
-        assert!(games.iter().any(|(label, _)| label == "f1"), "{games:?}");
-        assert!(games.iter().any(|(label, _)| label == "trail"), "{games:?}");
+        assert!(
+            games
+                .iter()
+                .any(|(label, _)| label.eq_ignore_ascii_case("f1")),
+            "{games:?}"
+        );
+        assert!(
+            games
+                .iter()
+                .any(|(label, _)| label.eq_ignore_ascii_case("trail")),
+            "{games:?}"
+        );
         // `trail.gui.lua` is an asset/library, not a game; only top-level
         // single-dot `.lua` files count.
         assert!(
-            !games.iter().any(|(label, _)| label == "trail.gui"),
+            !games
+                .iter()
+                .any(|(label, _)| label.eq_ignore_ascii_case("trail.gui")),
             "{games:?}"
         );
 

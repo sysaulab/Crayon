@@ -20,8 +20,7 @@ use crate::menu::UserEvent;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrayAction {
     ShowHide,
-    NewCrayon,
-    NewLua,
+    NewProject,
     Open,
     ImportCram,
     Rename,
@@ -41,8 +40,7 @@ pub struct Tray {
 
 struct TrayLabels {
     show_hide: String,
-    new_crayon: String,
-    new_lua: String,
+    new_project: String,
     open: String,
     import_cram: String,
     rename: String,
@@ -54,8 +52,7 @@ struct TrayLabels {
 fn tray_labels(locale: &LocaleData) -> TrayLabels {
     TrayLabels {
         show_hide: locale.app_text("menu.show_hide"),
-        new_crayon: locale.app_text("menu.new_crayon"),
-        new_lua: locale.app_text("menu.new_lua"),
+        new_project: locale.app_text("menu.new_crapp"),
         open: locale.app_text("menu.open"),
         import_cram: locale.app_text("menu.import_cram"),
         rename: locale.app_text("menu.rename"),
@@ -158,8 +155,7 @@ fn build_tray(proxy: EventLoopProxy<UserEvent>, labels: &TrayLabels) -> (TrayIco
     let menu = Menu::new();
 
     let show_hide = MenuItem::new(&labels.show_hide, true, None);
-    let new_crayon = MenuItem::new(&labels.new_crayon, true, None);
-    let new_lua = MenuItem::new(&labels.new_lua, true, None);
+    let new_project = MenuItem::new(&labels.new_project, true, None);
     let open = MenuItem::new(&labels.open, true, None);
     let import_cram = MenuItem::new(&labels.import_cram, true, None);
     let rename = MenuItem::new(&labels.rename, true, None);
@@ -170,7 +166,7 @@ fn build_tray(proxy: EventLoopProxy<UserEvent>, labels: &TrayLabels) -> (TrayIco
     menu.append(&show_hide).expect("tray show/hide");
     menu.append(&PredefinedMenuItem::separator())
         .expect("tray sep");
-    menu.append_items(&[&new_crayon, &new_lua, &open, &import_cram])
+    menu.append_items(&[&new_project, &open, &import_cram])
         .expect("tray items");
     menu.append_items(&[&rename, &delete]).expect("tray items");
     menu.append(&PredefinedMenuItem::separator())
@@ -178,8 +174,7 @@ fn build_tray(proxy: EventLoopProxy<UserEvent>, labels: &TrayLabels) -> (TrayIco
     menu.append_items(&[&settings, &quit]).expect("tray items");
 
     let show_hide_id = show_hide.id().clone();
-    let new_crayon_id = new_crayon.id().clone();
-    let new_lua_id = new_lua.id().clone();
+    let new_project_id = new_project.id().clone();
     let open_id = open.id().clone();
     let import_cram_id = import_cram.id().clone();
     let rename_id = rename.id().clone();
@@ -191,10 +186,8 @@ fn build_tray(proxy: EventLoopProxy<UserEvent>, labels: &TrayLabels) -> (TrayIco
     MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
         let action = if event.id == show_hide_id {
             TrayAction::ShowHide
-        } else if event.id == new_crayon_id {
-            TrayAction::NewCrayon
-        } else if event.id == new_lua_id {
-            TrayAction::NewLua
+        } else if event.id == new_project_id {
+            TrayAction::NewProject
         } else if event.id == open_id {
             TrayAction::Open
         } else if event.id == import_cram_id {

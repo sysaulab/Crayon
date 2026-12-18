@@ -33,6 +33,10 @@ fn key_for(path: Option<&str>) -> Option<String> {
     path.map(|path| key(Path::new(path)))
 }
 
+fn hash_key(text: &str) -> String {
+    format!("{:016x}", crate::hash::fnv1a64(text.as_bytes()))
+}
+
 fn load_from(path: &Path) -> BTreeMap<String, bool> {
     let Ok(text) = fs::read_to_string(path) else {
         return BTreeMap::new();
@@ -95,6 +99,24 @@ pub fn set(path: Option<&str>, collapsed: bool) {
     };
     let mut map = load_from(&path);
     map.insert(key, collapsed);
+    save_to(&path, &map);
+}
+
+/// The saved folded-header state for a raw (virtual) key, such as
+/// `<project path>::<member>`. The key is hashed as-is, without canonicalizing
+/// a filesystem path.
+pub fn get_key(key: &str) -> Option<bool> {
+    let path = state_path()?;
+    load_from(&path).get(&hash_key(key)).copied()
+}
+
+/// Save the folded-header state for a raw (virtual) key.
+pub fn set_key(key: &str, collapsed: bool) {
+    let Some(path) = state_path() else {
+        return;
+    };
+    let mut map = load_from(&path);
+    map.insert(hash_key(key), collapsed);
     save_to(&path, &map);
 }
 

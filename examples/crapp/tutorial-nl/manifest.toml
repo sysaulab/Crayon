@@ -1,0 +1,15 @@
+api_version = 1
+
+[app]
+id = "com.example.tutorial"
+name = "Tutorial"
+version = "0.1.0"
+description = "Learn Crayon step by step."
+
+[app.meta]
+license = "MIT"
+tags = ["example"]
+authors = ["Crayon"]
+created = "2026-01-01T00:00:00Z"
+modified = "2026-01-01T00:00:00Z"
+entry = "tutorial.nl.crayon"

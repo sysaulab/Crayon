@@ -9,8 +9,10 @@ mod localization;
 mod manifest;
 pub mod paths;
 mod project;
+pub mod session;
 mod zipio;
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
 use std::io::Read;
@@ -18,9 +20,13 @@ use std::path::{Path, PathBuf};
 
 use crate::i18n::LocaleData;
 
-pub use localization::{canonical_identifiers, normalized_language, Localization};
+pub use localization::{normalized_language, Localization};
 pub use manifest::{now_timestamp, AppInfo, AppMeta, Manifest, Warning, DEFAULT_API_VERSION};
-pub use project::{CrappProject, Entry, ProjectError, TreeRow};
+pub use project::{CrappProject, Entry, TreeRow};
+
+/// The manifest file inside a bundled/read-only `.crapp` source directory. It
+/// is the archive prelude, never an archive entry.
+pub const SOURCE_MANIFEST_FILE: &str = "manifest.toml";
 
 pub const DEFAULT_ASSET_DIR: &str = "assets";
 pub const MAX_ENTRIES: usize = 4096;
@@ -264,6 +270,12 @@ pub fn is_crapp_path(path: &Path) -> bool {
         .is_some_and(|extension| extension.eq_ignore_ascii_case("crapp"))
 }
 
+/// Write container bytes atomically (temp file + rename). Exposed for callers
+/// that install a whole application file, such as `.cram` conversion.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), CrappError> {
+    zipio::write_atomic(path, bytes)
+}
+
 pub fn read_prelude(bytes: &[u8]) -> Result<(Manifest, usize, Vec<Warning>), CrappError> {
     if bytes.starts_with(b"\xEF\xBB\xBF") {
         return Err(CrappError::Bom);
@@ -357,6 +369,143 @@ pub fn load(path: &Path) -> Result<LoadedProject, CrappError> {
             .map(|issue| Warning(issue.message.clone())),
     );
     Ok(LoadedProject { project, warnings })
+}
+
+/// Parse manifest TOML text (the prelude or a source directory's
+/// `manifest.toml`) without touching a ZIP.
+pub fn parse_manifest_text(text: &str) -> Result<(Manifest, Vec<Warning>), CrappError> {
+    let table: toml::Table = toml::from_str(text).map_err(|error| {
+        let offset = error.span().map(|span| span.start).unwrap_or(0);
+        let (line, column) = line_column(text, offset);
+        CrappError::Toml {
+            offset,
+            line,
+            column,
+            detail: error.to_string(),
+        }
+    })?;
+    manifest::parse(table)
+}
+
+/// Load a `.crapp` source directory: `manifest.toml` is the manifest prelude
+/// (never an entry) and every other file becomes an archive entry. Used by the
+/// read-only bundled projects under `examples/crapp/`.
+pub fn load_project_dir(dir: &Path) -> Result<LoadedProject, CrappError> {
+    let manifest_path = dir.join(SOURCE_MANIFEST_FILE);
+    let text = fs::read_to_string(&manifest_path).map_err(|error| CrappError::Io {
+        path: manifest_path.clone(),
+        detail: error.to_string(),
+    })?;
+    let (manifest, mut warnings) = parse_manifest_text(&text)?;
+    let mut project = CrappProject {
+        manifest,
+        entries: BTreeMap::new(),
+    };
+    let mut total = 0u64;
+    read_source_dir(dir, "", &mut project, &mut total, &mut warnings)?;
+    let report = project.validate_loaded();
+    if let Some(issue) = report.first_error() {
+        return Err(CrappError::Validation {
+            detail: format!("{}: {}", issue.field, issue.message),
+        });
+    }
+    warnings.extend(
+        report
+            .warnings()
+            .map(|issue| Warning(issue.message.clone())),
+    );
+    Ok(LoadedProject { project, warnings })
+}
+
+fn read_source_dir(
+    root: &Path,
+    prefix: &str,
+    project: &mut CrappProject,
+    total: &mut u64,
+    warnings: &mut Vec<Warning>,
+) -> Result<(), CrappError> {
+    let dir = if prefix.is_empty() {
+        root.to_path_buf()
+    } else {
+        root.join(prefix)
+    };
+    let mut entries: Vec<_> = fs::read_dir(&dir)
+        .map_err(|error| CrappError::Io {
+            path: dir.clone(),
+            detail: error.to_string(),
+        })?
+        .flatten()
+        .collect();
+    entries.sort_by_key(|entry| entry.file_name());
+
+    for entry in entries {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            return Err(CrappError::InvalidPath {
+                path: entry.path().display().to_string(),
+                detail: "names must be valid UTF-8".to_string(),
+            });
+        };
+        if prefix.is_empty() && name == SOURCE_MANIFEST_FILE {
+            continue;
+        }
+        let relative = paths::join(prefix, name);
+        let file_type = entry.file_type().map_err(|error| CrappError::Io {
+            path: entry.path(),
+            detail: error.to_string(),
+        })?;
+        if file_type.is_symlink() {
+            return Err(CrappError::Symlink { path: relative });
+        }
+        if file_type.is_dir() {
+            paths::validate_entry_path(&relative, true).map_err(|error| {
+                CrappError::InvalidPath {
+                    path: relative.clone(),
+                    detail: error.0,
+                }
+            })?;
+            project.entries.insert(relative.clone(), Entry::Dir);
+            read_source_dir(root, &relative, project, total, warnings)?;
+        } else if file_type.is_file() {
+            paths::validate_entry_path(&relative, false).map_err(|error| {
+                CrappError::InvalidPath {
+                    path: relative.clone(),
+                    detail: error.0,
+                }
+            })?;
+            let metadata = entry.metadata().map_err(|error| CrappError::Io {
+                path: entry.path(),
+                detail: error.to_string(),
+            })?;
+            if metadata.len() > MAX_ENTRY_BYTES {
+                return Err(CrappError::Limit(format!(
+                    "'{relative}' is {} bytes; entries are limited to {MAX_ENTRY_BYTES} bytes",
+                    metadata.len()
+                )));
+            }
+            *total = total.saturating_add(metadata.len());
+            if *total > MAX_TOTAL_BYTES {
+                return Err(CrappError::Limit(format!(
+                    "the project exceeds the {MAX_TOTAL_BYTES}-byte total limit"
+                )));
+            }
+            let bytes = fs::read(entry.path()).map_err(|error| CrappError::Io {
+                path: entry.path(),
+                detail: error.to_string(),
+            })?;
+            project.entries.insert(relative, Entry::File(bytes));
+        } else {
+            warnings.push(Warning(format!(
+                "'{relative}' is not a regular file or folder and was skipped"
+            )));
+        }
+        if project.entries.len() > MAX_ENTRIES {
+            return Err(CrappError::Limit(format!(
+                "the project has more than {MAX_ENTRIES} entries"
+            )));
+        }
+    }
+    Ok(())
 }
 
 pub fn default_project(locale: &LocaleData) -> Result<CrappProject, CrappError> {

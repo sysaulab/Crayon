@@ -7,7 +7,7 @@ aliases = ["en"]
 # This file exists so a new locale can be created by copying a catalog and
 # translating its values.
 [app.menu]
-new_crapp = "New Application…"
+new_crapp = "New Project…"
 import_files = "Import Files…"
 [app.dialogs]
 filter_crapp = "Crayon Application"

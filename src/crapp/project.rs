@@ -381,6 +381,19 @@ impl CrappProject {
         }
     }
 
+    /// Replace an existing file entry's bytes. This is the only write path from
+    /// editor buffers back into the model.
+    pub fn set_file_bytes(&mut self, path: &str, bytes: Vec<u8>) -> Result<(), ProjectError> {
+        match self.entries.get_mut(path) {
+            Some(Entry::File(data)) => {
+                *data = bytes;
+                Ok(())
+            }
+            Some(Entry::Dir) => Err(ProjectError::NotAFile(path.to_string())),
+            None => Err(ProjectError::NotFound(path.to_string())),
+        }
+    }
+
     pub fn set_entry(&mut self, path: &str) -> Result<(), ProjectError> {
         if !self.is_file(path) {
             return Err(ProjectError::NotAFile(path.to_string()));

@@ -1,0 +1,173 @@
+-- version 2
+-- translate and og
+-- translate arc bue
+-- translate black sort
+-- translate blot plet
+-- translate bold fed
+-- translate break bryd
+-- translate circle cirkel
+-- translate clear ryd
+-- translate condensed kondenseret
+-- translate continue fortsæt
+-- translate cursor markør
+-- translate do gør
+-- translate dot prik
+-- translate down ned
+-- translate drawtext skrivtekst
+-- translate else ellers
+-- translate elseif ellershvis
+-- translate end slut
+-- translate expanded udvidet
+-- translate false falsk
+-- translate flip drej
+-- translate flipoff animationfra
+-- translate flipon animation
+-- translate floodfill fyld
+-- translate fps ips
+-- translate fullarc buefyldt
+-- translate fullcircle cirkelfyldt
+-- translate fullellipse ellipsefyldt
+-- translate fullpolygon polygonfyldt
+-- translate fullrectangle rektangelfyldt
+-- translate function funktion
+-- translate gp gamepad
+-- translate gpaxis gamepadakse
+-- translate gpconnected gamepadforbundet
+-- translate gpdown gamepadned
+-- translate gpup gamepadop
+-- translate heavy tung
+-- translate help hjælp
+-- translate if hvis
+-- translate in i
+-- translate italic kursiv
+-- translate key tast
+-- translate keydown tastned
+-- translate keyup tastop
+-- translate language sprog
+-- translate left venstre
+-- translate leftx venstrex
+-- translate lefty venstrey
+-- translate light let
+-- translate line linje
+-- translate local lokal
+-- translate loop løkke
+-- translate lthumb venstrestik
+-- translate medium mellem
+-- translate middle midten
+-- translate mouseclick musklik
+-- translate mousedown musned
+-- translate nil intet
+-- translate not ikke
+-- translate or eller
+-- translate playmusic spilmusik
+-- translate playnote spilnode
+-- translate playsound spillyd
+-- translate print udskriv
+-- translate rectangle rektangel
+-- translate regular almindelig
+-- translate repeat gentag
+-- translate return returner
+-- translate right højre
+-- translate rightx højrex
+-- translate righty højrey
+-- translate rthumb højrestik
+-- translate savepng gempng
+-- translate select vælg
+-- translate semibold halvfed
+-- translate setting indstilling
+-- translate space mellemrum
+-- translate then så
+-- translate thickness tykkelse
+-- translate thin tynd
+-- translate true sand
+-- translate underline understreget
+-- translate until indtil
+-- translate up op
+-- translate while mens
+
+-- =============================================================================
+-- Crayon-vejledning
+--
+-- En lille animeret scene til at lære sproget .crayon: et hus under solen, et
+-- træ og en firkantet bil, der kører hen over græsset.
+--
+-- Koordinater: siden er 1600 pixel bred og 1200 høj. (0, 0) er hjørnet ØVERST
+-- TIL VENSTRE. x vokser mod HØJRE og y vokser NEDAD, så y = 0 er himlen og
+-- y = 1200 er bunden af siden.
+--
+-- Et `.crayon`-program er en liste af kommandoer. Alt efter `--` på en linje er
+-- en kommentar og ignoreres. Prøv at ændre et tal og gå tilbage til tegningen
+-- (Esc-tasten) for at se, hvad der sker.
+-- =============================================================================
+
+-- `animation` tænder animationen. Tallet er, hvor mange billeder der tegnes
+-- pr. sekund. Uden det ville programmet tegne én gang og stoppe.
+animation 30
+
+-- Variabler husker værdier. Her sætter vi bilens startposition. Den ændres for
+-- hvert billede.
+car_x = -300      -- bilen starter uden for venstre kant
+
+-- `løkke ... slut` gentager alt derimellem, for altid. Sådan virker en
+-- animation: tegn et helt billede, lad `drej` vise det, og begynd så på det næste.
+løkke
+
+    -- `ryd` tømmer siden. Med en farve maler det hele himlen på én gang.
+    ryd lightskyblue
+
+    -- ── Solen ─────────────────────────────────────────────────────────
+    -- `pen` vælger den farve, alt efterfølgende tegnes med.
+    pen yellow
+    -- `cirkelfyldt cx cy r` tegner en FYLDT skive med centrum i (cx, cy).
+    cirkelfyldt 1400 120 80
+
+    -- ── Træet ─────────────────────────────────────────────────────────
+    pen sienna                          -- en brun farve til stammen
+    rektangelfyldt 220 700 60 240       -- stamme: x, y, bredde, højde
+    pen forestgreen                     -- en grøn farve til bladene
+    cirkelfyldt 250 640 90              -- tre bladklumper
+    cirkelfyldt 200 700 70
+    cirkelfyldt 300 700 70
+
+    -- ── Huset ─────────────────────────────────────────────────────────
+    pen white
+    rektangelfyldt 700 700 320 240      -- væggene
+    pen firebrick
+    -- `polygonfyldt x1 y1 x2 y2 ...` fylder en form gennem dens hjørnepunkter.
+    polygonfyldt 640 700 1080 700 850 560 -- et trekantet tag
+    pen saddlebrown
+    rektangelfyldt 820 820 80 120       -- døren
+    pen lightblue
+    rektangelfyldt 740 740 60 60        -- et vindue
+    rektangelfyldt 915 740 60 60        -- et vindue
+
+    -- ── Jorden ─────────────────────────────────────────────────────────
+    pen limegreen
+    rektangelfyldt 0 940 1600 260       -- græs nederst på siden
+
+    -- ── Den kørende bil ──────────────────────────────────────────────
+    -- Bilen består af nogle rektangler og to cirkler, alle placeret med `car_x`,
+    -- så `car_x` flytter hele bilen.
+    pen red
+    rektangelfyldt car_x 880 220 60            -- karrosseriet
+    rektangelfyldt (car_x + 30) 840 120 40     -- førerhuset
+    pen black
+    cirkelfyldt (car_x + 40) 940 30            -- forhjulet
+    cirkelfyldt (car_x + 180) 940 30           -- baghjulet
+
+    -- Flyt bilen mod højre, og sæt den tilbage til venstre, når den er kørt ud
+    -- af siden (siden er 1600 bred).
+    car_x = car_x + 6
+    hvis car_x > 1700
+        car_x = -300
+    slut
+
+    -- `skrivtekst` skriver én tekstlinje. Fordi `ryd` nulstillede tekstmarkøren,
+    -- bliver denne titel stående øverst til venstre i hvert billede.
+    pen darkblue
+    skrivtekst "Mit Crayon-hus" fed
+
+    -- `drej` er slutningen på billedet: vis det tegnede og vent på det næste.
+    -- Hver animationsløkke bør slutte med `drej`.
+    drej
+slut

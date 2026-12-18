@@ -115,21 +115,54 @@ expects the ZIP to start at byte 0.
 
 ## Editor
 
-The macOS editor has two surfaces sharing one model:
+The editor is cross-platform and lives on the back of the document window. It
+has two surfaces sharing one model:
 
-- **Project** lists entries by directory with a file/folder marker, file
-  sizes, and a marker for the `entry` and `icon` references. It creates
-  folders, imports files, renames, moves, deletes, and sets the icon. It does
-  not show any other per-file metadata.
-- **Application Details** is the only place manifest fields are edited. It
-  provides text fields, a tag token field, an author token field, entry/icon
-  pickers, read-only timestamps and API version, and the localization grid.
-  Save is disabled while a required field is invalid.
+- **Project** (left panel) lists entries by directory with a file/folder
+  marker, file sizes, and a marker for the `entry` and `icon` references. It
+  creates files and folders, imports files, renames, moves, deletes, and sets
+  the icon. Selecting a file loads it in the right-hand editor; each open file
+  keeps its own caret, scroll, and undo history. It does not show any other
+  per-file metadata.
+- **Application Details** is the only place manifest fields are edited. Select
+  it from the panel's Details tab: text fields for identity, tags/authors,
+  entry/icon pickers, read-only API version and timestamps, and the
+  localization default/supported language fields. TOML is never shown or typed.
 
-New Application creates `~/Documents/Crayon/untitled.crapp` (then
-`untitled-2.crapp`, …) with a `main.crayon` starter, and opens the editor.
-Renaming or moving an entry updates manifest references; deleting a
-referenced entry is blocked until the reference is cleared.
+New Project creates `~/Documents/Crayon/untitled.crapp` (then
+`untitled-2.crapp`, …) with a `main.crayon` starter and opens the editor.
+Renaming or moving an entry updates manifest references; deleting a referenced
+entry is blocked until the reference is cleared.
+
+ESC runs the manifest `entry` on the drawing front. Entries are materialized
+into a private run cache (`app_data_dir()/run/<hash>/`), so relative assets,
+`dofile`, and `require` work. `setting()` is keyed by the `.crapp` path.
+
+## Bundled project source directories
+
+Read-only bundled projects live under `examples/crapp/<stem>/`:
+
+```
+examples/crapp/hello/manifest.toml
+examples/crapp/hello/main.crayon
+examples/crapp/hello/assets/…
+```
+
+`manifest.toml` is the manifest prelude and is never an archive entry; every
+other file becomes an entry. The welcome screen lists these directories. Play
+runs one read-only; Edit copies it into `Documents/Crayon` as a real `.crapp`.
+
+Build a container from a source directory with:
+
+```sh
+crayon --pack-crapp examples/crapp/hello hello.crapp
+```
+
+## Legacy import
+
+`.cram` is import-only; see [CRAM.md](CRAM.md). Importing converts the archive
+to a `.crapp`, writes it into `Documents/Crayon`, and runs it.
+
 
 ## Inspecting a file
 

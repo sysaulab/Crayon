@@ -1,0 +1,184 @@
+-- version 2
+-- translate and und
+-- translate arc bogen
+-- translate backspace rücktaste
+-- translate black schwarz
+-- translate blot fleck
+-- translate bold fett
+-- translate break abbrechen
+-- translate circle kreis
+-- translate clear leeren
+-- translate condensed schmal
+-- translate continue weiter
+-- translate cursor mauszeiger
+-- translate ctrl strg
+-- translate do mache
+-- translate dot punkt
+-- translate down unten
+-- translate drawtext textschreiben
+-- translate else sonst
+-- translate elseif sonstwenn
+-- translate end ende
+-- translate enter eingabe
+-- translate escape esc
+-- translate expanded breit
+-- translate false falsch
+-- translate flip drehen
+-- translate flipoff animationaus
+-- translate flipon animationan
+-- translate floodfill flächefüllen
+-- translate for für
+-- translate fps ips
+-- translate fullarc gefüllterbogen
+-- translate fullcircle gefüllterkreis
+-- translate fullellipse gefüllteellipse
+-- translate fullpolygon gefülltesvieleck
+-- translate fullrectangle gefülltesrechteck
+-- translate function funktion
+-- translate gp gamepad
+-- translate gpaxis gamepadachse
+-- translate gpconnected gamepadverbunden
+-- translate gpdown gamepadgedrückt
+-- translate gpup gamepadlosgelassen
+-- translate heavy extrafett
+-- translate help hilfe
+-- translate if wenn
+-- translate italic kursiv
+-- translate key taste
+-- translate keydown tastegedrückt
+-- translate keyup tastelosgelassen
+-- translate language sprache
+-- translate left links
+-- translate leftx linksx
+-- translate lefty linksy
+-- translate light leicht
+-- translate line linie
+-- translate local lokal
+-- translate loop schleife
+-- translate lt triggerlinks
+-- translate lt2 triggerlinks2
+-- translate lthumb sticklinks
+-- translate medium mittel
+-- translate middle mitte
+-- translate mouseclick mausklick
+-- translate mousedown maustastegedrückt
+-- translate nil nichts
+-- translate not nicht
+-- translate or oder
+-- translate pen stift
+-- translate playmusic musikspielen
+-- translate playnote notespielen
+-- translate playsound tonspielen
+-- translate polygon vieleck
+-- translate print drucken
+-- translate rectangle rechteck
+-- translate regular regulär
+-- translate repeat wiederhole
+-- translate return zurück
+-- translate right rechts
+-- translate rightx rechtsx
+-- translate righty rechtsy
+-- translate rt triggerrechts
+-- translate rt2 triggerrechts2
+-- translate rthumb stickrechts
+-- translate savepng speichernpng
+-- translate select auswahl
+-- translate semibold halbfett
+-- translate setting einstellung
+-- translate shift umschalt
+-- translate space leertaste
+-- translate then dann
+-- translate thickness dicke
+-- translate thin dünn
+-- translate true wahr
+-- translate underline unterstrichen
+-- translate until bis
+-- translate up oben
+-- translate while solange
+
+-- =============================================================================
+-- Crayon-Tutorial
+--
+-- Eine kleine animierte Szene zum Lernen der .crayon-Sprache: ein Haus unter
+-- der Sonne, ein Baum und ein kantiges Auto, das über die Wiese fährt.
+--
+-- Koordinaten: Die Seite ist 1600 Pixel breit und 1200 hoch. (0, 0) ist die
+-- Ecke OBEN LINKS. x wächst nach RECHTS und y wächst nach UNTEN, also ist
+-- y = 0 der Himmel und y = 1200 der untere Rand.
+--
+-- Ein `.crayon`-Programm ist eine Liste von Befehlen. Alles nach `--` in einer
+-- Zeile ist ein Kommentar und wird ignoriert. Ändere eine Zahl und wechsle
+-- zurück zur Zeichnung (Taste Esc), um zu sehen, was passiert.
+-- =============================================================================
+
+-- `animationan` schaltet die Animation ein. Die Zahl ist, wie viele Bilder pro
+-- Sekunde gezeichnet werden. Ohne sie würde das Programm nur einmal zeichnen.
+animationan 30
+
+-- Variablen merken sich Werte. Hier legen wir die Startposition des Autos fest.
+-- Sie ändert sich in jedem Bild.
+car_x = -300      -- das Auto startet außerhalb des linken Rands
+
+-- `schleife ... ende` wiederholt alles dazwischen für immer. So läuft eine
+-- Animation: ein ganzes Bild zeichnen, mit `drehen` anzeigen, dann das nächste.
+schleife
+
+    -- `leeren` löscht die Seite. Mit einer Farbe malt es den ganzen Himmel auf einmal.
+    leeren lightskyblue
+
+    -- ── Die Sonne ──────────────────────────────────────────────────────
+    -- `stift` wählt die Farbe für alles, was danach gezeichnet wird.
+    stift yellow
+    -- `gefüllterkreis cx cy r` zeichnet eine GEFÜLLTE Scheibe um (cx, cy).
+    gefüllterkreis 1400 120 80
+
+    -- ── Der Baum ───────────────────────────────────────────────────────
+    stift sienna                          -- ein Braun für den Stamm
+    gefülltesrechteck 220 700 60 240      -- Stamm: x, y, Breite, Höhe
+    stift forestgreen                     -- ein Grün für die Blätter
+    gefüllterkreis 250 640 90             -- drei Blätterbüschel
+    gefüllterkreis 200 700 70
+    gefüllterkreis 300 700 70
+
+    -- ── Das Haus ───────────────────────────────────────────────────────
+    stift white
+    gefülltesrechteck 700 700 320 240    -- die Wände
+    stift firebrick
+    -- `gefülltesvieleck x1 y1 x2 y2 ...` füllt eine Form über ihre Eckpunkte.
+    gefülltesvieleck 640 700 1080 700 850 560 -- ein dreieckiges Dach
+    stift saddlebrown
+    gefülltesrechteck 820 820 80 120     -- die Tür
+    stift lightblue
+    gefülltesrechteck 740 740 60 60       -- ein Fenster
+    gefülltesrechteck 915 740 60 60       -- ein Fenster
+
+    -- ── Der Boden ──────────────────────────────────────────────────────
+    stift limegreen
+    gefülltesrechteck 0 940 1600 260      -- Gras am unteren Rand
+
+    -- ── Das fahrende Auto ──────────────────────────────────────────────
+    -- Das Auto besteht aus ein paar Rechtecken und zwei Kreisen, alle mit
+    -- `car_x` platziert, sodass `car_x` das ganze Auto bewegt.
+    stift red
+    gefülltesrechteck car_x 880 220 60           -- die Karosserie
+    gefülltesrechteck (car_x + 30) 840 120 40    -- die Kabine
+    stift black
+    gefüllterkreis (car_x + 40) 940 30           -- das Vorderrad
+    gefüllterkreis (car_x + 180) 940 30          -- das Hinterrad
+
+    -- Bewege das Auto nach rechts und setze es zurück nach links, sobald es
+    -- die Seite verlassen hat (die Seite ist 1600 breit).
+    car_x = car_x + 6
+    wenn car_x > 1700
+        car_x = -300
+    ende
+
+    -- `textschreiben` schreibt eine Textzeile. Da `leeren` den Textcursor
+    -- zurückgesetzt hat, bleibt dieser Titel oben links in jedem Bild.
+    stift darkblue
+    textschreiben "Mein Crayon-Haus" fett
+
+    -- `drehen` ist das Ende des Bildes: zeigt das Gezeichnete und wartet auf das
+    -- nächste Bild. Jede Animationsschleife sollte mit `drehen` enden.
+    drehen
+ende

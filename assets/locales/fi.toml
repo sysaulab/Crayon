@@ -163,7 +163,7 @@ others = "Muut"
 import_cram = "Tuo Cram…"
 export_cram = "Vie Cram-muodossa…"
 replace = "Korvaa…"
-new_crapp = "New Application…"
+new_crapp = "Uusi projekti…"
 import_files = "Import Files…"
 
 [app.find]

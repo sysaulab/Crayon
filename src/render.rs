@@ -642,6 +642,11 @@ pub struct State {
     /// True while the running chunk came from the editor buffer, so errors can
     /// be highlighted there.
     running_from_editor: bool,
+    /// Project member whose entry is running (project windows only).
+    running_member: Option<String>,
+    /// Language of the running entry (project windows only), so `tick_lua`
+    /// does not confuse the active editor file with the running script.
+    running_kind: Language,
     /// Telemetry overlay (measured/intended fps + draw ops/sec), toggled from
     /// the menu.
     pub telemetry: bool,
@@ -657,6 +662,16 @@ pub struct State {
     title_key: (String, bool),
     /// Last path used to enable/disable Rename/Delete in the File menu.
     file_actions_key: Option<Option<String>>,
+}
+
+/// A project to open in a new window. `key` is the `.crapp` path or bundled
+/// source directory used for settings and the run cache.
+#[derive(Clone)]
+pub struct ProjectSpec {
+    pub document: crate::crapp::CrappDocument,
+    pub key: String,
+    pub read_only: bool,
+    pub warnings: Vec<String>,
 }
 
 /// The absolute parent directory of a script file, used to resolve relative
@@ -688,6 +703,7 @@ impl State {
         gpu: Rc<GpuContext>,
         key: u64,
         file: Option<String>,
+        project: Option<ProjectSpec>,
         new_language: Option<Language>,
         paper_style: PaperStyle,
         locales: Arc<LocaleRegistry>,
@@ -746,6 +762,20 @@ impl State {
                 }
             });
         let mut editor = match (&file, startup_source) {
+            _ if project.is_some() => {
+                let mut editor =
+                    Editor::starter(output.clone(), locales.clone(), ui_locale.clone());
+                if let Some(project) = &project {
+                    editor.open_project(
+                        project.document.clone(),
+                        project.key.clone(),
+                        project.read_only,
+                        project.warnings.clone(),
+                        None,
+                    );
+                }
+                editor
+            }
             (Some(path), Some(source)) => Editor::new(
                 Some(path.clone()),
                 &source,
@@ -852,7 +882,11 @@ impl State {
             cfg::SCRIPT_WATCHDOG_INSTRUCTIONS,
         );
         watchdog.install(&lua).expect("lua watchdog setup");
-        let settings = Rc::new(RefCell::new(SettingsStore::load(file.as_deref())));
+        let settings_key = project
+            .as_ref()
+            .map(|project| project.key.clone())
+            .or_else(|| file.clone());
+        let settings = Rc::new(RefCell::new(SettingsStore::load(settings_key.as_deref())));
         if let Some(error) = settings.borrow_mut().take_error() {
             output.error(error);
         }
@@ -879,6 +913,7 @@ impl State {
             .get::<mlua::Table>("package")
             .and_then(|p| p.get::<String>("path"))
             .unwrap_or_default();
+        let initial_kind = editor.language();
         let mut state = Self {
             key,
             pointer: (0.0, 0.0),
@@ -918,6 +953,8 @@ impl State {
             pending: String::new(),
             output,
             running_from_editor: false,
+            running_member: None,
+            running_kind: initial_kind,
             telemetry: false,
             overlay_text: TextEngine::new(),
             fps_measured: 0.0,
@@ -936,7 +973,7 @@ impl State {
             quad_buffer,
         };
 
-        if file.is_some() && !start_back {
+        if (file.is_some() || project.is_some()) && !start_back {
             // A passed script runs immediately with the drawing side up. If it
             // does not compile, start on the editor with the error highlighted.
             if state.run_editor() {
@@ -1108,9 +1145,14 @@ impl State {
         self.window.request_redraw();
     }
 
-    /// Update the native title from the editor's file name and modified flag.
+    /// Update the native title from the document name and modified flag.
     pub fn sync_window_title(&mut self) {
-        let key = (self.editor.display_name(), self.editor.is_modified());
+        let name = self
+            .editor
+            .project()
+            .map(|project| project.display_name())
+            .unwrap_or_else(|| self.editor.display_name());
+        let key = (name, self.is_modified());
         if key != self.title_key {
             let title = format!("{}{} — Crayon", key.0, if key.1 { " *" } else { "" });
             self.window.set_title(&title);
@@ -1118,17 +1160,42 @@ impl State {
         }
     }
 
-    /// Enable Share/Export/Rename/Delete only for writable user scripts.
+    /// The active document differs from its saved form.
+    pub fn is_modified(&self) -> bool {
+        self.editor.is_modified()
+            || self
+                .editor
+                .project()
+                .is_some_and(|project| project.is_dirty())
+    }
+
+    /// Enable Share/Rename/Delete for writable user documents.
     pub fn sync_file_actions(&mut self) {
         let path = self.editor.path().map(str::to_string);
         if self.file_actions_key.as_ref() == Some(&path) {
             return;
         }
-        let can =
-            crate::file_ops::script_status(self.editor.path().map(std::path::Path::new)).is_user();
-        self.menu
-            .borrow_mut()
-            .set_document_actions_enabled(can, can, can, can);
+        let can = if self.editor.is_hosted() {
+            let project_path = self.editor.path().map(Path::new);
+            project_path.is_some_and(|path| {
+                crate::crapp::is_crapp_path(path)
+                    && crate::storage::scripts_dir()
+                        .is_some_and(|dir| crate::storage::is_within(&dir, path))
+            })
+        } else {
+            crate::file_ops::script_status(self.editor.path().map(Path::new)).is_user()
+        };
+        if self.editor.is_hosted() {
+            // Project files are renamed/deleted from the welcome screen (or the
+            // file manager); Share stays available for user projects.
+            self.menu
+                .borrow_mut()
+                .set_document_actions_enabled(false, false, can, false);
+        } else {
+            self.menu
+                .borrow_mut()
+                .set_document_actions_enabled(can, can, can, false);
+        }
         self.file_actions_key = Some(path);
     }
 
@@ -1140,6 +1207,10 @@ impl State {
 
     /// Close Rename first, then Find. Returns true when an overlay consumed Esc.
     pub fn editor_cancel_overlay(&mut self) -> bool {
+        if self.editor.cancel_project_overlay() {
+            self.window.request_redraw();
+            return true;
+        }
         if self.editor.close_rename() {
             self.window.request_redraw();
             return true;
@@ -1152,6 +1223,16 @@ impl State {
     }
 
     pub fn rename_from_menu(&mut self) -> bool {
+        if self.editor.is_hosted() {
+            if !self.editor_visible() {
+                self.show_back_now();
+            }
+            let _ = crate::storage::open_scripts_dir();
+            self.output
+                .line("Rename the .crapp file in the project folder.".to_string());
+            self.window.request_redraw();
+            return false;
+        }
         let status = crate::file_ops::script_status(self.editor.path().map(std::path::Path::new));
         if !status.is_user() {
             if !self.editor_visible() {
@@ -1241,6 +1322,21 @@ impl State {
     /// before returning the path to share. Cancel or a failed save returns None.
     #[cfg(target_os = "macos")]
     pub fn share_request(&mut self) -> Option<PathBuf> {
+        if self.editor.is_hosted() {
+            let path = self.editor.path().map(PathBuf::from)?;
+            let user = crate::storage::scripts_dir()
+                .is_some_and(|dir| crate::storage::is_within(&dir, &path));
+            if !user {
+                self.output.error(self.ui_locale.app_text("share.not_user"));
+                self.window.request_redraw();
+                return None;
+            }
+            if self.is_modified() && !self.save_project() {
+                self.window.request_redraw();
+                return None;
+            }
+            return Some(path);
+        }
         let status = crate::file_ops::script_status(self.editor.path().map(Path::new));
         if !status.is_user() {
             if !self.editor_visible() {
@@ -1279,20 +1375,161 @@ impl State {
         Some(path)
     }
 
-    /// Run the editor buffer on a fresh page with the current script's
-    /// settings. Returns false when the source does not compile.
+    /// Save every open project buffer into the `.crapp` container.
+    pub fn save_project(&mut self) -> bool {
+        if self.editor.is_read_only() {
+            let message = "This bundled project is read-only. Use Edit to make a copy.";
+            self.output.error(message.to_string());
+            self.editor.set_error(None, message.to_string());
+            self.window.request_redraw();
+            return false;
+        }
+        self.editor.commit_active_buffer();
+        let now = crate::crapp::now_timestamp();
+        let result = {
+            let Some(project) = self.editor.project_mut() else {
+                return false;
+            };
+            if let Err(error) = project.sync_buffers_into_entries() {
+                Err(error)
+            } else if let Some(path) = project.document.path.clone() {
+                project
+                    .document
+                    .save(&path, &now)
+                    .map_err(|error| error.to_string())
+            } else {
+                Err("the project has no file path; use Save As".to_string())
+            }
+        };
+        match result {
+            Ok(()) => {
+                self.editor.mark_project_saved();
+                self.sync_window_title();
+                self.window.request_redraw();
+                true
+            }
+            Err(error) => {
+                self.output.error(error.clone());
+                self.editor.set_error(None, error);
+                self.window.request_redraw();
+                false
+            }
+        }
+    }
+
+    /// Save the project to a new `.crapp` path and switch the window to it.
+    pub fn save_project_as(&mut self, path: String) -> bool {
+        if self.editor.is_read_only() {
+            return self.save_project();
+        }
+        self.editor.commit_active_buffer();
+        let now = crate::crapp::now_timestamp();
+        let result = {
+            let Some(project) = self.editor.project_mut() else {
+                return false;
+            };
+            if let Err(error) = project.sync_buffers_into_entries() {
+                Err(error)
+            } else {
+                match project.document.bytes_for_save(&now) {
+                    Err(error) => Err(error.to_string()),
+                    Ok(bytes) => match crate::crapp::write_atomic(Path::new(&path), &bytes) {
+                        Err(error) => Err(error.to_string()),
+                        Ok(()) => {
+                            project.document.path = Some(PathBuf::from(&path));
+                            project.document.dirty = false;
+                            project.key = path.clone();
+                            Ok(())
+                        }
+                    },
+                }
+            }
+        };
+        match result {
+            Ok(()) => {
+                self.editor.set_project_key(path);
+                self.editor.mark_project_saved();
+                self.sync_window_title();
+                self.window.request_redraw();
+                true
+            }
+            Err(error) => {
+                self.output.error(error.clone());
+                self.editor.set_error(None, error);
+                self.window.request_redraw();
+                false
+            }
+        }
+    }
+
+    /// Run the project entry (or a loose script) on a fresh page with the
+    /// current script's settings. Returns false when the source does not
+    /// compile or the project cannot be materialized.
     pub fn run_editor(&mut self) -> bool {
         self.stop_script();
         self.editor.clear_error();
         self.running_from_editor = true;
-        let source = self.editor.source();
-        let path = self.editor.path().map(str::to_string);
-        *self.script_dir.borrow_mut() = script_dir(path.as_deref());
-        let mut settings = SettingsStore::load(path.as_deref());
-        if let Some(error) = settings.take_error() {
-            self.output.error(error);
+        self.running_member = None;
+
+        let source;
+        let name;
+        let language;
+        let from_project;
+
+        if self.editor.is_hosted() {
+            self.editor.commit_active_buffer();
+            let key = self.editor.path().map(str::to_string).unwrap_or_default();
+            let prepared = (|| -> Result<(String, String, PathBuf), String> {
+                let Some(project) = self.editor.project_mut() else {
+                    return Err("the project is not open".to_string());
+                };
+                project.sync_buffers_into_entries()?;
+                let report = project.document.project.validate_loaded();
+                if let Some(issue) = report.first_error() {
+                    return Err(format!("{}: {}", issue.field, issue.message));
+                }
+                let entry = project.entry().to_string();
+                let text = project.member_text(&entry)?;
+                let dir = crate::project_run::run_dir(&key)
+                    .ok_or_else(|| "no private data directory is available".to_string())?;
+                let materialized =
+                    crate::project_run::materialize(&project.document.project, &dir)?;
+                Ok((entry, text, materialized.entry))
+            })();
+            let (entry, text, entry_path) = match prepared {
+                Ok(value) => value,
+                Err(error) => {
+                    self.output.error(error.clone());
+                    self.editor.set_error(None, error);
+                    return false;
+                }
+            };
+            source = text;
+            name = entry.clone();
+            language = Language::from_path(Some(&entry));
+            self.running_member = Some(entry);
+            self.running_kind = language;
+            *self.script_dir.borrow_mut() = entry_path.parent().map(Path::to_path_buf);
+            let mut settings = SettingsStore::load(Some(&key));
+            if let Some(error) = settings.take_error() {
+                self.output.error(error);
+            }
+            *self.settings.borrow_mut() = settings;
+            from_project = true;
+        } else {
+            source = self.editor.source();
+            let path = self.editor.path().map(str::to_string);
+            *self.script_dir.borrow_mut() = script_dir(path.as_deref());
+            let mut settings = SettingsStore::load(path.as_deref());
+            if let Some(error) = settings.take_error() {
+                self.output.error(error);
+            }
+            *self.settings.borrow_mut() = settings;
+            name = path.unwrap_or_else(|| self.editor.untitled_name());
+            language = self.editor.language();
+            self.running_kind = language;
+            from_project = false;
         }
-        *self.settings.borrow_mut() = settings;
 
         self.pages
             .borrow_mut()
@@ -1310,7 +1547,8 @@ impl State {
         // A sandboxed macOS build gets access to a Finder-opened script's file
         // only. Ask once for its folder (and remember the grant) so `require`,
         // `dofile`, and relative asset paths can read files beside the script.
-        {
+        // Project runs use the private cache, which needs no grant.
+        if !from_project {
             let dir = self.script_dir.borrow().clone();
             if let Some(dir) = dir {
                 let dir_text = dir.display().to_string();
@@ -1326,10 +1564,9 @@ impl State {
                 }
             }
         }
-        let name = path.unwrap_or_else(|| self.editor.untitled_name());
         let chunk_name = format!("@{name}");
         self.variable_names.clear();
-        let result = if self.editor.language().is_crayon() {
+        let result = if language.is_crayon() {
             match crate::crayon_lang::transpile(&source, &self.locales, None) {
                 Ok(crate::crayon_lang::Transpiled {
                     lua,
@@ -1410,6 +1647,15 @@ impl State {
         self.window.request_redraw();
     }
 
+    /// Stop a running project/script and show its editor.
+    pub fn pause_for_edit(&mut self) {
+        if !self.back_visible {
+            self.halt_script();
+            self.audio.stop_all();
+        }
+        self.show_back_now();
+    }
+
     /// Surface a Lua error on the editor, highlighting its line, and flip the
     /// page to the editor. Scripts started elsewhere (piped stdin) only report
     /// to their output sink.
@@ -1471,6 +1717,10 @@ impl State {
         if !self.running_from_editor {
             return;
         }
+        if let Some(member) = self.running_member.clone() {
+            self.editor.activate_member(&member);
+            self.sync_insert_context();
+        }
         self.editor.set_error(line, message);
         self.editor.mark_dirty();
         let focused = self.input.focused.get();
@@ -1496,6 +1746,10 @@ impl State {
         self.output.error(message.clone());
         if !self.running_from_editor {
             return;
+        }
+        if let Some(member) = self.running_member.clone() {
+            self.editor.activate_member(&member);
+            self.sync_insert_context();
         }
         self.editor.set_error(Some(error.line), message);
         self.editor.mark_dirty();
@@ -1554,6 +1808,16 @@ impl State {
         }
         self.editor.set_focused(true);
         self.window.request_redraw();
+    }
+
+    /// Re-run the project/script and show the drawing, or stay on the editor
+    /// when it does not compile.
+    pub fn run_now(&mut self) {
+        if self.run_editor() {
+            self.show_front_now();
+        } else {
+            self.show_back_now();
+        }
     }
 
     fn show_front_now(&mut self) {
@@ -1622,6 +1886,11 @@ impl State {
 
     pub fn editor_event(&mut self, event: &winit::event::WindowEvent) -> bool {
         let changed = self.editor.handle_event(event);
+        if self.editor.take_host_save_as_request() {
+            self.save_project_dialog();
+        } else if self.editor.take_host_save_request() {
+            self.save_project();
+        }
         if changed {
             self.sync_insert_context();
         }
@@ -1639,19 +1908,23 @@ impl State {
     }
 
     pub fn editor_mouse_press(&mut self, x: f32, y: f32) -> bool {
-        self.editor.mouse_pressed(x, y)
+        let changed = self.editor.mouse_pressed(x, y);
+        if changed {
+            self.sync_insert_context();
+        }
+        changed
     }
 
     pub fn editor_mouse_release(&mut self) -> bool {
         self.editor.mouse_released()
     }
 
-    pub fn editor_wheel_lines(&mut self, lines: f32, pointer_y: f32) -> bool {
-        self.editor.wheel_lines_at(lines, pointer_y)
+    pub fn editor_wheel_lines(&mut self, lines: f32, pointer_x: f32, pointer_y: f32) -> bool {
+        self.editor.wheel_lines_at(lines, pointer_x, pointer_y)
     }
 
-    pub fn editor_wheel_pixels(&mut self, dy: f32, pointer_y: f32) -> bool {
-        self.editor.wheel_pixels_at(dy, pointer_y)
+    pub fn editor_wheel_pixels(&mut self, dy: f32, pointer_x: f32, pointer_y: f32) -> bool {
+        self.editor.wheel_pixels_at(dy, pointer_x, pointer_y)
     }
 
     /// Apply a window resize to the surface and the editor page.
@@ -1669,7 +1942,7 @@ impl State {
 
     /// Ask to save unsaved edits. Returns false when the action should abort.
     pub fn confirm_discard(&mut self) -> bool {
-        if !self.editor.is_modified() {
+        if !self.is_modified() {
             return true;
         }
         let answer = rfd::MessageDialog::new()
@@ -1682,7 +1955,9 @@ impl State {
             .show();
         match answer {
             rfd::MessageDialogResult::Yes => {
-                if self.editor.path().is_some() {
+                if self.editor.is_hosted() {
+                    self.save_project()
+                } else if self.editor.path().is_some() {
                     self.editor.save()
                 } else {
                     self.save_dialog()
@@ -1694,7 +1969,9 @@ impl State {
     }
 
     pub fn save_from_menu(&mut self) {
-        if self.editor.path().is_some() {
+        if self.editor.is_hosted() {
+            self.save_project();
+        } else if self.editor.path().is_some() {
             self.editor.save();
         } else {
             self.save_dialog();
@@ -1705,7 +1982,11 @@ impl State {
     }
 
     pub fn save_as_from_menu(&mut self) {
-        self.save_dialog();
+        if self.editor.is_hosted() {
+            self.save_project_dialog();
+        } else {
+            self.save_dialog();
+        }
         self.sync_window_title();
         self.window.request_redraw();
     }
@@ -1821,6 +2102,26 @@ impl State {
         false
     }
 
+    fn save_project_dialog(&mut self) -> bool {
+        let mut dialog = rfd::FileDialog::new()
+            .set_title(self.ui_locale.app_text("dialogs.save_title"))
+            .set_file_name(self.editor.suggested_file_name())
+            .add_filter(self.ui_locale.app_text("dialogs.filter_crapp"), &["crapp"]);
+        if let Ok(dir) = crate::storage::ensure_scripts_dir() {
+            dialog = dialog.set_directory(dir);
+        }
+        let Some(mut path) = dialog
+            .save_file()
+            .and_then(|p| p.to_str().map(str::to_string))
+        else {
+            return false;
+        };
+        if !crate::crapp::is_crapp_path(Path::new(&path)) {
+            path.push_str(".crapp");
+        }
+        self.save_project_as(path)
+    }
+
     pub fn start_chunk(
         &mut self,
         src: &str,
@@ -1879,7 +2180,7 @@ impl State {
         let Some(t) = self.active_thread.take() else {
             return;
         };
-        let kind = if self.editor.language().is_crayon() {
+        let kind = if self.running_kind.is_crayon() {
             ScriptKind::Crayon
         } else {
             ScriptKind::Lua
@@ -1976,7 +2277,7 @@ impl State {
         for handle in handles {
             let callback = self.menu.borrow().callback(&self.lua, handle);
             if let Some(callback) = callback {
-                let kind = if self.editor.language().is_crayon() {
+                let kind = if self.running_kind.is_crayon() {
                     ScriptKind::Crayon
                 } else {
                     ScriptKind::Lua

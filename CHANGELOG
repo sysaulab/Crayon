@@ -22,4 +22,9 @@ Version 1.2.0
 	- Added Chinese, Japanese, and Korean support through embedded Noto Sans SC/JP/KR fallback fonts in the drawing API, editor, and UI windows.
 	- Added examples/games/Emoji.lua, an interactive color-emoji showcase.
 	- Added copy functionality to error panel in the editor
-	- Added the .crapp application container and a macOS application editor, with a manifest prelude and a structured project/details UI.
+	- Added the .crapp application container and a cross-platform project editor, with a manifest prelude and a structured project/details UI.
+	- .crapp is now the first-class project format on macOS, Windows, and Linux: project tree on the left, current file or Application Details on the right, and ESC runs the manifest entry from a private run cache.
+	- The welcome screen is a kids-friendly List of Projects drawn on the paper background, with Play/Edit/Share/Delete and read-only bundled projects from examples/crapp/<stem>/.
+	- .cram is import-only: importing converts it to a .crapp in Documents/Crayon and runs it. Export and .cram sharing were removed.
+	- Loose .crayon/.lua files remain runnable from the CLI, a pipe, or Finder, but the welcome screen and Open dialog are project-first.
+	- Added --pack-crapp to build a container from an examples/crapp/<stem>/ source directory.

@@ -124,11 +124,21 @@ def main() -> None:
             <RegistryValue Root="HKCR" Key="Crayon.Program\\DefaultIcon" Type="string" Value="[INSTALLDIR]crayon.ico,0" />
             <RegistryValue Root="HKCR" Key="Crayon.Program\\shell" Type="string" Value="open" />
             <RegistryValue Root="HKCR" Key="Crayon.Program\\shell\\open\\command" Type="string" Value="&quot;[INSTALLDIR]crayon.exe&quot; &quot;%1&quot;" />
+          </Component>
+          <Component Id="CrappAssociation" Guid="{guid_for('CrappAssociation')}">
+            <RegistryValue Root="HKCR" Key=".crapp" Type="string" Value="Crayon.Application" KeyPath="yes" />
+            <RegistryValue Root="HKCR" Key=".crapp" Name="Content Type" Type="string" Value="application/x-crayon-crapp" />
+            <RegistryValue Root="HKCR" Key=".crapp" Name="PerceivedType" Type="string" Value="document" />
+            <RegistryValue Root="HKCR" Key="Crayon.Application" Type="string" Value="Crayon Application" />
+            <RegistryValue Root="HKCR" Key="Crayon.Application\\DefaultIcon" Type="string" Value="[INSTALLDIR]crayon.ico,0" />
+            <RegistryValue Root="HKCR" Key="Crayon.Application\\shell" Type="string" Value="open" />
+            <RegistryValue Root="HKCR" Key="Crayon.Application\\shell\\open\\command" Type="string" Value="&quot;[INSTALLDIR]crayon.exe&quot; &quot;%1&quot;" />
           </Component>"""
     association_components = [
         "IconFile",
         "CrayonScriptAssociation",
         "CramAssociation",
+        "CrappAssociation",
     ]
     feature_refs = "\n".join(
         f'<ComponentRef Id="{component}" />'

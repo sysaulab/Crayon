@@ -17,14 +17,14 @@ Created by **Sylvain Saucier**.
 - **`.crayon`** — a punctuation-light language for kids, transpiled to Lua and
   run in a restricted environment (`io`, `os`, `load`, `dofile`, `require`, and
   friends are unavailable); `.lua` scripts keep the full standard library.
-- **`.cram` projects** — export a script and its `<stem>.*` assets as one flat
-  zip, and import it into `Documents/Crayon`. Imports reject folders, `..`,
-  links, and unsafe names, and ask before replacing existing files or keeping
-  both under a new name.
-- **`.crapp` applications** — a manifest-prelude container and a macOS
-  application editor: a project list for files/folders and a structured form
-  for identity, entry/icon, tags, authors, and language aliases. Manifest
-  bytes are never shown as TOML.
+- **`.crapp` projects** — the first-class, cross-platform application format:
+  a manifest-prelude container with a project tree, a structured Application
+  Details form, and a runnable entry script. The editor shows files/assets on
+  the left and the current file (or form) on the right; ESC runs the manifest
+  entry. Manifest bytes are never shown as TOML.
+- **Legacy `.cram` import** — `.cram` archives are import-only. Importing one
+  converts it into a `.crapp` in `Documents/Crayon` and runs it; exporting
+  `.cram` has been removed.
 - **Flipbook animation** — double-buffered frames with `flipon(fps)` and
   `flip()`.
 - **X11 colors and hex** — every X11 color name plus `#RGB`/`#RRGGBB`, from one
@@ -73,12 +73,13 @@ Created by **Sylvain Saucier**.
 
 ```sh
 cargo build
-cargo run                      # open the editor on the back of the page
+cargo run                      # open the project-list welcome
 cargo run -- f1.lua            # run a Lua script
 cargo run --release -- f1.lua  # smoother frame rate
 cargo run -- my_drawing.crayon # run the kid-friendly language
-cargo run -- my_project.cram   # import a Cram project, then run its script
-cargo run -- my_app.crapp      # open the .crapp application editor (macOS)
+cargo run -- my_project.cram   # convert a legacy .cram, then run it
+cargo run -- my_app.crapp      # open and run a .crapp project
+cargo run -- --pack-crapp examples/crapp/hello /tmp/hello.crapp  # build a project container
 cargo run -- --crayon-to-lua my_drawing.crayon my_drawing.lua  # transpile only
 cargo run -- --paper parchment my_drawing.lua  # warm, visibly textured paper
 cargo run -- --paper none my_drawing.lua       # plain white, no texture
@@ -112,7 +113,7 @@ The bundle declares `.crayon`, `.cram`, and `.crapp` documents and gives all
 three the Crayon app icon in Finder.
 
 On Windows, `./package_windows.sh` builds `dist/Crayon-<version>.msi`; the
-installer registers `.crayon` and `.cram` with Crayon, installs `crayon.ico`,
+installer registers `.crayon`, `.cram`, and `.crapp` with Crayon, installs `crayon.ico`,
 and uses it for both file types. On Linux, `./build_linux.sh` stages
 `dist/linux-<arch>/` (binary, examples, `.desktop`, shared-mime-info XML, and
 the app icon) plus a `.tar.gz`; copy that tree into a prefix and refresh
@@ -155,29 +156,28 @@ changing it.
 Use `cargo run -- --help` for the full command-line reference.
 
 Each document lives in its own window, and each window is one sheet of paper:
-the front is the drawing, the back is an editor for that window's script. ESC
+the front is the running project, the back is the project editor (file tree on the left, the current file or Application Details on the right). ESC
 flips the page around its vertical centre with a 3D turn. Leaving the editor
 runs the buffer on a fresh page, so the drawing appears on the front.
 
-- With no script, Crayon opens a resizable welcome window with New Crayon,
-  New Lua, Open…, Settings, and **Open in Finder** (Open Folder on Windows and
-  Linux), which shows the user scripts folder, plus two columns: **Your
-  scripts** from `Documents/Crayon` and **Included** (bundled games, the
-  tutorial, and the Lua API Reference). On macOS, writable user-script rows
-  have a share icon that opens the system share sheet with a `.cram` archive of
-  the project. Included scripts run
-  read-only; editing one copies it and its `<name>.*` assets into
-  `Documents/Crayon` before the editor switches to the copy.
-- **New Crayon** and **New Lua** create a unique file in the app's
+- With no file, Crayon opens a kids-friendly **List of Projects** drawn on the
+  paper background: **New Project**, **Open**, **Settings**, and **Open
+  Folder**, followed by **My projects** (`Documents/Crayon/*.crapp`),
+  **Included projects** (read-only sources under `examples/crapp/<stem>/`), and
+  **Learn** (Tutorial and Manual). Selecting a project shows its details and
+  Play / Edit / Share / Delete actions. Play runs a bundled project read-only;
+  Edit copies it into `Documents/Crayon` and opens the copy.
+- **New Project** creates a unique `untitled*.crapp` in the app's
   `Documents/Crayon` folder (`~/Documents/Crayon`; the container's Documents
-  folder in the App Sandbox) and open it in the editor, so the document already
-  has a path before you save. Crayon's own data lives in
-  `~/Library/Application Support/Crayon`.
+  folder in the App Sandbox) and opens its project editor. Crayon's own data
+  lives in `~/Library/Application Support/Crayon`.
 - A script passed on the command line runs immediately in its window and starts
   on the drawing front; ESC edits that script.
-- **New Crayon** (Cmd/Ctrl+N), **New Lua** (Shift+Cmd/Ctrl+N), **Open…**
-  (Cmd/Ctrl+O), and double-clicked documents each open a new window. Opening a
-  file that is already open focuses that window instead.
+- **New Project** (Cmd/Ctrl+N), **Open…** (Cmd/Ctrl+O), Import Cram, and
+  double-clicked `.crapp`/`.cram` documents each open a new window. Opening a
+  project that is already open focuses that window instead. Loose `.crayon` and
+  `.lua` files remain runnable from the command line, a pipe, or Finder as a
+  compatibility path, but the welcome screen and Open dialog list projects.
 - Only the focused window runs. Unfocused windows freeze on their last frame
   and their audio stops until you return. Script-created menus follow the
   focused window. Settings can keep every window running while Crayon is the
@@ -220,51 +220,46 @@ runs the buffer on a fresh page, so the drawing appears on the front.
   `.crayon` snippets use the script's custom keywords and commands; `.lua`
   snippets are canonical. Block templates place the caret inside.
   Insertions replace any selection and undo in one step.
-- **Save** and **Save As…** target the focused window. **Export Cram…**
-  writes the script and its `<script>.*` assets into one `.cram` archive.
-  **Import Cram…** unpacks a `.cram` into `Documents/Crayon` and opens its
-  script; if a file name already exists, the dialog offers Replace, Keep Both
-  (the imported project is renamed and references can be rewritten), or
-  Cancel. Both commands are available from the File menu and the tray, and
-  `.cram` files open through the same path. **Share…** (macOS)
-  opens the system share sheet for a writable user script, sending a `.cram`
-  archive of the script and its `<script>.*` assets; if the buffer has unsaved
-  edits it asks to save first. **Rename…** opens a
-  docked prompt with the current file name selected (Enter renames, Esc
-  cancels); changing `.crayon`/`.lua` switches the editor language. **Delete…**
-  confirms, removes the script and its `<script>.*` assets, and closes the
-  window. These commands only apply to writable scripts in `Documents/Crayon`
-  and are disabled otherwise; Rename leaves asset files in place, and Delete
-  keeps exported `.cram` archives. **Close Window**
+- **Save** and **Save As…** write the whole `.crapp` container (every open
+  file buffer). **Import Cram…** converts a legacy `.cram` into a `.crapp` in
+  `Documents/Crayon` and runs it; on a name collision the dialog offers
+  Replace, Keep Both (`<stem>-2.crapp`), or Cancel. Import is the only `.cram`
+  operation; export and `.cram` sharing were removed. **Share…** (macOS) opens
+  the system share sheet for a writable user project; if it has unsaved edits
+  it asks to save first. **Rename…** and **Delete…** apply to the project file
+  in `Documents/Crayon` and are disabled for bundled projects. **Close Window**
   (Cmd/Ctrl+W) offers to save that window if it has unsaved edits, then closes
   it. On macOS the app stays running with no windows (the Dock icon, New, or
   Open reopens one); on other platforms closing the last window quits.
   **Quit** (Cmd+Q) asks about every modified window in turn and aborts on
   Cancel.
-- If a run fails, that window flips back to its editor, the offending line is
-  tinted red, and the explanation appears in a full-size panel below that line.
-  Errors without a source line appear in a bottom panel.
+- If a run fails, that window flips back to its editor, the offending entry
+  file is opened, the line is tinted red, and the explanation appears in a
+  full-size panel below it. Errors without a source line appear in a bottom
+  panel.
 - ESC is reserved for the flip and is not delivered to scripts.
 
-## Sharing a project (`.cram`)
+## Projects (`.crapp`)
 
-A `.cram` (CRayon ProgrAM) is a flat zip holding one script and the files whose
-names start with `<script_stem>.` (`trail.lua`, `trail.mid`, `trail.gui.lua`).
-Export from **File > Export Cram…**; import with **File > Import Cram…**,
-**File > Open…**, or by opening the `.cram` from Finder, Explorer, or a file
-manager. The archive comment holds a NUL-terminated description (the script
-name) so a renamed archive can still be understood.
+A `.crapp` is a self-contained application: a TOML manifest prelude, a
+terminator byte, and a ZIP of the project's files. The editor shows the
+project tree on the left and the current file (or **Application Details** form)
+on the right. The manifest `entry` runs on the drawing front; assets,
+`dofile`, and `require` resolve from a private extracted run cache.
 
-Imports are deliberately strict: folders, nested paths, `..`, links, duplicate
-names, encrypted entries, and names that are unsafe on any supported platform
-are rejected before anything is written. All files are staged inside
-`Documents/Crayon` and committed together, with rollback on failure. On a name
-collision the app asks: **Replace** (existing files are backed up during the
-commit), **Keep Both** (the imported project becomes `<stem>-2`, and its scripts
-can have references rewritten to the new names), or **Cancel**. A file open in
-another window is never replaced.
+Bundled projects are read-only source directories under
+`examples/crapp/<stem>/`: `manifest.toml` is the manifest and every other file
+becomes an archive entry. **Play** runs one directly; **Edit** copies it into
+`Documents/Crayon` as a real `.crapp`. Build a container with:
 
-The format is documented in [docs/CRAM.md](docs/CRAM.md).
+```sh
+cargo run -- --pack-crapp examples/crapp/hello hello.crapp
+```
+
+Legacy `.cram` files are import-only: **File > Import Cram…**, opening one from
+Finder/Explorer, or passing it on the command line converts it to a `.crapp`
+and runs it. The format is documented in [docs/CRAM.md](docs/CRAM.md); the
+container and project directory format in [docs/CRAPP.md](docs/CRAPP.md).
 
 Piped stdin still runs commands quietly without opening an editor. On macOS,
 closing the last window leaves the app running (Cmd+Q quits). Scripts can also
@@ -314,7 +309,7 @@ end
 - [API.md](docs/API.md) — the complete Lua API (drawing, colors, pages, input,
   audio, gamepad)
 - [CRAYONLANG.md](docs/CRAYONLANG.md) — the `.crayon` language
-- [CRAM.md](docs/CRAM.md) — the `.cram` project interchange format
+- [CRAM.md](docs/CRAM.md) — legacy `.cram` import (converted to `.crapp`)
 - [LOCALIZATION.md](docs/LOCALIZATION.md) — app and `.crayon` locales
 - `help()` or `help("dot")` from a running script
 
@@ -391,7 +386,7 @@ is rejected with a suggestion, while untranslated concepts stay English.
 embedded as app UI translations and as the source the editor uses to generate
 translate blocks.
 
-- New Crayon documents and the localized tutorials get `-- version 2` and the
+- New Project starters and the localized tutorials get `-- version 2` and the
   complete vocabulary block for the app language.
 - Lua (`.lua`) recognizes only `-- version`; `-- translate`/`-- locale` are
   ordinary comments. `.lua` stays English-only for code words.

@@ -252,6 +252,122 @@ fn comment_text(comment: &[u8]) -> Option<String> {
     (!text.is_empty()).then(|| text.to_string())
 }
 
+/// Convert a `.cram` archive into an in-memory `.crapp` project. Import is the
+/// only supported `.cram` operation; no temporary files are written.
+pub fn import_to_project(
+    input: &Path,
+    locale: &LocaleData,
+) -> Result<crate::crapp::CrappProject, CramError> {
+    let meta = inspect(input)?;
+    let entries = read_entries(input, &meta)?;
+    let stem = input
+        .file_stem()
+        .and_then(|value| value.to_str())
+        .map(str::to_string)
+        .unwrap_or_else(|| storage::split_script_name(&meta.entry).0);
+    let now = crate::crapp::now_timestamp();
+    let description = fill(
+        &locale.app_text("crapp.import_description"),
+        &[("name", &stem)],
+    );
+    let manifest = crate::crapp::Manifest {
+        api_version: crate::crapp::DEFAULT_API_VERSION,
+        app: crate::crapp::AppInfo {
+            id: derive_app_id(&stem),
+            name: stem.clone(),
+            version: "0.1.0".to_string(),
+            description,
+            unknown: Default::default(),
+        },
+        meta: crate::crapp::AppMeta {
+            license: None,
+            tags: Vec::new(),
+            authors: Vec::new(),
+            created: now.clone(),
+            modified: now,
+            entry: meta.entry.clone(),
+            icon: None,
+            min_host: None,
+            unknown: Default::default(),
+        },
+        localization: None,
+        unknown: Default::default(),
+    };
+    let mut project = crate::crapp::CrappProject::new(manifest);
+    for (name, bytes) in entries {
+        project
+            .import_file("", &name, bytes)
+            .map_err(|error| CramError::ImportFailed(error.to_string()))?;
+    }
+    // Pick a raster image as the application icon when one is available.
+    if let Some(icon) = project
+        .entries
+        .iter()
+        .filter(|(path, entry)| {
+            matches!(entry, crate::crapp::Entry::File(_))
+                && crate::crapp::paths::is_image_path(path)
+                && !path.to_ascii_lowercase().ends_with(".svg")
+        })
+        .map(|(path, _)| path.clone())
+        .next()
+    {
+        let _ = project.set_icon(&icon);
+    }
+    let report = project.validate();
+    if let Some(issue) = report.first_error() {
+        return Err(CramError::ImportFailed(format!(
+            "{}: {}",
+            issue.field, issue.message
+        )));
+    }
+    Ok(project)
+}
+
+fn read_entries(input: &Path, meta: &CramArchiveMeta) -> Result<Vec<(String, Vec<u8>)>, CramError> {
+    let file = File::open(input).map_err(CramError::io)?;
+    let mut archive =
+        ZipArchive::new(file).map_err(|error| CramError::NotZip(error.to_string()))?;
+    let mut out = Vec::new();
+    let mut total = 0u64;
+    for name in std::iter::once(&meta.entry).chain(meta.asset_names.iter()) {
+        let mut entry = archive
+            .by_name(name)
+            .map_err(|error| CramError::NotZip(error.to_string()))?;
+        if entry.size() > crate::crapp::MAX_ENTRY_BYTES {
+            return Err(CramError::TooLarge);
+        }
+        total = total.saturating_add(entry.size());
+        if total > crate::crapp::MAX_TOTAL_BYTES {
+            return Err(CramError::TooLarge);
+        }
+        let mut bytes = Vec::with_capacity(entry.size() as usize);
+        entry.read_to_end(&mut bytes).map_err(CramError::io)?;
+        out.push((name.clone(), bytes));
+    }
+    Ok(out)
+}
+
+/// A stable, valid application identifier derived from the archive stem.
+fn derive_app_id(stem: &str) -> String {
+    let mut slug = String::new();
+    for ch in stem.chars() {
+        if ch.is_ascii_alphanumeric() {
+            slug.push(ch.to_ascii_lowercase());
+        } else if !slug.ends_with('-') {
+            slug.push('-');
+        }
+    }
+    let slug = slug.trim_matches('-');
+    if slug.is_empty() {
+        format!(
+            "com.example.app-{:016x}",
+            crate::hash::fnv1a64(stem.as_bytes())
+        )
+    } else {
+        format!("com.example.{slug}")
+    }
+}
+
 /// Read and validate the central directory without extracting anything.
 pub fn inspect(input: &Path) -> Result<CramArchiveMeta, CramError> {
     let file = File::open(input).map_err(CramError::io)?;
@@ -891,6 +1007,31 @@ mod tests {
         let meta = inspect(&archive).unwrap();
         assert_eq!(meta.entry, "game.lua");
         assert_eq!(meta.asset_names, vec!["game.mid"]);
+    }
+
+    #[test]
+    fn import_builds_a_crapp_project() {
+        let dir = TestDir::new("import-project");
+        let archive = dir.path().join("game.cram");
+        write_zip(
+            &archive,
+            "",
+            &[
+                ("game.lua", b"print(1)\n"),
+                ("game.mid", b"notes"),
+                ("game.png", b"\x89PNG"),
+            ],
+        );
+        let locales = crate::i18n::LocaleRegistry::load(None);
+        let english = locales.english();
+        let project = import_to_project(&archive, &english).unwrap();
+        assert_eq!(project.manifest.app.name, "game");
+        assert_eq!(project.manifest.app.id, "com.example.game");
+        assert_eq!(project.manifest.meta.entry, "game.lua");
+        assert!(project.is_file("game.lua"));
+        assert!(project.is_file("game.mid"));
+        assert_eq!(project.manifest.meta.icon.as_deref(), Some("game.png"));
+        assert!(project.to_bytes().is_ok());
     }
 
     #[test]

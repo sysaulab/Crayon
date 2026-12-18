@@ -1,0 +1,14 @@
+api_version = 1
+
+[app]
+id = "com.example.hello"
+name = "Hello Crayon"
+version = "0.1.0"
+description = "A tiny first project: draw a sun and a house."
+[app.meta]
+license = "MIT"
+tags = ["demo", "drawing"]
+authors = ["Crayon"]
+created = "2026-01-01T00:00:00Z"
+modified = "2026-01-01T00:00:00Z"
+entry = "main.crayon"
