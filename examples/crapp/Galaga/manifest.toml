@@ -1,10 +1,10 @@
-api_version = 1
+api_version = 2
 
 [app]
-id = "com.example.galaga"
+id = "io.github.sysaulab.galaga"
 name = "Galaga"
 version = "0.1.0"
-description = "A bundled Crayon example."
+description = "A procedural arcade space shooter with waves of aliens."
 
 [app.meta]
 license = "MIT"
@@ -13,3 +13,6 @@ authors = ["Crayon"]
 created = "2026-01-01T00:00:00Z"
 modified = "2026-01-01T00:00:00Z"
 entry = "Galaga.lua"
+
+[localization]
+locale = "en"

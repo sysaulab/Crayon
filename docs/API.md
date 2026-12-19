@@ -122,8 +122,8 @@ proxy that reports removed API names and withholds version-gated calls (such as
 `language()` before version 2); it remains English-only for code words.
 
 Embedded UI locales are `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`,
-`sv`, `da`, and `fi`. Localized `.crayon` scripts still emit canonical Lua, so
-the API tables and Lua behavior do not change. Key names, gamepad buttons/axes,
+`sv`, `da`, `fi`, `zh`, `ja`, and `ko`. Localized `.crayon` scripts still emit
+canonical Lua, so the API tables and Lua behavior do not change. Key names, gamepad buttons/axes,
 mouse buttons, and text styles can be customized with `-- translate`; colors,
 note names, and cursor names stay canonical English. The flat `.crayon` help
 and API errors follow the script's custom vocabulary.
@@ -168,7 +168,7 @@ color is given.
 - `line(x1, y1, x2, y2[, color])` — straight line with current pen.
 - `arc(cx, cy, r, start_deg, end_deg[, color])` — arc. 0° is right, 90° is down.
 - `circle(cx, cy, r[, color])` — circle outline.
-- `ellipse(cx, cy, rx, ry[, color])` — ellipse outline, with horizontal radius
+- `ellipse(cx, cy, rx, ry[, angle][, color])` — ellipse outline, with horizontal radius
   `rx` and vertical radius `ry`. `oval` is an English-only alias (API version 2).
 - `rectangle(x, y, w, h[, color])` — rectangle outline.
 - `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — closed polygon outline
@@ -181,7 +181,7 @@ color is given.
   `(x, y)` pairs.
 - `fullrectangle(x, y, w, h[, color])` — solid rectangle.
 - `fullcircle(cx, cy, r[, color])` — filled circle.
-- `fullellipse(cx, cy, rx, ry[, color])` — filled ellipse, with horizontal
+- `fullellipse(cx, cy, rx, ry[, angle][, color])` — filled ellipse, with horizontal
   radius `rx` and vertical radius `ry`. `fulloval` is an English-only alias
   (API version 2).
 - `fullarc(cx, cy, r, start_deg, end_deg[, color])` — filled sector.

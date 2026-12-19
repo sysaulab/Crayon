@@ -28,3 +28,24 @@ Version 1.2.0
 	- .cram is import-only: importing converts it to a .crapp in Documents/Crayon and runs it. Export and .cram sharing were removed.
 	- Loose .crayon/.lua files remain runnable from the CLI, a pipe, or Finder, but the welcome screen and Open dialog are project-first.
 	- Added --pack-crapp to build a container from an examples/crapp/<stem>/ source directory.
+	- Added an optional angle (degrees) parameter to ellipse and fullellipse (and their aliases) for rotated ellipses; old calls keep working.
+	- Welcome screen action buttons now size to their localized labels instead of using fixed widths.
+	- Welcome screen: edge-to-edge project list and details pane, larger type, rectangular buttons, header actions beside the Crayon title, no subtitle or fake project icon, and manifest descriptions in rows.
+	- Edit on the welcome screen now opens Application Details, so the manifest is edited rather than the entry script.
+	- The welcome list refreshes from disk whenever the window gains focus.
+	- Project editor: resizable left panel with larger fonts and pointer cursors (hand, resize, text).
+	- Project file actions moved from the toolbar to a right-click context menu.
+	- Project editor accepts dropped files and folders, importing them recursively into the selected folder.
+	- Completed editor and welcome localization in all bundled languages: Details tab (renamed from Application Details), Files, project groups, form labels, context-menu actions, dialogs, and status hints.
+	- Fixed space typing in the editor when the platform reports it as a character key with no text payload.
+	- Deleting the file open in the editor now switches to the project entry instead of leaving the deleted buffer visible.
+	- Replaced Minimum host with a 1/2 API version selector in the manifest (`api_version`); project scripts now take their API version from the manifest and the `-- version` header is deprecated and ignored there. New projects default to API version 2.
+	- Added Set as Entry to the project file context menu so the manifest entry point can be chosen without opening Details.
+	- Increased the project panel, context menu, and Details form type sizes to match the code editor's readability.
+	- Details form text fields now have a movable caret: click to place it, Left/Right/Home/End to move, and Backspace/Delete/Space insert at the caret.
+	- New File/New Folder create an automatically named, selected item with in-place name editing; Rename now edits the row name in place instead of using the prompt bar above the list.
+	- Simplified the .crapp manifest localization to a single free-form `locale` string; the translation table (language) aliases live in the manifest's `[localization.language]` table.
+	- Manifest language aliases now drive the running project's script vocabulary automatically.
+	- Example manifests updated to declare their locale; tutorial translations moved out of the scripts into the manifest.
+	- Fixed the macOS menu bar showing the welcome screen's fallback menu (or another window's menu) after opening or focusing a project; the menu now follows the focused window in both editor and runner modes.
+	- Added Simplified Chinese, Japanese, and Korean app localizations, including script vocabularies, localized tutorials, the Crayon manual, and the Lua API reference.

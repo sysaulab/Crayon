@@ -60,13 +60,13 @@ Piirtokoordinaattien ja säteiden täytyy olla äärellisiä ja välillä ±1e9.
 - `line(x1, y1, x2, y2[, color])` — suora viiva nykyisellä kynällä.
 - `arc(cx, cy, r, start_deg, end_deg[, color])` — kaari. 0° on oikealla, 90° alaspäin.
 - `circle(cx, cy, r[, color])` — ympyrän ääriviiva.
-- `ellipse(cx, cy, rx, ry[, color])` — ellipsin ääriviiva, jossa vaakasäde `rx` ja pystysäde `ry`. `oval` on englanninkielinen alias (API-versio 2).
+- `ellipse(cx, cy, rx, ry[, angle][, color])` — ellipsin ääriviiva, jossa vaakasäde `rx` ja pystysäde `ry`. `oval` on englanninkielinen alias (API-versio 2).
 - `rectangle(x, y, w, h[, color])` — suorakaiteen ääriviiva.
 - `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — suljettu monikulmion ääriviiva pisteiden kautta; peräkkäiset pisteet yhdistetään ja viimeinen yhdistetään takaisin ensimmäiseen. Tarvitaan vähintään 3 `(x, y)`-paria ja parillinen määrä argumentteja.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — täytetty monikulmio even-odd-säännöllä. Täyttää kiinteät alueet (kuten `fullrectangle`) eikä vaaleaa kynänjälkeä, joten suuret muodot pysyvät peittävinä ja edullisina. Tarvitaan vähintään 3 `(x, y)`-paria. `color` on valinnainen ja hyväksyy minkä tahansa värinimen tai heksa-arvon; se käyttää oletuksena aktiivisen kynän väriä.
 - `fullrectangle(x, y, w, h[, color])` — kiinteä suorakaide.
 - `fullcircle(cx, cy, r[, color])` — täytetty ympyrä. `color` on valinnainen ja hyväksyy minkä tahansa värinimen tai heksa-arvon.
-- `fullellipse(cx, cy, rx, ry[, color])` — täytetty ellipsi, jossa vaakasäde `rx` ja pystysäde `ry`. `fulloval` on englanninkielinen alias (API-versio 2).
+- `fullellipse(cx, cy, rx, ry[, angle][, color])` — täytetty ellipsi, jossa vaakasäde `rx` ja pystysäde `ry`. `fulloval` on englanninkielinen alias (API-versio 2).
 - `fullarc(cx, cy, r, start_deg, end_deg[, color])` — täytetty sektori. `color` on valinnainen ja hyväksyy minkä tahansa värinimen tai heksa-arvon.
 - `dot(x, y, color?)` — yksi kiinteä piste tavallisella väriliidun peittävyydellä (85 %) nykyistä kynän leveyttä käyttäen. `color` on valinnainen.
 - `plot(x, y, color?)` — `dot`-komennon alias (säilytetty yhteensopivuuden vuoksi).

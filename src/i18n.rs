@@ -384,6 +384,9 @@ impl LocaleRegistry {
             ("sv", include_str!("../assets/locales/sv.toml")),
             ("da", include_str!("../assets/locales/da.toml")),
             ("fi", include_str!("../assets/locales/fi.toml")),
+            ("zh", include_str!("../assets/locales/zh.toml")),
+            ("ja", include_str!("../assets/locales/ja.toml")),
+            ("ko", include_str!("../assets/locales/ko.toml")),
         ];
         for (code, source) in EMBEDDED {
             let origin = format!("embedded {code}");
@@ -1182,11 +1185,12 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "dialogs.filter_crapp" => "Crayon Application",
         "crapp.window_title" => "Crayon Application",
         "crapp.project" => "Project",
-        "crapp.details" => "Application Details",
+        "crapp.details" => "Details",
         "crapp.new_folder" => "New Folder",
         "crapp.import_files" => "Import Files…",
         "crapp.rename" => "Rename…",
         "crapp.delete" => "Delete",
+        "crapp.set_entry" => "Set as Entry",
         "crapp.set_icon" => "Set as Icon",
         "crapp.move" => "Move…",
         "crapp.choose" => "Choose…",
@@ -1200,7 +1204,6 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "crapp.version" => "Version",
         "crapp.description" => "Description",
         "crapp.license" => "License",
-        "crapp.min_host" => "Minimum host",
         "crapp.tags" => "Tags",
         "crapp.authors" => "Authors",
         "crapp.add_author" => "Add Author",
@@ -1211,8 +1214,7 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "crapp.localization" => "Localization",
         "crapp.add_localization" => "Add Localization",
         "crapp.remove_localization" => "Remove Localization",
-        "crapp.default_language" => "Default language",
-        "crapp.supported_languages" => "Supported languages",
+        "crapp.locale" => "Locale",
         "crapp.add_language_entry" => "Add Language Entry",
         "crapp.remove" => "Remove",
         "crapp.unknown_identifier" => "Unknown identifier",
@@ -1223,7 +1225,6 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "crapp.help_version" => "The application version, such as 1.0.0.",
         "crapp.help_description" => "A short sentence about the application.",
         "crapp.help_license" => "Optional license text.",
-        "crapp.help_min_host" => "Optional minimum Crayon version, such as 1.0.0.",
         "crapp.help_tags" => "Optional words that describe the application.",
         "crapp.help_authors" => "People who made the application.",
         "crapp.help_entry" => "The file that starts the application.",
@@ -1236,6 +1237,13 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "crapp.delete_message" => "Delete '{path}'?",
         "crapp.clear_reference" => "Clear Reference and Delete",
         "crapp.status_unreferenced" => "{count} unreferenced file(s)",
+        "crapp.files" => "Files",
+        "crapp.new_file" => "New File",
+        "crapp.import_description" => "Imported from {name}.cram.",
+        "crapp.details_hint" => "Tab moves · Enter edits · Esc runs the project",
+        "crapp.read_only_hint" => "This bundled project is read-only. Use Edit to make a copy.",
+        "crapp.read_failed" => "Could not read '{path}': {detail}",
+        "crapp.clear_reference_message" => "'{path}' is used by the application. Clear it and delete the file?",
         "picker.title" => "Color Picker",
         "picker.color_by_name" => "Color by Name",
         "picker.search" => "Search",
@@ -1334,9 +1342,6 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "welcome.tutorial_subtitle" => "Learn Crayon step by step",
         "welcome.manual_subtitle" => "The Crayon guide",
         "welcome.manual_description" => "Read the Crayon manual and API reference.",
-        "crapp.import_description" => "Imported from {name}.cram.",
-        "crapp.files" => "Files",
-        "crapp.new_file" => "New File",
         "dialogs.unsaved_title" => "Unsaved changes",
         "dialogs.unsaved_text" => "Save changes to {name}?",
         "dialogs.save_title" => "Save the script",
@@ -1665,7 +1670,9 @@ file = "Dossier"
     fn all_embedded_locales_are_complete() {
         let registry = LocaleRegistry::embedded();
         assert!(registry.warnings.is_empty(), "{:?}", registry.warnings);
-        for code in ["es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi"] {
+        for code in [
+            "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi", "zh", "ja", "ko",
+        ] {
             let locale = registry.resolve(code).unwrap_or_else(|| panic!("{code}"));
             assert!(locale.help_flat.is_some(), "{code}");
             assert!(locale.starter.is_some(), "{code}");
@@ -1678,7 +1685,9 @@ file = "Dossier"
     fn new_locales_cover_the_same_catalog_keys_as_french() {
         let registry = LocaleRegistry::embedded();
         let french = registry.resolve("fr").expect("french");
-        for code in ["es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi"] {
+        for code in [
+            "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi", "zh", "ja", "ko",
+        ] {
             let locale = registry.resolve(code).expect("locale");
             for key in french.app.keys() {
                 assert!(locale.app.contains_key(key), "{code} missing app key {key}");
@@ -1712,6 +1721,9 @@ file = "Dossier"
             ("sv", "mellanslag", "vänster", "fet"),
             ("da", "mellemrum", "venstre", "fed"),
             ("fi", "väli", "vasen", "lihavoitu"),
+            ("zh", "空格", "左", "粗体"),
+            ("ja", "スペース", "ひだり", "ふとじ"),
+            ("ko", "스페이스", "왼쪽", "굵게"),
         ];
         for (code, space, left, bold) in cases {
             let locale = registry.resolve(code).expect("locale");
@@ -1750,7 +1762,7 @@ file = "Dossier"
     fn localized_vocabulary_has_no_underscores() {
         let registry = LocaleRegistry::embedded();
         for code in [
-            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
+            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi", "zh", "ja", "ko",
         ] {
             let locale = registry.resolve(code).expect(code);
             for word in locale.keyword_local.values() {
@@ -1780,7 +1792,7 @@ file = "Dossier"
     fn renamed_command_keys_exist_in_every_locale() {
         let registry = LocaleRegistry::embedded();
         for code in [
-            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
+            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi", "zh", "ja", "ko",
         ] {
             let locale = registry.resolve(code).expect(code);
             for word in [
@@ -1823,6 +1835,9 @@ file = "Dossier"
             ("sv", "sv-SE"),
             ("da", "da-DK"),
             ("fi", "fi-FI"),
+            ("zh", "zh-Hans-CN"),
+            ("ja", "ja-JP"),
+            ("ko", "ko-KR"),
         ];
         for (code, alias) in cases {
             assert!(
@@ -1848,6 +1863,30 @@ file = "Dossier"
             .any(|choice| choice.code.as_deref() == Some("ru") && choice.name == "Русский"));
     }
 
+    #[test]
+    fn embedded_cjk_vocabularies() {
+        let registry = LocaleRegistry::embedded();
+        let zh = registry.resolve("zh").expect("chinese");
+        assert_eq!(zh.name, "简体中文");
+        assert_eq!(zh.localized_keyword("loop"), "循环");
+        assert_eq!(zh.localized_command("circle"), "圆");
+        assert_eq!(zh.key_name("空格"), "space");
+        assert_eq!(zh.button_name("左"), "left");
+        assert_eq!(zh.style_name("粗体"), "bold");
+
+        let ja = registry.resolve("ja").expect("japanese");
+        assert_eq!(ja.name, "日本語");
+        assert_eq!(ja.localized_keyword("if"), "もし");
+        assert_eq!(ja.localized_command("fullcircle"), "ぬりえん");
+        assert_eq!(ja.key_name("スペース"), "space");
+
+        let ko = registry.resolve("ko").expect("korean");
+        assert_eq!(ko.name, "한국어");
+        assert_eq!(ko.localized_keyword("repeat"), "다시");
+        assert_eq!(ko.localized_command("drawtext"), "글쓰기");
+        assert_eq!(ko.style_name("굵게"), "bold");
+    }
+
     fn placeholders(text: &str) -> std::collections::BTreeSet<String> {
         let mut out = std::collections::BTreeSet::new();
         let mut rest = text;
@@ -1866,7 +1905,7 @@ file = "Dossier"
     fn localized_help_topics_resolve_by_command_name() {
         let registry = LocaleRegistry::embedded();
         for code in [
-            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
+            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi", "zh", "ja", "ko",
         ] {
             let locale = registry.resolve(code).expect("locale");
             for topic in [
@@ -1894,7 +1933,7 @@ file = "Dossier"
     fn localized_starters_transpile() {
         let registry = LocaleRegistry::embedded();
         for code in [
-            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
+            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi", "zh", "ja", "ko",
         ] {
             let locale = registry.resolve(code).expect("locale");
             let source = crate::editor::new_file_source(crate::editor::Language::Crayon, &locale);
@@ -1926,7 +1965,9 @@ file = "Dossier"
     fn localized_error_and_app_templates_preserve_french_placeholders() {
         let registry = LocaleRegistry::embedded();
         let french = registry.resolve("fr").expect("french");
-        for code in ["es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi"] {
+        for code in [
+            "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi", "zh", "ja", "ko",
+        ] {
             let locale = registry.resolve(code).expect("locale");
             for (key, french_text) in &french.errors {
                 let text = locale
@@ -1959,7 +2000,7 @@ file = "Dossier"
 
         let registry = LocaleRegistry::embedded();
         for code in [
-            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
+            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi", "zh", "ja", "ko",
         ] {
             let locale = registry.resolve(code).expect("locale");
             let words = locale
@@ -2000,6 +2041,9 @@ file = "Dossier"
             ("sv", include_str!("../assets/locales/sv.toml")),
             ("da", include_str!("../assets/locales/da.toml")),
             ("fi", include_str!("../assets/locales/fi.toml")),
+            ("zh", include_str!("../assets/locales/zh.toml")),
+            ("ja", include_str!("../assets/locales/ja.toml")),
+            ("ko", include_str!("../assets/locales/ko.toml")),
         ];
         for (code, source) in FILES {
             let mut in_values = false;

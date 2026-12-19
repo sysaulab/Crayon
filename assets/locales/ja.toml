@@ -1,0 +1,650 @@
+code = "ja"
+name = "日本語"
+aliases = ["ja-JP", "ja"]
+
+[keywords]
+loop = "くりかえす"
+end = "おわり"
+break = "ぬける"
+continue = "つづける"
+if = "もし"
+then = "ならば"
+else = "そうでなければ"
+elseif = "そうでなくもし"
+while = "あいだ"
+for = "それぞれ"
+in = "のなかで"
+do = "する"
+repeat = "くりかえし"
+until = "まで"
+function = "かんすう"
+return = "かえす"
+local = "ローカル"
+true = "ほんとう"
+false = "うそ"
+nil = "なし"
+and = "かつ"
+or = "または"
+not = "ではない"
+
+[commands]
+pen = "ペン"
+thickness = "ふとさ"
+line = "せん"
+dot = "てん"
+blot = "しみ"
+circle = "えん"
+ellipse = "だえん"
+arc = "こ"
+rectangle = "しかく"
+polygon = "たかくけい"
+fullrectangle = "ぬりしかく"
+fullpolygon = "ぬりたかくけい"
+fullcircle = "ぬりえん"
+fullellipse = "ぬりだえん"
+fullarc = "ぬりこ"
+floodfill = "ぬりつぶす"
+flipon = "アニメオン"
+flip = "めくる"
+flipoff = "アニメオフ"
+fps = "フレームレート"
+clear = "クリア"
+savepng = "ほぞん"
+drawtext = "もじをかく"
+playmusic = "おんがくをならす"
+playsound = "おとをならす"
+playnote = "おとをだす"
+gp = "ゲームパッド"
+gpdown = "パッドおしこみ"
+gpup = "パッドはなす"
+gpaxis = "パッドじく"
+gpconnected = "パッドせつぞく"
+key = "キー"
+keydown = "キーおしこみ"
+keyup = "キーはなす"
+mousedown = "マウスおしこみ"
+mouseclick = "マウスクリック"
+setting = "せってい"
+help = "ヘルプ"
+print = "ひょうじ"
+language = "げんご"
+cursor = "カーソル"
+
+[values.keys]
+"スペース" = "space"
+"エンター" = "enter"
+"エスケープ" = "escape"
+"ひだり" = "left"
+"みぎ" = "right"
+"うえ" = "up"
+"した" = "down"
+"タブ" = "tab"
+"バックスペース" = "backspace"
+"シフト" = "shift"
+"コントロール" = "ctrl"
+"オルト" = "alt"
+
+[values.buttons]
+"ひだり" = "left"
+"みぎ" = "right"
+"うえ" = "up"
+"した" = "down"
+"スタート" = "start"
+"セレクト" = "select"
+"ひだりトリガー" = "lt"
+"ひだりトリガー2" = "lt2"
+"みぎトリガー" = "rt"
+"みぎトリガー2" = "rt2"
+"ひだりスティック" = "lthumb"
+"みぎスティック" = "rthumb"
+
+[values.axes]
+"ひだりx" = "leftx"
+"ひだりy" = "lefty"
+"みぎx" = "rightx"
+"みぎy" = "righty"
+
+[values.mouse]
+"ひだり" = "left"
+"みぎ" = "right"
+"まんなか" = "middle"
+
+[values.styles]
+"ふとじ" = "bold"
+"しゃたい" = "italic"
+"かせん" = "underline"
+"ほそい" = "thin"
+"かるい" = "light"
+"ふつう" = "regular"
+"ひょうじゅん" = "normal"
+"ちゅうくらい" = "medium"
+"ややふとじ" = "semibold"
+"とくふと" = "heavy"
+"ちぢみ" = "condensed"
+"ひろがり" = "expanded"
+"くろ" = "black"
+
+[app.menu]
+file = "ファイル"
+new_crayon = "新規 Crayon"
+new_lua = "新規 Lua"
+new_crapp = "新規プロジェクト…"
+open = "開く…"
+import_cram = "Cram を読み込む…"
+import_files = "ファイルを読み込む…"
+export_cram = "Cram に書き出す…"
+save = "保存"
+save_as = "別名で保存…"
+share = "共有…"
+rename = "名前を変更…"
+delete = "削除…"
+close_window = "ウインドウを閉じる"
+quit = "終了"
+about = "{app} について"
+settings = "設定…"
+hide = "{app} を隠す"
+hide_others = "ほかを隠す"
+show_all = "すべてを表示"
+quit_app = "{app} を終了"
+help = "ヘルプ"
+manual = "Crayon マニュアル"
+reference = "Lua API リファレンス"
+telemetry = "テレメトリ"
+games = "ゲーム"
+tutorial = "チュートリアル"
+edit = "編集"
+select_all = "すべて選択"
+find = "検索…"
+replace = "置換…"
+show_hide = "表示/非表示"
+insert = "挿入"
+color_picker = "カラーピッカー…"
+color_by_name = "名前で色を選ぶ…"
+language = "言語"
+graphics = "描画"
+sound = "サウンド"
+animation = "アニメーション"
+others = "その他"
+
+[app.find]
+placeholder = "検索する文字を入力"
+hint = "Enter 次へ · Esc 閉じる"
+no_matches = "一致なし"
+count = "{total} 件中 {current} 件目"
+replace_placeholder = "置換後の文字"
+replace = "置換"
+replace_all = "すべて置換"
+replace_hint = "Enter 置換 · Tab 検索 · Esc 閉じる"
+
+[app.welcome]
+play = "実行"
+edit = "編集"
+your_projects = "自分のプロジェクト"
+bundled_projects = "同梱プロジェクト"
+learn = "学ぶ"
+projects = "プロジェクト一覧"
+project_details = "プロジェクトの詳細"
+no_projects = "まだプロジェクトがありません。「新規プロジェクト」で作ってみましょう！"
+details_hint = "プロジェクトを選ぶと説明が表示されます。"
+read_only = "同梱 · 読み取り専用"
+manual_description = "Crayon マニュアルと API リファレンスを読みましょう。"
+manual_subtitle = "Crayon ガイド"
+tutorial_subtitle = "Crayon を一歩ずつ学ぶ"
+included_subtitle = "同梱 · 読み取り専用"
+open_in_finder = "Finder で開く"
+open_folder = "フォルダを開く"
+copy_failed = "「{path}」をコピーできませんでした: {detail}"
+copy_hint = "同梱プロジェクトを編集すると、変更できるコピーが保存されます。"
+subtitle = "コードで絵を描こう。"
+included = "同梱"
+your_scripts = "自分のスクリプト"
+no_scripts = "スクリプトはまだありません"
+no_games = "ゲームが見つかりません"
+open_failed = "フォルダを開けませんでした: {detail}"
+project_subtitle = "自分のプロジェクト"
+
+[app.picker]
+title = "カラーピッカー"
+color_by_name = "名前で色を選ぶ"
+search = "検索"
+insert = "挿入"
+cancel = "キャンセル"
+
+[app.settings]
+title = "設定"
+language = "言語"
+system_default = "システムの設定"
+paper = "紙"
+paper_subtle = "紙"
+paper_parchment = "羊皮紙"
+paper_none = "白紙"
+gamepad = "ゲームパッド"
+any_gamepad = "どのゲームパッドでも"
+unavailable = "利用できません"
+audio_output = "音声出力"
+system_audio = "システムの設定"
+editor_text_size = "エディタの文字サイズ"
+text_small = "小"
+text_medium = "中"
+text_large = "大"
+background = "フォーカスがなくても実行を続ける"
+music = "音楽"
+sound_effects = "効果音"
+footnote = "変更は自動的に保存されます。"
+
+[app.editor]
+untitled = "名称未設定.{ext}"
+header = "{line} 行、{col} 列      ESC  めくって実行"
+header_folded = "ヘッダー — {count} 行"
+empty_hint = "プログラムを入力し、ESC を押してページをめくって実行します。"
+saved = "{path} を保存しました"
+save_failed = "「{path}」を保存できませんでした: {detail}"
+no_path = "このスクリプトにはまだファイルがありません。別名で保存してください"
+rename_hint = "Enter 名前を変更 · Esc キャンセル"
+renamed = "{old} を {new} に名前変更しました"
+
+[app.dialogs]
+unsaved_title = "保存されていない変更"
+unsaved_text = "{name} の変更を保存しますか？"
+save_title = "スクリプトを保存"
+filter_crayon = "Crayon スクリプト"
+filter_lua = "Lua スクリプト"
+open_title = "Crayon スクリプトを開く"
+open_filter = "Crayon と Lua のスクリプト"
+audio_title = "音声出力"
+audio_missing = "音声デバイス「{name}」を利用できません。システムの設定を使用します。"
+delete_title = "スクリプトを削除"
+delete_text = "「{name}」と関連ファイルを削除しますか？この操作は取り消せません。"
+delete_unsaved_text = "「{name}」と関連ファイルを削除しますか？保存されていない変更は失われます。この操作は取り消せません。"
+share_save_text = "共有する前に {name} の変更を保存しますか？"
+export_cram_title = "Cram として書き出す"
+import_cram_title = "Cram プロジェクトを読み込む"
+filter_cram = "Cram プロジェクト"
+export_save_text = "書き出す前に {name} の変更を保存しますか？"
+filter_crapp = "Crayon アプリケーション"
+
+[app.file]
+untitled = "このスクリプトにはまだファイルがありません。"
+not_user = "Crayon フォルダのスクリプトだけが名前変更や削除をできます。"
+bundled = "同梱スクリプトは読み取り専用です。先にコピーを保存してください。"
+read_only = "このスクリプトは読み取り専用です。"
+name_empty = "ファイル名を入力してください。"
+name_invalid = "そのファイル名は使えません。"
+name_invalid_char = "ファイル名に「{char}」は使えません。"
+name_reserved = "その名前は Windows で予約されています。"
+name_trailing = "ファイル名は点や空白で終われません。"
+name_stem = "拡張子の前に名前を入力してください。"
+name_dotted_lua = ".lua の名前は拡張子の前に点を入れられません。"
+name_exists = "「{name}」はすでにあります。"
+name_open = "「{name}」は別のウインドウで開いています。"
+rename_failed = "「{name}」の名前を変更できませんでした: {detail}"
+delete_failed = "「{name}」を削除できませんでした: {detail}"
+settings_warning = "スクリプトの設定を更新できませんでした: {detail}"
+assets_warning = "関連ファイルの一部を削除できませんでした: {detail}"
+
+[app.share]
+not_user = "Crayon フォルダの書き込み可能なスクリプトだけを共有できます。"
+failed = "スクリプトを共有できませんでした: {detail}"
+
+[app.cram]
+io = "Cram ファイルを読み書きできませんでした: {detail}"
+not_zip = "そのファイルは有効な Cram プロジェクトではありません: {detail}"
+invalid_name = "Cram プロジェクトに安全でないファイル名があります: 「{name}」。"
+duplicate = "Cram プロジェクトに「{name}」というファイルが 2 つあります。"
+too_many = "Cram プロジェクトのファイルが多すぎます。"
+too_large = "Cram プロジェクトが大きすぎます。"
+unsupported_compression = "「{name}」は対応していない圧縮方式を使っています。"
+symlink = "Cram プロジェクトに許可されないリンクがあります: 「{name}」。"
+comment_too_large = "Cram の説明が長すぎます。"
+no_entry = "Cram プロジェクトにスクリプトがありません。"
+ambiguous_entry = "Cram プロジェクトにメインスクリプトの候補が複数あります。"
+asset_outside = "「{name}」はメインスクリプト名「{stem}」で始まっていません。"
+export_not_user = "Crayon フォルダの書き込み可能なスクリプトだけを書き出せます。"
+export_failed = "Cram プロジェクトを書き出せませんでした: {detail}"
+import_failed = "Cram プロジェクトを読み込めませんでした: {detail}"
+destination_source = "Cram ファイルは、それが書き出したスクリプトを置き換えられません。"
+collision_title = "すでにあるファイル"
+collision_text = "これらのファイルは Crayon フォルダにすでにあります:\n\n{names}\n\nはい: 置き換えます。\nいいえ: 両方残します（読み込んだプロジェクトの名前を変えます）。\nキャンセル: 何もしません。"
+collision_open = "これらのファイルの一部は別のウインドウで開いているため置き換えられません:\n\n{names}\n\n両方残す（読み込んだプロジェクトの名前を変える）か、キャンセルしてください。"
+rewrite_title = "参照を更新しますか？"
+rewrite_text = "衝突を避けるため、読み込んだプロジェクトの名前を変えました。スクリプトが参照するファイル名を更新しますか？"
+imported = "{name} を読み込みました。"
+imported_renamed = "{name} を {new_name} として読み込みました。"
+exported = "{name} を書き出しました（{count} ファイル）。"
+more = "… ほか {count} 件"
+
+[app.warnings]
+read_failed = "スクリプト「{path}」を読めませんでした: {detail}"
+busy = "（描画中 — 待つかウインドウを閉じてください）"
+input_cancelled = "（入力はキャンセルされました）"
+nothing_to_cancel = "（キャンセルするものがありません）"
+audio_unavailable = "音声デバイス「{requested}」を利用できません。「{actual}」を使用します"
+
+[app.sandbox]
+folder_title = "Crayon に {dir} の読み取りを許可しますか？"
+folder_denied = "Crayon は {dir} を読めません。スクリプトのモジュールと素材を読み込むには、このフォルダへのアクセスを許可してください。"
+
+[app.crapp]
+window_title = "Crayon アプリケーション"
+project = "プロジェクト"
+details = "詳細"
+files = "ファイル"
+new_file = "新規ファイル"
+new_folder = "新規フォルダ"
+import_files = "ファイルを読み込む…"
+rename = "名前を変更…"
+delete = "削除"
+set_entry = "開始ファイルに設定"
+set_icon = "アイコンに設定"
+move = "移動…"
+choose = "選択…"
+clear = "クリア"
+save = "保存"
+cancel = "キャンセル"
+dont_save = "保存しない"
+api_version = "API バージョン"
+id = "識別子"
+name = "名前"
+version = "バージョン"
+description = "説明"
+license = "ライセンス"
+min_host = "最低 Crayon バージョン"
+tags = "タグ"
+authors = "作者"
+add_author = "作者を追加"
+entry = "開始ファイル"
+icon = "アイコン"
+created = "作成日時"
+modified = "更新日時"
+localization = "ローカライズ"
+add_localization = "ローカライズを追加"
+remove_localization = "ローカライズを削除"
+default_language = "既定の言語"
+supported_languages = "対応言語"
+add_language_entry = "言語項目を追加"
+remove = "削除"
+unknown_identifier = "不明な識別子"
+host_pins = "この値はホストが固定します。"
+editor_maintains = "この値はエディタが管理します。"
+help_id = "com.example.game のような安定した識別子です。"
+help_name = "プレイヤーに見える名前です。"
+help_version = "1.0.0 のようなアプリケーションのバージョンです。"
+help_description = "アプリケーションについての短い一文です。"
+help_license = "省略できるライセンス文です。"
+help_min_host = "省略できる最低 Crayon バージョンです（例: 1.0.0）。"
+help_tags = "アプリケーションを表す省略できる言葉です。"
+help_authors = "アプリケーションを作った人たちです。"
+help_entry = "アプリケーションを開始するファイルです。"
+help_icon = "アプリケーションに表示する画像です。"
+choose_entry = "開始ファイルを選択"
+choose_icon = "アイコンを選択"
+new_folder_prompt = "フォルダ名"
+rename_prompt = "新しい名前"
+delete_title = "項目を削除"
+delete_message = "「{path}」を削除しますか？"
+clear_reference = "参照を消して削除"
+status_unreferenced = "参照されていないファイル {count} 個"
+locale = "ロケール"
+import_description = "{name}.cram から読み込みました。"
+details_hint = "Tab 移動 · Enter 編集 · Esc プロジェクトを実行"
+read_only_hint = "この同梱プロジェクトは読み取り専用です。編集を押すとコピーを作ります。"
+read_failed = "「{path}」を読めませんでした: {detail}"
+clear_reference_message = "「{path}」はアプリケーションが使っています。参照を消してファイルを削除しますか？"
+
+[errors]
+"app.unknown_locale" = "不明な言語「{code}」; 英語を使用します"
+"preferences.no_home" = "環境設定: ホームフォルダがありません。既定値を使用します"
+"preferences.read" = "環境設定: 「{path}」を読めませんでした: {detail}"
+"preferences.nested" = "環境設定: 「{path}」の入れ子が深すぎます"
+"preferences.parse" = "環境設定: 「{path}」を解析できませんでした: {detail}"
+"locale.parse" = "言語ファイル「{origin}」を解析できませんでした: {detail}"
+"locale.read" = "言語ファイル「{origin}」を読めませんでした: {detail}"
+"locale.too_large" = "言語ファイル「{origin}」が大きすぎます"
+"locale.incomplete" = "言語「{origin}」にスクリプト語「{missing}」がありません"
+"locale.bad_alias" = "言語「{origin}」に無効な語「{word}」があります"
+"locale.bad_value" = "言語「{origin}」に無効な値「{word}」があります"
+"locale.duplicate" = "言語「{origin}」が語「{word}」を繰り返しています"
+"locale.collision" = "言語「{origin}」が語「{word}」を再利用しています"
+"locale.value_collision" = "言語「{origin}」が予約語「{word}」を引数の値に使っています"
+"transpile.malformed_version" = "バージョン指示が無効です（形式: -- version 1）"
+"transpile.unknown_version" = "対応していない API バージョン「{version}」; 対応: {supported}"
+"transpile.malformed_translate" = "翻訳指示が無効です（形式: -- translate fullcircle ぬりえん）"
+"transpile.unknown_translate" = "翻訳指示に不明な語「{word}」があります。「{suggestion}」のことですか？"
+"transpile.unknown_translate_word" = "翻訳指示に不明な語「{word}」があります"
+"transpile.bad_translate_word" = "翻訳指示の独自語「{word}」が無効です"
+"transpile.translate_duplicate" = "「{canonical}」の翻訳はすでに定義されています"
+"transpile.translate_collision" = "「{word}」はこのスクリプトの「{other}」がすでに使っています"
+"transpile.locale_removed" = "-- locale は削除されました。-- version 1 と -- translate 行を使ってください"
+"transpile.unknown_version_command" = "「{word}」は API バージョン {version} では使えません"
+"transpile.english_keyword" = "ここでは英語のキーワード「{word}」は使えません。「{suggestion}」を使ってください"
+"transpile.english_command" = "ここでは英語のコマンド「{word}」は使えません。「{suggestion}」を使ってください"
+"transpile.unknown_word" = "不明な語「{word}」; 「{suggestion}」のことですか？"
+"transpile.english_alias" = "英語のコマンド「{word}」はこの言語では使えません。「{suggestion}」を使ってください"
+"transpile.reserved_variable" = "「{word}」は予約語なので変数名にできません"
+"transpile.dotted_word" = "オブジェクトは使えません（「{word}」は文字列です）。この機能は Lua で書いてください"
+"format.syntax" = "構文エラー: {message}"
+"format.bad_argument" = "引数 {pos}"
+"format.bad_argument_named" = "引数 {pos}（{param}）"
+"format.expected" = "{expected} が必要ですが {got} でした"
+"format.missing" = "ありません（{expected} が必要）"
+"format.must_be" = "{expected} でなければなりませんが {got} でした"
+"format.conversion" = "{expected} が必要ですが {got} でした"
+"script.timeout" = "スクリプトを停止しました: {seconds} 秒以上、制御を返さずに実行しました。長いループの中に flip() を入れるか、スクリプトを早く終わらせてください。"
+"help.lua_only" = "「{topic}」は Lua 専用です。.crayon の平面 API は「ヘルプ」で見られます。"
+"help.missing" = "「{topic}」のヘルプはありません。「ヘルプ」を試してください。"
+"api.option.number" = "オプション「{key}」は数値でなければなりません（{got} でした）"
+"api.option.bool" = "オプション「{key}」は真偽値でなければなりません（{got} でした）"
+"api.option.string" = "オプション「{key}」は文字列でなければなりません（{got} でした）"
+"api.arg.number_missing" = "引数 {pos}（{name}）がありません（数値が必要）"
+"api.arg.number" = "引数 {pos}（{name}）は数値でなければなりません（{got} でした）"
+"api.arg.whole_missing" = "引数 {pos}（{name}）がありません（整数が必要）"
+"api.arg.whole" = "引数 {pos}（{name}）は整数でなければなりません（{got} でした）"
+"api.arg.string" = "引数 {pos}（{name}）は文字列でなければなりません（{got} でした）"
+"api.arg.finite" = "引数（{name}）は -1e9 から 1e9 の有限な数値でなければなりません"
+"api.color.unknown" = "不明な色「{name}」（X11 の名前か #RGB/#RRGGBB を使ってください）"
+"api.cursor.unknown" = "不明なカーソル「{name}」（default、pointer、text、crosshair、move、wait、progress、help、notallowed、grab、grabbing、ewresize、nsresize、neswresize、nwseresize、colresize、rowresize、allresize、none を使ってください）"
+"api.color.hex" = "16 進色「{value}」が無効です（#RGB か #RRGGBB を使ってください）"
+"api.polygon.pairs" = "x,y の組が必要ですが、{count} 個の数値でした"
+"api.polygon.min" = "x,y の組で 3 点以上（6 個の数値）が必要ですが、{count} 個でした"
+"api.text.missing" = "テキストがありません"
+"api.text.type" = "テキストは文字列、数値、真偽値のいずれかでなければなりません（{got} でした）"
+"api.text.too_long" = "テキストが長すぎます（1 回の呼び出しで最大 {limit} 文字）"
+"api.text.style_unknown" = "不明なテキストスタイル「{value}」（ふとじ、しゃたい、かせん などの語を使ってください）"
+"api.text.attributes" = "属性はテーブルかスタイルのキーワード文字列でなければなりません"
+"api.color.type" = "色は X11 の名前か #RGB/#RRGGBB の文字列でなければなりません（{got} でした）"
+"api.menu.handle" = "ハンドルは menu.add、menu.submenu、menu.item が返した整数でなければなりません（{got} でした）"
+"setting.nested" = "値の入れ子が深すぎます"
+"setting.finite" = "数値は有限でなければなりません（{n} でした）"
+"setting.utf8" = "文字列は有効な UTF-8 でなければなりません"
+"setting.nil" = "nil は値全体としてのみ使えます（キーを消すとき）"
+"setting.values" = "値は真偽値、数値、文字列、テーブル、nil のいずれかでなければなりません（{got} でした）"
+"setting.cycles" = "テーブルに循環参照は入れられません"
+"setting.array_nil" = "配列に nil は入れられません"
+"setting.keys" = "テーブルのキーは文字列か 1..n の並びでなければなりません（{got} でした）"
+"setting.too_many" = "引数が多すぎます（setting()、setting(key)、setting(key, value) を使ってください）"
+"setting.key_utf8" = "キーは有効な UTF-8 でなければなりません"
+"setting.key_missing" = "キーがありません（setting(key) か setting(key, value) を使ってください）"
+"setting.key_type" = "キーは文字列でなければなりません（{got} でした）"
+"api.savepng.write" = "「{path}」に書き込めませんでした: {detail}"
+"api.savepng.saved" = "{path} を保存しました"
+"api.canvas.too_large" = "幅と高さは {limit} 以下でなければなりません（{width}x{height} でした）"
+"api.drawtext.missing" = "テキストがありません（drawtext(text, attributes?, color?) を使ってください）"
+"api.drawtext.too_many" = "引数が多すぎます（drawtext(text, attributes?, color?) を使ってください）"
+"api.path.string" = "パスは文字列でなければなりません（{got} でした）"
+"api.music.loop_bool" = "引数 1（enabled）は真偽値でなければなりません（{got} でした）"
+"api.sound.value" = "サウンド id かファイルパスが必要です（{got} でした）"
+"api.playnote.frequency" = "周波数は 0 より大きくなければなりません（{n} でした）"
+"api.playnote.missing" = "音がありません（「C4」のような音名か Hz の周波数を使ってください）"
+"api.playnote.type" = "音は名前か周波数でなければなりません（{got} でした）"
+"api.playnote.range" = "音「{name}」は範囲外です"
+"api.playnote.envelope" = "エンベロープ「{name}」は 0 以上の有限な秒数でなければなりません（{n} でした）"
+"api.playnote.envelope_version" = "音のエンベロープ（attack と release）には API バージョン 2 が必要です"
+"audio.open" = "{what}「{path}」を開けませんでした: {detail}"
+"audio.not_regular" = "{what}「{path}」を開けませんでした: 通常のファイルではありません"
+"audio.too_large" = "{what}「{path}」が大きすぎます（上限 {limit} バイト）"
+"audio.read" = "{what}「{path}」を読めませんでした: {detail}"
+"audio.decode_panic" = "サウンド「{label}」をデコードできませんでした: デコーダが停止しました"
+"audio.decode" = "サウンド「{label}」をデコードできませんでした: {detail}"
+"audio.invalid_music_panic" = "音楽ファイル「{path}」が無効です: パーサが停止しました"
+"audio.invalid_music" = "音楽ファイル「{path}」が無効です: {detail}"
+"audio.no_soundfont" = "サウンドフォントが読み込まれていません"
+"audio.no_music" = "音楽が読み込まれていません。先に music.load(path) を呼んでください"
+"audio.sink" = "音声出力のエラー: {detail}"
+"audio.cannot_play" = "この音楽ファイルを再生できません"
+"audio.unknown_sound" = "不明なサウンド id: {id}"
+
+[types]
+number = "数値"
+string = "文字列"
+boolean = "真偽値"
+table = "テーブル"
+function = "関数"
+nil = "nil"
+value = "値"
+
+[help]
+flat = """
+Crayon ヘルプ — .crayon の平面 API
+
+描画
+  せん(x1,y1,x2,y2[,いろ])     直線
+  えん(cx,cy,r[,いろ])         円の輪郭
+  だえん(cx,cy,rx,ry[,いろ])   楕円の輪郭
+  こ(cx,cy,r,a0,a1[,いろ])     弧。0° は右、90° は下
+  しかく(x,y,w,h[,いろ])       四角形の輪郭
+  たかくけい(x1,y1, x2,y2, ...[,いろ])   閉じた輪郭
+  てん(x,y[,いろ])   1 つの固い点
+  しみ(x,y[,いろ])   1 つの薄いしるし
+  ぬりしかく(x,y,w,h[,いろ])        塗りつぶした四角形
+  ぬりえん(cx,cy,r[,いろ])          塗りつぶした円
+  ぬりだえん(cx,cy,rx,ry[,いろ])    塗りつぶした楕円
+  ぬりこ(cx,cy,r,a0,a1[,いろ])      塗りつぶした扇形
+  ぬりたかくけい(x1,y1, x2,y2, ...[,いろ])  塗りつぶした多角形
+  ぬりつぶす(x,y[,いろ])   領域を塗る（既定はペンの色）
+  クリア([いろ])   ページを消す。色で塗ることもできる
+
+ペン
+  ペン(いろ[, ふとさ])   例: ペン #e63946 6
+  ふとさ(ふとさ)         ふとさ 1..24
+  いろ: X11 の英語名（red、skyblue など）か #f00 / #FF0000
+
+文字
+  もじをかく("こんにちは"[, スタイル[, いろ]])
+  スタイル: ふとじ しゃたい ほそい かるい ふつう ひょうじゅん ちゅうくらい
+            ややふとじ とくふと くろ ちぢみ ひろがり かせん
+
+アニメーション
+  アニメオン([フレームレート])   めくる()   アニメオフ()   フレームレート(n)
+
+サウンド
+  おんがくをならす("うた.mid")   おとをならす("pop.wav")
+  おとをだす(C4[, びょう[, おんりょう[, attack, release]]])
+                          attack/release は秒単位のエンベロープ時間（-- version 2）
+
+入力
+  キー(なまえ)   キーおしこみ(なまえ)   キーはなす(なまえ)
+  マウスおしこみ(ボタン)   マウスクリック(ボタン)
+  カーソル(なまえ)   ポインタの形（text、pointer、crosshair など、none で隠す）
+  ゲームパッド(なまえ)   パッドおしこみ(なまえ)   パッドはなす(なまえ)
+  パッドじく(なまえ)   パッドせつぞく()
+
+出力と設定
+  ひょうじ(あたい)       1 行を出力
+  ほぞん("しゅつりょく.png")
+  せってい()   せってい(キー)   せってい(キー, あたい)
+  げんご()                 UI 言語コード（"ja"）  -- version 2
+
+ヘルプ
+  ヘルプ                   この一覧
+  ヘルプ("せん")           1 つの命令の詳しい説明
+
+ここでは平面 API だけが使えます。テーブル API（text.*、music.*、
+sound.*、canvas.*、menu.*、window.*、screen.*、mouse()）は Lua 専用です。
+"""
+
+[help.topics.line]
+name = "せん"
+aliases = []
+text = """
+せん(x1, y1, x2, y2)
+  今のペンで直線を引きます。
+"""
+
+[help.topics.circle]
+name = "えん"
+aliases = []
+text = """
+えん(cx, cy, r)
+  (cx, cy) を中心に、半径 r の円の輪郭を描きます。
+"""
+
+[help.topics.ellipse]
+name = "だえん"
+aliases = []
+text = """
+だえん(cx, cy, rx, ry)
+  (cx, cy) を中心に、半径 rx と ry の楕円の輪郭を描きます。
+"""
+
+[help.topics.fullellipse]
+name = "ぬりだえん"
+aliases = []
+text = """
+ぬりだえん(cx, cy, rx, ry)
+  (cx, cy) を中心に、半径 rx と ry の楕円を塗りつぶします。
+"""
+
+[help.topics.dot]
+name = "てん"
+aliases = []
+text = """
+てん(x, y[, いろ])
+  (x, y) に固い点を 1 つ打ちます。色は省略できます。
+"""
+
+[help.topics.pen]
+name = "ペン"
+aliases = []
+text = """
+ペン(いろ[, ふとさ])
+  ペンの色と、必要なら太さを選びます。
+  例: ペン #e63946 8
+"""
+
+[help.topics.drawtext]
+name = "もじをかく"
+aliases = []
+text = """
+もじをかく(テキスト[, スタイル[, いろ]])
+  文字カーソルの位置に 1 行書きます。スタイルは ふとじ、しゃたい、
+  かせん などの言葉です。
+"""
+
+[help.topics.key]
+name = "キー"
+aliases = []
+text = """
+キー(なまえ) / キーおしこみ(なまえ) / キーはなす(なまえ)
+  キーが押されているか、押した瞬間か、離した瞬間かを調べます。
+  なまえ: ひだり、みぎ、うえ、した、スペース、エンター、エスケープ、タブ……
+"""
+
+[help.topics.cursor]
+name = "カーソル"
+aliases = []
+text = """
+カーソル(なまえ)
+  マウスポインタの形を選びます。なまえ: default、pointer、text、
+  crosshair、move、wait、progress、help、notallowed、grab、grabbing、
+  ewresize、nsresize、neswresize、nwseresize、colresize、rowresize、
+  allresize、none。カーソル() は default に戻し、none は隠します。バージョン 2 が必要です。
+"""
+
+[starter]
+crayon = """
+-- はじめての Crayon の絵！
+-- ESC を押してページをめくって実行します。
+
+ペン #e63946 8
+えん 800 600 220
+"""

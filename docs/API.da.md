@@ -60,13 +60,13 @@ Tegnekoordinater og radier skal være endelige og inden for ±1e9. Segmenter og 
 - `line(x1, y1, x2, y2[, color])` — lige linje med den aktuelle pen.
 - `arc(cx, cy, r, start_deg, end_deg[, color])` — bue. 0° er til højre, 90° nedad.
 - `circle(cx, cy, r[, color])` — cirkelkontur.
-- `ellipse(cx, cy, rx, ry[, color])` — ellipsekontur, med vandret radius `rx` og lodret radius `ry`. `oval` er et engelsk alias (API-version 2).
+- `ellipse(cx, cy, rx, ry[, angle][, color])` — ellipsekontur, med vandret radius `rx` og lodret radius `ry`. `oval` er et engelsk alias (API-version 2).
 - `rectangle(x, y, w, h[, color])` — rektangelkontur.
 - `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — lukket polygonkontur gennem punkterne; på hinanden følgende punkter forbindes, og det sidste forbindes tilbage til det første. Kræver mindst 3 `(x, y)`-par og et lige antal argumenter.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — fyldt polygon efter even-odd-reglen. Fylder faste stræk (som `fullrectangle`) i stedet for den svage crayonpensel, så store former forbliver uigennemsigtige og billige. Kræver mindst 3 `(x, y)`-par. `color` er valgfri og accepterer ethvert farvenavn eller hex-værdi; den bruger som standard den aktive penfarve.
 - `fullrectangle(x, y, w, h[, color])` — fast rektangel.
 - `fullcircle(cx, cy, r[, color])` — fyldt cirkel. `color` er valgfri og accepterer ethvert farvenavn eller hex-værdi.
-- `fullellipse(cx, cy, rx, ry[, color])` — fyldt ellipse, med vandret radius `rx` og lodret radius `ry`. `fulloval` er et engelsk alias (API-version 2).
+- `fullellipse(cx, cy, rx, ry[, angle][, color])` — fyldt ellipse, med vandret radius `rx` og lodret radius `ry`. `fulloval` er et engelsk alias (API-version 2).
 - `fullarc(cx, cy, r, start_deg, end_deg[, color])` — fyldt sektor. `color` er valgfri og accepterer ethvert farvenavn eller hex-værdi.
 - `dot(x, y, color?)` — en fast prik med standard-crayonopacitet (85%), med den aktuelle penbredde. `color` er valgfri.
 - `plot(x, y, color?)` — alias for `dot` (beholdt for kompatibilitet).

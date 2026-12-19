@@ -11,8 +11,8 @@ use toml::{Table, Value};
 use super::localization::{self, Localization};
 use super::CrappError;
 
-pub const SUPPORTED_API_VERSIONS: &[u32] = &[1];
-pub const DEFAULT_API_VERSION: u32 = 1;
+pub const SUPPORTED_API_VERSIONS: &[u32] = &[1, 2];
+pub const DEFAULT_API_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Severity {
@@ -92,7 +92,6 @@ pub struct AppMeta {
     pub modified: String,
     pub entry: String,
     pub icon: Option<String>,
-    pub min_host: Option<String>,
     pub unknown: BTreeMap<String, Value>,
 }
 
@@ -242,6 +241,11 @@ pub fn parse(root: Table) -> Result<(Manifest, Vec<Warning>), CrappError> {
         &mut warnings,
         "[app.meta]",
     );
+    if meta_table.contains_key("min_host") {
+        warnings.push(Warning(
+            "app.meta.min_host is deprecated; use api_version instead".to_string(),
+        ));
+    }
     let meta = AppMeta {
         license: optional_string(meta_table, "license", "app.meta.license")?,
         tags: string_array(meta_table, "tags", "app.meta.tags")?,
@@ -252,7 +256,6 @@ pub fn parse(root: Table) -> Result<(Manifest, Vec<Warning>), CrappError> {
             .map_err(|detail| CrappError::invalid_field("app.meta.modified", detail))?,
         entry: string(meta_table, "entry", "app.meta.entry")?,
         icon: optional_string(meta_table, "icon", "app.meta.icon")?,
-        min_host: optional_string(meta_table, "min_host", "app.meta.min_host")?,
         unknown: meta_unknown,
     };
 
@@ -262,41 +265,29 @@ pub fn parse(root: Table) -> Result<(Manifest, Vec<Warning>), CrappError> {
             let localization_table = table(Some(value), "localization")?;
             let unknown = collect_unknown(
                 localization_table,
-                &["default", "supported", "language"],
+                &["locale", "language"],
                 &mut warnings,
                 "[localization]",
             );
-            let default = string(localization_table, "default", "localization.default")?;
-            let supported =
-                string_array(localization_table, "supported", "localization.supported")?;
+            let locale = optional_string(localization_table, "locale", "localization.locale")?
+                .unwrap_or_default();
             let mut language = BTreeMap::new();
             if let Some(value) = localization_table.get("language") {
                 let language_table = table(Some(value), "localization.language")?;
-                for (canonical, translations) in language_table {
-                    let translations_table = table(
-                        Some(translations),
-                        &format!("localization.language.{canonical}"),
-                    )?;
-                    let mut row = BTreeMap::new();
-                    for (locale, alias) in translations_table {
-                        let Some(alias) = alias.as_str() else {
-                            return Err(CrappError::invalid_field(
-                                format!("localization.language.{canonical}.{locale}"),
-                                "expected a string alias",
-                            ));
-                        };
-                        if !alias.is_empty() {
-                            row.insert(locale.clone(), alias.to_string());
-                        }
-                    }
-                    if !row.is_empty() {
-                        language.insert(canonical.clone(), row);
+                for (canonical, alias) in language_table {
+                    let Some(alias) = alias.as_str() else {
+                        return Err(CrappError::invalid_field(
+                            format!("localization.language.{canonical}"),
+                            "expected a string alias",
+                        ));
+                    };
+                    if !alias.is_empty() {
+                        language.insert(canonical.clone(), alias.to_string());
                     }
                 }
             }
             Some(Localization {
-                default,
-                supported,
+                locale,
                 language,
                 unknown,
             })
@@ -388,27 +379,6 @@ impl Manifest {
                 ));
             }
         }
-        if let Some(min_host) = &self.meta.min_host {
-            match Version::parse(min_host) {
-                Ok(version) => {
-                    if let Ok(host) = Version::parse(env!("CARGO_PKG_VERSION")) {
-                        if version > host {
-                            issues.push(Issue::warning(
-                                "app.meta.min_host",
-                                format!(
-                                    "this application asks for host {version}, but this Crayon is {host}"
-                                ),
-                            ));
-                        }
-                    }
-                }
-                Err(_) => issues.push(Issue::error(
-                    "app.meta.min_host",
-                    format!("'{min_host}' is not a valid version; try 1.0.0"),
-                )),
-            }
-        }
-
         validate_list(&mut issues, "app.meta.tags", &self.meta.tags);
         validate_list(&mut issues, "app.meta.authors", &self.meta.authors);
 
@@ -493,9 +463,6 @@ impl Manifest {
         if let Some(icon) = &self.meta.icon {
             meta.insert("icon".to_string(), Value::String(icon.clone()));
         }
-        if let Some(min_host) = &self.meta.min_host {
-            meta.insert("min_host".to_string(), Value::String(min_host.clone()));
-        }
         for (key, value) in &self.meta.unknown {
             meta.insert(key.clone(), value.clone());
         }
@@ -507,35 +474,22 @@ impl Manifest {
 
         if let Some(localization) = &self.localization {
             let mut table = Table::new();
-            table.insert(
-                "default".to_string(),
-                Value::String(localization.default.clone()),
-            );
-            table.insert(
-                "supported".to_string(),
-                Value::Array(
-                    localization
-                        .supported
-                        .iter()
-                        .cloned()
-                        .map(Value::String)
-                        .collect(),
-                ),
-            );
+            if !localization.locale.is_empty() {
+                table.insert(
+                    "locale".to_string(),
+                    Value::String(localization.locale.clone()),
+                );
+            }
             if !localization.language.is_empty() {
                 let mut language = Table::new();
-                for (canonical, translations) in &localization.language {
-                    let mut row = Table::new();
-                    for (locale, alias) in translations {
-                        if !alias.is_empty() {
-                            row.insert(locale.clone(), Value::String(alias.clone()));
-                        }
-                    }
-                    if !row.is_empty() {
-                        language.insert(canonical.clone(), Value::Table(row));
+                for (canonical, alias) in &localization.language {
+                    if !alias.is_empty() {
+                        language.insert(canonical.clone(), Value::String(alias.clone()));
                     }
                 }
-                table.insert("language".to_string(), Value::Table(language));
+                if !language.is_empty() {
+                    table.insert("language".to_string(), Value::Table(language));
+                }
             }
             for (key, value) in &localization.unknown {
                 table.insert(key.clone(), value.clone());
@@ -574,9 +528,6 @@ impl Manifest {
         if let Some(icon) = &self.meta.icon {
             strings.push(("app.meta.icon", icon.as_str()));
         }
-        if let Some(min_host) = &self.meta.min_host {
-            strings.push(("app.meta.min_host", min_host.as_str()));
-        }
         for tag in &self.meta.tags {
             strings.push(("app.meta.tags", tag.as_str()));
         }
@@ -584,16 +535,10 @@ impl Manifest {
             strings.push(("app.meta.authors", author.as_str()));
         }
         if let Some(localization) = &self.localization {
-            strings.push(("localization.default", localization.default.as_str()));
-            for tag in &localization.supported {
-                strings.push(("localization.supported", tag.as_str()));
-            }
-            for (canonical, translations) in &localization.language {
+            strings.push(("localization.locale", localization.locale.as_str()));
+            for (canonical, alias) in &localization.language {
                 strings.push(("localization.language", canonical.as_str()));
-                for (locale, alias) in translations {
-                    strings.push(("localization.language.locale", locale.as_str()));
-                    strings.push(("localization.language.alias", alias.as_str()));
-                }
+                strings.push(("localization.language.alias", alias.as_str()));
             }
         }
         strings
@@ -639,7 +584,6 @@ mod tests {
                 modified: "2026-01-01T00:00:00Z".to_string(),
                 entry: "main.crayon".to_string(),
                 icon: None,
-                min_host: None,
                 unknown: BTreeMap::new(),
             },
             localization: None,
@@ -705,10 +649,10 @@ extra = 2
 
     #[test]
     fn required_fields_and_types_are_checked() {
-        let table: Table = toml::from_str("api_version = 2").unwrap();
+        let table: Table = toml::from_str("api_version = 3").unwrap();
         assert!(matches!(
             parse(table),
-            Err(CrappError::UnsupportedApiVersion { found: 2, .. })
+            Err(CrappError::UnsupportedApiVersion { found: 3, .. })
         ));
 
         let text = "api_version = 1\n[app]\nid = \"x\"\n";

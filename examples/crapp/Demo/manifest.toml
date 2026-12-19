@@ -1,10 +1,10 @@
 api_version = 1
 
 [app]
-id = "com.example.demo"
+id = "io.github.sysaulab.demo"
 name = "Demo"
 version = "0.1.0"
-description = "A bundled Crayon example."
+description = "CRAYON-90: a wax-crayon demoscene with 3D shapes and chiptune."
 
 [app.meta]
 license = "MIT"
@@ -13,3 +13,6 @@ authors = ["Crayon"]
 created = "2026-01-01T00:00:00Z"
 modified = "2026-01-01T00:00:00Z"
 entry = "Demo.lua"
+
+[localization]
+locale = "en"

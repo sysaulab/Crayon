@@ -894,7 +894,6 @@ dependencies = [
  "flate2",
  "gilrs",
  "gtk",
- "language-tags",
  "mlua",
  "muda 0.22.2",
  "objc2 0.6.5",
@@ -2073,12 +2072,6 @@ name = "khronos_api"
 version = "3.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
-
-[[package]]
-name = "language-tags"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d4345964bb142484797b161f473a503a434de77149dd8c7427788c6e13379388"
 
 [[package]]
 name = "lazy_static"

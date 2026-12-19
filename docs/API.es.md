@@ -58,13 +58,13 @@ Las coordenadas de dibujo y los radios deben ser finitos y estar dentro de ±1e9
 - `line(x1, y1, x2, y2[, color])` — línea recta con el lápiz actual.
 - `arc(cx, cy, r, start_deg, end_deg[, color])` — arco. 0° está a la derecha, 90° hacia abajo.
 - `circle(cx, cy, r[, color])` — contorno de círculo.
-- `ellipse(cx, cy, rx, ry[, color])` — contorno de elipse, con el radio horizontal `rx` y el radio vertical `ry`. `oval` es un alias inglés (API versión 2).
+- `ellipse(cx, cy, rx, ry[, angle][, color])` — contorno de elipse, con el radio horizontal `rx` y el radio vertical `ry`. `oval` es un alias inglés (API versión 2).
 - `rectangle(x, y, w, h[, color])` — contorno de rectángulo.
 - `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — contorno de polígono cerrado que pasa por los puntos; los puntos consecutivos se unen y el último conecta de nuevo con el primero. Requiere al menos 3 pares `(x, y)` y un número par de argumentos.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — polígono relleno con la regla par-impar. Rellena tramos sólidos (como `fullrectangle`) en lugar de la tenue brocha de cera, así que las formas grandes quedan opacas y baratas. Necesita al menos 3 pares `(x, y)`. `color` es opcional y acepta cualquier nombre de color o valor hexadecimal; por defecto usa el color del lápiz activo.
 - `fullrectangle(x, y, w, h[, color])` — rectángulo sólido.
 - `fullcircle(cx, cy, r[, color])` — círculo relleno. `color` es opcional y acepta cualquier nombre de color o valor hexadecimal.
-- `fullellipse(cx, cy, rx, ry[, color])` — elipse rellena, con el radio horizontal `rx` y el radio vertical `ry`. `fulloval` es un alias inglés (API versión 2).
+- `fullellipse(cx, cy, rx, ry[, angle][, color])` — elipse rellena, con el radio horizontal `rx` y el radio vertical `ry`. `fulloval` es un alias inglés (API versión 2).
 - `fullarc(cx, cy, r, start_deg, end_deg[, color])` — sector relleno. `color` es opcional y acepta cualquier nombre de color o valor hexadecimal.
 - `dot(x, y, color?)` — un punto sólido con la opacidad estándar de Crayon (85 %), usando el ancho del lápiz actual. `color` es opcional.
 - `plot(x, y, color?)` — alias de `dot` (se conserva por compatibilidad).

@@ -1,7 +1,7 @@
-api_version = 1
+api_version = 2
 
 [app]
-id = "com.example.hello"
+id = "io.github.sysaulab.hello"
 name = "Hello Crayon"
 version = "0.1.0"
 description = "A tiny first project: draw a sun and a house."
@@ -12,3 +12,6 @@ authors = ["Crayon"]
 created = "2026-01-01T00:00:00Z"
 modified = "2026-01-01T00:00:00Z"
 entry = "main.crayon"
+
+[localization]
+locale = "en"

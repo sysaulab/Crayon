@@ -1,4 +1,3 @@
--- version 2
 -- Kid-Friendly LogoWriter Interpreter for Crayon (.lua)
 -- Type commands in the bottom bar and press Enter.
 -- Pen starts at the center of the drawing area, pen-down, facing up (0 deg).

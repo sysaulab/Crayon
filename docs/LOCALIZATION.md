@@ -108,8 +108,8 @@ launch.
 
 Embedded files: `assets/locales/en.toml` (English fallback), `fr.toml`,
 `es.toml`, `it.toml`, `de.toml`, `ru.toml`, `nl.toml`, `pt.toml`, `nb.toml`,
-`sv.toml`, `da.toml`, and `fi.toml`. Users can override an embedded locale or
-add a new one in:
+`sv.toml`, `da.toml`, `fi.toml`, `zh.toml` (Simplified Chinese), `ja.toml`,
+and `ko.toml`. Users can override an embedded locale or add a new one in:
 
 ```
 ~/Library/Application Support/Crayon/locales/<code>.toml

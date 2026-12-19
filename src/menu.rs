@@ -40,6 +40,8 @@ pub enum UserEvent {
     SettingsClosed,
     /// A welcome-window action was chosen.
     Welcome(crate::welcome::WelcomeAction),
+    /// Re-read project manifests before repainting the welcome window.
+    WelcomeRefresh,
     /// The welcome window was closed.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     WelcomeClosed,
@@ -461,6 +463,10 @@ impl MenuManager {
     }
 
     /// Attach this manager's root as the active platform menu bar.
+    ///
+    /// On macOS the app has a single menu bar: attach only the focused
+    /// window's manager, or the fallback manager, through
+    /// `App::install_focused_menus` so stale roots cannot claim it.
     pub fn attach(&mut self) -> Result<(), String> {
         self.ensure_editor_root()?;
         self.ensure_runner_root()?;
@@ -504,6 +510,16 @@ impl MenuManager {
             let _ = root; // no native window menu bar on Linux
         }
         self.attached = false;
+    }
+
+    /// True when this manager's root is currently attached to the platform
+    /// menu bar. On macOS only one root may be attached at a time; the app
+    /// uses this to clear stale flags before installing the focused window's
+    /// root (`remove_for_nsapp` nils the shared bar regardless of which root
+    /// is displayed).
+    #[cfg(target_os = "macos")]
+    pub fn is_attached(&self) -> bool {
+        self.attached
     }
 
     fn current_root(&self) -> Option<&Menu> {

@@ -337,17 +337,26 @@ pub const PROJECT_PANEL_WIDTH: f32 = 360.0;
 /// Narrowest usable tree panel.
 pub const PROJECT_PANEL_MIN_WIDTH: f32 = 240.0;
 /// Largest fraction of the window the tree may occupy.
-pub const PROJECT_PANEL_MAX_FRACTION: f32 = 0.45;
+pub const PROJECT_PANEL_MAX_FRACTION: f32 = 0.6;
 /// Below this window width the tree auto-collapses.
 pub const PROJECT_PANEL_MIN_WINDOW_WIDTH: f32 = 700.0;
 /// Height of one tree row.
-pub const PROJECT_PANEL_ROW_HEIGHT: f32 = 38.0;
+pub const PROJECT_PANEL_ROW_HEIGHT: f32 = 52.0;
+/// Details-form row height and text size.
+pub const PROJECT_DETAILS_ROW_HEIGHT: f32 = 54.0;
+pub const PROJECT_DETAILS_FONT: f32 = 24.0;
+pub const PROJECT_DETAILS_SMALL: f32 = 16.0;
 /// Indentation per tree depth level.
 pub const PROJECT_PANEL_INDENT: f32 = 20.0;
 /// Height of the panel's own header (title, tabs, toolbar).
 pub const PROJECT_PANEL_HEADER_HEIGHT: f32 = 92.0;
 /// Width of the divider between the tree and the editing surface.
 pub const PROJECT_DIVIDER_WIDTH: f32 = 2.0;
+/// Hit padding on each side of the panel divider for dragging it.
+pub const PROJECT_DIVIDER_HIT_PAD: f32 = 6.0;
+/// Context-menu item height and text size.
+pub const PROJECT_PANEL_MENU_ITEM_HEIGHT: f32 = 50.0;
+pub const PROJECT_PANEL_MENU_FONT: f32 = 22.0;
 
 // ── Output error log ────────────────────────────────────────────────────
 

@@ -1345,33 +1345,50 @@ fn install_body(
     let cols = colors.clone();
     globals.set(
         "_ellipse",
-        lua.create_function(
-            move |lua, (cx, cy, rx, ry, color): (f64, f64, f64, f64, Option<String>)| {
-                let cx = draw_number("ellipse", "cx", cx)?;
-                let cy = draw_number("ellipse", "cy", cy)?;
-                let rx = draw_number("ellipse", "rx", rx)?;
-                let ry = draw_number("ellipse", "ry", ry)?;
-                let color = match color {
-                    Some(name) => Some(resolve_color(&cols, &name, "ellipse")?),
-                    None => None,
-                };
-                let rx = rx.abs();
-                let ry = ry.abs();
-                let segs = (rx.max(ry) * config::CIRCLE_SEGMENTS_PER_RADIUS)
-                    .clamp(config::MIN_CIRCLE_SEGMENTS, config::MAX_CIRCLE_SEGMENTS)
-                    as u32;
-                for i in 0..segs {
-                    let a0 = (i as f64) * std::f64::consts::TAU / segs as f64;
-                    let a1 = ((i + 1) as f64) * std::f64::consts::TAU / segs as f64;
-                    let x0 = cx + rx * a0.cos();
-                    let y0 = cy + ry * a0.sin();
-                    let x1 = cx + rx * a1.cos();
-                    let y1 = cy + ry * a1.sin();
-                    draw_line_paced(lua, &pg, &pa, &pc, x0, y0, x1, y1, color)?;
+        lua.create_function(move |lua, args: mlua::MultiValue| {
+            let cx = arg_draw_number("ellipse", &args, 0, "cx")?;
+            let cy = arg_draw_number("ellipse", &args, 1, "cy")?;
+            let rx = arg_draw_number("ellipse", &args, 2, "rx")?;
+            let ry = arg_draw_number("ellipse", &args, 3, "ry")?;
+            let mut angle = 0.0_f64;
+            let mut color: Option<String> = None;
+            let remaining = args.len().saturating_sub(4);
+            if remaining >= 1 {
+                match args.get(4) {
+                    Some(Value::Number(n)) => angle = *n,
+                    Some(Value::String(st)) => color = Some(st.to_str()?.to_string()),
+                    _ => {}
                 }
-                Ok(())
-            },
-        )?,
+            }
+            if remaining >= 2 {
+                if let Some(Value::String(st)) = args.get(5) {
+                    color = Some(st.to_str()?.to_string());
+                }
+            }
+            let color = match color {
+                Some(name) => Some(resolve_color(&cols, &name, "ellipse")?),
+                None => None,
+            };
+            let rx = rx.abs();
+            let ry = ry.abs();
+            let theta = angle.to_radians();
+            let (sin_t, cos_t) = theta.sin_cos();
+            let segs = (rx.max(ry) * config::CIRCLE_SEGMENTS_PER_RADIUS)
+                .clamp(config::MIN_CIRCLE_SEGMENTS, config::MAX_CIRCLE_SEGMENTS)
+                as u32;
+            for i in 0..segs {
+                let a0 = (i as f64) * std::f64::consts::TAU / segs as f64;
+                let a1 = ((i + 1) as f64) * std::f64::consts::TAU / segs as f64;
+                let (c0, s0) = (a0.cos(), a0.sin());
+                let (c1, s1) = (a1.cos(), a1.sin());
+                let x0 = cx + rx * c0 * cos_t - ry * s0 * sin_t;
+                let y0 = cy + rx * c0 * sin_t + ry * s0 * cos_t;
+                let x1 = cx + rx * c1 * cos_t - ry * s1 * sin_t;
+                let y1 = cy + rx * c1 * sin_t + ry * s1 * cos_t;
+                draw_line_paced(lua, &pg, &pa, &pc, x0, y0, x1, y1, color)?;
+            }
+            Ok(())
+        })?,
     )?;
 
     let pg = pages.clone();
@@ -1385,18 +1402,34 @@ fn install_body(
             let cy = arg_draw_number("fullellipse", &args, 1, "cy")?;
             let rx = arg_draw_number("fullellipse", &args, 2, "rx")?;
             let ry = arg_draw_number("fullellipse", &args, 3, "ry")?;
-            let color = match opt_arg_string("fullellipse", &args, 4, "color")? {
+            let mut angle = 0.0_f64;
+            let mut color_opt: Option<String> = None;
+            let remaining = args.len().saturating_sub(4);
+            if remaining >= 1 {
+                match args.get(4) {
+                    Some(Value::Number(n)) => angle = *n,
+                    Some(Value::String(st)) => color_opt = Some(st.to_str()?.to_string()),
+                    _ => {}
+                }
+            }
+            if remaining >= 2 {
+                if let Some(Value::String(st)) = args.get(5) {
+                    color_opt = Some(st.to_str()?.to_string());
+                }
+            }
+            let color = match color_opt {
                 Some(name) => resolve_color(&cols, &name, "fullellipse")?,
                 None => pc.borrow().color,
             };
             let brush = pc.borrow().brush.clone();
             let rx = rx.abs();
             let ry = ry.abs();
-            let Some((x0, x1, y0, y1)) = filled_bounds(&pg, cx, cy, rx, ry) else {
+            let theta = angle.to_radians();
+            let (sin_t, cos_t) = theta.sin_cos();
+            let extent = rx + ry;
+            let Some((x0, x1, y0, y1)) = filled_bounds(&pg, cx, cy, extent, extent) else {
                 return Ok(());
             };
-            // Cross-multiplied ellipse test: no division, so a zero radius
-            // degenerates to a line or a point instead of producing NaN.
             let rx2 = rx * rx;
             let ry2 = ry * ry;
             let rhs = rx2 * ry2;
@@ -1405,7 +1438,9 @@ fn install_body(
                 let dy = yy as f64 - cy;
                 for xx in x0..=x1 {
                     let dx = xx as f64 - cx;
-                    if dx * dx * ry2 + dy * dy * rx2 <= rhs {
+                    let u = dx * cos_t + dy * sin_t;
+                    let v = -dx * sin_t + dy * cos_t;
+                    if u * u * ry2 + v * v * rx2 <= rhs {
                         let c = pm.current_mut();
                         c.stamp_fill(xx, yy, &brush, color);
                     }

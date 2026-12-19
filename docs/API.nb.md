@@ -60,13 +60,13 @@ Tegnekoordinater og radier må være endelige og innenfor ±1e9. Segmenter og fy
 - `line(x1, y1, x2, y2[, color])` — rett linje med gjeldende penn.
 - `arc(cx, cy, r, start_deg, end_deg[, color])` — bue. 0° er høyre, 90° er ned.
 - `circle(cx, cy, r[, color])` — sirkelkontur.
-- `ellipse(cx, cy, rx, ry[, color])` — ellipsekontur, med horisontal radius `rx` og vertikal radius `ry`. `oval` er et engelsk alias (API-versjon 2).
+- `ellipse(cx, cy, rx, ry[, angle][, color])` — ellipsekontur, med horisontal radius `rx` og vertikal radius `ry`. `oval` er et engelsk alias (API-versjon 2).
 - `rectangle(x, y, w, h[, color])` — rektangelkontur.
 - `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — lukket polygonkontur gjennom punktene; påfølgende punkter forbindes og det siste kobles tilbake til det første. Krever minst 3 `(x, y)`-par og et jevnt antall argumenter.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — fylt polygon etter like-odde-regelen. Fyller solide spenn (som `fullrectangle`) i stedet for den svake Crayon-penselen, så store former forblir dekkende og billige. Trenger minst 3 `(x, y)`-par. `color` er valgfri og godtar ethvert fargenavn eller heksverdi; den bruker den aktive pennfargen som standard.
 - `fullrectangle(x, y, w, h[, color])` — solid rektangel.
 - `fullcircle(cx, cy, r[, color])` — fylt sirkel. `color` er valgfri og godtar ethvert fargenavn eller heksverdi.
-- `fullellipse(cx, cy, rx, ry[, color])` — fylt ellipse, med horisontal radius `rx` og vertikal radius `ry`. `fulloval` er et engelsk alias (API-versjon 2).
+- `fullellipse(cx, cy, rx, ry[, angle][, color])` — fylt ellipse, med horisontal radius `rx` og vertikal radius `ry`. `fulloval` er et engelsk alias (API-versjon 2).
 - `fullarc(cx, cy, r, start_deg, end_deg[, color])` — fylt sektor. `color` er valgfri og godtar ethvert fargenavn eller heksverdi.
 - `dot(x, y, color?)` — én solid prikk med standard Crayon-dekning (85 %), med gjeldende pennbredde. `color` er valgfri.
 - `plot(x, y, color?)` — alias for `dot` (beholdt for kompatibilitet).

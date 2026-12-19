@@ -60,13 +60,13 @@ Tekencoördinaten en stralen moeten eindig en binnen ±1e9 zijn. Segmenten en ge
 - `line(x1, y1, x2, y2[, color])` — rechte lijn met de huidige pen.
 - `arc(cx, cy, r, start_deg, end_deg[, color])` — boog. 0° is rechts, 90° is naar beneden.
 - `circle(cx, cy, r[, color])` — omtrek van een cirkel.
-- `ellipse(cx, cy, rx, ry[, color])` — omtrek van een ellips, met horizontale straal `rx` en verticale straal `ry`. `oval` is een Engelse alias (API-versie 2).
+- `ellipse(cx, cy, rx, ry[, angle][, color])` — omtrek van een ellips, met horizontale straal `rx` en verticale straal `ry`. `oval` is een Engelse alias (API-versie 2).
 - `rectangle(x, y, w, h[, color])` — omtrek van een rechthoek.
 - `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — gesloten polygoonomtrek door de punten; opeenvolgende punten worden verbonden en het laatste sluit weer aan op het eerste. Vereist minstens 3 `(x, y)`-paren en een even aantal argumenten.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — gevulde polygoon volgens de even-onevenregel. Vult solide stukken (zoals `fullrectangle`) in plaats van de vage crayonkwast, zodat grote vormen dekkend en goedkoop blijven. Vereist minstens 3 `(x, y)`-paren. `color` is optioneel en accepteert elke kleurnaam of hexwaarde; standaard is de kleur van de actieve pen.
 - `fullrectangle(x, y, w, h[, color])` — solide rechthoek.
 - `fullcircle(cx, cy, r[, color])` — gevulde cirkel. `color` is optioneel en accepteert elke kleurnaam of hexwaarde.
-- `fullellipse(cx, cy, rx, ry[, color])` — gevulde ellips, met horizontale straal `rx` en verticale straal `ry`. `fulloval` is een Engelse alias (API-versie 2).
+- `fullellipse(cx, cy, rx, ry[, angle][, color])` — gevulde ellips, met horizontale straal `rx` en verticale straal `ry`. `fulloval` is een Engelse alias (API-versie 2).
 - `fullarc(cx, cy, r, start_deg, end_deg[, color])` — gevulde sector. `color` is optioneel en accepteert elke kleurnaam of hexwaarde.
 - `dot(x, y, color?)` — één solide stip met de standaard crayonopaciteit (85%), met de huidige penbreedte. `color` is optioneel.
 - `plot(x, y, color?)` — alias voor `dot` (behouden voor compatibiliteit).

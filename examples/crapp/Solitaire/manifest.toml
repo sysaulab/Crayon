@@ -1,10 +1,10 @@
 api_version = 1
 
 [app]
-id = "com.example.solitaire"
+id = "io.github.sysaulab.solitaire"
 name = "Solitaire"
 version = "0.1.0"
-description = "A bundled Crayon example."
+description = "Klondike solitaire with drag-and-drop cards and undo."
 
 [app.meta]
 license = "MIT"
@@ -13,3 +13,6 @@ authors = ["Crayon"]
 created = "2026-01-01T00:00:00Z"
 modified = "2026-01-01T00:00:00Z"
 entry = "Solitaire.lua"
+
+[localization]
+locale = "en"

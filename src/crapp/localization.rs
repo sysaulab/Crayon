@@ -3,7 +3,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
-use language_tags::LanguageTag;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::crayon_lang::{is_word_continue, is_word_start};
@@ -15,9 +14,8 @@ use super::manifest::Severity;
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Localization {
-    pub default: String,
-    pub supported: Vec<String>,
-    pub language: BTreeMap<String, BTreeMap<String, String>>,
+    pub locale: String,
+    pub language: BTreeMap<String, String>,
     pub unknown: BTreeMap<String, toml::Value>,
 }
 
@@ -58,16 +56,6 @@ pub fn is_valid_alias(alias: &str) -> bool {
     matches!(chars.next(), Some(first) if is_word_start(first)) && chars.all(is_word_continue)
 }
 
-pub fn normalized_language(tag: &str) -> Option<String> {
-    language_key(tag)
-}
-
-fn language_key(tag: &str) -> Option<String> {
-    LanguageTag::parse(tag)
-        .ok()
-        .map(|tag| tag.to_string().to_ascii_lowercase())
-}
-
 fn valid_identifier(word: &str) -> bool {
     let mut chars = word.chars();
     matches!(chars.next(), Some(first) if is_word_start(first)) && chars.all(is_word_continue)
@@ -76,61 +64,16 @@ fn valid_identifier(word: &str) -> bool {
 pub fn validate(localization: &Localization) -> Vec<Issue> {
     let mut issues = Vec::new();
 
-    let default = match language_key(&localization.default) {
-        Some(tag) => tag,
-        None => {
-            issues.push(Issue::error(
-                "localization.default",
-                format!(
-                    "'{}' is not a valid BCP 47 language tag",
-                    localization.default
-                ),
-            ));
-            String::new()
-        }
-    };
-
-    let mut supported = BTreeSet::new();
-    for tag in &localization.supported {
-        match language_key(tag) {
-            Some(normalized) => {
-                if !supported.insert(normalized) {
-                    issues.push(Issue::error(
-                        "localization.supported",
-                        format!("the language '{tag}' is listed more than once"),
-                    ));
-                }
-            }
-            None => issues.push(Issue::error(
-                "localization.supported",
-                format!("'{tag}' is not a valid BCP 47 language tag"),
-            )),
-        }
-    }
-
-    if localization.supported.is_empty() {
-        issues.push(Issue::error(
-            "localization.supported",
-            "add at least one supported language",
-        ));
-    } else if !default.is_empty() && !supported.contains(&default) {
-        issues.push(Issue::error(
-            "localization.default",
-            format!(
-                "the default language '{}' must also be in the supported list",
-                localization.default
-            ),
-        ));
-    }
-
+    // `locale` is free-form metadata: it does not affect transpilation and may
+    // be any string. No validation is applied.
     let mut canonical = BTreeSet::new();
     canonical.extend(canonical_identifiers().iter().copied());
     canonical.extend(localization.language.keys().map(String::as_str));
 
-    // locale -> alias -> canonical word, for collision reporting.
-    let mut aliases_in_locale: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+    // Single-locale alias table: canonical word -> alias.
+    let mut aliases: BTreeMap<String, String> = BTreeMap::new();
 
-    for (canonical_word, translations) in &localization.language {
+    for (canonical_word, alias) in &localization.language {
         if !valid_identifier(canonical_word) {
             issues.push(Issue::error(
                 "localization.language",
@@ -146,49 +89,27 @@ pub fn validate(localization: &Localization) -> Vec<Issue> {
                 ),
             ));
         }
-
-        for (locale, alias) in translations {
-            let Some(normalized_locale) = language_key(locale) else {
-                issues.push(Issue::error(
-                    format!("localization.language.{canonical_word}.{locale}"),
-                    format!("'{locale}' is not a valid BCP 47 language tag"),
-                ));
-                continue;
-            };
-            if !supported.contains(&normalized_locale) {
-                issues.push(Issue::error(
-                    format!("localization.language.{canonical_word}.{locale}"),
-                    format!(
-                        "'{locale}' is not in the supported language list for '{canonical_word}'"
-                    ),
-                ));
-                continue;
-            }
-            if alias.is_empty() {
-                continue;
-            }
-            if !is_valid_alias(alias) {
-                issues.push(Issue::error(
-                    format!("localization.language.{canonical_word}.{locale}"),
-                    format!("'{alias}' is not a valid Crayon identifier"),
-                ));
-                continue;
-            }
-            if canonical.contains(alias.as_str()) {
-                issues.push(Issue::error(
-                    format!("localization.language.{canonical_word}.{locale}"),
-                    format!("the alias '{alias}' is already a canonical identifier"),
-                ));
-            }
-            let locale_aliases = aliases_in_locale.entry(normalized_locale).or_default();
-            if let Some(previous) = locale_aliases.insert(alias.clone(), canonical_word.clone()) {
-                issues.push(Issue::error(
-                    format!("localization.language.{canonical_word}.{locale}"),
-                    format!(
-                        "the alias '{alias}' is already used for '{previous}' in this language"
-                    ),
-                ));
-            }
+        if alias.is_empty() {
+            continue;
+        }
+        if !is_valid_alias(alias) {
+            issues.push(Issue::error(
+                "localization.language",
+                format!("'{alias}' is not a valid Crayon identifier"),
+            ));
+            continue;
+        }
+        if canonical.contains(alias.as_str()) {
+            issues.push(Issue::error(
+                "localization.language",
+                format!("the alias '{alias}' is already a canonical identifier"),
+            ));
+        }
+        if let Some(previous) = aliases.insert(alias.clone(), canonical_word.clone()) {
+            issues.push(Issue::error(
+                "localization.language",
+                format!("the alias '{alias}' is already used for '{previous}' in this locale"),
+            ));
         }
     }
 
@@ -208,8 +129,7 @@ mod tests {
 
     fn localization() -> Localization {
         Localization {
-            default: "en".to_string(),
-            supported: vec!["en".to_string(), "fr".to_string()],
+            locale: "en".to_string(),
             language: BTreeMap::new(),
             unknown: BTreeMap::new(),
         }
@@ -235,47 +155,32 @@ mod tests {
     }
 
     #[test]
-    fn default_and_supported_are_validated() {
+    fn locale_accepts_any_string() {
         let mut value = localization();
-        value.default = "de".to_string();
-        assert!(error_issues(&validate(&value)).is_some());
-
-        value.default = "en".to_string();
-        value.supported.push("en".to_string());
-        assert!(error_issues(&validate(&value)).is_some());
-
-        value.supported = vec!["en".to_string(), "not_a_tag".to_string()];
-        assert!(error_issues(&validate(&value)).is_some());
+        value.locale = "not_a_tag".to_string();
+        assert!(error_issues(&validate(&value)).is_none());
     }
 
     #[test]
     fn aliases_collide_with_canonicals_and_each_other() {
         let mut value = localization();
-        value.language.insert(
-            "pen".to_string(),
-            BTreeMap::from([("fr".to_string(), "pen".to_string())]),
-        );
+        value.language.insert("pen".to_string(), "pen".to_string());
         assert!(error_issues(&validate(&value)).is_some());
 
         value.language.clear();
-        value.language.insert(
-            "pen".to_string(),
-            BTreeMap::from([("fr".to_string(), "crayon".to_string())]),
-        );
-        value.language.insert(
-            "circle".to_string(),
-            BTreeMap::from([("fr".to_string(), "crayon".to_string())]),
-        );
+        value
+            .language
+            .insert("pen".to_string(), "crayon".to_string());
+        value
+            .language
+            .insert("circle".to_string(), "crayon".to_string());
         assert!(error_issues(&validate(&value)).is_some());
     }
 
     #[test]
     fn unknown_canonical_words_only_warn() {
         let mut value = localization();
-        value.language.insert(
-            "say".to_string(),
-            BTreeMap::from([("fr".to_string(), "dis".to_string())]),
-        );
+        value.language.insert("say".to_string(), "dis".to_string());
         let issues = validate(&value);
         assert!(error_issues(&issues).is_none());
         assert!(issues
@@ -284,16 +189,12 @@ mod tests {
     }
 
     #[test]
-    fn aliases_may_repeat_across_locales() {
+    fn locale_does_not_affect_validation() {
         let mut value = localization();
-        value.supported = vec!["en".to_string(), "fr".to_string(), "si".to_string()];
-        value.language.insert(
-            "pen".to_string(),
-            BTreeMap::from([
-                ("fr".to_string(), "crayon".to_string()),
-                ("si".to_string(), "crayon".to_string()),
-            ]),
-        );
+        value.locale = "anything goes".to_string();
+        value
+            .language
+            .insert("pen".to_string(), "crayon".to_string());
         assert!(error_issues(&validate(&value)).is_none());
     }
 }

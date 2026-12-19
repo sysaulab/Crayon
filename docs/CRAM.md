@@ -59,3 +59,4 @@ safe file name:
 Share the `.crapp` itself. On macOS **Share…** opens the system share sheet for
 the project file (saving first when needed); on Windows and Linux the welcome
 screen's Share action reveals the project in the file manager.
+z

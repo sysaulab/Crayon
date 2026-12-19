@@ -58,13 +58,13 @@ Les coordonnées et les rayons de dessin doivent être finis et dans ±1e9. Les 
 - `line(x1, y1, x2, y2[, color])` — ligne droite avec le crayon courant.
 - `arc(cx, cy, r, start_deg, end_deg[, color])` — arc. 0° est à droite, 90° vers le bas.
 - `circle(cx, cy, r[, color])` — contour de cercle.
-- `ellipse(cx, cy, rx, ry[, color])` — contour d'ellipse, avec le rayon horizontal `rx` et le rayon vertical `ry`. `oval` est un alias anglais (API version 2).
+- `ellipse(cx, cy, rx, ry[, angle][, color])` — contour d'ellipse, avec le rayon horizontal `rx` et le rayon vertical `ry`. `oval` est un alias anglais (API version 2).
 - `rectangle(x, y, w, h[, color])` — contour de rectangle.
 - `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — contour de polygone fermé passant par les points ; les points consécutifs sont reliés et le dernier se raccorde au premier. Exige au moins 3 paires `(x, y)` et un nombre pair d'arguments.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — polygone plein selon la règle pair-impair. Remplit des étendues solides (comme `fullrectangle`) plutôt que le crayon pâle, donc les grandes formes restent opaques et peu coûteuses. Nécessite au moins 3 paires `(x, y)`. `color` est optionnel et accepte tout nom de couleur ou valeur hexadécimale ; sa valeur par défaut est la couleur du crayon actif.
 - `fullrectangle(x, y, w, h[, color])` — rectangle solide.
 - `fullcircle(cx, cy, r[, color])` — cercle plein. `color` est optionnel et accepte tout nom de couleur ou valeur hexadécimale.
-- `fullellipse(cx, cy, rx, ry[, color])` — ellipse pleine, avec le rayon horizontal `rx` et le rayon vertical `ry`. `fulloval` est un alias anglais (API version 2).
+- `fullellipse(cx, cy, rx, ry[, angle][, color])` — ellipse pleine, avec le rayon horizontal `rx` et le rayon vertical `ry`. `fulloval` est un alias anglais (API version 2).
 - `fullarc(cx, cy, r, start_deg, end_deg[, color])` — secteur plein. `color` est optionnel et accepte tout nom de couleur ou valeur hexadécimale.
 - `dot(x, y, color?)` — un point solide à l'opacité standard du crayon (85 %), en utilisant la largeur du crayon courant. `color` est optionnel.
 - `plot(x, y, color?)` — alias de `dot` (conservé pour compatibilité).

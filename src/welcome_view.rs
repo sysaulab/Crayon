@@ -35,12 +35,6 @@ const BUTTON_BG: [u8; 3] = [246, 241, 230];
 const BUTTON_BORDER: [u8; 3] = [202, 194, 178];
 const DISABLED: [u8; 3] = [205, 200, 190];
 const SCROLLBAR: [u8; 3] = [190, 183, 170];
-const DOODLE: [[u8; 3]; 4] = [
-    [230, 108, 52],
-    [233, 196, 61],
-    [94, 160, 99],
-    [92, 145, 205],
-];
 
 pub struct WelcomeView {
     window: Arc<Window>,
@@ -67,6 +61,7 @@ pub struct WelcomeView {
     scale: f32,
     paper: PaperStyle,
     last_click: Option<(Instant, String, usize)>,
+    hand: bool,
 }
 
 impl WelcomeView {
@@ -180,6 +175,7 @@ impl WelcomeView {
             scale,
             paper,
             last_click: None,
+            hand: false,
         };
         view.relayout();
         view.redraw();
@@ -241,7 +237,15 @@ impl WelcomeView {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.pointer = (position.x as f32, position.y as f32);
+                let hand = self.is_hot(self.pointer.0, self.pointer.1);
+                if hand != self.hand {
+                    self.hand = hand;
+                    self.update_cursor();
+                }
                 self.window.request_redraw();
+            }
+            WindowEvent::Focused(true) => {
+                let _ = self.proxy.send_event(UserEvent::WelcomeRefresh);
             }
             WindowEvent::MouseInput {
                 state: ElementState::Pressed,
@@ -398,15 +402,52 @@ impl WelcomeView {
 
     fn relayout(&mut self) {
         let rows = self.snapshot.rows();
-        let geometry = welcome_layout::layout(
+        let mut geometry = welcome_layout::layout(
             self.canvas.width as f32,
             self.canvas.height as f32,
             self.scale,
             &rows,
         );
+        // Place the header actions immediately right of the measured title.
+        let mut title_attrs = TextAttributes::default();
+        title_attrs.size = 34.0 * self.scale;
+        title_attrs.weight = 700.0;
+        let title_w = self.text.measure(&self.snapshot.title, &title_attrs).0;
+        let pad = 16.0 * self.scale;
+        let gap = 8.0 * self.scale;
+        let mut small = TextAttributes::default();
+        small.size = 14.5 * self.scale;
+        let top_labels = [
+            self.snapshot.new_project.clone(),
+            self.snapshot.open.clone(),
+            self.snapshot.settings.clone(),
+            self.snapshot.open_folder.clone(),
+        ];
+        let widths: Vec<f32> = top_labels
+            .iter()
+            .map(|label| {
+                (self.text.measure(label, &small).0 + 22.0 * self.scale).max(64.0 * self.scale)
+            })
+            .collect();
+        let start = pad + title_w + 24.0 * self.scale;
+        let available = (self.canvas.width as f32 - pad - start).max(1.0);
+        let total: f32 = widths.iter().sum::<f32>() + gap * 3.0;
+        let shrink = if total > available {
+            available / total
+        } else {
+            1.0
+        };
+        let mut x = start;
+        for (i, w) in widths.iter().enumerate() {
+            let w = (w * shrink).max(1.0);
+            geometry.actions[i] = (x, geometry.actions[i].1, x + w, geometry.actions[i].3);
+            x += w + gap * shrink;
+        }
         self.scroll = self.scroll.clamp(0.0, geometry.max_scroll);
         self.geometry = Some(geometry);
         self.rows = rows;
+        self.hand = self.is_hot(self.pointer.0, self.pointer.1);
+        self.update_cursor();
     }
 
     fn redraw(&mut self) {
@@ -414,59 +455,42 @@ impl WelcomeView {
             return;
         };
         let width = self.canvas.width as f32;
-        let height = self.canvas.height as f32;
         self.canvas.clear();
 
-        let margin = 30.0 * self.scale;
+        let pad = 16.0 * self.scale;
         let mut title = TextAttributes::default();
         title.size = 34.0 * self.scale;
         title.weight = 700.0;
-        let mut subtitle = TextAttributes::default();
-        subtitle.size = 16.0 * self.scale;
-        let mut small = TextAttributes::default();
-        small.size = 13.0 * self.scale;
+        let mut action = TextAttributes::default();
+        action.size = 14.5 * self.scale;
+        action.weight = 600.0;
         let mut heading = TextAttributes::default();
-        heading.size = 15.0 * self.scale;
+        heading.size = 14.0 * self.scale;
         heading.weight = 700.0;
         let mut row_label = TextAttributes::default();
-        row_label.size = 16.0 * self.scale;
+        row_label.size = 20.0 * self.scale;
         let mut row_label_bold = row_label.clone();
         row_label_bold.weight = 700.0;
+        let mut row_summary = TextAttributes::default();
+        row_summary.size = 14.0 * self.scale;
+        let mut detail_title = TextAttributes::default();
+        detail_title.size = 30.0 * self.scale;
+        detail_title.weight = 700.0;
         let mut detail = TextAttributes::default();
-        detail.size = 14.0 * self.scale;
-        let mut detail_bold = detail.clone();
-        detail_bold.weight = 700.0;
+        detail.size = 17.0 * self.scale;
+        let mut meta = TextAttributes::default();
+        meta.size = 15.0 * self.scale;
+        let mut badge = TextAttributes::default();
+        badge.size = 14.0 * self.scale;
 
         self.text.draw(
             &mut self.canvas,
             &self.snapshot.title,
-            margin,
-            14.0 * self.scale,
+            pad,
+            15.0 * self.scale,
             &title,
             TEXT,
         );
-        self.text.draw(
-            &mut self.canvas,
-            &self.snapshot.subtitle,
-            margin,
-            14.0 * self.scale + 46.0 * self.scale,
-            &subtitle,
-            MUTED,
-        );
-
-        // A small crayon doodle in the header, made of colored discs.
-        let doodle_x = width - margin - 70.0 * self.scale;
-        let doodle_y = 18.0 * self.scale;
-        for (index, color) in DOODLE.iter().enumerate() {
-            let r = (14.0 - index as f32 * 2.0) * self.scale;
-            self.canvas.fill_rect(
-                (doodle_x + index as f32 * 14.0 * self.scale) as i32,
-                (doodle_y + index as f32 * 8.0 * self.scale) as i32,
-                r as i32,
-                r as i32,
-                *color,
-            );
-        }
 
         let actions = [
             (self.snapshot.new_project.clone(), true),
@@ -475,7 +499,7 @@ impl WelcomeView {
             (self.snapshot.open_folder.clone(), false),
         ];
         for (index, (label, primary)) in actions.iter().enumerate() {
-            self.draw_button(geometry.actions[index], label, *primary, true, &small);
+            self.draw_button(geometry.actions[index], label, *primary, true, &action);
         }
 
         self.text.draw(
@@ -484,7 +508,7 @@ impl WelcomeView {
             geometry.list_heading.0,
             geometry.list_heading.1 + 2.0,
             &heading,
-            TEXT,
+            MUTED,
         );
 
         if self.snapshot.user_projects.is_empty()
@@ -494,9 +518,9 @@ impl WelcomeView {
             self.text.draw(
                 &mut self.canvas,
                 &self.snapshot.empty,
-                geometry.list_viewport.0,
+                pad,
                 geometry.list_viewport.1 + 8.0,
-                &subtitle,
+                &row_summary,
                 MUTED,
             );
         }
@@ -529,19 +553,42 @@ impl WelcomeView {
                 .as_ref()
                 .is_some_and(|(group, index)| group == &row.group && *index == row.index);
             let rect = row.rect;
-            self.fill_round_rect(
-                (rect.0, top, rect.2, top + (rect.3 - rect.1)),
-                if selected { CARD_SELECTED } else { CARD },
-                if selected { ACCENT } else { BUTTON_BORDER },
-            );
+            // Clip the row surface to the list viewport: a partly scrolled row
+            // must not paint its background over the headings or the header.
+            let fill_top = top.max(geometry.list_viewport.1);
+            let fill_bottom = (top + (rect.3 - rect.1)).min(geometry.list_viewport.3);
+            if fill_bottom > fill_top {
+                self.canvas.fill_rect(
+                    rect.0 as i32,
+                    fill_top as i32,
+                    (rect.2 - rect.0) as i32,
+                    (fill_bottom - fill_top) as i32,
+                    if selected { CARD_SELECTED } else { CARD },
+                );
+                if selected {
+                    self.canvas.fill_rect(
+                        rect.0 as i32,
+                        fill_top as i32,
+                        4,
+                        (fill_bottom - fill_top) as i32,
+                        ACCENT,
+                    );
+                }
+            }
             let Some(entry) = self.snapshot.entry(&row.group, row.index) else {
                 continue;
+            };
+            let summary = entry.summary();
+            let name_y = if summary.is_empty() {
+                top + 18.0 * self.scale
+            } else {
+                top + 9.0 * self.scale
             };
             self.text.draw_clipped(
                 &mut self.canvas,
                 &entry.label,
-                rect.0 + 12.0 * self.scale,
-                top + 7.0 * self.scale,
+                rect.0 + pad,
+                name_y,
                 if selected {
                     &row_label_bold
                 } else {
@@ -550,15 +597,17 @@ impl WelcomeView {
                 TEXT,
                 clip,
             );
-            self.text.draw_clipped(
-                &mut self.canvas,
-                &entry.subtitle,
-                rect.0 + 12.0 * self.scale,
-                top + 27.0 * self.scale,
-                &small,
-                MUTED,
-                clip,
-            );
+            if !summary.is_empty() {
+                self.text.draw_clipped(
+                    &mut self.canvas,
+                    &summary,
+                    rect.0 + pad,
+                    top + 36.0 * self.scale,
+                    &row_summary,
+                    MUTED,
+                    clip,
+                );
+            }
             if let Some(stem) = &entry.stem {
                 let glyph = if entry.kind == crate::welcome::WelcomeEntryKind::Tutorial {
                     "📘"
@@ -608,23 +657,39 @@ impl WelcomeView {
             );
         }
 
-        // Details pane.
-        self.fill_round_rect(geometry.details, CARD, BUTTON_BORDER);
+        // Details pane: no frame, generous type.
+        let details_x = geometry.details.0;
+        self.canvas.fill_rect(
+            (details_x - 1.0) as i32,
+            geometry.details.1 as i32,
+            1,
+            (geometry.details.3 - geometry.details.1) as i32,
+            BUTTON_BORDER,
+        );
+        let body_x = details_x + 28.0 * self.scale;
         self.text.draw(
             &mut self.canvas,
             &self.snapshot.details_label,
-            geometry.details_heading.0 + 14.0 * self.scale,
-            geometry.details_heading.1 + 2.0,
+            body_x,
+            geometry.details_heading.1 + 6.0 * self.scale,
             &heading,
-            TEXT,
+            MUTED,
         );
         if let Some(entry) = self.selected_entry().cloned() {
-            self.draw_details(&entry, &geometry, &detail, &detail_bold, &small);
+            self.draw_details(
+                &entry,
+                &geometry,
+                body_x,
+                &detail_title,
+                &detail,
+                &meta,
+                &badge,
+            );
         } else {
             self.text.draw(
                 &mut self.canvas,
                 &self.snapshot.details_hint,
-                geometry.details_heading.0 + 14.0 * self.scale,
+                body_x,
                 geometry.details_heading.1 + 40.0 * self.scale,
                 &detail,
                 MUTED,
@@ -643,11 +708,29 @@ impl WelcomeView {
             self.selected_entry().is_some_and(WelcomeEntry::can_share),
             self.selected_entry().is_some_and(WelcomeEntry::can_delete),
         ];
+        let mut action_attrs = TextAttributes::default();
+        action_attrs.size = 18.0 * self.scale;
+        action_attrs.weight = 600.0;
         for (index, rect) in geometry.details_actions.iter().enumerate() {
-            self.draw_button(*rect, &labels[index], index == 0, enabled[index], &small);
+            if index > 0 {
+                self.canvas.fill_rect(
+                    rect.0 as i32,
+                    rect.1 as i32,
+                    1,
+                    (rect.3 - rect.1) as i32,
+                    BUTTON_BORDER,
+                );
+            }
+            self.draw_button(
+                *rect,
+                &labels[index],
+                index == 0,
+                enabled[index],
+                &action_attrs,
+            );
         }
 
-        let _ = height;
+        let _ = width;
         self.upload();
     }
 
@@ -655,83 +738,49 @@ impl WelcomeView {
         &mut self,
         entry: &WelcomeEntry,
         geometry: &welcome_layout::WelcomeGeometry,
+        x: f32,
+        detail_title: &TextAttributes,
         detail: &TextAttributes,
-        detail_bold: &TextAttributes,
-        small: &TextAttributes,
+        meta: &TextAttributes,
+        badge: &TextAttributes,
     ) {
-        let x = geometry.details_heading.0 + 14.0 * self.scale;
-        let mut y = geometry.details_heading.1 + 38.0 * self.scale;
-        let max_w = geometry.details.2 - x - 16.0 * self.scale;
-
-        // Colored initial tile.
-        let tile = 54.0 * self.scale;
-        let color = DOODLE[(entry.label.len() + entry.description.len()) % DOODLE.len()];
-        self.fill_round_rect((x, y, x + tile, y + tile), color, color);
-        let initial = entry
-            .label
-            .chars()
-            .next()
-            .map(|c| c.to_uppercase().to_string())
-            .unwrap_or_default();
-        let mut initial_attrs = detail_bold.clone();
-        initial_attrs.size = 26.0 * self.scale;
-        self.text.draw(
-            &mut self.canvas,
-            &initial,
-            x + 16.0 * self.scale,
-            y + 8.0 * self.scale,
-            &initial_attrs,
-            [255, 255, 255],
-        );
-
-        self.text.draw(
-            &mut self.canvas,
-            &entry.label,
-            x + tile + 14.0 * self.scale,
-            y + 2.0 * self.scale,
-            detail_bold,
-            TEXT,
-        );
-        self.text.draw(
-            &mut self.canvas,
-            &entry.subtitle,
-            x + tile + 14.0 * self.scale,
-            y + 24.0 * self.scale,
-            small,
-            MUTED,
-        );
+        let mut y = geometry.details_heading.1 + 34.0 * self.scale;
+        let max_w = geometry.details.2 - x - 28.0 * self.scale;
+        self.text
+            .draw(&mut self.canvas, &entry.label, x, y, detail_title, TEXT);
+        y += self.text.line_step(detail_title) + 4.0 * self.scale;
         if entry.read_only {
             self.text.draw(
                 &mut self.canvas,
                 &self.snapshot.read_only,
-                x + tile + 14.0 * self.scale,
-                y + 42.0 * self.scale,
-                small,
+                x,
+                y,
+                badge,
                 ACCENT,
             );
+            y += self.text.line_step(badge) + 8.0 * self.scale;
         }
-        y += tile + 16.0 * self.scale;
 
         if !entry.description.is_empty() {
             y = self.draw_wrapped(&entry.description, x, y, max_w, detail, TEXT);
-            y += 10.0 * self.scale;
+            y += 12.0 * self.scale;
         }
-        let mut meta = Vec::new();
+        let mut lines = Vec::new();
         if !entry.version.is_empty() {
-            meta.push(format!("v{}", entry.version));
+            lines.push(format!("v{}", entry.version));
         }
         if !entry.authors.is_empty() {
-            meta.push(entry.authors.join(", "));
+            lines.push(entry.authors.join(", "));
         }
         if !entry.entry.is_empty() {
-            meta.push(format!("Entry: {}", entry.entry));
+            lines.push(format!("{}: {}", self.snapshot.entry_label, entry.entry));
         }
         if !entry.tags.is_empty() {
-            meta.push(entry.tags.join(" · "));
+            lines.push(entry.tags.join(" · "));
         }
-        for line in meta {
-            y = self.draw_wrapped(&line, x, y, max_w, small, MUTED);
-            y += 3.0 * self.scale;
+        for line in lines {
+            y = self.draw_wrapped(&line, x, y, max_w, meta, MUTED);
+            y += 4.0 * self.scale;
         }
     }
 
@@ -774,6 +823,13 @@ impl WelcomeView {
         enabled: bool,
         attrs: &TextAttributes,
     ) {
+        let x0 = rect.0.max(0.0) as i32;
+        let y0 = rect.1.max(0.0) as i32;
+        let x1 = rect.2.min(self.canvas.width as f32) as i32;
+        let y1 = rect.3.min(self.canvas.height as f32) as i32;
+        if x1 <= x0 || y1 <= y0 {
+            return;
+        }
         let fill = if !enabled {
             [240, 237, 230]
         } else if primary {
@@ -781,11 +837,14 @@ impl WelcomeView {
         } else {
             BUTTON_BG
         };
+        self.canvas.fill_rect(x0, y0, x1 - x0, y1 - y0, fill);
         let border = if primary { ACCENT_DARK } else { BUTTON_BORDER };
-        self.fill_round_rect(rect, fill, border);
+        if !primary {
+            self.canvas.fill_rect(x0, y1 - 1, x1 - x0, 1, border);
+        }
         let (w, h) = self.text.measure(label, attrs);
         let h = h.max(self.text.line_step(attrs));
-        self.text.draw(
+        self.text.draw_clipped(
             &mut self.canvas,
             label,
             rect.0 + (rect.2 - rect.0 - w) * 0.5,
@@ -798,31 +857,40 @@ impl WelcomeView {
             } else {
                 TEXT
             },
+            (x0, y0, x1, y1),
         );
     }
 
-    fn fill_round_rect(&mut self, rect: Rect, fill: [u8; 3], border: [u8; 3]) {
-        let x0 = rect.0.max(0.0) as i32;
-        let y0 = rect.1.max(0.0) as i32;
-        let x1 = rect.2.min(self.canvas.width as f32) as i32;
-        let y1 = rect.3.min(self.canvas.height as f32) as i32;
-        if x1 <= x0 || y1 <= y0 {
-            return;
+    fn is_hot(&self, x: f32, y: f32) -> bool {
+        let Some(geometry) = self.geometry.as_ref() else {
+            return false;
+        };
+        let inside = |rect: Rect| x >= rect.0 && x <= rect.2 && y >= rect.1 && y <= rect.3;
+        if geometry.actions.iter().any(|rect| inside(*rect)) {
+            return true;
         }
-        let radius = (6.0 * self.scale) as i32;
-        self.canvas
-            .fill_rect(x0, y0 + radius, x1 - x0, y1 - y0 - radius * 2, fill);
-        self.canvas
-            .fill_rect(x0 + radius, y0, x1 - x0 - radius * 2, radius, fill);
-        self.canvas
-            .fill_rect(x0 + radius, y1 - radius, x1 - x0 - radius * 2, radius, fill);
-        // A simple 1 px border on the straight edges.
-        self.canvas.fill_rect(x0, y0 + radius, x1 - x0, 1, border);
-        self.canvas.fill_rect(x0, y1 - 1, x1 - x0, 1, border);
-        self.canvas
-            .fill_rect(x0, y0 + radius, 1, y1 - y0 - radius * 2, border);
-        self.canvas
-            .fill_rect(x1 - 1, y0 + radius, 1, y1 - y0 - radius * 2, border);
+        if welcome_layout::row_at(geometry, x, y, self.scroll).is_some_and(|row| !row.heading) {
+            return true;
+        }
+        let enabled = [
+            self.selected_entry().is_some(),
+            self.selected_entry().is_some(),
+            self.selected_entry().is_some_and(WelcomeEntry::can_share),
+            self.selected_entry().is_some_and(WelcomeEntry::can_delete),
+        ];
+        geometry
+            .details_actions
+            .iter()
+            .enumerate()
+            .any(|(index, rect)| enabled[index] && inside(*rect))
+    }
+
+    fn update_cursor(&self) {
+        self.window.set_cursor(if self.hand {
+            winit::window::CursorIcon::Pointer
+        } else {
+            winit::window::CursorIcon::Default
+        });
     }
 
     fn rebuild_paper(&mut self) {
@@ -1001,7 +1069,6 @@ mod tests {
             authors: Vec::new(),
             tags: Vec::new(),
             entry: "main.crayon".to_string(),
-            subtitle: String::new(),
             read_only: kind != WelcomeEntryKind::UserProject,
         }
     }

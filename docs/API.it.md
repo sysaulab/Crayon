@@ -125,7 +125,7 @@ visibile.
 - `line(x1, y1, x2, y2[, color])` — linea retta con la penna corrente.
 - `arc(cx, cy, r, start_deg, end_deg[, color])` — arco. 0° è a destra, 90° in basso.
 - `circle(cx, cy, r[, color])` — contorno del cerchio.
-- `ellipse(cx, cy, rx, ry[, color])` — contorno dell'ellisse, con il raggio orizzontale `rx` e il raggio verticale `ry`. `oval` è un alias inglese (API versione 2).
+- `ellipse(cx, cy, rx, ry[, angle][, color])` — contorno dell'ellisse, con il raggio orizzontale `rx` e il raggio verticale `ry`. `oval` è un alias inglese (API versione 2).
 - `rectangle(x, y, w, h[, color])` — contorno del rettangolo.
 - `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — contorno di un poligono chiuso
   passante per i punti; i punti consecutivi sono uniti e l'ultimo si ricollega al
@@ -139,7 +139,7 @@ visibile.
 - `fullrectangle(x, y, w, h[, color])` — rettangolo pieno.
 - `fullcircle(cx, cy, r[, color])` — cerchio pieno. `color` è facoltativo e
   accetta qualsiasi nome di colore o valore esadecimale.
-- `fullellipse(cx, cy, rx, ry[, color])` — ellisse piena, con il raggio orizzontale `rx` e il raggio verticale `ry`. `fulloval` è un alias inglese (API versione 2).
+- `fullellipse(cx, cy, rx, ry[, angle][, color])` — ellisse piena, con il raggio orizzontale `rx` e il raggio verticale `ry`. `fulloval` è un alias inglese (API versione 2).
 - `fullarc(cx, cy, r, start_deg, end_deg[, color])` — settore pieno. `color` è
   facoltativo e accetta qualsiasi nome di colore o valore esadecimale.
 - `dot(x, y, color?)` — un punto pieno all'opacità standard della cera (85%),

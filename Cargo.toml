@@ -31,7 +31,6 @@ rawzip = "0.5.3"
 flate2 = "1"
 semver = "1"
 time = { version = "0.3", features = ["formatting", "parsing"] }
-language-tags = "0.3"
 
 # Finder delivers "Open With" documents as Apple Events, which the app's
 # macOS-only open_events module catches with the Objective-C runtime.

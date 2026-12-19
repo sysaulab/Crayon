@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use winit::window::{CursorIcon, Window};
+use winit::window::Window;
 
 use crate::audio::AudioEngine;
 use crate::config as cfg;
@@ -672,6 +672,7 @@ pub struct ProjectSpec {
     pub key: String,
     pub read_only: bool,
     pub warnings: Vec<String>,
+    pub surface: crate::crapp::session::ProjectSurface,
 }
 
 /// The absolute parent directory of a script file, used to resolve relative
@@ -772,7 +773,11 @@ impl State {
                         project.read_only,
                         project.warnings.clone(),
                         None,
+                        project.surface,
                     );
+                    if project.surface != crate::crapp::session::ProjectSurface::Files {
+                        editor.show_project_surface(project.surface);
+                    }
                 }
                 editor
             }
@@ -1067,7 +1072,7 @@ impl State {
     /// the script hid the mouse.
     fn apply_editor_cursor(&self) {
         self.window.set_cursor_visible(true);
-        self.window.set_cursor(CursorIcon::Text);
+        self.window.set_cursor(self.editor.cursor_icon());
     }
 
     /// Apply a cursor requested by Lua on the next event-loop pass.
@@ -1471,10 +1476,11 @@ impl State {
         self.running_from_editor = true;
         self.running_member = None;
 
-        let source;
+        let mut source;
         let name;
         let language;
         let from_project;
+        let project_version: Option<u32>;
 
         if self.editor.is_hosted() {
             self.editor.commit_active_buffer();
@@ -1505,6 +1511,36 @@ impl State {
                 }
             };
             source = text;
+            project_version = self
+                .editor
+                .project()
+                .map(|project| project.document.project.manifest.api_version);
+            // A hosted project carries its language aliases in the manifest, so
+            // fold them into the script's leading directive header as if they
+            // had been written with `-- translate`.
+            if let Some(project) = self.editor.project() {
+                if let Some(localization) = &project.document.project.manifest.localization {
+                    if !localization.language.is_empty() {
+                        let mut injected = String::new();
+                        for (canonical, alias) in &localization.language {
+                            injected.push_str(&format!("-- translate {canonical} {alias}\n"));
+                        }
+                        if let Some(first_newline) = source.find('\n') {
+                            if source[..first_newline]
+                                .trim_start()
+                                .to_ascii_lowercase()
+                                .starts_with("-- version")
+                            {
+                                source.insert_str(first_newline + 1, &injected);
+                            } else {
+                                source = format!("{injected}{source}");
+                            }
+                        } else {
+                            source = format!("{injected}{source}");
+                        }
+                    }
+                }
+            }
             name = entry.clone();
             language = Language::from_path(Some(&entry));
             self.running_member = Some(entry);
@@ -1517,6 +1553,7 @@ impl State {
             *self.settings.borrow_mut() = settings;
             from_project = true;
         } else {
+            project_version = None;
             source = self.editor.source();
             let path = self.editor.path().map(str::to_string);
             *self.script_dir.borrow_mut() = script_dir(path.as_deref());
@@ -1567,7 +1604,13 @@ impl State {
         let chunk_name = format!("@{name}");
         self.variable_names.clear();
         let result = if language.is_crayon() {
-            match crate::crayon_lang::transpile(&source, &self.locales, None) {
+            let result = match project_version {
+                Some(version) => {
+                    crate::crayon_lang::transpile_versioned(&source, &self.locales, None, version)
+                }
+                None => crate::crayon_lang::transpile(&source, &self.locales, None),
+            };
+            match result {
                 Ok(crate::crayon_lang::Transpiled {
                     lua,
                     locale,
@@ -1586,12 +1629,15 @@ impl State {
                 }
             }
         } else {
-            let version = match crate::crayon_lang::parse_lua_version(&source) {
-                Ok(version) => version,
-                Err(error) => {
-                    self.report_transpile_error(&name, &error);
-                    return false;
-                }
+            let version = match project_version {
+                Some(version) => version,
+                None => match crate::crayon_lang::parse_lua_version(&source) {
+                    Ok(version) => version,
+                    Err(error) => {
+                        self.report_transpile_error(&name, &error);
+                        return false;
+                    }
+                },
             };
             self.script_locale = self.locales.english();
             self.script_version = version;
@@ -1654,6 +1700,12 @@ impl State {
             self.audio.stop_all();
         }
         self.show_back_now();
+    }
+
+    /// Show a hosted project surface (Files or Application Details).
+    pub fn show_project_surface(&mut self, surface: crate::crapp::session::ProjectSurface) {
+        self.editor.show_project_surface(surface);
+        self.window.request_redraw();
     }
 
     /// Surface a Lua error on the editor, highlighting its line, and flip the
@@ -1904,11 +1956,17 @@ impl State {
     pub fn editor_mouse_move(&mut self, x: f32, y: f32) -> bool {
         // The editor fills the window, so window physical coordinates are
         // already editor coordinates.
-        self.editor.mouse_moved(x, y)
+        self.editor.update_pointer(x, y);
+        let changed = self.editor.mouse_moved(x, y);
+        self.apply_editor_cursor();
+        changed
     }
 
     pub fn editor_mouse_press(&mut self, x: f32, y: f32) -> bool {
+        self.editor.update_pointer(x, y);
         let changed = self.editor.mouse_pressed(x, y);
+        self.editor.refresh_pointer();
+        self.apply_editor_cursor();
         if changed {
             self.sync_insert_context();
         }
@@ -1916,7 +1974,25 @@ impl State {
     }
 
     pub fn editor_mouse_release(&mut self) -> bool {
-        self.editor.mouse_released()
+        let changed = self.editor.mouse_released();
+        self.editor.refresh_pointer();
+        self.apply_editor_cursor();
+        changed
+    }
+
+    pub fn editor_drop_hovered(&mut self, hovering: bool) -> bool {
+        self.editor.drop_hovered(hovering)
+    }
+
+    pub fn editor_drop_file(&mut self, path: &std::path::Path) -> bool {
+        self.editor.import_dropped_path(path)
+    }
+
+    pub fn editor_mouse_right_press(&mut self, x: f32, y: f32) -> bool {
+        let changed = self.editor.mouse_right_pressed(x, y);
+        self.editor.refresh_pointer();
+        self.apply_editor_cursor();
+        changed
     }
 
     pub fn editor_wheel_lines(&mut self, lines: f32, pointer_x: f32, pointer_y: f32) -> bool {

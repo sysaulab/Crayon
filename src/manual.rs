@@ -18,6 +18,9 @@ pub fn manual_text(locale: &LocaleData) -> &'static str {
         "sv" => include_str!("../assets/manual.sv.md"),
         "da" => include_str!("../assets/manual.da.md"),
         "fi" => include_str!("../assets/manual.fi.md"),
+        "zh" => include_str!("../assets/manual.zh.md"),
+        "ja" => include_str!("../assets/manual.ja.md"),
+        "ko" => include_str!("../assets/manual.ko.md"),
         _ => include_str!("../assets/manual.md"),
     }
 }
@@ -37,6 +40,9 @@ pub fn reference_text(locale: &LocaleData) -> &'static str {
         "sv" => include_str!("../docs/API.sv.md"),
         "da" => include_str!("../docs/API.da.md"),
         "fi" => include_str!("../docs/API.fi.md"),
+        "zh" => include_str!("../docs/API.zh.md"),
+        "ja" => include_str!("../docs/API.ja.md"),
+        "ko" => include_str!("../docs/API.ko.md"),
         _ => include_str!("../docs/API.md"),
     }
 }

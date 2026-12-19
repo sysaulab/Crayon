@@ -1,4 +1,3 @@
--- version 1
 -- music.lua — list .mid / .midi files beside this script and play them.
 --
 -- Crayon prefixes package.path with "<scriptdir>/?.lua", which is how a .lua

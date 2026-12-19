@@ -1,10 +1,10 @@
 api_version = 1
 
 [app]
-id = "com.example.trail"
+id = "io.github.sysaulab.trail"
 name = "Trail"
 version = "0.1.0"
-description = "A bundled Crayon example."
+description = "TRAIL: a small Oregon-Trail-style journey to the old oak tree."
 
 [app.meta]
 license = "MIT"
@@ -13,3 +13,6 @@ authors = ["Crayon"]
 created = "2026-01-01T00:00:00Z"
 modified = "2026-01-01T00:00:00Z"
 entry = "Trail.lua"
+
+[localization]
+locale = "en"

@@ -43,7 +43,6 @@ pub struct WelcomeEntry {
     pub authors: Vec<String>,
     pub tags: Vec<String>,
     pub entry: String,
-    pub subtitle: String,
     pub read_only: bool,
 }
 
@@ -87,6 +86,24 @@ impl WelcomeEntry {
         }
     }
 
+    /// One secondary line for a list row, derived only from manifest data.
+    pub fn summary(&self) -> String {
+        if !self.description.trim().is_empty() {
+            return self.description.clone();
+        }
+        let mut parts = Vec::new();
+        if !self.version.is_empty() {
+            parts.push(format!("v{}", self.version));
+        }
+        if !self.authors.is_empty() {
+            parts.push(self.authors.join(", "));
+        }
+        if !self.tags.is_empty() {
+            parts.push(self.tags.join(" · "));
+        }
+        parts.join(" · ")
+    }
+
     pub fn can_share(&self) -> bool {
         self.kind == WelcomeEntryKind::UserProject && self.path.is_some()
     }
@@ -99,7 +116,6 @@ impl WelcomeEntry {
 #[derive(Clone, Debug)]
 pub struct WelcomeSnapshot {
     pub title: String,
-    pub subtitle: String,
     pub new_project: String,
     pub open: String,
     pub settings: String,
@@ -116,6 +132,7 @@ pub struct WelcomeSnapshot {
     pub empty: String,
     pub details_hint: String,
     pub read_only: String,
+    pub entry_label: String,
     pub user_projects: Vec<WelcomeEntry>,
     pub bundled_projects: Vec<WelcomeEntry>,
     pub learn: Vec<WelcomeEntry>,
@@ -135,7 +152,6 @@ impl WelcomeSnapshot {
                 authors: project.authors,
                 tags: project.tags,
                 entry: project.entry,
-                subtitle: locale.app_text("welcome.project_subtitle"),
                 read_only: false,
             })
             .collect();
@@ -152,7 +168,6 @@ impl WelcomeSnapshot {
                 authors: project.authors,
                 tags: project.tags,
                 entry: project.entry,
-                subtitle: locale.app_text("welcome.included_subtitle"),
                 read_only: true,
             })
             .collect();
@@ -168,7 +183,6 @@ impl WelcomeSnapshot {
                 authors: tutorial.authors,
                 tags: tutorial.tags,
                 entry: tutorial.entry,
-                subtitle: locale.app_text("welcome.tutorial_subtitle"),
                 read_only: true,
             });
         }
@@ -182,12 +196,10 @@ impl WelcomeSnapshot {
             authors: Vec::new(),
             tags: Vec::new(),
             entry: String::new(),
-            subtitle: locale.app_text("welcome.manual_subtitle"),
             read_only: true,
         });
         Self {
             title: "Crayon".to_string(),
-            subtitle: locale.app_text("welcome.subtitle"),
             new_project: locale.app_text("menu.new_crapp"),
             open: locale.app_text("menu.open"),
             settings: locale.app_text("menu.settings"),
@@ -213,6 +225,7 @@ impl WelcomeSnapshot {
             empty: locale.app_text("welcome.no_projects"),
             details_hint: locale.app_text("welcome.details_hint"),
             read_only: locale.app_text("welcome.read_only"),
+            entry_label: locale.app_text("crapp.entry"),
             user_projects,
             bundled_projects,
             learn,

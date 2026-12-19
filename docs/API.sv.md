@@ -60,13 +60,13 @@ Teckningskoordinater och radier måste vara ändliga och inom ±1e9. Segment och
 - `line(x1, y1, x2, y2[, color])` — rak linje med aktuell penna.
 - `arc(cx, cy, r, start_deg, end_deg[, color])` — båge. 0° är åt höger, 90° är nedåt.
 - `circle(cx, cy, r[, color])` — cirkelkontur.
-- `ellipse(cx, cy, rx, ry[, color])` — ellipskontur, med horisontell radie `rx` och vertikal radie `ry`. `oval` är ett engelskt alias (API-version 2).
+- `ellipse(cx, cy, rx, ry[, angle][, color])` — ellipskontur, med horisontell radie `rx` och vertikal radie `ry`. `oval` är ett engelskt alias (API-version 2).
 - `rectangle(x, y, w, h[, color])` — rektangelkontur.
 - `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — sluten polygonkontur genom punkterna; på varandra följande punkter förbinds och den sista kopplas tillbaka till den första. Kräver minst 3 `(x, y)`-par och ett jämnt antal argument.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — fylld polygon enligt jämn-udda-regeln. Fyller solida spann (som `fullrectangle`) i stället för den svaga Crayon-penseln, så stora former förblir täckande och billiga. Behöver minst 3 `(x, y)`-par. `color` är valfritt och accepterar alla färgnamn eller hexvärden; det använder den aktiva pennfärgen som standard.
 - `fullrectangle(x, y, w, h[, color])` — solid rektangel.
 - `fullcircle(cx, cy, r[, color])` — fylld cirkel. `color` är valfritt och accepterar alla färgnamn eller hexvärden.
-- `fullellipse(cx, cy, rx, ry[, color])` — fylld ellips, med horisontell radie `rx` och vertikal radie `ry`. `fulloval` är ett engelskt alias (API-version 2).
+- `fullellipse(cx, cy, rx, ry[, angle][, color])` — fylld ellips, med horisontell radie `rx` och vertikal radie `ry`. `fulloval` är ett engelskt alias (API-version 2).
 - `fullarc(cx, cy, r, start_deg, end_deg[, color])` — fylld sektor. `color` är valfritt och accepterar alla färgnamn eller hexvärden.
 - `dot(x, y, color?)` — en solid prick med standard-Crayon-täckning (85 %), med aktuell pennbredd. `color` är valfritt.
 - `plot(x, y, color?)` — alias för `dot` (behållet för kompatibilitet).

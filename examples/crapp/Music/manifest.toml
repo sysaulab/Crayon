@@ -1,10 +1,10 @@
 api_version = 1
 
 [app]
-id = "com.example.music"
+id = "io.github.sysaulab.music"
 name = "Music"
 version = "0.1.0"
-description = "A bundled Crayon example."
+description = "A small MIDI player for the files beside this project."
 
 [app.meta]
 license = "MIT"
@@ -13,3 +13,6 @@ authors = ["Crayon"]
 created = "2026-01-01T00:00:00Z"
 modified = "2026-01-01T00:00:00Z"
 entry = "Music.lua"
+
+[localization]
+locale = "en"

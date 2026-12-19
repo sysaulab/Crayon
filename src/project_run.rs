@@ -95,7 +95,6 @@ mod tests {
                 modified: "2026-01-01T00:00:00Z".to_string(),
                 entry: "src/main.crayon".to_string(),
                 icon: None,
-                min_host: None,
                 unknown: Default::default(),
             },
             localization: None,

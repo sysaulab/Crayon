@@ -287,7 +287,6 @@ pub fn import_to_project(
             modified: now,
             entry: meta.entry.clone(),
             icon: None,
-            min_host: None,
             unknown: Default::default(),
         },
         localization: None,

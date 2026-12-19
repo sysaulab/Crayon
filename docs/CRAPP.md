@@ -44,16 +44,15 @@ created = "2026-01-01T00:00:00Z"
 modified = "2026-01-01T00:00:00Z"
 entry = "main.crayon"
 icon = "assets/icon.png"
-min_host = "1.2.0"
 ```
 
-- `api_version` is the host API contract, not a schema or semver. Hosts
-  support a set of values; this host supports `1`. It is read-only in the
-  editor.
+- `api_version` selects the script API version and must be `1` or `2`
+  (`1` is the default for older manifests). It is the only place the API
+  version is declared for project scripts; the `-- version` directive in
+  `.crayon`/`.lua` files is deprecated and ignored inside a project.
 - `[app]` and `[app.meta]` are required. `id`, `name`, `version`,
   `description`, `created`, `modified`, and `entry` are required.
-- `version` and `min_host` are semver. A `min_host` newer than the running
-  host is a warning.
+- `version` is semver.
 - `created` and `modified` are RFC 3339 UTC timestamps maintained by the
   editor. Saving a clean document does not advance `modified`.
 - `entry` must name an existing file. `icon` is optional and must name an
@@ -74,20 +73,19 @@ Localization is optional and only describes language-surface aliases:
 
 ```toml
 [localization]
-default = "en"
-supported = ["en", "fr"]
+locale = "fr"
 
-[localization.language.say]
-fr = "dis"
+[localization.language]
+say = "dis"
 ```
 
-- `default` must be in `supported`; tags are BCP 47 and unique.
+- `locale` is a single BCP 47 language tag. The translation table is then
+  created from that language's defaults, so there is no need to list several.
 - Canonical identifiers come from the host's Crayon vocabulary. Unknown
   identifiers are retained with a warning.
-- Aliases must be valid NFC Crayon identifiers. Within a language an alias
-  may not collide with another alias or a canonical identifier.
-- A row may not name a language outside `supported`.
-- The editor presents this as a grid; TOML is never shown or typed.
+- Aliases must be valid NFC Crayon identifiers and may not collide with a
+  canonical identifier or another alias in the same locale.
+- The editor presents this as a single field; TOML is never shown or typed.
 
 This table does not translate app strings or metadata, and it does not define
 a runtime translation function.
@@ -124,7 +122,7 @@ has two surfaces sharing one model:
   the icon. Selecting a file loads it in the right-hand editor; each open file
   keeps its own caret, scroll, and undo history. It does not show any other
   per-file metadata.
-- **Application Details** is the only place manifest fields are edited. Select
+- **Details** is the only place manifest fields are edited. Select
   it from the panel's Details tab: text fields for identity, tags/authors,
   entry/icon pickers, read-only API version and timestamps, and the
   localization default/supported language fields. TOML is never shown or typed.

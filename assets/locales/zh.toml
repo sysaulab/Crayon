@@ -1,0 +1,649 @@
+code = "zh"
+name = "简体中文"
+aliases = ["zh-Hans", "zh-CN", "zh-SG", "cmn"]
+
+[keywords]
+loop = "循环"
+end = "结束"
+break = "跳出"
+continue = "继续"
+if = "如果"
+then = "那么"
+else = "否则"
+elseif = "否则如果"
+while = "当"
+for = "对于"
+in = "在"
+do = "执行"
+repeat = "重复"
+until = "直到"
+function = "函数"
+return = "返回"
+local = "局部"
+true = "真"
+false = "假"
+nil = "空"
+and = "并且"
+or = "或者"
+not = "不"
+
+[commands]
+pen = "画笔"
+thickness = "粗细"
+line = "线"
+dot = "点"
+blot = "墨点"
+circle = "圆"
+ellipse = "椭圆"
+arc = "弧"
+rectangle = "矩形"
+polygon = "多边形"
+fullrectangle = "实心矩形"
+fullpolygon = "实心多边形"
+fullcircle = "实心圆"
+fullellipse = "实心椭圆"
+fullarc = "实心弧"
+floodfill = "填充"
+flipon = "开动画"
+flip = "翻页"
+flipoff = "关动画"
+fps = "帧率"
+clear = "清空"
+savepng = "保存图片"
+drawtext = "绘制文字"
+playmusic = "播放音乐"
+playsound = "播放声音"
+playnote = "播放音符"
+gp = "手柄"
+gpdown = "手柄按下"
+gpup = "手柄松开"
+gpaxis = "手柄轴"
+gpconnected = "手柄已连接"
+key = "按键"
+keydown = "按键按下"
+keyup = "按键松开"
+mousedown = "鼠标按下"
+mouseclick = "鼠标点击"
+setting = "设置"
+help = "帮助"
+print = "显示"
+language = "语言"
+cursor = "光标"
+
+[values.keys]
+"空格" = "space"
+"回车" = "enter"
+"退出" = "escape"
+"左" = "left"
+"右" = "right"
+"上" = "up"
+"下" = "down"
+"制表" = "tab"
+"退格" = "backspace"
+"上档" = "shift"
+"控制" = "ctrl"
+"替换" = "alt"
+
+[values.buttons]
+"左" = "left"
+"右" = "right"
+"上" = "up"
+"下" = "down"
+"开始" = "start"
+"选择" = "select"
+"左扳机" = "lt"
+"左扳机2" = "lt2"
+"右扳机" = "rt"
+"右扳机2" = "rt2"
+"左摇杆" = "lthumb"
+"右摇杆" = "rthumb"
+
+[values.axes]
+"左x" = "leftx"
+"左y" = "lefty"
+"右x" = "rightx"
+"右y" = "righty"
+
+[values.mouse]
+"左" = "left"
+"右" = "right"
+"中" = "middle"
+
+[values.styles]
+"粗体" = "bold"
+"斜体" = "italic"
+"下划线" = "underline"
+"细" = "thin"
+"轻" = "light"
+"常规" = "regular"
+"正常" = "normal"
+"中等" = "medium"
+"半粗" = "semibold"
+"特粗" = "heavy"
+"压缩" = "condensed"
+"扩展" = "expanded"
+"黑" = "black"
+
+[app.menu]
+file = "文件"
+new_crayon = "新建 Crayon"
+new_lua = "新建 Lua"
+new_crapp = "新建项目…"
+open = "打开…"
+import_cram = "导入 Cram…"
+import_files = "导入文件…"
+export_cram = "导出为 Cram…"
+save = "保存"
+save_as = "另存为…"
+share = "分享…"
+rename = "重命名…"
+delete = "删除…"
+close_window = "关闭窗口"
+quit = "退出"
+about = "关于 {app}"
+settings = "设置…"
+hide = "隐藏 {app}"
+hide_others = "隐藏其他"
+show_all = "全部显示"
+quit_app = "退出 {app}"
+help = "帮助"
+manual = "Crayon 手册"
+reference = "Lua API 参考"
+telemetry = "遥测"
+games = "游戏"
+tutorial = "教程"
+edit = "编辑"
+select_all = "全选"
+find = "查找…"
+replace = "替换…"
+show_hide = "显示/隐藏"
+insert = "插入"
+color_picker = "颜色选择器…"
+color_by_name = "按名称选择颜色…"
+language = "语言"
+graphics = "图形"
+sound = "声音"
+animation = "动画"
+others = "其他"
+
+[app.find]
+placeholder = "输入以查找"
+hint = "Enter 下一个 · Esc 关闭"
+no_matches = "没有匹配"
+count = "第 {current} 个，共 {total} 个"
+replace_placeholder = "替换为"
+replace = "替换"
+replace_all = "全部替换"
+replace_hint = "Enter 替换 · Tab 查找 · Esc 关闭"
+
+[app.welcome]
+play = "运行"
+edit = "编辑"
+your_projects = "我的项目"
+bundled_projects = "内置项目"
+learn = "学习"
+projects = "项目列表"
+project_details = "项目详情"
+no_projects = "还没有项目。按“新建项目”创建一个吧！"
+details_hint = "选择一个项目，看看它是什么。"
+read_only = "内置 · 只读"
+manual_description = "阅读 Crayon 手册和 API 参考。"
+manual_subtitle = "Crayon 指南"
+tutorial_subtitle = "一步一步学习 Crayon"
+included_subtitle = "内置 · 只读"
+open_in_finder = "在访达中打开"
+open_folder = "打开文件夹"
+copy_failed = "无法复制“{path}”：{detail}"
+copy_hint = "编辑内置项目会保存一份可以修改的副本。"
+subtitle = "用代码画画。"
+included = "内置"
+your_scripts = "你的脚本"
+no_scripts = "还没有脚本"
+no_games = "没有找到游戏"
+open_failed = "无法打开文件夹：{detail}"
+project_subtitle = "我的项目"
+
+[app.picker]
+title = "颜色选择器"
+color_by_name = "按名称选择颜色"
+search = "搜索"
+insert = "插入"
+cancel = "取消"
+
+[app.settings]
+title = "设置"
+language = "语言"
+system_default = "跟随系统"
+paper = "纸张"
+paper_subtle = "纸张"
+paper_parchment = "羊皮纸"
+paper_none = "纯白"
+gamepad = "手柄"
+any_gamepad = "任意手柄"
+unavailable = "不可用"
+audio_output = "音频输出"
+system_audio = "跟随系统"
+editor_text_size = "编辑器文字大小"
+text_small = "小"
+text_medium = "中"
+text_large = "大"
+background = "失焦时继续运行"
+music = "音乐"
+sound_effects = "音效"
+footnote = "更改会自动保存。"
+
+[app.editor]
+untitled = "未命名.{ext}"
+header = "第 {line} 行，第 {col} 列      ESC  翻页并运行"
+header_folded = "标题 — {count} 行"
+empty_hint = "输入你的程序，然后按 ESC 翻页并运行。"
+saved = "已保存 {path}"
+save_failed = "无法保存“{path}”：{detail}"
+no_path = "此脚本还没有文件；请使用“另存为”"
+rename_hint = "Enter 重命名 · Esc 取消"
+renamed = "已将 {old} 重命名为 {new}"
+
+[app.dialogs]
+unsaved_title = "未保存的更改"
+unsaved_text = "保存对 {name} 的更改吗？"
+save_title = "保存脚本"
+filter_crayon = "Crayon 脚本"
+filter_lua = "Lua 脚本"
+open_title = "打开 Crayon 脚本"
+open_filter = "Crayon 和 Lua 脚本"
+audio_title = "音频输出"
+audio_missing = "音频设备“{name}”不可用；将使用系统默认设置。"
+delete_title = "删除脚本"
+delete_text = "删除“{name}”及其相关文件吗？此操作无法撤销。"
+delete_unsaved_text = "删除“{name}”及其相关文件吗？未保存的更改将丢失。此操作无法撤销。"
+share_save_text = "分享前保存对 {name} 的更改吗？"
+export_cram_title = "导出为 Cram"
+import_cram_title = "导入 Cram 项目"
+filter_cram = "Cram 项目"
+export_save_text = "导出前保存对 {name} 的更改吗？"
+filter_crapp = "Crayon 应用程序"
+
+[app.file]
+untitled = "此脚本还没有文件。"
+not_user = "只有 Crayon 文件夹中的脚本可以重命名或删除。"
+bundled = "内置脚本为只读；请先保存副本。"
+read_only = "此脚本为只读。"
+name_empty = "请输入文件名。"
+name_invalid = "该文件名无效。"
+name_invalid_char = "文件名不能包含“{char}”。"
+name_reserved = "该名称在 Windows 上为保留名称。"
+name_trailing = "文件名不能以点或空格结尾。"
+name_stem = "请在扩展名前输入名称。"
+name_dotted_lua = ".lua 文件名在扩展名前不能包含点。"
+name_exists = "“{name}”已存在。"
+name_open = "“{name}”已在另一个窗口中打开。"
+rename_failed = "无法重命名“{name}”：{detail}"
+delete_failed = "无法删除“{name}”：{detail}"
+settings_warning = "无法更新脚本设置：{detail}"
+assets_warning = "无法删除部分相关文件：{detail}"
+
+[app.share]
+not_user = "只有 Crayon 文件夹中的可写脚本可以分享。"
+failed = "无法分享脚本：{detail}"
+
+[app.cram]
+io = "无法读取或写入 Cram 文件：{detail}"
+not_zip = "该文件不是有效的 Cram 项目：{detail}"
+invalid_name = "Cram 项目包含不安全的文件名：“{name}”。"
+duplicate = "Cram 项目包含两个名为“{name}”的文件。"
+too_many = "Cram 项目包含的文件过多。"
+too_large = "Cram 项目过大。"
+unsupported_compression = "“{name}”使用了不支持的压缩方式。"
+symlink = "Cram 项目包含不允许的链接：“{name}”。"
+comment_too_large = "Cram 描述过长。"
+no_entry = "Cram 项目没有脚本。"
+ambiguous_entry = "Cram 项目有多个可能的主脚本。"
+asset_outside = "“{name}”不是以主脚本名“{stem}”开头。"
+export_not_user = "只有 Crayon 文件夹中的可写脚本可以导出。"
+export_failed = "无法导出 Cram 项目：{detail}"
+import_failed = "无法导入 Cram 项目：{detail}"
+destination_source = "Cram 文件不能替换它所导出的脚本。"
+collision_title = "文件已存在"
+collision_text = "这些文件已存在于 Crayon 文件夹中：\n\n{names}\n\n是：替换它们。\n否：保留两者（导入的项目将被重命名）。\n取消：不执行任何操作。"
+collision_open = "其中一些文件已在另一个窗口中打开，无法替换：\n\n{names}\n\n保留两者（重命名导入的项目）或取消。"
+rewrite_title = "更新引用吗？"
+rewrite_text = "导入的项目已重命名以避免冲突。要更新其脚本中引用的文件名吗？"
+imported = "已导入 {name}。"
+imported_renamed = "已导入 {name}，名称为 {new_name}。"
+exported = "已导出 {name}（{count} 个文件）。"
+more = "… 还有 {count} 个"
+
+[app.warnings]
+read_failed = "无法读取脚本“{path}”：{detail}"
+busy = "（正在绘制 — 请稍候或关闭窗口）"
+input_cancelled = "（输入已取消）"
+nothing_to_cancel = "（没有可取消的操作）"
+audio_unavailable = "音频设备“{requested}”不可用；将使用“{actual}”"
+
+[app.sandbox]
+folder_title = "允许 Crayon 读取 {dir} 吗？"
+folder_denied = "Crayon 无法读取 {dir}。请授予此文件夹的访问权限，以便加载脚本的模块和资源。"
+
+[app.crapp]
+window_title = "Crayon 应用程序"
+project = "项目"
+details = "详情"
+files = "文件"
+new_file = "新建文件"
+new_folder = "新建文件夹"
+import_files = "导入文件…"
+rename = "重命名…"
+delete = "删除"
+set_entry = "设为入口"
+set_icon = "设为图标"
+move = "移动…"
+choose = "选择…"
+clear = "清除"
+save = "保存"
+cancel = "取消"
+dont_save = "不保存"
+api_version = "API 版本"
+id = "标识符"
+name = "名称"
+version = "版本"
+description = "描述"
+license = "许可证"
+min_host = "最低 Crayon 版本"
+tags = "标签"
+authors = "作者"
+add_author = "添加作者"
+entry = "入口文件"
+icon = "图标"
+created = "创建时间"
+modified = "修改时间"
+localization = "本地化"
+add_localization = "添加本地化"
+remove_localization = "移除本地化"
+default_language = "默认语言"
+supported_languages = "支持的语言"
+add_language_entry = "添加语言条目"
+remove = "移除"
+unknown_identifier = "未知标识符"
+host_pins = "此值由宿主固定。"
+editor_maintains = "此值由编辑器维护。"
+help_id = "稳定的标识符，例如 com.example.game。"
+help_name = "玩家看到的名称。"
+help_version = "应用程序版本，例如 1.0.0。"
+help_description = "关于应用程序的一句话。"
+help_license = "可选的许可证文本。"
+help_min_host = "可选的最低 Crayon 版本，例如 1.0.0。"
+help_tags = "描述应用程序的可选词语。"
+help_authors = "制作应用程序的人。"
+help_entry = "启动应用程序的文件。"
+help_icon = "应用程序显示的图片。"
+choose_entry = "选择入口文件"
+choose_icon = "选择图标"
+new_folder_prompt = "文件夹名称"
+rename_prompt = "新名称"
+delete_title = "删除条目"
+delete_message = "删除“{path}”吗？"
+clear_reference = "清除引用并删除"
+status_unreferenced = "{count} 个未引用文件"
+locale = "语言区域"
+import_description = "从 {name}.cram 导入。"
+details_hint = "Tab 移动 · Enter 编辑 · Esc 运行项目"
+read_only_hint = "此内置项目为只读。使用“编辑”创建副本。"
+read_failed = "无法读取“{path}”：{detail}"
+clear_reference_message = "“{path}”被应用程序使用。清除引用并删除该文件吗？"
+
+[errors]
+"app.unknown_locale" = "未知语言“{code}”；将使用英语"
+"preferences.no_home" = "首选项：没有主目录；将使用默认值"
+"preferences.read" = "首选项：无法读取“{path}”：{detail}"
+"preferences.nested" = "首选项：“{path}”嵌套过深"
+"preferences.parse" = "首选项：无法解析“{path}”：{detail}"
+"locale.parse" = "无法解析语言文件“{origin}”：{detail}"
+"locale.read" = "无法读取语言文件“{origin}”：{detail}"
+"locale.too_large" = "语言文件“{origin}”过大"
+"locale.incomplete" = "语言文件“{origin}”缺少脚本词“{missing}”"
+"locale.bad_alias" = "语言文件“{origin}”包含无效的词“{word}”"
+"locale.bad_value" = "语言文件“{origin}”包含无效的值“{word}”"
+"locale.duplicate" = "语言文件“{origin}”重复了词“{word}”"
+"locale.collision" = "语言文件“{origin}”重复使用了词“{word}”"
+"locale.value_collision" = "语言文件“{origin}”将保留词“{word}”用作参数值"
+"transpile.malformed_version" = "版本指令无效（应写作：-- version 1）"
+"transpile.unknown_version" = "不支持的 API 版本“{version}”；支持：{supported}"
+"transpile.malformed_translate" = "翻译指令无效（应写作：-- translate fullcircle 实心圆）"
+"transpile.unknown_translate" = "翻译指令中有未知的词“{word}”；你是不是想写“{suggestion}”？"
+"transpile.unknown_translate_word" = "翻译指令中有未知的词“{word}”"
+"transpile.bad_translate_word" = "翻译指令中的自定义词“{word}”无效"
+"transpile.translate_duplicate" = "“{canonical}”的翻译已定义"
+"transpile.translate_collision" = "“{word}”已被此脚本中的“{other}”使用"
+"transpile.locale_removed" = "-- locale 已被移除；请改用 -- version 1 和 -- translate 行"
+"transpile.unknown_version_command" = "“{word}”在 API 版本 {version} 中不可用"
+"transpile.english_keyword" = "此处不允许使用英语关键字“{word}”；请使用“{suggestion}”"
+"transpile.english_command" = "此处不允许使用英语命令“{word}”；请使用“{suggestion}”"
+"transpile.unknown_word" = "未知的词“{word}”；你是不是想写“{suggestion}”？"
+"transpile.english_alias" = "英语命令“{word}”在此语言中不可用；请使用“{suggestion}”"
+"transpile.reserved_variable" = "“{word}”是保留词，不能用作变量名"
+"transpile.dotted_word" = "对象不可用（“{word}”是字符串）；请用 Lua 编写此功能"
+"format.syntax" = "语法错误：{message}"
+"format.bad_argument" = "参数 {pos}"
+"format.bad_argument_named" = "参数 {pos}（{param}）"
+"format.expected" = "应为 {expected}，但得到 {got}"
+"format.missing" = "缺失（应为 {expected}）"
+"format.must_be" = "必须是 {expected}，但得到 {got}"
+"format.conversion" = "应为 {expected}，但得到 {got}"
+"script.timeout" = "脚本已停止：它运行了超过 {seconds} 秒而没有让出控制权。请在长循环中加入 flip()，或让脚本更早结束。"
+"help.lua_only" = "“{topic}”仅限 Lua；请输入“help”查看 .crayon 的平面 API。"
+"help.missing" = "没有关于“{topic}”的帮助；请输入“help”。"
+"api.option.number" = "选项“{key}”必须是数字（得到 {got}）"
+"api.option.bool" = "选项“{key}”必须是布尔值（得到 {got}）"
+"api.option.string" = "选项“{key}”必须是字符串（得到 {got}）"
+"api.arg.number_missing" = "缺少参数 {pos}（{name}）（应为数字）"
+"api.arg.number" = "参数 {pos}（{name}）必须是数字（得到 {got}）"
+"api.arg.whole_missing" = "缺少参数 {pos}（{name}）（应为整数）"
+"api.arg.whole" = "参数 {pos}（{name}）必须是整数（得到 {got}）"
+"api.arg.string" = "参数 {pos}（{name}）必须是字符串（得到 {got}）"
+"api.arg.finite" = "参数（{name}）必须是 -1e9 到 1e9 之间的有限数字"
+"api.color.unknown" = "未知颜色“{name}”（请使用 X11 名称或 #RGB/#RRGGBB）"
+"api.cursor.unknown" = "未知光标“{name}”（请使用 default、pointer、text、crosshair、move、wait、progress、help、notallowed、grab、grabbing、ewresize、nsresize、neswresize、nwseresize、colresize、rowresize、allresize 或 none）"
+"api.color.hex" = "十六进制颜色“{value}”无效（请使用 #RGB 或 #RRGGBB）"
+"api.polygon.pairs" = "应为 x,y 对，但得到 {count} 个数字"
+"api.polygon.min" = "至少需要 3 个 x,y 点对（6 个数字），得到 {count} 个"
+"api.text.missing" = "缺少文本"
+"api.text.type" = "文本必须是字符串、数字或布尔值（得到 {got}）"
+"api.text.too_long" = "文本过长（每次调用最多 {limit} 个字符）"
+"api.text.style_unknown" = "未知的文本样式“{value}”（请使用粗体、斜体、下划线等词）"
+"api.text.attributes" = "属性必须是表格或样式关键词字符串"
+"api.color.type" = "颜色必须是 X11 名称或 #RGB/#RRGGBB 字符串（得到 {got}）"
+"api.menu.handle" = "句柄必须是由 menu.add、menu.submenu 或 menu.item 返回的整数（得到 {got}）"
+"setting.nested" = "值的嵌套过深"
+"setting.finite" = "数字必须是有限值（得到 {n}）"
+"setting.utf8" = "字符串必须是有效的 UTF-8"
+"setting.nil" = "nil 只能作为整个值使用（用于移除键）"
+"setting.values" = "值必须是布尔值、数字、字符串、表格或 nil（得到 {got}）"
+"setting.cycles" = "表格不能包含循环引用"
+"setting.array_nil" = "数组不能包含 nil"
+"setting.keys" = "表格的键必须是字符串或 1..n 序列（得到 {got}）"
+"setting.too_many" = "参数过多（请使用 setting()、setting(键) 或 setting(键, 值)）"
+"setting.key_utf8" = "键必须是有效的 UTF-8"
+"setting.key_missing" = "缺少键（请使用 setting(键) 或 setting(键, 值)）"
+"setting.key_type" = "键必须是字符串（得到 {got}）"
+"api.savepng.write" = "无法写入“{path}”：{detail}"
+"api.savepng.saved" = "已保存 {path}"
+"api.canvas.too_large" = "宽度和高度必须不超过 {limit}（得到 {width}x{height}）"
+"api.drawtext.missing" = "缺少文本（请使用 drawtext(文本, 属性?, 颜色?)）"
+"api.drawtext.too_many" = "参数过多（请使用 drawtext(文本, 属性?, 颜色?)）"
+"api.path.string" = "路径必须是字符串（得到 {got}）"
+"api.music.loop_bool" = "参数 1（enabled）必须是布尔值（得到 {got}）"
+"api.sound.value" = "应为声音 id 或文件路径（得到 {got}）"
+"api.playnote.frequency" = "频率必须大于 0（得到 {n}）"
+"api.playnote.missing" = "缺少音符（请使用“C4”这样的音名或 Hz 频率）"
+"api.playnote.type" = "音符必须是音名或频率（得到 {got}）"
+"api.playnote.range" = "音符“{name}”超出范围"
+"api.playnote.envelope" = "包络“{name}”必须是大于等于 0 的有限秒数（得到 {n}）"
+"api.playnote.envelope_version" = "音符包络（attack 和 release）需要 API 版本 2"
+"audio.open" = "无法打开{what}“{path}”：{detail}"
+"audio.not_regular" = "无法打开{what}“{path}”：不是常规文件"
+"audio.too_large" = "{what}“{path}”过大（上限 {limit} 字节）"
+"audio.read" = "无法读取{what}“{path}”：{detail}"
+"audio.decode_panic" = "无法解码声音“{label}”：解码器崩溃"
+"audio.decode" = "无法解码声音“{label}”：{detail}"
+"audio.invalid_music_panic" = "音乐文件“{path}”无效：解析器崩溃"
+"audio.invalid_music" = "音乐文件“{path}”无效：{detail}"
+"audio.no_soundfont" = "没有加载音色库"
+"audio.no_music" = "没有加载音乐；请先调用 music.load(path)"
+"audio.sink" = "音频输出错误：{detail}"
+"audio.cannot_play" = "无法播放此音乐文件"
+"audio.unknown_sound" = "未知的声音 id：{id}"
+
+[types]
+number = "数字"
+string = "字符串"
+boolean = "布尔值"
+table = "表格"
+function = "函数"
+nil = "nil"
+value = "值"
+
+[help]
+flat = """
+Crayon 帮助 — .crayon 平面 API
+
+绘图
+  线(x1,y1,x2,y2[,颜色])     直线
+  圆(cx,cy,r[,颜色])         圆的轮廓
+  椭圆(cx,cy,rx,ry[,颜色])   椭圆的轮廓
+  弧(cx,cy,r,a0,a1[,颜色])   弧；0° 向右，90° 向下
+  矩形(x,y,w,h[,颜色])       矩形的轮廓
+  多边形(x1,y1, x2,y2, ...[,颜色])   闭合轮廓
+  点(x,y[,颜色])   一个实心点
+  墨点(x,y[,颜色])   一个淡色印记
+  实心矩形(x,y,w,h[,颜色])        实心矩形
+  实心圆(cx,cy,r[,颜色])          实心圆盘
+  实心椭圆(cx,cy,rx,ry[,颜色])    实心椭圆
+  实心弧(cx,cy,r,a0,a1[,颜色])    实心扇形
+  实心多边形(x1,y1, x2,y2, ...[,颜色])  实心多边形
+  填充(x,y[,颜色])   填充区域（默认使用画笔颜色）
+  清空([颜色])   清空页面，可用颜色填充
+
+画笔
+  画笔(颜色[, 宽度])   例如 画笔 #e63946 6
+  粗细(宽度)            宽度 1..24
+  颜色：X11 英文名称（red、skyblue 等）或 #f00 / #FF0000
+
+文字
+  绘制文字("你好"[, 样式[, 颜色]])
+  样式：粗体 斜体 细 轻 常规 正常 中等 半粗
+        特粗 黑 压缩 扩展 下划线
+
+动画
+  开动画([帧率])   翻页()   关动画()   帧率(n)
+
+声音
+  播放音乐("歌曲.mid")   播放声音("pop.wav")
+  播放音符(C4[, 秒数[, 音量[, attack, release]]])
+                          attack/release 是起音和释放时长（秒，-- version 2）
+
+输入
+  按键(名称)   按键按下(名称)   按键松开(名称)
+  鼠标按下(按钮)   鼠标点击(按钮)
+  光标(名称)   指针样式（text、pointer、crosshair 等，none 隐藏）
+  手柄(名称)   手柄按下(名称)   手柄松开(名称)
+  手柄轴(名称)   手柄已连接()
+
+输出与设置
+  显示(值)       输出一行
+  保存图片("输出.png")
+  设置()   设置(键)   设置(键, 值)
+  语言()                界面语言代码（"zh"）  -- version 2
+
+帮助
+  帮助                    此列表
+  帮助("线")              某个命令的详细说明
+
+这里只有平面 API。表格 API（text.*、music.*、sound.*、canvas.*、menu.*、
+window.*、screen.*、mouse()）仅限 Lua。
+"""
+
+[help.topics.line]
+name = "线"
+aliases = []
+text = """
+线(x1, y1, x2, y2)
+  用当前画笔绘制一条直线。
+"""
+
+[help.topics.circle]
+name = "圆"
+aliases = []
+text = """
+圆(cx, cy, r)
+  绘制以 (cx, cy) 为圆心、r 为半径的圆的轮廓。
+"""
+
+[help.topics.ellipse]
+name = "椭圆"
+aliases = []
+text = """
+椭圆(cx, cy, rx, ry)
+  绘制以 (cx, cy) 为中心、半径为 rx 和 ry 的椭圆的轮廓。
+"""
+
+[help.topics.fullellipse]
+name = "实心椭圆"
+aliases = []
+text = """
+实心椭圆(cx, cy, rx, ry)
+  填充以 (cx, cy) 为中心、半径为 rx 和 ry 的椭圆。
+"""
+
+[help.topics.dot]
+name = "点"
+aliases = []
+text = """
+点(x, y[, 颜色])
+  在 (x, y) 画一个实心点。颜色可以省略。
+"""
+
+[help.topics.pen]
+name = "画笔"
+aliases = []
+text = """
+画笔(颜色[, 宽度])
+  选择画笔的颜色，也可以选择宽度。
+  例如：画笔 #e63946 8
+"""
+
+[help.topics.drawtext]
+name = "绘制文字"
+aliases = []
+text = """
+绘制文字(文本[, 样式[, 颜色]])
+  在文字光标处写一行文字。样式是粗体、斜体、下划线等词。
+"""
+
+[help.topics.key]
+name = "按键"
+aliases = []
+text = """
+按键(名称) / 按键按下(名称) / 按键松开(名称)
+  检查按键是否按住、刚按下或刚松开。
+  名称：左、右、上、下、空格、回车、退出、制表……
+"""
+
+[help.topics.cursor]
+name = "光标"
+aliases = []
+text = """
+光标(名称)
+  选择鼠标指针样式。名称：default、pointer、text、crosshair、move、
+  wait、progress、help、notallowed、grab、grabbing、ewresize、
+  nsresize、neswresize、nwseresize、colresize、rowresize、allresize、
+  none。光标() 恢复 default；none 隐藏指针。需要版本 2。
+"""
+
+[starter]
+crayon = """
+-- 我的第一幅 Crayon 图画！
+-- 按 ESC 翻页并运行。
+
+画笔 #e63946 8
+圆 800 600 220
+"""

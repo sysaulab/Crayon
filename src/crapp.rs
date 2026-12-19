@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 
 use crate::i18n::LocaleData;
 
-pub use localization::{normalized_language, Localization};
+pub use localization::Localization;
 pub use manifest::{now_timestamp, AppInfo, AppMeta, Manifest, Warning, DEFAULT_API_VERSION};
 pub use project::{CrappProject, Entry, TreeRow};
 
@@ -527,14 +527,17 @@ pub fn default_project(locale: &LocaleData) -> Result<CrappProject, CrappError> 
             modified: now,
             entry: "main.crayon".to_string(),
             icon: None,
-            min_host: None,
             unknown: Default::default(),
         },
         localization: None,
         unknown: Default::default(),
     };
     let mut project = CrappProject::new(manifest);
-    let source = crate::editor::new_file_source(crate::editor::Language::Crayon, locale);
+    let source = crate::editor::new_file_source(crate::editor::Language::Crayon, locale).replacen(
+        "-- version 2\n",
+        "",
+        1,
+    );
     project
         .import_file("", "main.crayon", source.into_bytes())
         .map_err(|error| CrappError::Validation {
@@ -566,7 +569,6 @@ mod tests {
                 modified: "2026-01-01T00:00:00Z".to_string(),
                 entry: "main.crayon".to_string(),
                 icon: None,
-                min_host: None,
                 unknown: Default::default(),
             },
             localization: None,

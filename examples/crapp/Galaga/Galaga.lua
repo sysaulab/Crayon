@@ -1,4 +1,3 @@
--- version 2
 -- CRAYON GALAGA -- procedural arcade shooter for Crayon.
 -- Single-file, self-contained.
 --

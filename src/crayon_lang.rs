@@ -1320,7 +1320,66 @@ pub fn transpile(
     locales: &LocaleRegistry,
     forced: Option<&str>,
 ) -> Result<Transpiled, TranspileError> {
-    let header = parse_header(src, ScriptKind::Crayon)?;
+    transpile_impl(src, locales, forced, None)
+}
+
+/// Transpile a hosted project script with the manifest's API version. Any
+/// `-- version` directive in the script is deprecated and ignored.
+pub fn transpile_versioned(
+    src: &str,
+    locales: &LocaleRegistry,
+    forced: Option<&str>,
+    version: u32,
+) -> Result<Transpiled, TranspileError> {
+    transpile_impl(src, locales, forced, Some(version))
+}
+
+/// Remove `-- version` directives from the leading comment block.
+fn strip_version_directives(src: &str) -> String {
+    let mut out = String::new();
+    let mut header = true;
+    for line in src.lines() {
+        let trimmed = line.trim_start();
+        if header {
+            if trimmed.is_empty() || trimmed.starts_with("--") {
+                let body = trimmed.strip_prefix("--").unwrap_or("").trim_start();
+                if body
+                    .split_whitespace()
+                    .next()
+                    .is_some_and(|word| word.eq_ignore_ascii_case("version"))
+                {
+                    continue;
+                }
+                out.push_str(line);
+                out.push('\n');
+                continue;
+            }
+            header = false;
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    out
+}
+
+fn transpile_impl(
+    src: &str,
+    locales: &LocaleRegistry,
+    forced: Option<&str>,
+    forced_version: Option<u32>,
+) -> Result<Transpiled, TranspileError> {
+    let cleaned;
+    let src = match forced_version {
+        Some(_) => {
+            cleaned = strip_version_directives(src);
+            cleaned.as_str()
+        }
+        None => src,
+    };
+    let mut header = parse_header(src, ScriptKind::Crayon)?;
+    if let Some(version) = forced_version {
+        header.version = version;
+    }
     let (version, locale) = build_profile(header, locales, forced)?;
     let mut scopes = ScopeStack::new();
     let mut names = NameMap::new(collect_reserved_lua_names(src));
@@ -1513,6 +1572,24 @@ pub fn source_profile(
     }
 }
 
+/// Profile for a hosted project script: the manifest API version wins and any
+/// `-- version` directive is ignored.
+pub fn source_profile_versioned(
+    src: &str,
+    locales: &LocaleRegistry,
+    forced: Option<&str>,
+    version: u32,
+) -> (u32, Arc<LocaleData>) {
+    let cleaned = strip_version_directives(src);
+    match parse_header(&cleaned, ScriptKind::Crayon).and_then(|mut header| {
+        header.version = version;
+        build_profile(header, locales, forced)
+    }) {
+        Ok(profile) => profile,
+        Err(_) => (version, locales.english()),
+    }
+}
+
 pub fn source_locale(src: &str, locales: &LocaleRegistry) -> Arc<LocaleData> {
     source_profile(src, locales, None).1
 }
@@ -1563,6 +1640,16 @@ mod tests {
         }
         let (cleaned, code) = strip_legacy_locale(src);
         super::transpile(&cleaned, locales, code.as_deref())
+    }
+
+    #[test]
+    fn manifest_version_overrides_and_ignores_the_script_header() {
+        let locales = crate::i18n::LocaleRegistry::load(None);
+        let src = "-- version 1\nellipse(1, 2, 3, 4)\n";
+        let versioned = super::transpile_versioned(src, &locales, None, 2).unwrap();
+        assert_eq!(versioned.version, 2);
+        assert!(versioned.lua.contains("ellipse"));
+        assert!(super::transpile_versioned(src, &locales, None, 1).is_err());
     }
 
     #[test]

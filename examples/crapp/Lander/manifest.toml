@@ -1,10 +1,10 @@
 api_version = 1
 
 [app]
-id = "com.example.lander"
+id = "io.github.sysaulab.lander"
 name = "Lander"
 version = "0.1.0"
-description = "A bundled Crayon example."
+description = "Guide a lunar module to a gentle touchdown on the pad."
 
 [app.meta]
 license = "MIT"
@@ -13,3 +13,6 @@ authors = ["Crayon"]
 created = "2026-01-01T00:00:00Z"
 modified = "2026-01-01T00:00:00Z"
 entry = "Lander.lua"
+
+[localization]
+locale = "en"

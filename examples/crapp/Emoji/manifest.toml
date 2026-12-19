@@ -1,10 +1,10 @@
 api_version = 1
 
 [app]
-id = "com.example.emoji"
+id = "io.github.sysaulab.emoji"
 name = "Emoji"
 version = "0.1.0"
-description = "A bundled Crayon example."
+description = "A clickable showcase of color emoji and playful themes."
 
 [app.meta]
 license = "MIT"
@@ -13,3 +13,6 @@ authors = ["Crayon"]
 created = "2026-01-01T00:00:00Z"
 modified = "2026-01-01T00:00:00Z"
 entry = "Emoji.lua"
+
+[localization]
+locale = "en"

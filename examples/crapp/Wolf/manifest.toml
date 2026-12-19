@@ -1,10 +1,10 @@
 api_version = 1
 
 [app]
-id = "com.example.wolf"
+id = "io.github.sysaulab.wolf"
 name = "Wolf"
 version = "0.1.0"
-description = "A bundled Crayon example."
+description = "A Wolfenstein-style raycasting world to explore and fight through."
 
 [app.meta]
 license = "MIT"
@@ -13,3 +13,6 @@ authors = ["Crayon"]
 created = "2026-01-01T00:00:00Z"
 modified = "2026-01-01T00:00:00Z"
 entry = "Wolf.lua"
+
+[localization]
+locale = "en"

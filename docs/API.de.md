@@ -58,13 +58,13 @@ Zeichenkoordinaten und Radien müssen endlich und innerhalb von ±1e9 liegen. Se
 - `line(x1, y1, x2, y2[, color])` — gerade Linie mit dem aktuellen Stift.
 - `arc(cx, cy, r, start_deg, end_deg[, color])` — Bogen. 0° ist rechts, 90° ist unten.
 - `circle(cx, cy, r[, color])` — Kreisumriss.
-- `ellipse(cx, cy, rx, ry[, color])` — Ellipsenumriss mit horizontalem Radius `rx` und vertikalem Radius `ry`. `oval` ist ein englischer Alias (API-Version 2).
+- `ellipse(cx, cy, rx, ry[, angle][, color])` — Ellipsenumriss mit horizontalem Radius `rx` und vertikalem Radius `ry`. `oval` ist ein englischer Alias (API-Version 2).
 - `rectangle(x, y, w, h[, color])` — Rechteckumriss.
 - `polygon(x1, y1, x2, y2, x3, y3, ...[, color])` — geschlossener Vieleckumriss durch die Punkte; aufeinanderfolgende Punkte werden verbunden und der letzte wird wieder mit dem ersten verbunden. Erfordert mindestens 3 `(x, y)`-Paare und eine gerade Anzahl von Argumenten.
 - `fullpolygon(x1, y1, x2, y2, x3, y3, ...[, color])` — gefülltes Vieleck nach der Gerade-ungerade-Regel. Füllt feste Spannen (wie `fullrectangle`) statt des schwachen Crayon-Pinsels, damit große Formen deckend und kostengünstig bleiben. Benötigt mindestens 3 `(x, y)`-Paare. `color` ist optional und akzeptiert jeden Farbnamen oder Hex-Wert; standardmäßig wird die aktive Stiftfarbe verwendet.
 - `fullrectangle(x, y, w, h[, color])` — gefülltes Rechteck.
 - `fullcircle(cx, cy, r[, color])` — gefüllter Kreis. `color` ist optional und akzeptiert jeden Farbnamen oder Hex-Wert.
-- `fullellipse(cx, cy, rx, ry[, color])` — gefüllte Ellipse mit horizontalem Radius `rx` und vertikalem Radius `ry`. `fulloval` ist ein englischer Alias (API-Version 2).
+- `fullellipse(cx, cy, rx, ry[, angle][, color])` — gefüllte Ellipse mit horizontalem Radius `rx` und vertikalem Radius `ry`. `fulloval` ist ein englischer Alias (API-Version 2).
 - `fullarc(cx, cy, r, start_deg, end_deg[, color])` — gefüllter Sektor. `color` ist optional und akzeptiert jeden Farbnamen oder Hex-Wert.
 - `dot(x, y, color?)` — ein fester Punkt mit der Standard-Crayon-Deckkraft (85 %), unter Verwendung der aktuellen Stiftbreite. `color` ist optional.
 - `plot(x, y, color?)` — Alias für `dot` (aus Kompatibilitätsgründen beibehalten).

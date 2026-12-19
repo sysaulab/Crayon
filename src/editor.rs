@@ -45,6 +45,54 @@ fn point_in(x: f32, y: f32, rect: (f32, f32, f32, f32)) -> bool {
     x >= rect.0 && x <= rect.2 && y >= rect.1 && y <= rect.3
 }
 
+fn detail_insert_text(value: &mut String, cursor: &mut usize, text: &str) {
+    let count = value.chars().count();
+    let pos = (*cursor).min(count);
+    let byte = value
+        .char_indices()
+        .nth(pos)
+        .map(|(index, _)| index)
+        .unwrap_or(value.len());
+    value.insert_str(byte, text);
+    *cursor = pos + text.chars().count();
+}
+
+fn detail_backspace(value: &mut String, cursor: &mut usize) {
+    if *cursor == 0 {
+        return;
+    }
+    let count = value.chars().count();
+    let pos = (*cursor).min(count);
+    if let Some((byte, _)) = value.char_indices().nth(pos.saturating_sub(1)) {
+        let end = value
+            .char_indices()
+            .nth(pos)
+            .map(|(index, _)| index)
+            .unwrap_or(value.len());
+        value.replace_range(byte..end, "");
+        *cursor = pos - 1;
+    }
+}
+
+fn detail_delete(value: &mut String, cursor: &mut usize) {
+    let count = value.chars().count();
+    let pos = (*cursor).min(count);
+    if pos >= count {
+        return;
+    }
+    let start = value
+        .char_indices()
+        .nth(pos)
+        .map(|(index, _)| index)
+        .unwrap_or(value.len());
+    let end = value
+        .char_indices()
+        .nth(pos + 1)
+        .map(|(index, _)| index)
+        .unwrap_or(value.len());
+    value.replace_range(start..end, "");
+}
+
 /// Keys that would edit a read-only bundled project.
 fn block_in_read_only(event: &winit::event::KeyEvent, primary: bool) -> bool {
     match &event.logical_key {
@@ -440,12 +488,22 @@ impl HeaderFold {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PanelButton {
+enum PanelCommand {
     NewFile,
     NewFolder,
     Import,
     Rename,
     Delete,
+    SetEntry,
+    SetIcon,
+}
+
+struct ContextMenu {
+    commands: Vec<PanelCommand>,
+    labels: Vec<String>,
+    rects: Vec<(f32, f32, f32, f32)>,
+    rect: (f32, f32, f32, f32),
+    hover: Option<usize>,
 }
 
 struct PanelRow {
@@ -463,7 +521,6 @@ struct PanelRow {
 struct ProjectPanelLayout {
     left: f32,
     tabs: [((f32, f32, f32, f32), ProjectSurface); 2],
-    buttons: Vec<(PanelButton, (f32, f32, f32, f32))>,
     rows: Vec<PanelRow>,
     rows_top: f32,
     rows_bottom: f32,
@@ -665,6 +722,12 @@ pub struct Editor {
     panel_scroll: f32,
     /// While dragging the bottom panel's scrollbar, the pointer's grab offset.
     panel_drag: Option<f32>,
+    /// Dragging the divider that resizes the project panel.
+    panel_resize: Option<()>,
+    context_menu: Option<ContextMenu>,
+    drop_hover: bool,
+    pointer: (f32, f32),
+    pointer_icon: winit::window::CursorIcon,
     preferred_col: Option<usize>,
     /// Open in-editor Find session (Cmd/Ctrl+F).
     find: Option<FindState>,
@@ -745,6 +808,11 @@ impl Editor {
             scroll_drag: None,
             panel_scroll: 0.0,
             panel_drag: None,
+            panel_resize: None,
+            context_menu: None,
+            drop_hover: false,
+            pointer: (-1.0, -1.0),
+            pointer_icon: winit::window::CursorIcon::Default,
             preferred_col: None,
             find: None,
             rename: None,
@@ -922,10 +990,23 @@ impl Editor {
         if !self.language.is_crayon() {
             return self.locales.english();
         }
-        crate::crayon_lang::source_locale(&self.header_source(), &self.locales)
+        let header = self.header_source();
+        if let Some(project) = self.project.as_ref() {
+            return crate::crayon_lang::source_profile_versioned(
+                &header,
+                &self.locales,
+                None,
+                project.document.project.manifest.api_version,
+            )
+            .1;
+        }
+        crate::crayon_lang::source_locale(&header, &self.locales)
     }
 
     pub fn script_version(&self) -> u32 {
+        if let Some(project) = self.project.as_ref() {
+            return project.document.project.manifest.api_version;
+        }
         let header = self.header_source();
         if self.language.is_crayon() {
             crate::crayon_lang::source_version(&header, &self.locales)
@@ -1054,6 +1135,7 @@ impl Editor {
         read_only: bool,
         warnings: Vec<String>,
         start_member: Option<&str>,
+        start_surface: ProjectSurface,
     ) {
         let mut project = ProjectSession::new(document, key.clone(), read_only, warnings);
         let member = start_member
@@ -1069,6 +1151,24 @@ impl Editor {
         self.member = None;
         self.project = Some(project);
         self.load_member(&key, &member, &source);
+        self.show_project_surface(start_surface);
+    }
+
+    /// Show a hosted project surface without touching the manifest.
+    pub fn show_project_surface(&mut self, surface: ProjectSurface) {
+        let committing = self.project.as_ref().is_some_and(|project| {
+            project.surface == ProjectSurface::Details && surface != ProjectSurface::Details
+        });
+        if committing {
+            self.commit_form_edit();
+        }
+        let Some(project) = self.project.as_mut() else {
+            return;
+        };
+        project.surface = surface;
+        project.form.picker = None;
+        project.form.editing = None;
+        self.dirty = true;
     }
 
     pub fn project(&self) -> Option<&ProjectSession> {
@@ -1219,14 +1319,19 @@ impl Editor {
     /// Switch the project editor to another file, preserving each file's
     /// caret, selection, scroll, and undo history.
     pub fn activate_member(&mut self, member: &str) -> bool {
-        let Some(active) = self
+        let active = self
             .project
             .as_ref()
-            .and_then(|project| project.active.clone())
-        else {
-            return false;
-        };
-        if active == member {
+            .and_then(|project| project.active.clone());
+        if active.as_deref() == Some(member) {
+            // Selecting the same file while an asset surface is showing must
+            // bring the editor back immediately instead of staying on the asset.
+            let needs_switch = self.project.as_ref().is_some_and(|project| {
+                project.surface != crate::crapp::session::ProjectSurface::Files
+            });
+            if needs_switch {
+                self.show_project_surface(crate::crapp::session::ProjectSurface::Files);
+            }
             return true;
         }
         let Some(source) = self
@@ -1237,12 +1342,14 @@ impl Editor {
             return false;
         };
         let key = self.path.clone().unwrap_or_default();
-        let state = self.take_document_state();
+        let state = active.as_ref().map(|_| self.take_document_state());
         let restored = {
             let Some(project) = self.project.as_mut() else {
                 return false;
             };
-            project.buffers.insert(active, state);
+            if let (Some(active), Some(state)) = (active, state) {
+                project.buffers.insert(active, state);
+            }
             project.active = Some(member.to_string());
             project.surface = crate::crapp::session::ProjectSurface::Files;
             project.buffers.remove(member).unwrap_or_else(|| {
@@ -1408,6 +1515,10 @@ impl Editor {
     /// Close a project prompt or leave the Details/Asset surface. Returns true
     /// when Esc was consumed so the page does not flip.
     pub fn cancel_project_overlay(&mut self) -> bool {
+        if self.context_menu.take().is_some() {
+            self.dirty = true;
+            return true;
+        }
         let Some(project) = self.project.as_mut() else {
             return false;
         };
@@ -1629,6 +1740,13 @@ impl Editor {
         attrs
     }
 
+    fn panel_width_bounds(&self) -> (f32, f32) {
+        let width = self.canvas.width as f32;
+        let min = config::PROJECT_PANEL_MIN_WIDTH;
+        let max = (width * config::PROJECT_PANEL_MAX_FRACTION).max(min);
+        (min, max)
+    }
+
     fn panel_width(&self) -> f32 {
         let Some(project) = self.project.as_ref() else {
             return 0.0;
@@ -1637,10 +1755,8 @@ impl Editor {
         if project.panel_collapsed || width < config::PROJECT_PANEL_MIN_WINDOW_WIDTH {
             return 0.0;
         }
-        project.panel_width.clamp(
-            config::PROJECT_PANEL_MIN_WIDTH,
-            (width * config::PROJECT_PANEL_MAX_FRACTION).max(config::PROJECT_PANEL_MIN_WIDTH),
-        )
+        let (min, max) = self.panel_width_bounds();
+        project.panel_width.clamp(min, max)
     }
 
     fn geometry(&mut self) -> Geo {
@@ -1775,7 +1891,7 @@ impl Editor {
         // The chrome fold marker sits just after the `vN` label.
         let header_toggle = self.header_fold_active().then(|| {
             let mut title_attrs = attrs.clone();
-            title_attrs.size = 24.0;
+            title_attrs.size = 26.0;
             title_attrs.weight = 700.0;
             let title_w = self.text.advance(&self.display_name(), &title_attrs);
             let mut version_attrs = small.clone();
@@ -1966,48 +2082,23 @@ impl Editor {
         let left = geo.left;
         let header = geo.header;
         let height = self.canvas.height as f32;
-        let tab_y = header + 34.0;
-        let tab_h = 22.0;
-        let inner = 8.0;
-        let tab_w = (left - inner * 2.0 - 6.0) / 2.0;
+        let tab_y = header + 52.0;
+        let tab_h = 38.0;
+        let inner = 10.0;
+        let tab_gap = 8.0;
+        let tab_w = (left - inner * 2.0 - tab_gap) / 2.0;
         let tabs = [
             (
                 (inner, tab_y, inner + tab_w, tab_y + tab_h),
                 ProjectSurface::Files,
             ),
             (
-                (inner + tab_w + 6.0, tab_y, left - inner, tab_y + tab_h),
+                (inner + tab_w + tab_gap, tab_y, left - inner, tab_y + tab_h),
                 ProjectSurface::Details,
             ),
         ];
-        let button_y = header + 62.0;
-        let button_h = 22.0;
-        let actions = [
-            PanelButton::NewFile,
-            PanelButton::NewFolder,
-            PanelButton::Import,
-            PanelButton::Rename,
-            PanelButton::Delete,
-        ];
-        let gap = 5.0;
-        let button_w = ((left - inner * 2.0 - gap * 4.0) / 5.0).max(1.0);
-        let buttons = actions
-            .iter()
-            .enumerate()
-            .map(|(index, action)| {
-                let x = inner + index as f32 * (button_w + gap);
-                (*action, (x, button_y, x + button_w, button_y + button_h))
-            })
-            .collect();
-        let prompt_rect = project
-            .prompt
-            .as_ref()
-            .map(|_| (0.0, header + 88.0, left - 1.0, header + 116.0));
-        let rows_top = if prompt_rect.is_some() {
-            header + 118.0
-        } else {
-            header + 88.0
-        };
+        let prompt_rect = None;
+        let rows_top = header + 104.0;
         let rows_bottom = (height - config::EDITOR_BOTTOM_INSET).max(rows_top + 1.0);
         let row_h = config::PROJECT_PANEL_ROW_HEIGHT;
         let visible = project.visible_rows();
@@ -2045,7 +2136,6 @@ impl Editor {
         Some(ProjectPanelLayout {
             left,
             tabs,
-            buttons,
             rows,
             rows_top,
             rows_bottom,
@@ -2073,7 +2163,7 @@ impl Editor {
         );
 
         let mut title = TextAttributes::default();
-        title.size = 22.0;
+        title.size = 30.0;
         title.weight = 700.0;
         let name = project.display_name();
         self.text.draw(
@@ -2086,7 +2176,7 @@ impl Editor {
         );
 
         let mut tab = TextAttributes::default();
-        tab.size = 15.0;
+        tab.size = 22.0;
         tab.weight = 600.0;
         let mut tab_on = tab.clone();
         tab_on.weight = 700.0;
@@ -2097,15 +2187,15 @@ impl Editor {
                 ProjectSurface::Details => self.ui_locale.app_text("crapp.details"),
                 ProjectSurface::Asset => String::new(),
             };
-            let (w, _) = self
-                .text
-                .measure(&label, if selected { &tab_on } else { &tab });
+            let attrs = if selected { &tab_on } else { &tab };
+            let (w, h) = self.text.measure(&label, attrs);
+            let h = h.max(self.text.line_step(attrs));
             self.text.draw(
                 &mut self.canvas,
                 &label,
                 rect.0 + (rect.2 - rect.0 - w) * 0.5,
-                rect.1 + 3.0,
-                if selected { &tab_on } else { &tab },
+                rect.1 + (rect.3 - rect.1 - h) * 0.5,
+                attrs,
                 if selected { PANEL_ACCENT } else { PANEL_MUTED },
             );
             if selected {
@@ -2117,36 +2207,6 @@ impl Editor {
                     PANEL_ACCENT,
                 );
             }
-        }
-
-        let mut button_attrs = TextAttributes::default();
-        button_attrs.size = 13.0;
-        button_attrs.weight = 600.0;
-        for (action, rect) in &layout.buttons {
-            self.canvas.fill_rect(
-                rect.0 as i32,
-                rect.1 as i32,
-                (rect.2 - rect.0) as i32,
-                (rect.3 - rect.1) as i32,
-                PANEL_BUTTON_BG,
-            );
-            let label = match action {
-                PanelButton::NewFile => self.ui_locale.app_text("crapp.new_file"),
-                PanelButton::NewFolder => self.ui_locale.app_text("crapp.new_folder"),
-                PanelButton::Import => self.ui_locale.app_text("crapp.import_files"),
-                PanelButton::Rename => self.ui_locale.app_text("crapp.rename"),
-                PanelButton::Delete => self.ui_locale.app_text("crapp.delete"),
-            };
-            let label = label.replace('…', "");
-            let (w, _) = self.text.measure(&label, &button_attrs);
-            self.text.draw(
-                &mut self.canvas,
-                &label,
-                rect.0 + (rect.2 - rect.0 - w) * 0.5,
-                rect.1 + 3.0,
-                &button_attrs,
-                PANEL_TEXT,
-            );
         }
 
         if let (Some(prompt), Some(rect)) = (&project.prompt, layout.prompt) {
@@ -2163,7 +2223,7 @@ impl Editor {
                 ProjectPromptKind::Rename => self.ui_locale.app_text("crapp.rename"),
             };
             let mut attrs = TextAttributes::default();
-            attrs.size = 13.0;
+            attrs.size = 20.0;
             self.text.draw(
                 &mut self.canvas,
                 &label,
@@ -2184,7 +2244,7 @@ impl Editor {
             );
             if let Some(error) = &prompt.error {
                 let mut err = attrs.clone();
-                err.size = 11.0;
+                err.size = 14.0;
                 self.text.draw(
                     &mut self.canvas,
                     error,
@@ -2197,7 +2257,7 @@ impl Editor {
         }
 
         let mut row_attrs = TextAttributes::default();
-        row_attrs.size = 18.0;
+        row_attrs.size = 24.0;
         let mut row_attrs_selected = row_attrs.clone();
         row_attrs_selected.weight = 700.0;
         let clip = (0, layout.rows_top as i32, left, layout.rows_bottom as i32);
@@ -2248,7 +2308,7 @@ impl Editor {
                 clip,
             );
             let mut meta = TextAttributes::default();
-            meta.size = 13.0;
+            meta.size = 17.0;
             let mut right = layout.left - 12.0;
             if row.is_dir {
                 // Directories show no size.
@@ -2291,6 +2351,68 @@ impl Editor {
             }
         }
 
+        if let Some(prompt) = project.prompt.as_ref() {
+            if let Some(row) = layout.rows.iter().find(|row| row.selected) {
+                let indent = 10.0 + row.depth as f32 * config::PROJECT_PANEL_INDENT;
+                let text_x = indent + 14.0;
+                let box_x = (text_x - 6.0).max(4.0);
+                let box_top = row.rect.1 + 5.0;
+                let box_h = (row.rect.3 - row.rect.1 - 10.0).max(1.0);
+                let box_w = (layout.left - 10.0 - box_x).max(1.0);
+                self.canvas.fill_rect(
+                    box_x as i32,
+                    box_top as i32,
+                    box_w as i32,
+                    box_h as i32,
+                    CARD_SELECTED,
+                );
+                self.canvas.fill_rect(
+                    box_x as i32,
+                    (box_top + box_h - 1.0) as i32,
+                    box_w as i32,
+                    1,
+                    PANEL_ACCENT,
+                );
+                let clip = (
+                    box_x as i32,
+                    box_top as i32,
+                    (box_x + box_w) as i32,
+                    (box_top + box_h) as i32,
+                );
+                self.text.draw_clipped(
+                    &mut self.canvas,
+                    &prompt.input,
+                    box_x + 6.0,
+                    box_top + 4.0,
+                    &row_attrs,
+                    PANEL_TEXT,
+                    clip,
+                );
+                let prefix: String = prompt.input.chars().take(prompt.cursor).collect();
+                let caret_x = box_x + 6.0 + self.text.measure(&prefix, &row_attrs).0;
+                self.canvas.fill_rect(
+                    caret_x.min(box_x + box_w - 2.0) as i32,
+                    (box_top + 4.0) as i32,
+                    2,
+                    (box_h - 8.0).max(1.0) as i32,
+                    CARET,
+                );
+                if let Some(error) = &prompt.error {
+                    let mut err = TextAttributes::default();
+                    err.size = 14.0;
+                    self.text.draw_clipped(
+                        &mut self.canvas,
+                        error,
+                        10.0,
+                        row.rect.3 + 2.0,
+                        &err,
+                        ERROR_TEXT,
+                        (0, layout.rows_top as i32, left, layout.rows_bottom as i32),
+                    );
+                }
+            }
+        }
+
         if let Some((x0, y0, x1, y1)) = layout.scrollbar {
             self.canvas.fill_rect(
                 x0 as i32,
@@ -2307,6 +2429,16 @@ impl Editor {
                 SCROLLBAR_THUMB,
             );
         }
+        if self.drop_hover {
+            let x0 = 2;
+            let y0 = layout.rows_top as i32;
+            let w = (layout.left as i32 - 4).max(1);
+            let h = (layout.rows_bottom - layout.rows_top) as i32;
+            self.canvas.fill_rect(x0, y0, w, 3, PANEL_ACCENT);
+            self.canvas.fill_rect(x0, y0 + h - 3, w, 3, PANEL_ACCENT);
+            self.canvas.fill_rect(x0, y0, 3, h, PANEL_ACCENT);
+            self.canvas.fill_rect(x0 + w - 3, y0, 3, h, PANEL_ACCENT);
+        }
     }
 
     fn project_mouse_press(&mut self, x: f32, y: f32) -> bool {
@@ -2319,6 +2451,48 @@ impl Editor {
         }
         if y < geo.header {
             return false;
+        }
+        if self
+            .project
+            .as_ref()
+            .is_some_and(|project| project.prompt.is_some())
+        {
+            if let Some(row) = layout.rows.iter().find(|row| row.selected) {
+                if point_in(x, y, row.rect) {
+                    let indent = 10.0 + row.depth as f32 * config::PROJECT_PANEL_INDENT;
+                    let value = self
+                        .project
+                        .as_ref()
+                        .and_then(|project| project.prompt.as_ref())
+                        .map(|prompt| prompt.input.clone())
+                        .unwrap_or_default();
+                    let mut attrs = TextAttributes::default();
+                    attrs.size = 24.0;
+                    let cursor = self.detail_cursor_at(&value, x - (indent + 14.0), &attrs);
+                    if let Some(prompt) = self
+                        .project
+                        .as_mut()
+                        .and_then(|project| project.prompt.as_mut())
+                    {
+                        prompt.cursor = cursor;
+                        prompt.replace_on_type = false;
+                    }
+                    self.dirty = true;
+                    return true;
+                }
+            }
+            if let Some((kind, input)) = self.project.as_ref().and_then(|project| {
+                project
+                    .prompt
+                    .as_ref()
+                    .map(|prompt| (prompt.kind, prompt.input.clone()))
+            }) {
+                if let Some(project) = self.project.as_mut() {
+                    project.prompt = None;
+                }
+                self.commit_project_prompt(kind, &input);
+            }
+            return true;
         }
         for (rect, surface) in layout.tabs {
             if point_in(x, y, rect) {
@@ -2334,12 +2508,6 @@ impl Editor {
                     project.form.picker = None;
                 }
                 self.dirty = true;
-                return true;
-            }
-        }
-        for (action, rect) in &layout.buttons {
-            if point_in(x, y, *rect) {
-                self.run_panel_action(*action);
                 return true;
             }
         }
@@ -2382,50 +2550,310 @@ impl Editor {
         true
     }
 
-    fn run_panel_action(&mut self, action: PanelButton) {
+    fn tree_menu_label(&self, action: PanelCommand) -> String {
+        match action {
+            PanelCommand::NewFile => self.ui_locale.app_text("crapp.new_file"),
+            PanelCommand::NewFolder => self.ui_locale.app_text("crapp.new_folder"),
+            PanelCommand::Import => self.ui_locale.app_text("crapp.import_files"),
+            PanelCommand::Rename => self.ui_locale.app_text("crapp.rename"),
+            PanelCommand::Delete => self.ui_locale.app_text("crapp.delete"),
+            PanelCommand::SetEntry => self.ui_locale.app_text("crapp.set_entry"),
+            PanelCommand::SetIcon => self.ui_locale.app_text("crapp.set_icon"),
+        }
+    }
+
+    /// Right-click in the project panel: select the row (if any) and open the
+    /// file context menu.
+    pub fn mouse_right_pressed(&mut self, x: f32, y: f32) -> bool {
+        self.context_menu = None;
+        let geo = self.geometry();
+        if self.project.is_none() || geo.left <= 0.0 || x > geo.left || y < geo.header {
+            return false;
+        }
+        if self.is_read_only() {
+            self.show_read_only_hint();
+            return true;
+        }
+        let Some(layout) = self.panel_layout(&geo) else {
+            return false;
+        };
+        let mut commands = Vec::new();
+        let mut target = None;
+        if y >= layout.rows_top && y <= layout.rows_bottom {
+            if let Some(row) = layout.rows.iter().find(|row| point_in(x, y, row.rect)) {
+                target = Some(row.path.clone());
+                if let Some(project) = self.project.as_mut() {
+                    project.selection = Some(row.path.clone());
+                }
+                commands.extend([
+                    PanelCommand::NewFile,
+                    PanelCommand::NewFolder,
+                    PanelCommand::Import,
+                    PanelCommand::Rename,
+                    PanelCommand::Delete,
+                ]);
+                if !row.is_dir {
+                    commands.push(PanelCommand::SetEntry);
+                    commands.push(PanelCommand::SetIcon);
+                }
+            } else {
+                if let Some(project) = self.project.as_mut() {
+                    project.selection = None;
+                }
+                commands.extend([
+                    PanelCommand::NewFile,
+                    PanelCommand::NewFolder,
+                    PanelCommand::Import,
+                ]);
+            }
+        } else {
+            return false;
+        }
+        let labels: Vec<String> = commands
+            .iter()
+            .map(|command| self.tree_menu_label(*command))
+            .collect();
+        let mut attrs = TextAttributes::default();
+        attrs.size = config::PROJECT_PANEL_MENU_FONT;
+        let text_w = labels
+            .iter()
+            .map(|label| self.text.measure(label, &attrs).0)
+            .fold(0.0, f32::max);
+        let width = (text_w + 40.0).max(220.0).min(geo.left - 8.0);
+        let item_h = config::PROJECT_PANEL_MENU_ITEM_HEIGHT;
+        let height = item_h * labels.len() as f32 + 12.0;
+        let canvas_h = self.canvas.height as f32;
+        let menu_x = x.min(geo.left - width).max(0.0);
+        let menu_y = if y + height > canvas_h {
+            (y - height).max(geo.header)
+        } else {
+            y
+        };
+        let menu_rect = (menu_x, menu_y, menu_x + width, menu_y + height);
+        let rects = (0..labels.len())
+            .map(|index| {
+                let top = menu_y + 6.0 + index as f32 * item_h;
+                (menu_x + 1.0, top, menu_x + width - 1.0, top + item_h)
+            })
+            .collect();
+        let _ = target;
+        self.context_menu = Some(ContextMenu {
+            commands,
+            labels,
+            rects,
+            rect: menu_rect,
+            hover: None,
+        });
+        self.dirty = true;
+        true
+    }
+
+    fn draw_context_menu(&mut self) {
+        let Some(menu) = self.context_menu.as_ref() else {
+            return;
+        };
+        let rect = menu.rect;
+        self.canvas.fill_rect(
+            rect.0 as i32 + 3,
+            rect.1 as i32 + 3,
+            (rect.2 - rect.0) as i32,
+            (rect.3 - rect.1) as i32,
+            [224, 218, 206],
+        );
+        self.canvas.fill_rect(
+            rect.0 as i32,
+            rect.1 as i32,
+            (rect.2 - rect.0) as i32,
+            (rect.3 - rect.1) as i32,
+            [252, 249, 242],
+        );
+        let mut attrs = TextAttributes::default();
+        attrs.size = config::PROJECT_PANEL_MENU_FONT;
+        for (index, label) in menu.labels.iter().enumerate() {
+            let item = menu.rects[index];
+            if menu.hover == Some(index) {
+                self.canvas.fill_rect(
+                    item.0 as i32,
+                    item.1 as i32,
+                    (item.2 - item.0) as i32,
+                    (item.3 - item.1) as i32,
+                    [238, 231, 214],
+                );
+            }
+            let color = if menu.commands[index] == PanelCommand::Delete {
+                [170, 52, 38]
+            } else {
+                PANEL_TEXT
+            };
+            self.text.draw_clipped(
+                &mut self.canvas,
+                label,
+                item.0 + 14.0,
+                item.1 + 9.0,
+                &attrs,
+                color,
+                (item.0 as i32, item.1 as i32, item.2 as i32, item.3 as i32),
+            );
+        }
+    }
+
+    fn run_panel_action(&mut self, action: PanelCommand) {
         if self.is_read_only() {
             self.show_read_only_hint();
             return;
         }
         match action {
-            PanelButton::NewFile => self.open_project_prompt(ProjectPromptKind::NewFile),
-            PanelButton::NewFolder => self.open_project_prompt(ProjectPromptKind::NewFolder),
-            PanelButton::Rename => {
+            PanelCommand::NewFile => self.start_new_file(),
+            PanelCommand::NewFolder => self.start_new_folder(),
+            PanelCommand::Rename => self.start_rename(),
+            PanelCommand::Delete => self.delete_selected_member(),
+            PanelCommand::Import => self.import_project_files(),
+            PanelCommand::SetEntry => {
                 let selected = self
                     .project
                     .as_ref()
                     .and_then(|project| project.selection.clone());
-                if selected.is_some() {
-                    self.open_project_prompt(ProjectPromptKind::Rename);
+                if let Some(path) = selected {
+                    if let Some(project) = self.project.as_mut() {
+                        if let Err(error) = project.set_entry(&path) {
+                            self.output.error(error);
+                        }
+                    }
+                    self.dirty = true;
                 }
             }
-            PanelButton::Delete => self.delete_selected_member(),
-            PanelButton::Import => self.import_project_files(),
+            PanelCommand::SetIcon => {
+                let selected = self
+                    .project
+                    .as_ref()
+                    .and_then(|project| project.selection.clone());
+                if let Some(path) = selected {
+                    if let Some(project) = self.project.as_mut() {
+                        if let Err(error) = project.set_icon(&path) {
+                            self.output.error(error);
+                        }
+                    }
+                    self.dirty = true;
+                }
+            }
         }
     }
 
-    fn open_project_prompt(&mut self, kind: ProjectPromptKind) {
-        let selection = self
-            .project
-            .as_ref()
-            .and_then(|project| project.selection.clone());
-        let prefill = if kind == ProjectPromptKind::Rename {
-            selection
-                .as_deref()
-                .and_then(|path| crate::crapp::paths::split_parent(path).1.to_string().into())
-                .unwrap_or_default()
-        } else {
-            String::new()
+    fn project_import_target(&self) -> String {
+        let Some(project) = self.project.as_ref() else {
+            return String::new();
         };
+        let Some(path) = project.selection.as_deref() else {
+            return String::new();
+        };
+        if project.document.project.is_dir(path) {
+            path.to_string()
+        } else {
+            crate::crapp::paths::split_parent(path).0.to_string()
+        }
+    }
+
+    pub fn drop_hovered(&mut self, hovering: bool) -> bool {
+        if self.drop_hover == hovering {
+            return false;
+        }
+        self.drop_hover = hovering;
+        self.dirty = true;
+        true
+    }
+
+    pub fn import_dropped_path(&mut self, path: &std::path::Path) -> bool {
+        self.drop_hover = false;
+        if self.project.is_none() {
+            return false;
+        }
+        if self.is_read_only() {
+            self.show_read_only_hint();
+            return true;
+        }
+        let target = self.project_import_target();
+        let report = match self.project.as_mut() {
+            Some(project) => project.import_external_path(&target, path),
+            None => return false,
+        };
+        for error in report.errors {
+            self.output.error(error);
+        }
+        if !report.imported.is_empty() {
+            self.window_notify_project_changed();
+        }
+        self.dirty = true;
+        true
+    }
+
+    fn start_inline_rename(&mut self, path: &str, input: String, replace_on_type: bool) {
+        let cursor = input.chars().count();
         if let Some(project) = self.project.as_mut() {
+            project.selection = Some(path.to_string());
             project.prompt = Some(ProjectPrompt {
-                kind,
-                input: prefill,
-                replace_on_type: kind == ProjectPromptKind::Rename,
+                kind: ProjectPromptKind::Rename,
+                input,
+                cursor,
+                replace_on_type,
                 error: None,
             });
         }
         self.dirty = true;
+    }
+
+    fn start_new_file(&mut self) {
+        let parent = self.project_import_target();
+        for suffix in 0..100 {
+            let name = if suffix == 0 {
+                "untitled.crayon".to_string()
+            } else {
+                format!("untitled-{}.crayon", suffix + 1)
+            };
+            let result = self
+                .project
+                .as_mut()
+                .map(|project| project.create_file(&parent, &name))
+                .unwrap_or_else(|| Err("the project is not open".to_string()));
+            match result {
+                Ok(path) => {
+                    self.activate_member(&path);
+                    self.start_inline_rename(&path, name, true);
+                    return;
+                }
+                Err(_) => continue,
+            }
+        }
+    }
+
+    fn start_new_folder(&mut self) {
+        let parent = self.project_import_target();
+        for suffix in 0..100 {
+            let name = if suffix == 0 {
+                "folder".to_string()
+            } else {
+                format!("folder-{}", suffix + 1)
+            };
+            let result = self
+                .project
+                .as_mut()
+                .map(|project| project.create_folder(&parent, &name))
+                .unwrap_or_else(|| Err("the project is not open".to_string()));
+            if let Ok(path) = result {
+                self.start_inline_rename(&path, name, true);
+                return;
+            }
+        }
+    }
+
+    fn start_rename(&mut self) {
+        let selected = self
+            .project
+            .as_ref()
+            .and_then(|project| project.selection.clone());
+        if let Some(path) = selected {
+            let name = crate::crapp::paths::split_parent(&path).1.to_string();
+            self.start_inline_rename(&path, name, true);
+        }
     }
 
     fn handle_project_prompt_key(
@@ -2456,10 +2884,56 @@ impl Editor {
             Key::Named(NamedKey::Backspace) => {
                 if prompt.replace_on_type {
                     prompt.input.clear();
+                    prompt.cursor = 0;
                     prompt.replace_on_type = false;
                 } else {
-                    prompt.input.pop();
+                    detail_backspace(&mut prompt.input, &mut prompt.cursor);
                 }
+                self.dirty = true;
+                return true;
+            }
+            Key::Named(NamedKey::Delete) => {
+                if !prompt.replace_on_type {
+                    detail_delete(&mut prompt.input, &mut prompt.cursor);
+                }
+                self.dirty = true;
+                return true;
+            }
+            Key::Named(NamedKey::ArrowLeft) => {
+                prompt.cursor = prompt.cursor.saturating_sub(1);
+                prompt.replace_on_type = false;
+                self.dirty = true;
+                return true;
+            }
+            Key::Named(NamedKey::ArrowRight) => {
+                prompt.cursor = (prompt.cursor + 1).min(prompt.input.chars().count());
+                prompt.replace_on_type = false;
+                self.dirty = true;
+                return true;
+            }
+            Key::Named(NamedKey::Home) => {
+                prompt.cursor = 0;
+                prompt.replace_on_type = false;
+                self.dirty = true;
+                return true;
+            }
+            Key::Named(NamedKey::End) => {
+                prompt.cursor = prompt.input.chars().count();
+                prompt.replace_on_type = false;
+                self.dirty = true;
+                return true;
+            }
+            Key::Named(NamedKey::Space) => {
+                if primary {
+                    return true;
+                }
+                if prompt.replace_on_type {
+                    prompt.input.clear();
+                    prompt.cursor = 0;
+                    prompt.replace_on_type = false;
+                }
+                detail_insert_text(&mut prompt.input, &mut prompt.cursor, " ");
+                prompt.error = None;
                 self.dirty = true;
                 return true;
             }
@@ -2472,9 +2946,10 @@ impl Editor {
                 }
                 if prompt.replace_on_type {
                     prompt.input.clear();
+                    prompt.cursor = 0;
                     prompt.replace_on_type = false;
                 }
-                prompt.input.push_str(chars);
+                detail_insert_text(&mut prompt.input, &mut prompt.cursor, chars);
                 prompt.error = None;
                 self.dirty = true;
                 return true;
@@ -2563,9 +3038,11 @@ impl Editor {
             }
             Err(error) => {
                 if let Some(project) = self.project.as_mut() {
+                    let cursor = input.chars().count();
                     project.prompt = Some(ProjectPrompt {
                         kind,
                         input: input.to_string(),
+                        cursor,
                         replace_on_type: false,
                         error: Some(error),
                     });
@@ -2586,7 +3063,10 @@ impl Editor {
         let name = crate::crapp::paths::split_parent(&path).1.to_string();
         let answer = rfd::MessageDialog::new()
             .set_title(self.ui_locale.app_text("crapp.delete"))
-            .set_description(format!("Delete “{name}”?"))
+            .set_description(crate::i18n::fill(
+                &self.ui_locale.app_text("crapp.delete_message"),
+                &[("path", &name)],
+            ))
             .set_buttons(rfd::MessageButtons::YesNo)
             .show();
         if !matches!(answer, rfd::MessageDialogResult::Yes) {
@@ -2608,8 +3088,9 @@ impl Editor {
                 };
                 let answer = rfd::MessageDialog::new()
                     .set_title(self.ui_locale.app_text("crapp.delete"))
-                    .set_description(format!(
-                        "'{path}' is used by the application. Clear it and delete the file?"
+                    .set_description(crate::i18n::fill(
+                        &self.ui_locale.app_text("crapp.clear_reference_message"),
+                        &[("path", &path)],
                     ))
                     .set_buttons(rfd::MessageButtons::YesNo)
                     .show();
@@ -2650,21 +3131,7 @@ impl Editor {
         let Some(paths) = rfd::FileDialog::new().pick_files() else {
             return;
         };
-        let selected = self
-            .project
-            .as_ref()
-            .and_then(|project| project.selection.clone());
-        let target = selected
-            .as_deref()
-            .map(|path| {
-                let project = self.project.as_ref().expect("project");
-                if project.document.project.is_dir(path) {
-                    path.to_string()
-                } else {
-                    crate::crapp::paths::split_parent(path).0.to_string()
-                }
-            })
-            .unwrap_or_default();
+        let target = self.project_import_target();
         for path in paths {
             let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
                 continue;
@@ -2672,9 +3139,12 @@ impl Editor {
             let bytes = match std::fs::read(&path) {
                 Ok(bytes) => bytes,
                 Err(error) => {
-                    self.show_project_error(&format!(
-                        "could not read '{}': {error}",
-                        path.display()
+                    self.show_project_error(&crate::i18n::fill(
+                        &self.ui_locale.app_text("crapp.read_failed"),
+                        &[
+                            ("path", &path.display().to_string()),
+                            ("detail", &error.to_string()),
+                        ],
                     ));
                     continue;
                 }
@@ -2699,8 +3169,7 @@ impl Editor {
     }
 
     fn show_read_only_hint(&mut self) {
-        self.global_error =
-            Some("This bundled project is read-only. Use Edit to make a copy.".to_string());
+        self.global_error = Some(self.ui_locale.app_text("crapp.read_only_hint"));
         self.dirty = true;
     }
 
@@ -2724,7 +3193,7 @@ impl Editor {
         let x = geo.left + geo.margin + geo.gutter;
         let y = geo.code_top;
         let mut title = TextAttributes::default();
-        title.size = 22.0;
+        title.size = 26.0;
         title.weight = 700.0;
         let mut small = TextAttributes::default();
         small.size = 14.0;
@@ -2766,16 +3235,16 @@ impl Editor {
             self.ui_locale.app_text("crapp.version"),
             self.ui_locale.app_text("crapp.description"),
             self.ui_locale.app_text("crapp.license"),
-            self.ui_locale.app_text("crapp.min_host"),
+            self.ui_locale.app_text("crapp.api_version"),
             self.ui_locale.app_text("crapp.tags"),
             self.ui_locale.app_text("crapp.authors"),
             self.ui_locale.app_text("crapp.entry"),
             self.ui_locale.app_text("crapp.icon"),
-            self.ui_locale.app_text("crapp.supported_languages"),
-            self.ui_locale.app_text("crapp.default_language"),
+            self.ui_locale.app_text("crapp.locale"),
         ];
         let focus = project.form.focus;
         let editing = project.form.editing.clone();
+        let cursor = project.form.cursor;
         let scroll = project.form.scroll;
         let mut rows = Vec::new();
         for (index, field) in crate::crapp::session::DetailsForm::FIELDS
@@ -2798,14 +3267,14 @@ impl Editor {
         let x = geo.left + geo.margin + geo.gutter;
         let width = (geo.text_right - x).max(120.0);
         let top = geo.code_top;
-        let row_h = 40.0;
-        let label_w = 160.0_f32.min(width * 0.42);
+        let row_h = config::PROJECT_DETAILS_ROW_HEIGHT;
+        let label_w = 220.0_f32.min(width * 0.42);
         let mut attrs = TextAttributes::default();
-        attrs.size = 18.0;
+        attrs.size = config::PROJECT_DETAILS_FONT;
         let mut attrs_bold = attrs.clone();
         attrs_bold.weight = 700.0;
         let mut small = TextAttributes::default();
-        small.size = 12.0;
+        small.size = config::PROJECT_DETAILS_SMALL;
 
         for (index, (label, value, field_index)) in rows.iter().enumerate() {
             let y = top + index as f32 * row_h - scroll;
@@ -2823,7 +3292,7 @@ impl Editor {
             );
             let box_x = x + label_w;
             let box_w = (width - label_w).max(60.0);
-            let box_h = 32.0;
+            let box_h = 40.0;
             let is_picker = matches!(
                 crate::crapp::session::DetailsForm::FIELDS[*field_index],
                 crate::crapp::session::DetailsField::Entry
@@ -2882,7 +3351,8 @@ impl Editor {
                 ),
             );
             if focused && !is_picker && editing.is_some() {
-                let caret_x = box_x + 8.0 + self.text.measure(&value, &attrs).0.min(box_w - 10.0);
+                let prefix: String = value.chars().take(cursor).collect();
+                let caret_x = box_x + 8.0 + self.text.measure(&prefix, &attrs).0.min(box_w - 10.0);
                 self.canvas.fill_rect(
                     caret_x as i32,
                     (y + 5.0) as i32,
@@ -2918,7 +3388,7 @@ impl Editor {
         }
         self.text.draw(
             &mut self.canvas,
-            "Tab moves · Enter edits · Esc runs the project",
+            &self.ui_locale.app_text("crapp.details_hint"),
             x,
             (geo.code_bottom - 22.0).max(status_y + 8.0),
             &small,
@@ -2928,8 +3398,11 @@ impl Editor {
         if let Some(picker) = picker {
             let list_x = x + label_w;
             let list_w = width - label_w;
-            let item_h = 24.0;
-            let max_items = ((geo.code_bottom - top) / item_h).floor().max(1.0) as usize;
+            let item_h = 36.0;
+            let max_items = ((geo.code_bottom - top) / item_h)
+                .floor()
+                .max(1.0)
+                .min(64.0) as usize;
             let start = picker.selected.saturating_sub(max_items.saturating_sub(1));
             let end = (start + max_items).min(picker.items.len());
             let list_h = (end.saturating_sub(start)) as f32 * item_h;
@@ -2969,37 +3442,63 @@ impl Editor {
         }
     }
 
-    fn details_mouse_press(&mut self, _x: f32, y: f32) -> bool {
+    fn details_mouse_press(&mut self, x: f32, y: f32) -> bool {
         if self.is_read_only() {
             self.show_read_only_hint();
             return true;
         }
         let geo = self.geometry();
         let top = geo.code_top;
-        let row_h = 40.0;
+        let row_h = config::PROJECT_DETAILS_ROW_HEIGHT;
         let Some(project) = self.project.as_mut() else {
             return true;
         };
-        if let Some(picker) = project.form.picker.as_mut() {
-            let item_h = 24.0;
-            let max_items = ((geo.code_bottom - top) / item_h).floor().max(1.0) as usize;
-            let start = picker.selected.saturating_sub(max_items.saturating_sub(1));
-            let index = start + ((y - top) / item_h).floor().max(0.0) as usize;
-            if index < picker.items.len() {
-                let value = picker.items[index].clone();
-                let icon = picker.icon;
-                project.form.picker = None;
-                project.form.editing = None;
-                let field = project.form.field();
-                let _ = if icon {
-                    project.commit_form(crate::crapp::session::DetailsField::Icon, &value)
-                } else {
-                    project.commit_form(crate::crapp::session::DetailsField::Entry, &value)
-                };
-                let _ = field;
+        if project.form.picker.is_some() {
+            let item_h = 36.0;
+            let max_items = ((geo.code_bottom - top) / item_h)
+                .floor()
+                .max(1.0)
+                .min(64.0) as usize;
+            let field_x = geo.left + geo.margin + geo.gutter;
+            let field_width = (geo.text_right - field_x).max(120.0);
+            let label_w = 220.0_f32.min(field_width * 0.42);
+            let list_x = field_x + label_w;
+            let list_w = field_width - label_w;
+            let mut selected_value = None;
+            let mut selected_icon = false;
+            if let Some(picker) = project.form.picker.as_mut() {
+                let start = picker.selected.saturating_sub(max_items.saturating_sub(1));
+                let end = (start + max_items).min(picker.items.len());
+                let list_h = end.saturating_sub(start) as f32 * item_h;
+                let inside = x >= list_x && x <= list_x + list_w && y >= top && y <= top + list_h;
+                if inside && !picker.items.is_empty() {
+                    let index = start + ((y - top) / item_h).floor().max(0.0) as usize;
+                    if index < picker.items.len() {
+                        selected_value = Some(picker.items[index].clone());
+                        selected_icon = picker.icon;
+                    }
+                }
             }
-            self.dirty = true;
-            return true;
+            match selected_value {
+                Some(value) => {
+                    project.form.picker = None;
+                    project.form.editing = None;
+                    let field = if selected_icon {
+                        crate::crapp::session::DetailsField::Icon
+                    } else {
+                        crate::crapp::session::DetailsField::Entry
+                    };
+                    let _ = project.commit_form(field, &value);
+                    self.dirty = true;
+                    return true;
+                }
+                None => {
+                    // A click outside the open list dismisses it and then
+                    // behaves like a normal click on the page.
+                    project.form.picker = None;
+                    self.dirty = true;
+                }
+            }
         }
         let scroll = project.form.scroll;
         let index = ((y - top + scroll) / row_h).floor();
@@ -3010,7 +3509,28 @@ impl Editor {
         if index >= crate::crapp::session::DetailsForm::FIELDS.len() {
             return true;
         }
-        self.commit_form_edit();
+        let same_editing = self
+            .project
+            .as_ref()
+            .is_some_and(|project| project.form.editing.is_some() && project.form.focus == index);
+        if !same_editing {
+            self.commit_form_edit();
+        }
+        let cursor = if same_editing {
+            let value = self
+                .project
+                .as_ref()
+                .and_then(|project| project.form.editing.clone())
+                .unwrap_or_default();
+            let field_x = geo.left + geo.margin + geo.gutter;
+            let field_width = (geo.text_right - field_x).max(120.0);
+            let label_w = 220.0_f32.min(field_width * 0.42);
+            let mut attrs = TextAttributes::default();
+            attrs.size = config::PROJECT_DETAILS_FONT;
+            Some(self.detail_cursor_at(&value, x - (field_x + label_w + 8.0), &attrs))
+        } else {
+            None
+        };
         let Some(project) = self.project.as_mut() else {
             return true;
         };
@@ -3028,16 +3548,37 @@ impl Editor {
                 });
             }
             _ => {
-                project.form.editing = Some(project.form_value(field));
-                project.form.cursor = project
-                    .form
-                    .editing
-                    .as_ref()
-                    .map_or(0, |value| value.chars().count());
+                if let Some(cursor) = cursor {
+                    project.form.cursor = cursor;
+                } else {
+                    project.form.editing = Some(project.form_value(field));
+                    project.form.cursor = project
+                        .form
+                        .editing
+                        .as_ref()
+                        .map_or(0, |value| value.chars().count());
+                }
             }
         }
         self.dirty = true;
         true
+    }
+
+    fn detail_cursor_at(&mut self, value: &str, rel_x: f32, attrs: &TextAttributes) -> usize {
+        let mut best = 0;
+        let mut best_distance = f32::INFINITY;
+        for (index, _) in value
+            .char_indices()
+            .chain(std::iter::once((value.len(), ' ')))
+        {
+            let width = self.text.measure(&value[..index], attrs).0;
+            let distance = (width - rel_x).abs();
+            if distance < best_distance {
+                best_distance = distance;
+                best = index;
+            }
+        }
+        value[..best].chars().count()
     }
 
     fn commit_form_edit(&mut self) {
@@ -3129,17 +3670,51 @@ impl Editor {
                             });
                         } else {
                             project.form.editing = Some(project.form_value(field));
+                            project.form.cursor = project
+                                .form
+                                .editing
+                                .as_ref()
+                                .map_or(0, |value| value.chars().count());
                         }
                     }
                 }
                 Key::Named(NamedKey::Backspace) => {
                     if let Some(value) = project.form.editing.as_mut() {
-                        value.pop();
+                        detail_backspace(value, &mut project.form.cursor);
+                    }
+                }
+                Key::Named(NamedKey::Delete) => {
+                    if let Some(value) = project.form.editing.as_mut() {
+                        detail_delete(value, &mut project.form.cursor);
+                    }
+                }
+                Key::Named(NamedKey::ArrowLeft) => {
+                    project.form.cursor = project.form.cursor.saturating_sub(1);
+                }
+                Key::Named(NamedKey::ArrowRight) => {
+                    let count = project
+                        .form
+                        .editing
+                        .as_ref()
+                        .map_or(0, |value| value.chars().count());
+                    project.form.cursor = (project.form.cursor + 1).min(count);
+                }
+                Key::Named(NamedKey::Home) => project.form.cursor = 0,
+                Key::Named(NamedKey::End) => {
+                    project.form.cursor = project
+                        .form
+                        .editing
+                        .as_ref()
+                        .map_or(0, |value| value.chars().count());
+                }
+                Key::Named(NamedKey::Space) if !primary => {
+                    if let Some(value) = project.form.editing.as_mut() {
+                        detail_insert_text(value, &mut project.form.cursor, " ");
                     }
                 }
                 Key::Character(chars) if !primary => {
                     if let Some(value) = project.form.editing.as_mut() {
-                        value.push_str(chars);
+                        detail_insert_text(value, &mut project.form.cursor, chars);
                     }
                 }
                 _ => {}
@@ -3182,6 +3757,11 @@ impl Editor {
                     });
                 } else {
                     project.form.editing = Some(project.form_value(field));
+                    project.form.cursor = project
+                        .form
+                        .editing
+                        .as_ref()
+                        .map_or(0, |value| value.chars().count());
                 }
             }
             _ => {}
@@ -3210,6 +3790,7 @@ impl Editor {
                     ProjectSurface::Asset => self.draw_asset_surface(&geo),
                     ProjectSurface::Files => {}
                 }
+                self.draw_context_menu();
                 return;
             }
         }
@@ -3405,6 +3986,7 @@ impl Editor {
         } else {
             self.draw_rename_bar(&geo);
         }
+        self.draw_context_menu();
     }
 
     /// Draw the one-row summary that replaces a folded directive header.
@@ -3535,7 +4117,7 @@ impl Editor {
         };
         let y = (geo.header - geo.small_step) * 0.5;
         let mut title_attrs = geo.attrs.clone();
-        title_attrs.size = 24.0;
+        title_attrs.size = 26.0;
         title_attrs.weight = 700.0;
         let title_w = self.text.advance(&title, &title_attrs);
         self.text.draw(
@@ -5413,10 +5995,14 @@ impl Editor {
                     true
                 }
             }
-            Key::Character(_) => {
+            Key::Character(chars) => {
                 if !primary {
                     if let Some(text) = &event.text {
                         self.insert_typed(text);
+                        return true;
+                    }
+                    if chars.as_str() == " " {
+                        self.insert_text(" ");
                         return true;
                     }
                 }
@@ -5506,7 +6092,122 @@ impl Editor {
         }
     }
 
+    pub fn update_pointer(&mut self, x: f32, y: f32) {
+        self.pointer = (x, y);
+        self.refresh_cursor_icon();
+    }
+
+    pub fn cursor_icon(&self) -> winit::window::CursorIcon {
+        self.pointer_icon
+    }
+
+    pub fn refresh_pointer(&mut self) {
+        self.refresh_cursor_icon();
+    }
+
+    fn refresh_cursor_icon(&mut self) {
+        use winit::window::CursorIcon;
+        let (x, y) = self.pointer;
+        let geo = self.geometry();
+        let inside = |rect: (f32, f32, f32, f32)| point_in(x, y, rect);
+        let icon = if x < 0.0 || y < 0.0 {
+            CursorIcon::Text
+        } else if let Some(menu) = &self.context_menu {
+            if menu.hover.is_some() {
+                CursorIcon::Pointer
+            } else {
+                CursorIcon::Default
+            }
+        } else if self.panel_resize.is_some()
+            || (geo.left > 0.0 && (x - geo.left).abs() <= config::PROJECT_DIVIDER_HIT_PAD)
+        {
+            CursorIcon::ColResize
+        } else if geo.left > 0.0 && x <= geo.left && y >= geo.header {
+            match self.panel_layout(&geo) {
+                Some(layout) => {
+                    if layout.tabs.iter().any(|(rect, _)| inside(*rect))
+                        || layout.rows.iter().any(|row| inside(row.rect))
+                        || layout.scrollbar.is_some_and(inside)
+                    {
+                        CursorIcon::Pointer
+                    } else {
+                        CursorIcon::Default
+                    }
+                }
+                None => CursorIcon::Default,
+            }
+        } else if self
+            .project
+            .as_ref()
+            .is_some_and(|project| project.surface == ProjectSurface::Details)
+            && x > geo.left
+        {
+            let picker_open = self
+                .project
+                .as_ref()
+                .is_some_and(|project| project.form.picker.is_some());
+            if picker_open {
+                CursorIcon::Pointer
+            } else {
+                let row = ((y - geo.code_top
+                    + self.project.as_ref().map_or(0.0, |p| p.form.scroll))
+                    / config::PROJECT_DETAILS_ROW_HEIGHT)
+                    .floor();
+                let field = (row >= 0.0)
+                    .then(|| {
+                        crate::crapp::session::DetailsForm::FIELDS
+                            .get(row as usize)
+                            .copied()
+                    })
+                    .flatten();
+                match field {
+                    Some(crate::crapp::session::DetailsField::Entry)
+                    | Some(crate::crapp::session::DetailsField::Icon) => CursorIcon::Pointer,
+                    Some(_) => CursorIcon::Text,
+                    None => CursorIcon::Default,
+                }
+            }
+        } else if self
+            .project
+            .as_ref()
+            .is_some_and(|project| project.surface == ProjectSurface::Asset)
+        {
+            CursorIcon::Default
+        } else if y >= geo.code_top && y <= geo.code_bottom && x >= geo.text_x {
+            CursorIcon::Text
+        } else {
+            CursorIcon::Default
+        };
+        self.pointer_icon = icon;
+    }
+
     pub fn mouse_moved(&mut self, x: f32, y: f32) -> bool {
+        if self.context_menu.is_some() {
+            let hover = self
+                .context_menu
+                .as_ref()
+                .and_then(|menu| menu.rects.iter().position(|rect| point_in(x, y, *rect)));
+            let changed = self
+                .context_menu
+                .as_ref()
+                .is_some_and(|menu| menu.hover != hover);
+            if let Some(menu) = self.context_menu.as_mut() {
+                menu.hover = hover;
+            }
+            if changed {
+                self.dirty = true;
+            }
+            self.refresh_cursor_icon();
+            return changed;
+        }
+        if self.panel_resize.is_some() {
+            let (min, max) = self.panel_width_bounds();
+            if let Some(project) = self.project.as_mut() {
+                project.panel_width = x.clamp(min, max);
+            }
+            self.dirty = true;
+            return true;
+        }
         if let Some(grab) = self.panel_drag {
             let geo = self.geometry();
             let Some(sb) = self.panel_scrollbar_geometry(&geo) else {
@@ -5566,7 +6267,29 @@ impl Editor {
     }
 
     pub fn mouse_pressed(&mut self, x: f32, y: f32) -> bool {
+        if let Some(menu) = self.context_menu.take() {
+            let command = menu
+                .rects
+                .iter()
+                .position(|rect| point_in(x, y, *rect))
+                .map(|index| menu.commands[index]);
+            if let Some(command) = command {
+                self.run_panel_action(command);
+            }
+            self.dirty = true;
+            return true;
+        }
         let geo = self.geometry();
+        if self.project.is_some()
+            && geo.left > 0.0
+            && y >= geo.header
+            && (x - geo.left).abs() <= config::PROJECT_DIVIDER_HIT_PAD
+        {
+            self.panel_resize = Some(());
+            self.mouse_selecting = false;
+            self.dirty = true;
+            return true;
+        }
         if self.project.is_some() && x <= geo.left && y >= geo.header {
             return self.project_mouse_press(x, y);
         }
@@ -5749,6 +6472,9 @@ impl Editor {
 
     pub fn mouse_released(&mut self) -> bool {
         let mut changed = self.scroll_drag.take().is_some();
+        if self.panel_resize.take().is_some() {
+            changed = true;
+        }
         if self.panel_drag.take().is_some() {
             changed = true;
         }
@@ -5770,12 +6496,13 @@ impl Editor {
     pub fn release_pointer(&mut self) {
         let dragged = self.scroll_drag.take().is_some();
         let panel_dragged = self.panel_drag.take().is_some();
+        let resized = self.panel_resize.take().is_some();
         let selecting = self.mouse_selecting;
         self.mouse_selecting = false;
         self.click_count = 0;
         self.last_click = None;
         self.last_click_pos = None;
-        if dragged || panel_dragged || selecting {
+        if dragged || panel_dragged || resized || selecting {
             self.dirty = true;
         }
     }
@@ -6267,6 +6994,22 @@ fn tokenize(line: &str, locale: &LocaleData) -> Vec<(usize, usize, Tok)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn detail_text_editing_uses_the_caret() {
+        let mut value = "ab".to_string();
+        let mut cursor = 1;
+        detail_insert_text(&mut value, &mut cursor, "X");
+        assert_eq!(value, "aXb");
+        assert_eq!(cursor, 2);
+        detail_backspace(&mut value, &mut cursor);
+        assert_eq!(value, "ab");
+        assert_eq!(cursor, 1);
+        detail_delete(&mut value, &mut cursor);
+        assert_eq!(value, "a");
+        detail_insert_text(&mut value, &mut cursor, " ");
+        assert_eq!(value, "a ");
+    }
 
     fn editor() -> Editor {
         let locales = Arc::new(LocaleRegistry::load(None));
@@ -8166,7 +8909,14 @@ mod tests {
             .import_file("", "other.lua", b"print(\"hi\")\n".to_vec())
             .unwrap();
         let document = crate::crapp::CrappDocument::new(project, None);
-        editor.open_project(document, "test.crapp".to_string(), false, Vec::new(), None);
+        editor.open_project(
+            document,
+            "test.crapp".to_string(),
+            false,
+            Vec::new(),
+            None,
+            ProjectSurface::Files,
+        );
         assert_eq!(editor.member_path(), Some("main.crayon"));
         assert!(editor.activate_member("other.lua"));
         assert_eq!(editor.language(), Language::Lua);
@@ -8176,6 +8926,19 @@ mod tests {
         // Saving is the project's job; the editor only raises the request.
         assert!(!editor.save());
         assert!(editor.take_host_save_request());
+        // A binary asset leaves `active` on the script; reselecting that same
+        // script must return to the editor surface immediately.
+        editor.project.as_mut().unwrap().surface = ProjectSurface::Asset;
+        assert!(editor.activate_member("other.lua"));
+        assert_eq!(
+            editor.project.as_ref().unwrap().surface,
+            ProjectSurface::Files
+        );
+        assert!(editor.activate_member("main.crayon"));
+        assert_eq!(editor.member_path(), Some("main.crayon"));
+        // Deleting the active member clears it; the editor must still load a
+        // remaining file instead of staying on the deleted buffer.
+        editor.project.as_mut().unwrap().active = None;
         assert!(editor.activate_member("main.crayon"));
         assert_eq!(editor.member_path(), Some("main.crayon"));
     }

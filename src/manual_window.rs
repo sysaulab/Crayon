@@ -341,7 +341,8 @@ mod tests {
     fn localized_manuals_have_valid_crayon_blocks() {
         let registry = LocaleRegistry::embedded();
         for code in [
-            "en", "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
+            "en", "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi", "zh", "ja",
+            "ko",
         ] {
             let locale = registry.resolve(code).expect("locale");
             let blocks = fences(manual_text(&locale));
@@ -375,7 +376,7 @@ mod tests {
         let english = fences(&english_text);
         assert!(english.len() >= 7);
         for code in [
-            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
+            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi", "zh", "ja", "ko",
         ] {
             let locale = registry.resolve(code).expect("locale");
             let translated = reference_text(&locale);
@@ -422,7 +423,7 @@ mod tests {
         let english_manual = structure(manual_text(&registry.english()));
         let english_reference = structure(reference_text(&registry.english()));
         for code in [
-            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi",
+            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi", "zh", "ja", "ko",
         ] {
             let locale = registry.resolve(code).expect("locale");
             assert_eq!(

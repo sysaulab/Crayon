@@ -24,6 +24,8 @@ pub enum ProjectPromptKind {
 pub struct ProjectPrompt {
     pub kind: ProjectPromptKind,
     pub input: String,
+    /// Char index of the caret inside `input`.
+    pub cursor: usize,
     /// The prefilled name is selected; the next edit replaces it.
     pub replace_on_type: bool,
     pub error: Option<String>,
@@ -36,13 +38,12 @@ pub enum DetailsField {
     Version,
     Description,
     License,
-    MinHost,
+    ApiVersion,
     Tags,
     Authors,
     Entry,
     Icon,
-    Supported,
-    DefaultLanguage,
+    Locale,
 }
 
 #[derive(Clone, Debug)]
@@ -52,7 +53,13 @@ pub struct DetailsPicker {
     pub selected: usize,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
+pub struct ImportReport {
+    pub imported: Vec<String>,
+    pub errors: Vec<String>,
+    pub root: Option<String>,
+}
+
 pub struct DetailsForm {
     pub focus: usize,
     /// The text field being edited, if any.
@@ -75,19 +82,18 @@ impl DetailsForm {
         }
     }
 
-    pub const FIELDS: [DetailsField; 12] = [
+    pub const FIELDS: [DetailsField; 11] = [
         DetailsField::Id,
         DetailsField::Name,
         DetailsField::Version,
         DetailsField::Description,
         DetailsField::License,
-        DetailsField::MinHost,
+        DetailsField::ApiVersion,
         DetailsField::Tags,
         DetailsField::Authors,
         DetailsField::Entry,
         DetailsField::Icon,
-        DetailsField::Supported,
-        DetailsField::DefaultLanguage,
+        DetailsField::Locale,
     ];
 
     pub fn field(&self) -> DetailsField {
@@ -154,7 +160,7 @@ impl ProjectSession {
         self.document
             .path
             .as_deref()
-            .and_then(|path| path.file_name())
+            .and_then(|path| path.file_stem())
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_else(|| self.document.project.manifest.app.name.clone())
     }
@@ -403,21 +409,16 @@ impl ProjectSession {
             DetailsField::Version => manifest.app.version.clone(),
             DetailsField::Description => manifest.app.description.clone(),
             DetailsField::License => manifest.meta.license.clone().unwrap_or_default(),
-            DetailsField::MinHost => manifest.meta.min_host.clone().unwrap_or_default(),
+            DetailsField::ApiVersion => manifest.api_version.to_string(),
             DetailsField::Tags => manifest.meta.tags.join(", "),
             DetailsField::Authors => manifest.meta.authors.join(", "),
             DetailsField::Entry => manifest.meta.entry.clone(),
             DetailsField::Icon => manifest.meta.icon.clone().unwrap_or_default(),
-            DetailsField::Supported => manifest
+            DetailsField::Locale => manifest
                 .localization
                 .as_ref()
-                .map(|localization| localization.supported.join(", "))
+                .map(|localization| localization.locale.clone())
                 .unwrap_or_default(),
-            DetailsField::DefaultLanguage => manifest
-                .localization
-                .as_ref()
-                .map(|localization| localization.default.clone())
-                .unwrap_or_else(|| "en".to_string()),
         }
     }
 
@@ -433,9 +434,11 @@ impl ProjectSession {
                 DetailsField::License => {
                     manifest.meta.license = (!value.is_empty()).then_some(value)
                 }
-                DetailsField::MinHost => {
-                    manifest.meta.min_host = (!value.is_empty()).then_some(value)
-                }
+                DetailsField::ApiVersion => match value.as_str() {
+                    "1" => manifest.api_version = 1,
+                    "2" => manifest.api_version = 2,
+                    _ => return Err("choose API version 1 or 2".to_string()),
+                },
                 DetailsField::Tags => manifest.meta.tags = split_list(&value),
                 DetailsField::Authors => manifest.meta.authors = split_list(&value),
                 DetailsField::Entry => {
@@ -457,17 +460,8 @@ impl ProjectSession {
                             .map_err(|error| error.to_string())?;
                     }
                 }
-                DetailsField::Supported => {
-                    let mut supported = Vec::new();
-                    for tag in split_list(&value) {
-                        let Some(tag) = crate::crapp::normalized_language(&tag) else {
-                            return Err(format!("'{tag}' is not a language tag"));
-                        };
-                        if !supported.contains(&tag) {
-                            supported.push(tag);
-                        }
-                    }
-                    if supported.is_empty() {
+                DetailsField::Locale => {
+                    if value.is_empty() {
                         self.document.project.manifest.localization = None;
                     } else {
                         let mut localization = self
@@ -477,29 +471,12 @@ impl ProjectSession {
                             .localization
                             .clone()
                             .unwrap_or_else(|| crate::crapp::Localization {
-                                default: supported[0].clone(),
-                                supported: supported.clone(),
+                                locale: value.clone(),
                                 language: Default::default(),
                                 unknown: Default::default(),
                             });
-                        localization.supported = supported.clone();
-                        if !localization.supported.contains(&localization.default) {
-                            localization.default = supported[0].clone();
-                        }
-                        localization.language.retain(|_, row| {
-                            row.retain(|tag, _| supported.contains(tag));
-                            !row.is_empty()
-                        });
+                        localization.locale = value.clone();
                         self.document.project.manifest.localization = Some(localization);
-                    }
-                }
-                DetailsField::DefaultLanguage => {
-                    if let Some(localization) = self.document.project.manifest.localization.as_mut()
-                    {
-                        if !localization.supported.contains(&value) {
-                            return Err(format!("'{value}' is not one of the supported languages"));
-                        }
-                        localization.default = value;
                     }
                 }
             }
@@ -511,6 +488,116 @@ impl ProjectSession {
             .first_error()
             .map(|issue| format!("{}: {}", issue.field, issue.message));
         Ok(())
+    }
+
+    /// Import a file or directory tree from the filesystem. Files keep their
+    /// names; directories merge with existing folders of the same name.
+    pub fn import_external_path(
+        &mut self,
+        target_dir: &str,
+        source: &std::path::Path,
+    ) -> ImportReport {
+        let mut report = ImportReport::default();
+        self.import_path(target_dir, source, 0, true, &mut report);
+        if !report.imported.is_empty() {
+            self.mark_dirty();
+            self.refresh_tree();
+            self.selection = report
+                .root
+                .clone()
+                .or_else(|| report.imported.last().cloned());
+        }
+        report
+    }
+
+    fn import_path(
+        &mut self,
+        parent: &str,
+        source: &std::path::Path,
+        depth: usize,
+        at_root: bool,
+        report: &mut ImportReport,
+    ) {
+        if depth > 64 {
+            report.errors.push(format!(
+                "{}: folders are nested too deeply",
+                source.display()
+            ));
+            return;
+        }
+        let meta = match std::fs::symlink_metadata(source) {
+            Ok(meta) => meta,
+            Err(error) => {
+                report.errors.push(format!("{}: {error}", source.display()));
+                return;
+            }
+        };
+        if meta.file_type().is_symlink() {
+            report
+                .errors
+                .push(format!("{}: symbolic links are skipped", source.display()));
+            return;
+        }
+        let Some(name) = source.file_name().and_then(|name| name.to_str()) else {
+            report
+                .errors
+                .push(format!("{}: the name is not valid UTF-8", source.display()));
+            return;
+        };
+        let Ok(clean) = crate::crapp::paths::sanitize_segment(name) else {
+            report.errors.push(format!(
+                "{}: the name is not a valid entry name",
+                source.display()
+            ));
+            return;
+        };
+        if meta.is_dir() {
+            let path = crate::crapp::paths::join(parent, &clean);
+            if !self.document.project.is_dir(&path) {
+                if let Err(error) = self.document.project.create_folder(parent, &clean) {
+                    report.errors.push(format!("{}: {error}", source.display()));
+                    return;
+                }
+            }
+            if report.root.is_none() {
+                report.root = Some(path.clone());
+            }
+            let mut children: Vec<_> = match std::fs::read_dir(source) {
+                Ok(entries) => entries.filter_map(Result::ok).collect(),
+                Err(error) => {
+                    report.errors.push(format!("{}: {error}", source.display()));
+                    return;
+                }
+            };
+            children.sort_by_key(|entry| entry.file_name());
+            for child in children {
+                let child_name = child.file_name();
+                if at_root && child_name == "manifest.toml" {
+                    continue;
+                }
+                self.import_path(&path, &child.path(), depth + 1, false, report);
+            }
+        } else if meta.is_file() {
+            if at_root && name == "manifest.toml" {
+                return;
+            }
+            match std::fs::read(source) {
+                Ok(bytes) => match self.document.project.import_file(parent, &clean, bytes) {
+                    Ok(path) => {
+                        report.imported.push(path.clone());
+                        if report.root.is_none() {
+                            report.root = Some(path);
+                        }
+                    }
+                    Err(error) => {
+                        report.errors.push(format!("{}: {error}", source.display()));
+                    }
+                },
+                Err(error) => {
+                    report.errors.push(format!("{}: {error}", source.display()));
+                }
+            }
+        }
     }
 
     pub fn picker_items(&self, icon: bool) -> Vec<String> {
@@ -565,9 +652,7 @@ mod tests {
             session.document.project.manifest.meta.tags,
             vec!["game", "drawing"]
         );
-        session
-            .commit_form(DetailsField::Supported, "fr, en")
-            .unwrap();
+        session.commit_form(DetailsField::Locale, "fr").unwrap();
         let localization = session
             .document
             .project
@@ -575,11 +660,8 @@ mod tests {
             .localization
             .as_ref()
             .unwrap();
-        assert_eq!(localization.default, "fr");
-        assert_eq!(localization.supported, vec!["fr", "en"]);
-        session
-            .commit_form(DetailsField::DefaultLanguage, "en")
-            .unwrap();
+        assert_eq!(localization.locale, "fr");
+        session.commit_form(DetailsField::Locale, "en").unwrap();
         assert_eq!(
             session
                 .document
@@ -588,9 +670,34 @@ mod tests {
                 .localization
                 .as_ref()
                 .unwrap()
-                .default,
+                .locale,
             "en"
         );
+    }
+
+    #[test]
+    fn imports_files_and_folders_recursively() {
+        let mut session = session();
+        let base = std::env::temp_dir().join(format!(
+            "crayon-import-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|value| value.as_nanos())
+                .unwrap_or(0)
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("sub")).unwrap();
+        std::fs::write(base.join("a.txt"), b"a").unwrap();
+        std::fs::write(base.join("sub/b.txt"), b"b").unwrap();
+        std::fs::write(base.join("manifest.toml"), b"skip").unwrap();
+        let report = session.import_external_path("", &base);
+        let _ = std::fs::remove_dir_all(&base);
+        assert!(report.errors.is_empty(), "{:?}", report.errors);
+        let entries = &session.document.project.entries;
+        assert!(entries.keys().any(|path| path.ends_with("a.txt")));
+        assert!(entries.keys().any(|path| path.ends_with("sub/b.txt")));
+        assert!(!entries.keys().any(|path| path.ends_with("manifest.toml")));
     }
 
     #[test]

@@ -156,7 +156,7 @@ changing it.
 Use `cargo run -- --help` for the full command-line reference.
 
 Each document lives in its own window, and each window is one sheet of paper:
-the front is the running project, the back is the project editor (file tree on the left, the current file or Application Details on the right). ESC
+the front is the running project, the back is the project editor (file tree on the left, the current file or Details on the right). ESC
 flips the page around its vertical centre with a 3D turn. Leaving the editor
 runs the buffer on a fresh page, so the drawing appears on the front.
 
@@ -243,7 +243,7 @@ runs the buffer on a fresh page, so the drawing appears on the front.
 
 A `.crapp` is a self-contained application: a TOML manifest prelude, a
 terminator byte, and a ZIP of the project's files. The editor shows the
-project tree on the left and the current file (or **Application Details** form)
+project tree on the left and the current file (or **Details** form)
 on the right. The manifest `entry` runs on the drawing front; assets,
 `dofile`, and `require` resolve from a private extracted run cache.
 
@@ -372,8 +372,11 @@ cercle 800 600 220
 круг 800 600 220
 ```
 
-`-- version <n>` freezes the API surface: versions 1 and 2 are supported, no
-version means version 1, and unknown versions are errors. Version 2 adds the
+For a `.crapp` project, the manifest's `api_version` (`1` or `2`) selects the
+API surface for every script in the project; the `-- version` directive in
+project scripts is deprecated and ignored. Loose scripts still use
+`-- version <n>`: versions 1 and 2 are supported, no version means version 1,
+and unknown versions are errors. Version 2 adds the
 `language()` call and the `ellipse`/`fullellipse` commands (with `oval`/`fulloval`
 English aliases); in version 1 those names are not reserved and can be
 variables. `-- translate <canonical> <word>` gives a keyword,
@@ -382,12 +385,12 @@ words are reserved and cannot be variables; a translated concept's English name
 is rejected with a suggestion, while untranslated concepts stay English.
 `-- locale` has been removed and is a migration error.
 
-`fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da`, and `fi` are
-embedded as app UI translations and as the source the editor uses to generate
-translate blocks.
+`fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da`, `fi`, `zh`,
+`ja`, and `ko` are embedded as app UI translations and as the source the editor
+uses to generate translate blocks.
 
-- New Project starters and the localized tutorials get `-- version 2` and the
-  complete vocabulary block for the app language.
+- New projects use manifest `api_version = 2` (and no `-- version` directive);
+  localized starters still carry the complete vocabulary block.
 - Lua (`.lua`) recognizes only `-- version`; `-- translate`/`-- locale` are
   ordinary comments. `.lua` stays English-only for code words.
 - Key names, gamepad buttons/axes, mouse buttons, and text styles can be
@@ -398,7 +401,8 @@ translate blocks.
   and `.lua` scripts are unchanged.
 - The app UI language follows the macOS system language and can be changed in
   Settings (**Language**) or with `--locale fr` (or `es`, `it`, `de`, `ru`,
-  `nl`, `pt`, `nb`, `sv`, `da`, `fi`). It is independent of a script's directive.
+  `nl`, `pt`, `nb`, `sv`, `da`, `fi`, `zh`, `ja`, `ko`). It is independent of a
+  script's directive.
 - Additional languages and wording overrides can be placed in
   `~/Library/Application Support/Crayon/locales/*.toml`. They are read at startup; see
   [docs/LOCALIZATION.md](docs/LOCALIZATION.md).

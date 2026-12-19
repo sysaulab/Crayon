@@ -111,6 +111,7 @@ pub fn is_bundled_dir(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::crapp::Entry;
 
     #[test]
     fn the_hello_project_loads_without_its_manifest_as_an_entry() {
@@ -125,5 +126,36 @@ mod tests {
         let bytes = loaded.to_bytes().unwrap();
         let (manifest, _, _) = crate::crapp::read_prelude(&bytes).unwrap();
         assert_eq!(manifest.app.name, "Hello Crayon");
+    }
+
+    #[test]
+    fn localized_tutorials_transpile_with_their_manifest_vocabulary() {
+        let registry = crate::i18n::LocaleRegistry::embedded();
+        for code in ["zh", "ja", "ko"] {
+            let stem = format!("tutorial-{code}");
+            let project = list()
+                .into_iter()
+                .find(|project| project.stem == stem)
+                .unwrap_or_else(|| panic!("examples/crapp/{stem}"));
+            let loaded = load(&project).unwrap();
+            let manifest = &loaded.manifest;
+            assert_eq!(manifest.api_version, 2, "{code}");
+            let localization = manifest.localization.as_ref().expect("localization");
+            assert_eq!(localization.locale, code);
+            let entry = manifest.meta.entry.clone();
+            let Entry::File(bytes) = loaded.entries.get(&entry).expect("entry") else {
+                panic!("{code}: entry is a directory");
+            };
+            let source = String::from_utf8(bytes.clone()).unwrap();
+            let mut injected = String::new();
+            for (canonical, alias) in &localization.language {
+                injected.push_str(&format!("-- translate {canonical} {alias}\n"));
+            }
+            let source = format!("{injected}{source}");
+            crate::crayon_lang::transpile_versioned(&source, registry, None, manifest.api_version)
+                .unwrap_or_else(|error| {
+                    panic!("{code} tutorial does not transpile: {}", error.message)
+                });
+        }
     }
 }

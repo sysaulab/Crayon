@@ -1,10 +1,10 @@
 api_version = 1
 
 [app]
-id = "com.example.nibbles"
+id = "io.github.sysaulab.nibbles"
 name = "Nibbles"
 version = "0.1.0"
-description = "A bundled Crayon example."
+description = "Classic Nibbles: steer a growing snake through the maze."
 
 [app.meta]
 license = "MIT"
@@ -13,3 +13,6 @@ authors = ["Crayon"]
 created = "2026-01-01T00:00:00Z"
 modified = "2026-01-01T00:00:00Z"
 entry = "Nibbles.lua"
+
+[localization]
+locale = "en"

@@ -258,7 +258,22 @@ fn initial_window_size(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ProjectOpenMode {
     Edit,
+    /// Open the editor with Application Details visible.
+    EditManifest,
     Run,
+}
+
+impl ProjectOpenMode {
+    fn surface(self) -> crate::crapp::session::ProjectSurface {
+        match self {
+            ProjectOpenMode::EditManifest => crate::crapp::session::ProjectSurface::Details,
+            _ => crate::crapp::session::ProjectSurface::Files,
+        }
+    }
+
+    fn starts_back(self) -> bool {
+        !matches!(self, ProjectOpenMode::Run)
+    }
 }
 
 #[derive(Clone)]
@@ -280,6 +295,8 @@ struct App {
     /// Window whose music was paused because it lost focus (same-window
     /// refocus resumes it; a different window clears it like before).
     paused_music_window: Option<WindowId>,
+    /// macOS: the window whose menu root currently owns the app's menu bar;
+    /// `None` while the fallback (welcome/no-window) menu owns it.
     installed_menu: Option<WindowId>,
     fallback_menu: Option<MenuManager>,
     #[cfg(any(target_os = "windows", target_os = "linux"))]
@@ -440,6 +457,11 @@ impl App {
             state.pause();
         }
 
+        // `focus_window` installs through `on_focus_gained`; this also covers
+        // `spec.focus == false` and reconciles whatever `close_welcome` left.
+        #[cfg(target_os = "macos")]
+        self.install_focused_menus();
+
         #[cfg(not(target_os = "macos"))]
         {
             if let Some(state) = self.windows.get(&id) {
@@ -506,6 +528,9 @@ impl App {
             // Catch chmod/external deletes while unfocused.
             state.refresh_file_actions();
         }
+        // The focused window owns the app's menu bar.
+        #[cfg(target_os = "macos")]
+        self.install_focused_menus();
     }
 
     fn on_focus_lost(&mut self, id: WindowId) {
@@ -525,6 +550,10 @@ impl App {
             self.audio.sound_stop(None);
             self.paused_music_window = if paused { Some(id) } else { None };
         }
+        // Do not swap the menu here: switching windows produces lost -> gained
+        // (gained installs the new root, and a late lost is ignored above),
+        // while app deactivation or an auxiliary NSWindow becoming key must
+        // keep the document's root.
     }
 
     #[cfg(target_os = "macos")]
@@ -540,42 +569,91 @@ impl App {
         self.fallback_menu = Some(menu);
     }
 
+    /// The menu root that should own the macOS menu bar: the focused (or last
+    /// focused) document, or `None` for the fallback while the welcome screen
+    /// — or no window at all — is key.
+    #[cfg(target_os = "macos")]
+    fn desired_menu_owner(&self) -> Option<WindowId> {
+        if self.welcome_view.is_some() && self.focused.is_none() {
+            return None;
+        }
+        self.focused
+            .or(self.last_focused)
+            .filter(|id| self.windows.contains_key(id))
+    }
+
+    /// Make exactly one menu root own the macOS menu bar.
+    ///
+    /// The platform has a single main menu, so a manager that merely believes
+    /// it is attached can clear whichever root is displayed. Detach every
+    /// non-owner explicitly, then force a re-init when anything was displaced.
     #[cfg(target_os = "macos")]
     fn install_focused_menus(&mut self) {
-        if let Some(old) = self.installed_menu.take() {
-            if let Some(state) = self.windows.get_mut(&old) {
-                state.menu.borrow_mut().detach();
+        let desired = self.desired_menu_owner();
+        let mut displaced = false;
+
+        for (id, state) in self.windows.iter_mut() {
+            if Some(*id) == desired {
+                continue;
             }
+            let mut menu = state.menu.borrow_mut();
+            if menu.is_attached() {
+                menu.detach();
+                displaced = true;
+            }
+        }
+        if desired.is_some() {
+            if let Some(fallback) = self.fallback_menu.as_mut() {
+                if fallback.is_attached() {
+                    fallback.detach();
+                    displaced = true;
+                }
+            }
+        }
+
+        match desired {
+            Some(id) => {
+                if let Some(state) = self.windows.get_mut(&id) {
+                    let mut menu = state.menu.borrow_mut();
+                    // `remove_for_nsapp` nils the shared root regardless of
+                    // which manager owns it, so a stale `attached` flag on the
+                    // desired manager must be cleared before re-attaching.
+                    if displaced {
+                        menu.detach();
+                    }
+                    if let Err(error) = menu.attach() {
+                        eprintln!("{error}");
+                    }
+                }
+                self.installed_menu = Some(id);
+            }
+            None => {
+                self.ensure_fallback_menu();
+                if let Some(fallback) = self.fallback_menu.as_mut() {
+                    if displaced {
+                        fallback.detach();
+                    }
+                    if let Err(error) = fallback.attach() {
+                        eprintln!("{error}");
+                    }
+                }
+                self.installed_menu = None;
+            }
+        }
+    }
+
+    /// Clear every manager's attachment flag, then install exactly one root.
+    /// Closing a window shuts its manager down, which nils the shared NSApp
+    /// menu even when another manager still reports itself attached.
+    #[cfg(target_os = "macos")]
+    fn reinstall_focused_menus(&mut self) {
+        for state in self.windows.values_mut() {
+            state.menu.borrow_mut().detach();
         }
         if let Some(fallback) = self.fallback_menu.as_mut() {
             fallback.detach();
         }
-
-        if self.welcome_view.is_some() && self.focused.is_none() {
-            self.ensure_fallback_menu();
-            if let Some(fallback) = self.fallback_menu.as_mut() {
-                if let Err(error) = fallback.attach() {
-                    eprintln!("{error}");
-                }
-            }
-            return;
-        }
-
-        if let Some(id) = self.focused.or(self.last_focused) {
-            if let Some(state) = self.windows.get_mut(&id) {
-                if let Err(error) = state.menu.borrow_mut().attach() {
-                    eprintln!("{error}");
-                }
-                self.installed_menu = Some(id);
-            }
-        } else {
-            self.ensure_fallback_menu();
-            if let Some(fallback) = self.fallback_menu.as_mut() {
-                if let Err(error) = fallback.attach() {
-                    eprintln!("{error}");
-                }
-            }
-        }
+        self.install_focused_menus();
     }
 
     fn pump_menus(&mut self, event_loop: &ActiveEventLoop) {
@@ -1394,7 +1472,11 @@ impl App {
     }
 
     fn close_welcome(&mut self) {
-        self.welcome_view = None;
+        // Most callers run this before creating a window. With no welcome
+        // visible, leave focus and the installed menu untouched.
+        if self.welcome_view.take().is_none() {
+            return;
+        }
         self.focused = None;
         #[cfg(target_os = "macos")]
         self.install_focused_menus();
@@ -1413,7 +1495,7 @@ impl App {
                 self.open_project_path(
                     event_loop,
                     std::path::Path::new(&path),
-                    ProjectOpenMode::Edit,
+                    ProjectOpenMode::EditManifest,
                 );
             }
             WelcomeAction::PlayProject(path) => {
@@ -1425,7 +1507,7 @@ impl App {
             }
             WelcomeAction::OpenBundled(stem) => {
                 if let Some(project) = bundled_project_by_stem(&stem) {
-                    self.open_bundled(event_loop, &project, ProjectOpenMode::Edit);
+                    self.open_bundled(event_loop, &project, ProjectOpenMode::EditManifest);
                 }
             }
             WelcomeAction::PlayBundled(stem) => {
@@ -1616,6 +1698,7 @@ impl App {
                     state.run_now();
                 } else {
                     state.pause_for_edit();
+                    state.show_project_surface(mode.surface());
                 }
             }
             return true;
@@ -1640,6 +1723,7 @@ impl App {
                 .iter()
                 .map(|warning| warning.0.clone())
                 .collect(),
+            surface: mode.surface(),
         };
         self.close_welcome();
         self.create_window(
@@ -1648,7 +1732,7 @@ impl App {
                 file: None,
                 project: Some(spec),
                 new_language: None,
-                start_back: mode == ProjectOpenMode::Edit,
+                start_back: mode.starts_back(),
                 focus: true,
                 print_help: false,
                 reusable: false,
@@ -1693,6 +1777,7 @@ impl App {
             key: project.dir.to_string_lossy().into_owned(),
             read_only: true,
             warnings: Vec::new(),
+            surface: mode.surface(),
         };
         self.close_welcome();
         self.create_window(
@@ -2087,6 +2172,12 @@ impl App {
         let _ = event_loop;
         let was_focused = self.focused == Some(id);
         let was_installed = self.installed_menu == Some(id);
+        // Capture this before `shutdown` detaches the manager.
+        #[cfg(target_os = "macos")]
+        let was_attached = self
+            .windows
+            .get(&id)
+            .is_some_and(|state| state.menu.borrow().is_attached());
         #[cfg(not(target_os = "macos"))]
         let _ = was_installed;
         if was_focused && !self.preferences.background_windows {
@@ -2119,12 +2210,16 @@ impl App {
                 self.install_focused_menus();
             } else if was_focused {
                 if let Some(next) = self.order.last().copied() {
+                    // `focused` was cleared above, so this installs the next
+                    // window's root through `on_focus_gained`.
                     self.focus_window(next);
                 } else {
-                    self.install_focused_menus();
+                    self.reinstall_focused_menus();
                 }
-            } else if was_installed {
-                self.install_focused_menus();
+            } else if was_installed || was_attached {
+                // Shutting this manager down nilled the shared NSApp root;
+                // clear any stale flags and install a valid root.
+                self.reinstall_focused_menus();
             }
         }
 
@@ -2260,21 +2355,27 @@ impl ApplicationHandler<UserEvent> for App {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
-        if let Some(welcome) = self.welcome_view.as_mut() {
-            if welcome.window_id() == id {
-                if welcome.on_event(&event) {
-                    self.welcome_view = None;
-                    if self.windows.is_empty() {
-                        #[cfg(any(target_os = "windows", target_os = "linux"))]
-                        {
-                            if self.tray.is_none() {
-                                event_loop.exit();
-                            }
+        let welcome_event = self
+            .welcome_view
+            .as_ref()
+            .is_some_and(|welcome| welcome.window_id() == id);
+        if welcome_event {
+            let close = self
+                .welcome_view
+                .as_mut()
+                .is_some_and(|welcome| welcome.on_event(&event));
+            if close {
+                self.close_welcome();
+                if self.windows.is_empty() {
+                    #[cfg(any(target_os = "windows", target_os = "linux"))]
+                    {
+                        if self.tray.is_none() {
+                            event_loop.exit();
                         }
                     }
                 }
-                return;
             }
+            return;
         }
 
         #[cfg(not(target_os = "macos"))]
@@ -2382,6 +2483,21 @@ impl ApplicationHandler<UserEvent> for App {
                     state.editor_event(&event);
                 }
             }
+            WindowEvent::HoveredFile(_) => {
+                if state.editor_visible() && state.editor_drop_hovered(true) {
+                    state.window.request_redraw();
+                }
+            }
+            WindowEvent::HoveredFileCancelled => {
+                if state.editor_visible() && state.editor_drop_hovered(false) {
+                    state.window.request_redraw();
+                }
+            }
+            WindowEvent::DroppedFile(path) => {
+                if state.editor_visible() && state.editor_drop_file(path) {
+                    state.window.request_redraw();
+                }
+            }
             WindowEvent::CursorMoved { position, .. } => {
                 state.pointer = (position.x as f32, position.y as f32);
                 if state.editor_visible() {
@@ -2405,6 +2521,10 @@ impl ApplicationHandler<UserEvent> for App {
                             ElementState::Released => state.editor_mouse_release(),
                         };
                         if changed {
+                            state.window.request_redraw();
+                        }
+                    } else if *button == MouseButton::Right && *element == ElementState::Pressed {
+                        if state.editor_mouse_right_press(x, y) {
                             state.window.request_redraw();
                         }
                     }
@@ -2478,6 +2598,7 @@ impl ApplicationHandler<UserEvent> for App {
             UserEvent::PreferencesChanged(change) => self.apply_preference(event_loop, change),
             UserEvent::SettingsClosed => self.on_settings_closed(),
             UserEvent::Welcome(action) => self.handle_welcome(event_loop, action),
+            UserEvent::WelcomeRefresh => self.refresh_welcome(),
             UserEvent::WelcomeClosed => {}
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             UserEvent::ColorPicked { window_key, rgb } => {
