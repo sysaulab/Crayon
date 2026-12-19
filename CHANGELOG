@@ -10,7 +10,7 @@ Version 1.1.1
 
 	- First stable release
 
-Version 1.2.0
+Version 1.2.0 - ALPHA 1
 
 	- Added language() to APIv2
 	- Fixed the out-of-sandbox file loading by asking for folder access permission.
@@ -49,3 +49,5 @@ Version 1.2.0
 	- Example manifests updated to declare their locale; tutorial translations moved out of the scripts into the manifest.
 	- Fixed the macOS menu bar showing the welcome screen's fallback menu (or another window's menu) after opening or focusing a project; the menu now follows the focused window in both editor and runner modes.
 	- Added Simplified Chinese, Japanese, and Korean app localizations, including script vocabularies, localized tutorials, the Crayon manual, and the Lua API reference.
+
+Version 1.2.0 - ALPHA 2
