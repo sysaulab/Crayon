@@ -345,8 +345,8 @@ fn apply_rename_impl(plan: &RenamePlan) -> Result<RenameOutcome, FileOpError> {
 }
 
 /// Delete a user script, its `<stem>.*` assets, and their per-script
-/// settings/editor state. Exported `.cram` archives are left in place. A
-/// missing script is treated as already deleted.
+/// settings/editor state. Project containers and exported archives are left in
+/// place. A missing script is treated as already deleted.
 pub fn delete_user_script(path: &Path) -> Result<DeleteOutcome, FileOpError> {
     require_user(path)?;
     delete_impl(path)
@@ -365,10 +365,7 @@ fn delete_impl(path: &Path) -> Result<DeleteOutcome, FileOpError> {
             !asset
                 .extension()
                 .and_then(|extension| extension.to_str())
-                .is_some_and(|extension| {
-                    extension.eq_ignore_ascii_case("cram")
-                        || extension.eq_ignore_ascii_case("crapp")
-                })
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("crapp"))
         })
         .collect();
     match fs::remove_file(path) {
@@ -513,7 +510,7 @@ mod tests {
         let script = root.join("mine.lua");
         let asset = root.join("mine.data");
         let helper = root.join("mine.gui.lua");
-        let exported = root.join("mine.cram");
+        let exported = root.join("mine.crapp");
         let unrelated = root.join("other.data");
         let folder = root.join("mine.folder");
         fs::write(&script, "print('hi')\n").unwrap();
@@ -527,7 +524,7 @@ mod tests {
         assert!(!script.exists());
         assert!(!asset.exists());
         assert!(!helper.exists());
-        assert!(exported.exists(), "exported .cram archives are kept");
+        assert!(exported.exists(), "project containers are kept");
         assert!(unrelated.exists());
         assert!(folder.exists(), "only regular files are treated as assets");
         let _ = fs::remove_dir_all(&root);

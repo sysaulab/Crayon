@@ -8,6 +8,7 @@ aliases = ["en"]
 # translating its values.
 [app.menu]
 new_crapp = "New Project…"
+convert_to_lua = "Convert to Lua"
 import_files = "Import Files…"
 [app.dialogs]
 filter_crapp = "Crayon Application"
@@ -72,7 +73,6 @@ status_unreferenced = "{count} unreferenced file(s)"
 files = "Files"
 new_file = "New File"
 locale = "Locale"
-import_description = "Imported from {name}.cram."
 details_hint = "Tab moves · Enter edits · Esc runs the project"
 read_only_hint = "This bundled project is read-only. Use Edit to make a copy."
 read_failed = "Could not read '{path}': {detail}"

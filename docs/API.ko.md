@@ -12,7 +12,7 @@ Crayon이 실행하는 스크립트에서 사용할 수 있는 Lua 전역입니�
 - 포커스된 창만 Lua를 실행하고, 애니메이션하고, 오디오를 재생하고, 커서를 깜박입니다. 포커스가 없는 창은 마지막 프레임에서 멈추고 오디오도 멈춥니다. 포커스를 받으면 다시 시작합니다. 스크립트가 만든 메뉴는 포커스된 창을 따릅니다. 설정의 **포커스가 없어도 계속 실행** 옵션을 켜면 대신 Crayon이 활성 앱인 동안 모든 창이 실행됩니다(입력과 메뉴는 여전히 포커스를 따릅니다).
 - **Crayon > 설정…**(Cmd+,)은 네이티브 자동 저장 패널을 엽니다: 종이 질감, 게임패드, 오디오 출력, 편집기 텍스트 크기, 백그라운드 창 동작, 그리고 음악/효과음 마스터 볼륨. 변경 사항은 모든 열린 창에 즉시 적용되고 `~/Library/Application Support/Crayon/preferences.toml`에 유지됩니다. 기본 종이는 설정에서 **종이**로 표시되지만 `subtle`로 저장됩니다. `--paper`는 한 번의 실행에 한해 저장된 선택을 덮어씁니다.
 - 각 창에는 자체 편집기(줄 번호, 구문 색상, 선택, 실행 취소/다시 실행, 커서)와 설정이 있습니다. 편집기는 한 번에 하나의 파일만 작성합니다. 탭은 없습니다. **새 Crayon**과 **새 Lua**는 편집기가 열리기 전에 `~/Documents/Crayon`에 고유한 이름의 파일(`untitled.crayon`, `untitled-2.crayon`, …)을 만들어서, 새 문서에는 이미 경로가 있습니다. 문서 없이 실행하면 Crayon은 새로 만들기/열기/설정, **Finder에서 열기**(사용자 스크립트 폴더를 엽니다. Windows와 Linux에서는 **폴더 열기**로 표시됨), 그리고 두 개의 열인 **내 스크립트**(`Documents/Crayon`)와 **포함됨**(번들 게임, 튜토리얼, Lua API 레퍼런스)이 있는 크기 조절 가능한 환영 창을 보여 줍니다. macOS에서는 쓰기 가능한 사용자 스크립트 행에 시스템 공유 시트를 여는 공유 아이콘도 있습니다. 포함된 스크립트는 읽기 전용입니다. 하나를 편집하면 편집기가 복사본으로 전환되기 전에 스크립트와 그 `<name>.*` 자산을 `Documents/Crayon`으로 복사합니다.
-- 저장/다른 이름으로 저장은 포커스된 창을 대상으로 합니다. 공유…(macOS)는 쓰기 가능한 사용자 스크립트에 대해 시스템 공유 시트를 열며, 스크립트와 그 `<script>.*` 자산의 `.cram` 아카이브를 함께 제공하고, 버퍼가 수정된 경우 먼저 저장하도록 요청합니다. 이름 바꾸기…는 파일 이름이 선택된 도킹된 프롬프트를 엽니다(Enter로 이름 바꾸기, Esc로 취소). `.crayon`↔`.lua` 변경은 편집기 언어를 전환합니다. 삭제…는 확인 후 스크립트, 해당 스크립트별 설정, `<script>.*` 자산을 제거한 뒤 창을 닫습니다. 내보낸 `.cram` 아카이브는 유지됩니다. 이 명령은 `Documents/Crayon`의 쓰기 가능한 스크립트에만 적용되며 그렇지 않으면 비활성화됩니다. 이름 바꾸기는 형제 자산(`<script>.mid`, `<script>.gui.lua`, …)을 제자리에 둡니다. 창 닫기는 해당 창의 편집 내용을 저장하도록 제안한 뒤 닫습니다. macOS에서는 앱이 창 없이 계속 실행됩니다(Dock/새로 만들기/열기가 하나를 다시 엽니다). 다른 플랫폼은 마지막 창과 함께 종료됩니다. 종료는 수정된 모든 창에 대해 확인을 요청하고 취소하면 중단합니다.
+- 저장/다른 이름으로 저장은 포커스된 창을 대상으로 합니다. 공유…(macOS)는 쓰기 가능한 사용자 스크립트에 대해 시스템 공유 시트를 열며, 버퍼가 수정된 경우 먼저 저장하도록 요청합니다. 이름 바꾸기…는 파일 이름이 선택된 도킹된 프롬프트를 엽니다(Enter로 이름 바꾸기, Esc로 취소). `.crayon`↔`.lua` 변경은 편집기 언어를 전환합니다. 삭제…는 확인 후 스크립트, 해당 스크립트별 설정, `<script>.*` 자산을 제거한 뒤 창을 닫습니다.  이 명령은 `Documents/Crayon`의 쓰기 가능한 스크립트에만 적용되며 그렇지 않으면 비활성화됩니다. 이름 바꾸기는 형제 자산(`<script>.mid`, `<script>.gui.lua`, …)을 제자리에 둡니다. 창 닫기는 해당 창의 편집 내용을 저장하도록 제안한 뒤 닫습니다. macOS에서는 앱이 창 없이 계속 실행됩니다(Dock/새로 만들기/열기가 하나를 다시 엽니다). 다른 플랫폼은 마지막 창과 함께 종료됩니다. 종료는 수정된 모든 창에 대해 확인을 요청하고 취소하면 중단합니다.
 - 실행이 실패하면 해당 창은 편집기로 다시 넘어가고 문제가 된 소스 줄이 색칠되며, 설명이 그 줄 바로 아래의 전체 크기 패널에 나타납니다. 소스 줄이 없는 오류는 하단에 도킹된 패널에 나타납니다. 컴파일 오류는 빈 그림으로 넘어가지 않고 편집기에 머무르게 합니다.
 - ESC는 넘기기용으로 예약되어 있으며 스크립트의 `key("escape")`로 전달되지 않습니다.
 
@@ -26,25 +26,18 @@ macOS에서 **도움말 > Crayon 매뉴얼**은 자체 창에 스크롤 가능�
 
 ## API 버전 관리와 현지화
 
-`.crayon` 스크립트는 맨 앞에 헤더 블록을 선언할 수 있습니다:
 
-```crayon
--- version 2
--- translate if 만약
--- translate fullcircle 채운원
-```
+버전 1은 현재 이름(`floodfill`, `flipon`, `flipoff`, `savepng`, `mousedown`, `mouseclick`)과 이름이 있는 게임패드 면 버튼(`abutton`, `bbutton`, `xbutton`, `ybutton`, `cbutton`, `zbutton`)을 사용합니다. 예전 밑줄 표기와 단일 문자 버튼 이름은 별칭이 아닙니다. 문서화된 `plot`/`rect`/`fullrect` 별칭은 v1의 일부로 남습니다. 버전 2는 `language()`와 `cursor()` 호출, `ellipse`/`fullellipse` 명령(영어 전용 `oval`/`fulloval` 별칭 포함), `playnote`의 `attack`/`release` 엔벨로프 인수, 그리고 이미지 API를 추가합니다. 버전 1에서는 이 이름들이 예약되지 않으며 일반 식별자로 사용할 수 있습니다.
 
-`-- version <n>`은 API 표면을 고정합니다. 버전 1과 2가 지원됩니다. 버전이 없으면 버전 1입니다. 알 수 없는 버전은 컴파일 오류입니다. 버전 1은 현재의 새 이름(`floodfill`, `flipon`, `flipoff`, `savepng`, `mousedown`, `mouseclick`)과 이름이 있는 게임패드 면 버튼(`abutton`, `bbutton`, `xbutton`, `ybutton`, `cbutton`, `zbutton`)을 사용합니다. 예전 밑줄 표기와 단일 문자 버튼 이름은 별칭이 아닙니다. 문서화된 `plot`/`rect`/`fullrect` 별칭은 v1의 일부로 남습니다. 버전 2는 `language()`와 `cursor()` 호출, `ellipse`/`fullellipse` 명령(영어 전용 `oval`/`fulloval` 별칭 포함), 그리고 `playnote`의 `attack`/`release` 엔벨로프 인수를 추가합니다. 버전 1에서는 `language`, `cursor`, `ellipse`, `fullellipse`가 예약되지 않으며 일반 식별자로 사용할 수 있습니다. 버전 매니페스트는 평면 명령, 키워드, 네임스페이스 테이블, 안전 라이브러리, 기본 함수, 인수 값 단어를 포괄합니다.
+호스트된 프로젝트는 `manifest.toml`의 `[localization.language]` 테이블에서 하나의 어휘를 선언할 수 있습니다. 표준 단어 -> 현지화된 단어 형식입니다. 이 별칭은 프로젝트의 모든 스크립트에 적용되고 변수 이름에서 예약되며 해당 개념의 영어 표준어를 대체합니다. 매니페스트의 `locale` 필드는 메타데이터일 뿐입니다. 내장 로캘 파일은 앱 UI의 번역이며 편집기가 어휘를 제안할 때 사용하는 소스입니다. 색상, 음 이름, 커서 이름은 표준 영어로 유지됩니다. 평면 `.crayon` 도움말과 API 오류는 프로젝트 어휘를 따릅니다.
 
-`-- translate <canonical> <word>`는 키워드, 기본 명령 또는 인수 값 단어에 대한 스크립트별 사용자 표기를 정의합니다. 사용자 단어는 단일 토큰이며(NFC, 소문자, 공백이나 문장 부호 없음), 변수 이름에서 예약되고, 해당 개념의 영어 표준어를 대체합니다. 번역되지 않은 개념은 영어로 유지됩니다. 내장 로캘 파일은 앱 UI의 번역이며 편집기가 translate 블록을 생성할 때 사용하는 소스입니다. `-- locale`은 제거되었습니다. 이를 포함한 헤더는 마이그레이션 오류입니다.
+프로젝트의 `.lua` 스크립트는 매니페스트의 API 버전을 사용하지만 코드 단어는 영어 전용으로 유지됩니다. 실제 전역을 유지하며, 제거된 API 이름을 보고하고 버전으로 제한된 호출(예: 버전 2 이전의 `language()` 또는 `image`)을 보류하는 버전 인식 프록시로 감쌉니다.
 
-`.lua` 스크립트는 `-- version`만 인식합니다. `-- translate`와 `-- locale`은 일반 주석입니다. `.lua`는 실제 전역을 유지하며, 제거된 API 이름을 보고하고 버전으로 제한된 호출(예: 버전 2 이전의 `language()`)을 보류하는 버전 인식 프록시로 감쌉니다. 코드 단어는 여전히 영어 전용입니다.
-
-내장 UI 로캘은 `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da`, `fi`, `zh`, `ja`, `ko`입니다. 현지화된 `.crayon` 스크립트는 여전히 표준 Lua를 내보내므로 API 테이블과 Lua 동작은 바뀌지 않습니다. 키 이름, 게임패드 버튼/축, 마우스 버튼, 텍스트 스타일은 `-- translate`로 사용자 지정할 수 있습니다. 색상, 음 이름, 커서 이름은 표준 영어로 유지됩니다. 평면 `.crayon` 도움말과 API 오류는 스크립트의 사용자 어휘를 따릅니다.
+내장 UI 로캘은 `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da`, `fi`, `zh`, `ja`, `ko`입니다. 현지화된 `.crayon` 스크립트는 여전히 표준 Lua를 내보내므로 API 테이블과 Lua 동작은 바뀌지 않습니다.
 
 `.crayon` 변수 이름은 비ASCII 문자를 사용할 수 있습니다(예: 키릴 문자 `счёт`). 트랜스파일러는 이를 안정적인 내부 `_cz_…` 이름으로 바꾸고 오류 메시지에서 원래 표기를 복원합니다. ASCII 이름과 `.lua` 스크립트는 변경되지 않습니다.
 
-앱 UI 언어는 macOS 시스템 언어를 따르며 설정(**언어**)에서 선택하거나 `--locale ko`로 한 번의 실행에 한해 덮어쓸 수 있습니다. 새 Crayon 문서는 앱 언어를 사용해 `-- version 2`와 현지화된 시작 프로그램용 translate 블록을 생성합니다. 로캘 파일은 내장되어 있으며 `~/Library/Application Support/Crayon/locales/*.toml`에서 확장하거나 덮어쓸 수 있습니다. [LOCALIZATION.md](LOCALIZATION.md)를 참조하십시오.
+앱 UI 언어는 macOS 시스템 언어를 따르며 설정(**언어**)에서 선택하거나 `--locale fr`로 한 번의 실행에 한해 덮어쓸 수 있습니다. 새 프로젝트는 앱 언어를 사용해 현지화된 시작 프로그램과 이에 맞는 매니페스트 별칭을 생성합니다. 로캘 파일은 내장되어 있으며 `~/Library/Application Support/Crayon/locales/*.toml`에서 확장하거나 덮어쓸 수 있습니다. [LOCALIZATION.md](LOCALIZATION.md)를 참조하십시오.
 
 ## 오류
 
@@ -81,6 +74,27 @@ game.lua:13: text.attributes: option 'italic' must be a boolean (got number)
 - `blot(x, y[, color])` — 현재 펜으로 희미한 브러시 자국 하나. 반복해 자신만의 질감 있는 획을 만들 수 있습니다. `line`, `circle`, `arc`, `ellipse`는 이러한 자국들의 연속으로 만들어집니다. (이것이 `plot`의 예전 동작입니다.)
 - `floodfill(x, y[, color])` — 인접 영역 채우기.
 - `clear([color])` — 현재 페이지 지우기, 선택적으로 색상으로 채우기.
+
+## 이미지 (API 버전 2, 호스트된 프로젝트 전용)
+
+이미지는 `.crapp` 프로젝트 안의 로컬 파일입니다. 그리기 호출 시점에 크레용 캔버스에 합성되므로 소스 순서대로 선, 채우기, 텍스트 사이에 끼어듭니다. 그런 다음 종이 텍스처가 페이지 전체에 곱해집니다. 지원 형식은 PNG, JPEG, GIF(첫 프레임), BMP, WebP입니다. 경로는 진입 파일이 있는 폴더, 그 다음 프로젝트 루트를 기준으로 해석되며 프로젝트의 실행 캐시 안에 있어야 합니다. 이미지가 없거나 손상되었거나 지원되지 않거나 너무 크면 빨간 X가 있는 불투명한 검은 상자를 그리고 스크립트를 멈추지 않은 채 오류 하나를 보고합니다. 디코딩은 백그라운드에서 이루어집니다. 아직 준비되지 않은 이미지를 그리면 투명하게 처리되며, 스크립트가 다음에 그 이미지를 그릴 때 나타납니다. 기본 스탬프는 약간 반투명하고 1픽셀 알파 번짐이 있어 아래의 크레용 작업이 희미하게 보입니다. `stamp`로 이를 덮어쓸 수 있습니다.
+
+```lua
+local img = image.load("assets/picture.png")
+if image.status(img) == "ready" then
+  image.draw(img, 40, 40, { w = 320, h = 240, alpha = 1.0 })
+end
+```
+
+- `drawimage(path, x, y[, w[, h]])` — 평면 `.crayon` 및 Lua 전역입니다. `w` 또는 `h`는 `nil`일 수 있으며, 하나가 `nil`이면 종횡비를 유지하고 둘 다 `nil`이면 자연 크기를 사용합니다.
+- `image.load(path)` — 해석된 경로별로 중복 제거된 정수 핸들을 반환합니다. 절대 차단하지 않으며 잘못된 경로는 `"error"` 항목이 됩니다.
+- `image.status(id_or_path)` — `"loading"`, `"ready"`, `"error"` 중 하나를 반환합니다.
+- `image.size(id)` — 자연 너비와 높이를 반환하거나 준비될 때까지 `nil, nil`을 반환합니다.
+- `image.draw(id, x, y, opts?)` — 옵션: `w`, `h`, `sx`, `sy`, `sw`, `sh`, `rotation`(도, 시계 방향), `ox`/`oy`(정규화된 피벗, 기본값 0.5), `flip_x`, `flip_y`, `alpha`(0..1), `tint`(RGB 곱하기), `stamp`(0..1).
+- `image.draw_rect(id, x, y, w, h)` — 명시적 대상 사각형.
+- `image.draw_part(id, x, y, sx, sy, sw, sh[, dw[, dh]])` — 소스 하위 사각형이며 대상은 기본적으로 소스 크기를 사용합니다.
+- `image.unload(id)` 및 `image.clear_cache()` — 디코딩된 데이터를 해제합니다. 현재 페이지에 이미 찍힌 픽셀은 페이지를 지우거나 스크립트가 다시 그릴 때까지 남습니다.
+- 이미지 API는 독립 실행형 스크립트와 API 버전 1 프로젝트에서는 사용할 수 없습니다.
 
 ## 펜
 
@@ -136,6 +150,25 @@ game.lua:13: text.attributes: option 'italic' must be a boolean (got number)
 
 Lua로의 한 번의 진입(한 프레임 또는 한 메뉴 콜백)은 최대 2초 동안 실행될 수 있습니다. 양보 없이 더 오래 실행되는 스크립트 — 예를 들어 `flip()`을 절대 호출하지 않는 루프 — 는 멈춘 줄에서 오류와 함께 중지됩니다. 애니메이션 스크립트는 `flip()`이 진입을 끝내고 다음 프레임이 새 예산을 받으므로 영향을 받지 않습니다.
 
+## 시간과 타이머 (API 버전 2)
+
+- `time()` — 이 실행이 시작된 이후의 활성 실행 시간(초)입니다. 창이 일시 중지되었거나 포커스가 없을 때(백그라운드 창이 켜져 있지 않은 경우) 시계가 멈추므로, 일시 중지 후에 갑자기 뛰지 않습니다.
+- `wait(seconds)` — 실행 중인 스크립트를 지정한 활성 시간(초) 동안 멈춥니다. `wait(0)`은 다음 주기에 다시 시작합니다. 기다릴 수 있는 것은 실행 중인 스크립트뿐이며, 메뉴와 타이머 콜백은 기다릴 수 없습니다.
+- `timers.after(delay, fn)` — `delay` 활성 초 후에 `fn`을 한 번 실행합니다. 타이머 id를 반환합니다.
+- `timers.every(interval, fn[, options])` — `interval` 활성 초마다 `fn`을 실행합니다. id를 반환합니다. `options.immediate`는 즉시 실행하고, `options.count`는 지정한 횟수 후에 멈춥니다.
+- `timers.pause(id)`, `timers.resume(id)`, `timers.cancel(id)` — 타이머를 제어합니다. id가 살아 있었으면 `true`를 반환합니다.
+- `timers.remaining(id)` — 다음 실행까지의 활성 초, 또는 `nil`.
+- `timers.clear()` — 모든 타이머를 취소합니다.
+
+타이머 콜백은 메뉴 콜백처럼 프레임 사이에 메인 Lua 상태에서 실행됩니다. 그리기와 타이머 변경은 할 수 있지만 `wait()`는 호출할 수 없습니다. 일시 중지된 프로젝트는 늦은 콜백을 한꺼번에 실행하지 않습니다. `timers.*`는 Lua 전용입니다. `.crayon`에는 객체 문법이 없기 때문입니다.
+
+```lua
+local id = timers.every(0.5, function()
+  circle(400, 300, math.random(20, 80), "red")
+end, { count = 10 })
+timers.cancel(id)
+```
+
 ## 캔버스
 
 - `canvas.speed(n)` — 페이싱 0..10(0은 즉시, 기본값 6).
@@ -151,7 +184,7 @@ Lua로의 한 번의 진입(한 프레임 또는 한 메뉴 콜백)은 최대 2�
 - `mouse.window()` — 창 픽셀의 `x, y`를 반환합니다.
 - `mousedown(btn)` — 누르고 있는 동안 true(`left`, `right`, `middle`).
 - `mouseclick(btn)` — 클릭한 단계에서 true.
-- `cursor(name)` — 그리기 쪽의 마우스 포인터를 설정합니다(`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()`는 `default`를 복원하고, `none`은 포인터를 숨깁니다. **`-- version 2`가 필요합니다.** 편집기 쪽은 항상 보이는 텍스트 커서를 표시합니다.
+- `cursor(name)` — 그리기 쪽의 마우스 포인터를 설정합니다(`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()`는 `default`를 복원하고, `none`은 포인터를 숨깁니다. **API version 2가 필요합니다.** 편집기 쪽은 항상 보이는 텍스트 커서를 표시합니다.
 
 키 이름: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC는 페이지 넘기기용으로 예약되어 있으며 스크립트에 전달되지 않습니다.
 
@@ -205,7 +238,7 @@ volume = setting("volume")
 
 ## 언어
 
-- `language()` — 활성 UI 로캘 코드를 소문자 문자열(`"en"`, `"fr"`, `"de"`, …)로 반환합니다. 운영 체제 로캘이나 문서의 `-- translate` 어휘가 아니라 설정에서 선택한 언어나 `--locale`을 따릅니다. `.crayon` 스크립트에서 이 명령은 해당 스크립트의 현지화된 이름을 사용합니다. **`-- version 2`가 필요합니다.** 버전 1(또는 버전 헤더 없음)에서는 `language`가 노출되지 않고 일반 식별자로 남습니다.
+- `language()` — 활성 UI 로캘 코드를 소문자 문자열(`"en"`, `"fr"`, `"de"`, …)로 반환합니다. 설정에서 선택한 언어나 `--locale`을 따르며, 운영 체제 로캘이나 프로젝트 매니페스트의 어휘를 따르지 않습니다. `.crayon` 스크립트에서 이 명령은 해당 스크립트의 현지화된 이름을 사용합니다. **API version 2가 필요합니다.** 버전 1에서는 `language`가 노출되지 않고 일반 식별자로 남습니다.
 
 ## 메뉴 (Lua 전용)
 

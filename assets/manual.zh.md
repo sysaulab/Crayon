@@ -15,14 +15,10 @@
 在编辑器里试试下面这些，然后按 ESC：
 
 ```crayon
--- version 2
--- translate clear 清空
--- translate pen 画笔
--- translate fullcircle 实心圆
 
-清空 skyblue
-画笔 yellow
-实心圆 800 300 100
+clear skyblue
+pen yellow
+fullcircle 800 300 100
 ```
 
 `清空` 填满页面。`画笔` 选择颜色。`实心圆` 画一个实心圆。
@@ -36,8 +32,8 @@ Crayon 有简单的绘图命令。大多数命令使用像素坐标。画布**�
 | `线 x1 y1 x2 y2` | 一条直线 |
 | `圆 cx cy r` | 圆的轮廓 |
 | `实心圆 cx cy r` | 实心圆 |
-| `椭圆 cx cy rx ry` | 椭圆的轮廓（需要版本 2） |
-| `实心椭圆 cx cy rx ry` | 实心椭圆（需要版本 2） |
+| `椭圆 cx cy rx ry` | 椭圆的轮廓（需要 API 版本 2 的项目） |
+| `实心椭圆 cx cy rx ry` | 实心椭圆（需要 API 版本 2 的项目） |
 | `矩形 x y w h` | 矩形的轮廓 |
 | `实心矩形 x y w h` | 实心矩形 |
 | `多边形 x1 y1 x2 y2 ...` | 闭合轮廓 |
@@ -51,20 +47,16 @@ Crayon 有简单的绘图命令。大多数命令使用像素坐标。画布**�
 下面是一座简单的房子：
 
 ```crayon
--- version 2
--- translate pen 画笔
--- translate fullrectangle 实心矩形
--- translate fullpolygon 实心多边形
 
-画笔 brown
-实心矩形 550 600 400 300
-画笔 red
-实心多边形 520 600 750 420 980 600
-画笔 black
-实心矩形 700 760 100 140
-画笔 lightyellow
-实心矩形 590 670 80 80
-实心矩形 830 670 80 80
+pen brown
+fullrectangle 550 600 400 300
+pen red
+fullpolygon 520 600 750 420 980 600
+pen black
+fullrectangle 700 760 100 140
+pen lightyellow
+fullrectangle 590 670 80 80
+fullrectangle 830 670 80 80
 ```
 
 ## 3. 颜色
@@ -72,15 +64,11 @@ Crayon 有简单的绘图命令。大多数命令使用像素坐标。画布**�
 使用 X11 颜色名，例如 `red`、`skyblue`、`lightyellow` 或 `light goldenrod yellow`。带空格的名称需要加引号。也可以使用十六进制颜色：`#f00` 是红色，`#FF0000` 也是同一种红色。
 
 ```crayon
--- version 2
--- translate pen 画笔
--- translate line 线
--- translate fullcircle 实心圆
 
-画笔 "light goldenrod yellow"
-线 100 100 500 500
-画笔 #2a9d8f
-实心圆 800 600 120
+pen "light goldenrod yellow"
+line 100 100 500 500
+pen #2a9d8f
+fullcircle 800 600 120
 ```
 
 ## 4. 变量和数学
@@ -88,28 +76,22 @@ Crayon 有简单的绘图命令。大多数命令使用像素坐标。画布**�
 **变量**会记住一个值，方便以后使用。这样图画就更容易修改。
 
 ```crayon
--- version 2
--- translate pen 画笔
--- translate fullcircle 实心圆
 
 cx = 800
 cy = 600
 r = 120
-画笔 orange
-实心圆 cx cy r
+pen orange
+fullcircle cx cy r
 ```
 
 你可以用 `+`、`-`、`*` 和 `/` 做计算：
 
 ```crayon
--- version 2
--- translate pen 画笔
--- translate line 线
 
 x1 = 300
 x2 = x1 + 500
-画笔 blue
-线 x1 900 x2 900
+pen blue
+line x1 900 x2 900
 ```
 
 ## 5. 做判断
@@ -117,22 +99,15 @@ x2 = x1 + 500
 `如果` 只在某个条件为真时执行一些行。`否则` 在其他情况下执行另一些行。`结束` 关闭 `如果`。
 
 ```crayon
--- version 2
--- translate if 如果
--- translate then 那么
--- translate pen 画笔
--- translate drawtext 绘制文字
--- translate else 否则
--- translate end 结束
 
 score = 7
-如果 score > 5 那么
-  画笔 green
-  绘制文字 "太棒了！"
-否则
-  画笔 red
-  绘制文字 "再试一次"
-结束
+if score > 5 then
+  pen green
+  drawtext "太棒了！"
+else
+  pen red
+  drawtext "再试一次"
+end
 ```
 
 ## 6. 重复
@@ -140,24 +115,16 @@ score = 7
 `循环` 会重复里面的行，直到有东西让它停下。`跳出` 离开循环。`结束` 关闭循环。
 
 ```crayon
--- version 2
--- translate pen 画笔
--- translate loop 循环
--- translate fullcircle 实心圆
--- translate if 如果
--- translate then 那么
--- translate break 跳出
--- translate end 结束
 
-画笔 blue
+pen blue
 x = 100
-循环
-  实心圆 x 300 20
+loop
+  fullcircle x 300 20
   x = x + 60
-  如果 x > 1000 那么
-    跳出
-  结束
-结束
+  if x > 1000 then
+    break
+  end
+end
 ```
 
 ## 7. 用翻页做动画
@@ -165,32 +132,20 @@ x = 100
 Crayon 可以像翻页动画书一样显示一帧帧画面。`开动画` 启动翻页动画。每次调用 `翻页`，Crayon 就会显示当前的画，然后等下一帧。`关动画` 停止。
 
 ```crayon
--- version 2
--- translate flipon 开动画
--- translate loop 循环
--- translate clear 清空
--- translate pen 画笔
--- translate fullcircle 实心圆
--- translate if 如果
--- translate then 那么
--- translate break 跳出
--- translate end 结束
--- translate flip 翻页
--- translate flipoff 关动画
 
-开动画 30
+flipon 30
 frame = 0
-循环
-  清空 skyblue
-  画笔 yellow
-  实心圆 200 + frame * 8 300 80
+loop
+  clear skyblue
+  pen yellow
+  fullcircle 200 + frame * 8 300 80
   frame = frame + 1
-  如果 frame > 100 那么
-    跳出
-  结束
-  翻页
-结束
-关动画
+  if frame > 100 then
+    break
+  end
+  flip
+end
+flipoff
 ```
 
 `开动画` 后面的数字是帧率：每秒 30 帧。
@@ -202,95 +157,81 @@ frame = 0
 现在把一切放在一起。这个程序画一座房子、一个太阳和三个人。太阳从天空走过，人们挥着手。
 
 ```crayon
--- version 2
--- translate flipon 开动画
--- translate loop 循环
--- translate clear 清空
--- translate pen 画笔
--- translate fullcircle 实心圆
--- translate line 线
--- translate fullrectangle 实心矩形
--- translate fullpolygon 实心多边形
--- translate if 如果
--- translate then 那么
--- translate else 否则
--- translate end 结束
--- translate flip 翻页
 
-开动画 30
+flipon 30
 frame = 0
 sunx = 250
 
-循环
-  清空 skyblue
+loop
+  clear skyblue
 
   -- 太阳和光线
-  画笔 yellow
-  实心圆 sunx 240 90
-  线 sunx - 140 240 sunx - 100 240
-  线 sunx + 100 240 sunx + 140 240
-  线 sunx 100 sunx 140
-  线 sunx 340 sunx 380
-  线 sunx - 100 140 sunx - 70 170
-  线 sunx + 100 140 sunx + 70 170
-  线 sunx - 100 340 sunx - 70 310
-  线 sunx + 100 340 sunx + 70 310
+  pen yellow
+  fullcircle sunx 240 90
+  line sunx - 140 240 sunx - 100 240
+  line sunx + 100 240 sunx + 140 240
+  line sunx 100 sunx 140
+  line sunx 340 sunx 380
+  line sunx - 100 140 sunx - 70 170
+  line sunx + 100 140 sunx + 70 170
+  line sunx - 100 340 sunx - 70 310
+  line sunx + 100 340 sunx + 70 310
 
   -- 地面
-  画笔 green
-  实心矩形 0 900 1600 300
+  pen green
+  fullrectangle 0 900 1600 300
 
   -- 房子
-  画笔 brown
-  实心矩形 550 600 400 300
-  画笔 red
-  实心多边形 520 600 750 420 980 600
-  画笔 black
-  实心矩形 700 760 100 140
-  画笔 lightyellow
-  实心矩形 590 670 80 80
-  实心矩形 830 670 80 80
+  pen brown
+  fullrectangle 550 600 400 300
+  pen red
+  fullpolygon 520 600 750 420 980 600
+  pen black
+  fullrectangle 700 760 100 140
+  pen lightyellow
+  fullrectangle 590 670 80 80
+  fullrectangle 830 670 80 80
 
   -- 人们
   wave = frame % 20
 
-  画笔 black
-  实心圆 1120 760 35
-  线 1120 795 1120 910
-  线 1120 910 1090 990
-  线 1120 910 1150 990
+  pen black
+  fullcircle 1120 760 35
+  line 1120 795 1120 910
+  line 1120 910 1090 990
+  line 1120 910 1150 990
 
-  实心圆 1320 740 35
-  线 1320 775 1320 900
-  线 1320 900 1290 980
-  线 1320 900 1350 980
+  fullcircle 1320 740 35
+  line 1320 775 1320 900
+  line 1320 900 1290 980
+  line 1320 900 1350 980
 
-  实心圆 1220 850 25
-  线 1220 875 1220 960
-  线 1220 960 1200 1010
-  线 1220 960 1240 1010
+  fullcircle 1220 850 25
+  line 1220 875 1220 960
+  line 1220 960 1200 1010
+  line 1220 960 1240 1010
 
   -- 挥动的手臂
-  如果 wave < 10 那么
-    线 1120 830 1070 780
-    线 1120 830 1170 830
-    线 1320 810 1270 760
-    线 1320 810 1370 810
-    线 1220 900 1190 860
-    线 1220 900 1250 870
-  否则
-    线 1120 830 1070 830
-    线 1120 830 1170 780
-    线 1320 810 1270 810
-    线 1320 810 1370 760
-    线 1220 900 1190 870
-    线 1220 900 1250 860
-  结束
+  if wave < 10 then
+    line 1120 830 1070 780
+    line 1120 830 1170 830
+    line 1320 810 1270 760
+    line 1320 810 1370 810
+    line 1220 900 1190 860
+    line 1220 900 1250 870
+  else
+    line 1120 830 1070 830
+    line 1120 830 1170 780
+    line 1320 810 1270 810
+    line 1320 810 1370 760
+    line 1220 900 1190 870
+    line 1220 900 1250 860
+  end
 
   frame = frame + 1
   sunx = 250 + (frame * 6) % 1100
-  翻页
-结束
+  flip
+end
 ```
 
 太阳会动，是因为 `sunx` 每一帧都在改变。手臂会动，是因为 `wave` 在两种姿势之间交替。`循环` 不断画出新的帧，`翻页` 把它们显示出来。
@@ -300,28 +241,25 @@ sunx = 250
 `绘制文字` 在光标处写字，然后移到下一行：
 
 ```crayon
--- version 2
--- translate pen 画笔
--- translate drawtext 绘制文字
 
-画笔 black
-绘制文字 "你好！"
-绘制文字 "Crayon 也会写字。"
+pen black
+drawtext "你好！"
+drawtext "Crayon 也会写字。"
 ```
 
 文字样式是 `粗体`、`斜体`、`下划线`、`细`、`特粗`、`压缩` 和 `扩展` 这样的词。
 
 ```crayon
--- version 2
--- translate drawtext 绘制文字
 
-绘制文字 "大新闻" 粗体
-绘制文字 "悄悄话" 斜体
+drawtext "大新闻" bold
+drawtext "悄悄话" italic
 ```
 
 彩色 emoji 也可以使用，并保留自己的颜色：`绘制文字 "Hi 😀🇨🇦1️⃣"`。emoji 家庭、旗帜、键帽和肤色都会作为一个形状绘制。
 
 中文、日文和韩文也可以使用：`绘制文字 "你好 こんにちは 안녕하세요"`。汉字使用中文字体，假名使用日文字体，谚文使用韩文字体。
+
+项目也可以显示图片。`drawimage "assets/picture.png" 100 100 320 240` 会把本地图片按蜡笔线条的顺序盖到画上。图片和画一样落在纸上，如果文件缺失或损坏，会显示一个带红 X 的黑框，而不会让程序停止。图片在 API 版本 2 的项目中可用；单独的脚本仍使用版本 1。
 
 ## 10. 出错的时候
 
@@ -342,5 +280,8 @@ sunx = 250
 ## 11. 接下来做什么
 
 试着改变颜色、房子大小或太阳的速度。再添加一些人、星星或云。等你熟练了，还可以写 `.lua` 脚本，那里可以使用完整的 Lua 语言。
+
+大多数脚本是**独立脚本**：一个 `.crayon` 或 `.lua` 文件单独运行。独立脚本始终使用 API 版本 1 和英文的命令与关键字名称。**项目**是一个 `.crapp` 文件，其中包含脚本、图片和清单。清单的 `api_version` 字段选择项目的 API 版本（1 或 2），并可以通过 `[localization.language]` 为命令和关键字提供翻译后的名称。**详细信息**选项卡显示 API 版本和语言区域；在应用处于另一种语言时创建的新项目会带有相应的翻译词汇。
+
 
 **祝你画得开心！**

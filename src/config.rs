@@ -59,6 +59,33 @@ pub fn clamp_canvas_dimension(value: u32) -> u32 {
 }
 
 // ─────────────────────────────────────────────────────────────────────────
+// Images
+// ─────────────────────────────────────────────────────────────────────────
+
+/// Largest decodable image edge. Keep this aligned with the canvas texture
+/// limit; images are composited into the same CPU canvas.
+pub const IMAGE_MAX_DIMENSION: u32 = 4096;
+
+/// Largest decoded pixel count (4096 × 4096).
+pub const IMAGE_MAX_PIXELS: u64 = 16_777_216;
+
+/// Largest image file read from the project.
+pub const IMAGE_MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Upper bound on decoded RGBA data held by one window's image cache.
+pub const IMAGE_CACHE_MAX_BYTES: u64 = 256 * 1024 * 1024;
+
+/// Default opacity of a stamped image. A little transparency leaves the
+/// crayon work underneath faintly visible.
+pub const IMAGE_STAMP_OPACITY: f32 = 0.92;
+
+/// One-pixel alpha feather target for the stamp/bleed edge.
+pub const IMAGE_EDGE_FEATHER: f32 = 0.5;
+
+/// Size used for a missing-image placeholder when no target size is known.
+pub const IMAGE_PLACEHOLDER_SIZE: u32 = 128;
+
+// ─────────────────────────────────────────────────────────────────────────
 // Pen / brush / opacity
 // ─────────────────────────────────────────────────────────────────────────
 
@@ -254,6 +281,16 @@ pub const SCRIPT_TIMEOUT_MS: u64 = 2_000;
 /// the deadline to a few milliseconds. Must be greater than zero.
 pub const SCRIPT_WATCHDOG_INSTRUCTIONS: u32 = 100_000;
 
+/// Most `timers.*` callbacks one window may hold at once. Each callback owns a
+/// Lua registry value, so this also bounds that memory.
+pub const MAX_TIMERS_PER_WINDOW: usize = 256;
+
+/// Longest delay or repeating interval accepted by `timers.*`, in seconds.
+pub const MAX_TIMER_SECONDS: f64 = 86_400.0;
+
+/// Longest single `wait()` accepted, in seconds.
+pub const MAX_WAIT_SECONDS: f64 = 86_400.0;
+
 // ─────────────────────────────────────────────────────────────────────────
 // Pacing / animation speed
 // ─────────────────────────────────────────────────────────────────────────
@@ -285,7 +322,7 @@ pub const EDITOR_SMALL_FONT_SIZE: f32 = 19.0;
 pub const EDITOR_MARGIN: f32 = 24.0;
 /// Height of the title strip at the top.
 pub const EDITOR_HEADER_HEIGHT: f32 = 56.0;
-/// Minimum leading directive block length that is foldable.
+/// Minimum leading comment-block length that is foldable.
 pub const EDITOR_HEADER_FOLD_MIN_LINES: usize = 3;
 /// Height of the in-editor Find bar under the header.
 pub const EDITOR_FIND_BAR_HEIGHT: f32 = 40.0;

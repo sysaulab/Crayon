@@ -69,6 +69,10 @@ help = "aide"
 print = "afficher"
 language = "langue"
 cursor = "curseur"
+drawimage = "dessinerimage"
+
+time = "temps"
+wait = "attendre"
 
 [values.keys]
 espace = "space"
@@ -129,6 +133,7 @@ file = "Fichier"
 new_crayon = "Nouveau Crayon"
 new_lua = "Nouveau Lua"
 open = "Ouvrir…"
+convert_to_lua = "Convertir en Lua"
 save = "Enregistrer"
 save_as = "Enregistrer sous…"
 share = "Partager…"
@@ -160,8 +165,6 @@ graphics = "Graphiques"
 sound = "Son"
 animation = "Animation"
 others = "Autres"
-import_cram = "Importer un Cram…"
-export_cram = "Exporter en Cram…"
 replace = "Remplacer…"
 new_crapp = "Nouveau projet…"
 import_files = "Import Files…"
@@ -248,10 +251,6 @@ delete_title = "Supprimer le script"
 delete_text = "Supprimer « {name} » et ses fichiers associés ? Cette action est irréversible."
 delete_unsaved_text = "Supprimer « {name} » et ses fichiers associés ? Les modifications non enregistrées seront perdues. Cette action est irréversible."
 share_save_text = "Enregistrer les modifications à {name} avant de partager ?"
-export_cram_title = "Exporter en Cram"
-import_cram_title = "Importer un projet Cram"
-filter_cram = "Projet Cram"
-export_save_text = "Enregistrer les modifications à {name} avant l'exportation ?"
 filter_crapp = "Crayon Application"
 
 [app.file]
@@ -278,32 +277,6 @@ not_user = "Seuls les scripts modifiables du dossier Crayon peuvent être partag
 failed = "Impossible de partager le script : {detail}"
 
 
-[app.cram]
-io = "Impossible de lire ou d'écrire le fichier Cram : {detail}"
-not_zip = "Ce fichier n'est pas un projet Cram valide : {detail}"
-invalid_name = "Le projet Cram contient un nom de fichier dangereux : « {name} »."
-duplicate = "Le projet Cram contient deux fichiers nommés « {name} »."
-too_many = "Le projet Cram contient trop de fichiers."
-too_large = "Le projet Cram est trop volumineux."
-unsupported_compression = "« {name} » utilise une méthode de compression non prise en charge."
-symlink = "Le projet Cram contient un lien, ce qui n'est pas permis : « {name} »."
-comment_too_large = "La description du Cram est trop longue."
-no_entry = "Le projet Cram n'a pas de script."
-ambiguous_entry = "Le projet Cram a plusieurs scripts principaux possibles."
-asset_outside = "« {name} » ne commence pas par le nom du script principal « {stem}. »."
-export_not_user = "Seuls les scripts modifiables du dossier Crayon peuvent être exportés."
-export_failed = "Impossible d'exporter le projet Cram : {detail}"
-import_failed = "Impossible d'importer le projet Cram : {detail}"
-destination_source = "Le fichier Cram ne peut pas remplacer le script qu'il exporte."
-collision_title = "Fichiers déjà existants"
-collision_text = "Ces fichiers existent déjà dans le dossier Crayon :\\n\\n{names}\\n\\nOui : les remplacer.\\nNon : garder les deux (le projet importé est renommé).\\nAnnuler : ne rien faire."
-collision_open = "Certains de ces fichiers sont ouverts dans une autre fenêtre et ne peuvent pas être remplacés :\\n\\n{names}\\n\\nGarder les deux (renommer le projet importé) ou annuler."
-rewrite_title = "Mettre à jour les références ?"
-rewrite_text = "Le projet importé a été renommé pour éviter le conflit. Mettre à jour les noms de fichiers référencés dans ses scripts ?"
-imported = "{name} importé."
-imported_renamed = "{name} importé sous le nom {new_name}."
-exported = "{name} exporté ({count} fichiers)."
-more = "… et {count} de plus"
 [app.warnings]
 read_failed = "Impossible de lire le script « {path} » : {detail}"
 busy = "(dessin en cours — attends ou ferme la fenêtre)"
@@ -345,6 +318,16 @@ audio_unavailable = "le périphérique audio « {requested} » est indisponible 
 "api.option.number" = "l'option « {key} » doit être un nombre (reçu : {got})"
 "api.option.bool" = "l'option « {key} » doit être un booléen (reçu : {got})"
 "api.option.string" = "l'option « {key} » doit être une chaîne (reçu : {got})"
+"api.wait.seconds" = "la durée doit être un nombre fini entre 0 et {limit} (reçu : {n})"
+"api.wait.context" = "wait() ne peut être utilisé que dans un script en cours d'exécution, pas dans un rappel de menu ou de minuterie"
+"api.timer.delay" = "le délai doit être un nombre fini entre 0 et {limit} secondes (reçu : {n})"
+"api.timer.interval" = "l'intervalle doit être un nombre fini supérieur à 0 et au plus {limit} secondes (reçu : {n})"
+"api.timer.callback" = "le rappel doit être une fonction (reçu : {got})"
+"api.timer.options" = "les options doivent être une table (reçu : {got})"
+"api.timer.count" = "l'option « count » doit être un nombre entier de 1 ou plus (reçu : {n})"
+"api.timer.unknown_option" = "l'option « {key} » n'est pas prise en charge (utilise immediate ou count)"
+"api.timer.id" = "l'identifiant doit être un entier retourné par timers.after ou timers.every (reçu : {got})"
+"api.timer.limit" = "trop de minuteries (limite : {limit})"
 "api.arg.number_missing" = "l'argument {pos} ({name}) est manquant (attendu : un nombre)"
 "api.arg.number" = "l'argument {pos} ({name}) doit être un nombre (reçu : {got})"
 "api.arg.whole_missing" = "l'argument {pos} ({name}) est manquant (attendu : un nombre entier)"
@@ -449,7 +432,7 @@ ANIMATION
 AUDIO
   jouermusique("chanson.mid")   jouerson("pop.wav")
   jouernote(C4[, secondes[, volume[, attack, release]]])
-                          attack/release sont les durées d'attaque et de relâchement en secondes (-- version 2)
+                          attack/release sont les durées d'attaque et de relâchement en secondes (API version 2)
 
 ENTRÉES
   touche(nom)   toucheenfoncée(nom)   touchelâchée(nom)
@@ -462,7 +445,7 @@ SORTIE ET RÉGLAGES
   afficher(valeur)       écrit une ligne dans la sortie
   enregistrerpng("sortie.png")
   réglage()   réglage(clé)   réglage(clé, valeur)
-  langue()                code de la langue de l'interface ("fr")  -- version 2
+  langue()                code de la langue de l'interface ("fr")  API version 2
 
 AIDE
   aide                    cette liste
@@ -595,4 +578,3 @@ clear_reference_message = "« {path} » est utilisé par l’application. L’ef
 read_only_hint = "Ce projet inclus est en lecture seule. Utilisez Modifier pour en faire une copie."
 details_hint = "Tab déplace · Entrée modifie · Échap lance le projet"
 read_failed = "Impossible de lire « {path} » : {detail}"
-import_description = "Importé depuis {name}.cram."

@@ -25,8 +25,11 @@ Created by **Sylvain Saucier**.
   Manifest bytes are never shown as TOML.
 - **Project-first workflow** — Crayon opens a kids-friendly List of Projects.
   Bundled examples, tutorials, and the manual are included, and the editor
-  works on whole applications rather than loose files. Legacy `.cram` archives
-  can be imported and become `.crapp` projects.
+  works on whole applications rather than loose files.
+- **Local images** — API version 2 projects can draw PNG, JPEG, GIF, BMP, and
+  WebP assets with the flat `drawimage` command or the Lua `image.*` namespace.
+  Images composite into the crayon canvas in draw order, decode in the
+  background, and show a black-box/red-X fallback for missing or corrupt files.
 - **Flipbook animation** — double-buffered frames with `flipon(fps)` and
   `flip()`.
 - **X11 colors and hex** — every X11 color name plus `#RGB`/`#RRGGBB`, from one
@@ -98,16 +101,15 @@ With no argument, the welcome screen lists **My projects**
 (`Documents/Crayon/*.crapp`), **Included projects** from
 `examples/crapp/<stem>/`, and **Learn** (the localized tutorial and the
 manual). **Play** runs a bundled project read-only; **Edit** copies it into
-`Documents/Crayon` and opens the copy. A `.cram` passed on the command line is
-still accepted and converted to a `.crapp`.
+`Documents/Crayon` and opens the copy.
 
 `--crayon-to-lua SOURCE DESTINATION` converts a `.crayon` file to Lua and
 exits without opening a window.
 
 For a script with non-ASCII variables, the exported Lua starts with a comment
 map from each original name to its `_cz_…` name, so you can search and replace
-the generated identifiers with readable ASCII names. The header is export-only;
-app runs keep source-aligned error lines.
+the generated identifiers with readable ASCII names. The comment map is
+export-only; app runs keep source-aligned error lines.
 
 To build the app bundle and install it:
 
@@ -120,12 +122,12 @@ The script installs the Xcode Command Line Tools (for `cc`) and Rust (via
 rustup) first if they are missing, runs `cargo build --release`, assembles
 `Crayon.app` with `apple_app.sh`, and copies it to the chosen directory. If
 `/Applications` cannot be written, it installs into `~/Applications` instead.
-The bundle declares `.crapp` applications, `.crayon` scripts, and legacy
-`.cram` archives, and gives all three the Crayon app icon in Finder.
+The bundle declares `.crapp` applications and `.crayon` scripts, and gives both
+the Crayon app icon in Finder.
 
 On Windows, `./package_windows.sh` builds `dist/Crayon-<version>.msi`; the
-installer registers `.crapp`, `.crayon`, and legacy `.cram` with Crayon,
-installs `crayon.ico`, and uses it for all three types. On Linux,
+installer registers `.crapp` and `.crayon` with Crayon,
+installs `crayon.ico`, and uses it for both types. On Linux,
 `./build_linux.sh` stages `dist/linux-<arch>/` (binary, examples, `.desktop`,
 shared-mime-info XML, and the app icon) plus a `.tar.gz`; copy that tree into a
 prefix and refresh
@@ -191,9 +193,15 @@ project's entry on a fresh page, so the drawing appears on the front.
   Loose `.crayon` and `.lua` files remain runnable from the command line, a
   pipe, or Finder as a compatibility path, but the welcome screen and Open
   dialog list projects.
-- **Open…** (Cmd/Ctrl+O), **Import Cram…** (Cmd/Ctrl+Shift+O), **Tutorial**,
+- **Open…** (Cmd/Ctrl+O), **Tutorial**,
   and double-clicked `.crapp` documents each open a new window. Opening a
   project that is already open focuses that window instead.
+- **Convert to Lua** (Cmd/Ctrl+Shift+O) upgrades the current project: the
+  manifest entry is transpiled with the project's API version and
+  `[localization.language]` aliases, saved beside it as `<stem>.lua` (or
+  `<stem>-2.lua`, … without overwriting), the manifest points at the new file,
+  and the old Crayon entry is removed. It is enabled only for writable projects
+  whose entry is a Crayon-mode script.
 - Only the focused window runs. Unfocused windows freeze on their last frame
   and their audio stops until you return. Script-created menus follow the
   focused window. Settings can keep every window running while Crayon is the
@@ -239,10 +247,9 @@ project's entry on a fresh page, so the drawing appears on the front.
   snippets are canonical. Block templates place the caret inside.
   Insertions replace any selection and undo in one step.
 - **Save** and **Save As…** write the whole `.crapp` container (every open
-  file buffer). **Import Cram…** converts a legacy `.cram` archive into a
-  `.crapp` in `Documents/Crayon` and opens it; on a name collision the dialog
-  offers Replace, Keep Both (`<stem>-2.crapp`), or Cancel. Modern saving,
-  sharing, and renaming all use `.crapp`. **Share…** (macOS) opens the system
+  file buffer). **Convert to Lua** transpiles the project's Crayon entry, adds
+  the `.lua` file, points the manifest at it, removes the old entry, and saves
+  the container; it never overwrites an existing file. **Share…** (macOS) opens the system
   share sheet for a writable user project; if it has unsaved edits it asks to
   save first. **Rename…** and **Delete…** apply to the project file
   in `Documents/Crayon` and are disabled for bundled projects. **Close Window**
@@ -276,12 +283,8 @@ becomes an archive entry. **Play** runs one directly; **Edit** copies it into
 cargo run -- --pack-crapp examples/crapp/hello hello.crapp
 ```
 
-Legacy `.cram` archives are import-only: **File > Import Cram…**, opening one
-from Finder/Explorer, or passing it on the command line validates it, converts
-it to a `.crapp` in `Documents/Crayon`, and opens it. Export and sharing use
-`.crapp`. The container and source-directory format is documented in
-[docs/CRAPP.md](docs/CRAPP.md); the import format in
-[docs/CRAM.md](docs/CRAM.md).
+The container and source-directory format is documented in
+[docs/CRAPP.md](docs/CRAPP.md).
 
 Piped stdin still runs commands quietly without opening an editor. On macOS,
 closing the last window leaves the app running (Cmd+Q quits). Lua scripts can
@@ -339,7 +342,6 @@ end
   audio, gamepad)
 - [CRAYONLANG.md](docs/CRAYONLANG.md) — the `.crayon` language
 - [CRAPP.md](docs/CRAPP.md) — the `.crapp` container and project directory
-- [CRAM.md](docs/CRAM.md) — legacy `.cram` import (converted to `.crapp`)
 - [LOCALIZATION.md](docs/LOCALIZATION.md) — app and `.crayon` locales
 - `help()` or `help("dot")` from a running script
 
@@ -383,53 +385,46 @@ inherit them. The pane controls:
 
 ### Localization
 
-A `.crayon` script can define its own vocabulary in a leading comment block:
+Script vocabulary comes from the project manifest.
+
+```toml
+api_version = 2
+
+[localization]
+locale = "fr"
+
+[localization.language]
+circle = "cercle"
+pen = "crayon"
+```
 
 ```crayon
--- version 2
--- translate circle cercle
--- translate pen crayon
-
 crayon #e63946 8
 cercle 800 600 220
 ```
 
-```crayon
--- version 2
--- translate circle круг
--- translate pen карандаш
+The manifest's `api_version` (`1` or `2`) selects the API surface for every
+script in the project, and `[localization.language]` supplies aliases to every
+script. Aliases are reserved from variables; a translated concept's English
+name is rejected with a suggestion, while untranslated concepts stay English.
+Loose `.crayon` and `.lua` scripts are permanently API version 1 and
+English-only.
 
-карандаш #e63946 8
-круг 800 600 220
-```
-
-For a `.crapp` project, the manifest's `api_version` (`1` or `2`) selects the
-API surface for every script in the project; the `-- version` directive in
-project scripts is deprecated and ignored. A project can also declare its
-vocabulary once in `[localization.language]`; those aliases are applied to
-every script when the project runs. Loose scripts use `-- version <n>` and
-`-- translate` blocks: versions 1 and 2 are supported, no version means
-version 1, and unknown versions are errors. Version 2 adds the
-`language()` call and the `ellipse`/`fullellipse` commands (with `oval`/`fulloval`
-English aliases); in version 1 those names are not reserved and can be
-variables. `-- translate <canonical> <word>` gives a keyword,
-primary command, or argument-value word a single-token custom spelling. Custom
-words are reserved and cannot be variables; a translated concept's English name
-is rejected with a suggestion, while untranslated concepts stay English.
-`-- locale` has been removed and is a migration error.
+Version 2 adds the `language()` call, the `ellipse`/`fullellipse` commands
+(with `oval`/`fulloval` English aliases), the `playnote` envelope times, the
+image API, `time()` and `wait()`, and the Lua-only `timers.*` namespace.
 
 `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da`, `fi`, `zh`,
 `ja`, and `ko` are embedded as app UI translations and as the source the editor
-uses to generate translate blocks.
+uses to suggest aliases.
 
-- New projects use manifest `api_version = 2` (and no `-- version` directive);
-  localized starters still carry the complete vocabulary block.
-- A loose Lua (`.lua`) file recognizes only `-- version`; `-- translate` and
-  `-- locale` are ordinary comments. Inside a project, the manifest supplies
-  the API version and vocabulary. `.lua` code words stay English-only.
+- New projects use manifest `api_version = 2`; localized starters carry the
+  complete matching alias table.
+- `.lua` code words stay English-only. Inside a project, the manifest supplies
+  the API version; loose `.lua` is version 1.
 - Key names, gamepad buttons/axes, mouse buttons, and text styles can be
-  customized with `-- translate` (`touche espace`, `dessinertexte "..." gras`);
-  colors and note names stay canonical English.
+  aliased in the manifest (`space = "espace"`, `bold = "gras"`); colors and note
+  names stay canonical English.
 - Variable names may use Unicode. Cyrillic `счёт`, `центр_x`, and similar names
   are converted to stable internal names and shown back in errors; ASCII names
   and `.lua` scripts are unchanged.
@@ -501,7 +496,7 @@ Third-party assets retain their original terms; see
   container, editor, audio, input, localization
 - `assets/` — color table, fonts, SoundFont, locales, manuals, app metadata
 - `examples/crapp/` — bundled project sources (`manifest.toml` plus files)
-- `docs/` — API, `.crayon`, `.crapp`, legacy `.cram`, and localization docs
+- `docs/` — API, `.crayon`, `.crapp`, and localization docs
 - `packaging/`, `apple_app.sh`, `install-macos-app.sh`, `package_windows.sh`,
   `build_linux.sh`, `build_universal.sh` — platform packaging
 - `CLAUDE.md` — architecture notes for contributors

@@ -24,21 +24,20 @@ Editorin **Lisää**-valikko tarjoaa värinvalitsimen ja haettavan X11-väripale
 
 macOS:ssä **Ohje > Crayon-käsikirja** avaa vieritettävän Markdown-oppaan omaan ikkunaansa. Se esittelee ohjelmoinnin, selittää `.crayon`-kielen taulukoiden ja esimerkkien avulla ja rakentaa animoidun talo- ja perhekohtauksen. Käsikirjaikkunan voi sulkea Cmd+W:llä; asiakirjaikkunat pysyvät auki.
 
-## Lokalisointi
+## API-versiointi ja lokalisointi
 
-`.crayon`-skriptit valitsevat kielen otsikkokommentilla ensimmäisellä ei-tyhjällä rivillä:
 
-```crayon
--- version 2
-```
+Versio 1 käyttää nykyisiä nimiä (`floodfill`, `flipon`, `flipoff`, `savepng`, `mousedown`, `mouseclick`) ja nimettyjä ohjaimen etupainikkeita (`abutton`, `bbutton`, `xbutton`, `ybutton`, `cbutton`, `zbutton`); vanhat alaviivalliset kirjoitusasut ja yhden kirjaimen painikkeiden nimet eivät ole aliaksia. Dokumentoidut `plot`/`rect`/`fullrect`-aliakset ovat edelleen osa v1:tä. Versio 2 lisää `language()`- ja `cursor()`-kutsut, `ellipse`/`fullellipse`-komennot (vain englanninkielisin aliaksin `oval`/`fulloval`), `playnote`-komennon `attack`/`release`-verhokäyräargumentit ja kuva-API:n; versiossa 1 nämä nimet eivät ole varattuja, ja niitä voi käyttää tavallisina tunnisteina.
 
-Valittu kieli on tiukka: vain kyseisen kielen avainsanat ja tasaiset komennon nimet hyväksytään. Englanninkieliset kanoniset nimet (`pen`, `line`, `if`, `end`, ...) tuottavat käännösvirheen, joka nimeää lokalisoidun sanan. Ilman direktiiviä olevat tiedostot toimivat täsmälleen kuten ennen (englanti). `.lua`-skriptit pysyvät vain englanninkielisinä: lokalisoituja Lua-globaaleja ei ole, ja Lua-ohje ja -virheet pysyvät englanninkielisinä.
+Isännöity projekti voi ilmoittaa yhden sanaston `manifest.toml`-tiedoston taulukossa `[localization.language]`: kanoninen sana -> lokalisoitu sana. Nämä aliakset koskevat kaikkia projektin skriptejä, on varattu muuttujien nimistä ja korvaa kyseisen käsitteen englanninkielisen kanonisen sanan. Manifestin `locale`-kenttä on vain metatietoa. Sisäänrakennetut kielitiedostot ovat sovelluksen käyttöliittymän käännöksiä ja lähde, josta editori ehdottaa sanastoa. Värit, nuottien nimet ja kohdistimien nimet pysyvät kanonisena englantiina. Tasainen `.crayon`-ohje ja API-virheet noudattavat projektin sanastoa.
 
-Sisäänrakennetut kielet ovat `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` ja `fi`. Lokalisoidut skriptit tuottavat edelleen kanonista Luaa, joten API-taulukot ja Luan toiminta eivät muutu. Avainten nimet, ohjaimen painikkeet/akselit, hiiren painikkeet ja tekstityylit hyväksytään skriptin kielellä (`näppäin väli`, `kirjoitateksti "..." lihavoitu`); värit ja nuottien nimet pysyvät kanonisena englantiina. Tasainen `.crayon`-ohje ja API-virheet noudattavat asiakirjan kieltä.
+Projektin `.lua`-skriptit käyttävät manifestin API-versiota mutta pysyvät koodisanojen osalta vain englanniksi. Ne säilyttävät todelliset globaalit käärittynä versiotietoiseen proxyyn, joka ilmoittaa poistetut API-nimet ja pidättää versiosta riippuvat kutsut (kuten `language()` tai `image` ennen versiota 2).
 
-`.crayon`-muuttujien nimet voivat sisältää muita kuin ASCII-merkkejä (esimerkiksi kyrillinen `счёт`). Kääntäjä korvaa ne vakaina sisäisinä `_cz_…`-niminä ja palauttaa alkuperäisen kirjoitusasun virheilmoituksiin; ASCII-nimet ja `.lua`-skriptit pysyvät ennallaan.
+Sisäänrakennetut käyttöliittymäkielet ovat `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da`, `fi`, `zh`, `ja` ja `ko`. Lokalisoidut `.crayon`-skriptit tuottavat edelleen kanonista Luaa, joten API-taulukot ja Luan toiminta eivät muutu.
 
-Sovelluksen käyttöliittymän kieli seuraa macOS:n järjestelmäkieltä, ja sen voi valita Asetuksista (**Kieli**) tai ohittaa käynnistyksessä valitsimella `--locale fr`. Uudet Crayon-asiakirjat käyttävät sovelluksen kieltä direktiivissään ja aloitusohjelmassaan. Kielitiedostot ovat sisäänrakennettuja, ja niitä voi laajentaa tai ohittaa kansiossa `~/Library/Application Support/Crayon/locales/*.toml`; katso [LOCALIZATION.md](LOCALIZATION.md).
+`.crayon`-muuttujien nimet voivat käyttää muita kuin ASCII-merkkejä (esimerkiksi kyrillinen `счёт`). Kääntäjä korvaa ne vakaina sisäisinä `_cz_…`-niminä ja palauttaa alkuperäisen kirjoitusasun virheilmoituksiin; ASCII-nimet ja `.lua`-skriptit pysyvät ennallaan.
+
+Sovelluksen käyttöliittymän kieli seuraa macOS:n järjestelmäkieltä, ja sen voi valita Asetuksista (**Kieli**) tai ohittaa käynnistyksessä valitsimella `--locale fr`. Uudet projektit käyttävät sovelluksen kieltä lokalisoidun aloitusohjelman ja vastaavien manifestialiasten luomiseen. Kielitiedostot ovat sisäänrakennettuja, ja niitä voi laajentaa tai ohittaa kansiossa `~/Library/Application Support/Crayon/locales/*.toml`; katso [LOCALIZATION.md](LOCALIZATION.md).
 
 ## Virheet
 
@@ -73,6 +72,27 @@ Piirtokoordinaattien ja säteiden täytyy olla äärellisiä ja välillä ±1e9.
 - `blot(x, y[, color])` — yksi vaalea kynänjälki nykyisellä kynällä. Toista se rakentaaksesi omia teksturoituja vetoja; `line`, `circle` ja `arc` rakentuvat näiden sarjoista. (Tämä oli `plot`-komennon vanha toiminta.)
 - `floodfill(x, y[, color])` — täytä yhtenäinen alue.
 - `clear([color])` — tyhjennä nykyinen sivu ja täytä se halutessasi värillä.
+
+## Kuvat (API-versio 2, vain isännöidyt projektit)
+
+Kuvat ovat paikallisia tiedostoja `.crapp`-projektin sisällä. Ne yhdistetään väriliitutauluun piirtokutsun hetkellä, joten ne lomittuvat viivojen, täyttöjen ja tekstin kanssa lähdekoodin järjestyksessä; paperitekstuuri kerrotaan sen jälkeen koko sivun yli. Tuetut muodot ovat PNG, JPEG, GIF (ensimmäinen kuva), BMP ja WebP. Polut ratkaistaan suhteessa aloitustiedoston kansioon ja sitten projektin juureen, ja niiden on pysyttävä projektin suoritusvälimuistissa. Puuttuva, vioittunut, tukematon tai liian suuri kuva piirtää läpinäkymättömän mustan laatikon, jossa on punainen X, ja ilmoittaa yhden virheen pysäyttämättä skriptiä. Purkaminen tapahtuu taustalla: vielä valmiin kuvan piirtäminen on läpinäkyvää, ja kuva ilmestyy seuraavan kerran, kun skripti piirtää sen. Oletusleima on hieman läpikuultava ja sen alfareuna vuotaa yhden pikselin, joten alla oleva väriliitutyö pysyy hämärästi näkyvissä; `stamp` korvaa sen.
+
+```lua
+local img = image.load("assets/picture.png")
+if image.status(img) == "ready" then
+  image.draw(img, 40, 40, { w = 320, h = 240, alpha = 1.0 })
+end
+```
+
+- `drawimage(path, x, y[, w[, h]])` — tasainen `.crayon`- ja Lua-globaali. `w` tai `h` voi olla `nil`: yksi `nil` säilyttää kuvasuhteen, molemmat `nil` käyttävät luonnollista kokoa.
+- `image.load(path)` — palauttaa kokonaislukukahvan, joka on deduplikoitu ratkaistun polun mukaan. Ei koskaan blokkaa; virheellisestä polusta tulee `"error"`-merkintä.
+- `image.status(id_or_path)` — palauttaa `"loading"`, `"ready"` tai `"error"`.
+- `image.size(id)` — luonnollinen leveys ja korkeus tai `nil, nil`, kunnes kuva on valmis.
+- `image.draw(id, x, y, opts?)` — asetukset: `w`, `h`, `sx`, `sy`, `sw`, `sh`, `rotation` (astetta, myötäpäivään), `ox`/`oy` (normalisoitu kääntöpiste, oletus 0.5), `flip_x`, `flip_y`, `alpha` (0..1), `tint` (kertoo RGB:n) ja `stamp` (0..1).
+- `image.draw_rect(id, x, y, w, h)` — selkeä kohdesuorakaide.
+- `image.draw_part(id, x, y, sx, sy, sw, sh[, dw[, dh]])` — lähteen alisuorakaide; kohde käyttää oletuksena lähteen kokoa.
+- `image.unload(id)` ja `image.clear_cache()` — vapauttavat puretut tiedot. Nykyiselle sivulle jo leimatut pikselit säilyvät, kunnes sivu tyhjennetään tai skripti piirtää uudelleen.
+- Kuva-API ei ole käytettävissä irrallisille skripteille eikä API-version 1 projekteille.
 
 ## Kynä
 
@@ -122,6 +142,25 @@ Värin prioriteetti: asetustaulukon `color`, sitten nimenomainen sijaintiväri, 
 - `flip()` — vaihda puskurit ja odota seuraavaa ruutua.
 - `flipoff()` — poista flippikirjatila käytöstä.
 
+## Aika ja ajastimet (API-versio 2)
+
+- `time()` — aktiivisen ajon sekunnit tämän ajon alusta. Kello pysähtyy, kun ikkuna on tauolla tai ilman kohdistusta (ellei taustaIkkunoita ole käytössä), joten se ei koskaan hypi tauon jälkeen.
+- `wait(seconds)` — keskeyttää käynnissä olevan skriptin annetuksi aktiiviseksi ajaksi. `wait(0)` jatkaa seuraavalla kierroksella. Vain käynnissä oleva skripti voi odottaa; valikon ja ajastimen takaisinkutsut eivät.
+- `timers.after(delay, fn)` — suorittaa `fn`:n kerran `delay` aktiivisen sekunnin jälkeen. Palauttaa ajastimen tunnisteen.
+- `timers.every(interval, fn[, options])` — suorittaa `fn`:n joka `interval` aktiivisen sekunnin välein. Palauttaa tunnisteen. `options.immediate` laukeaa heti; `options.count` pysähtyy annetun suoritusmäärän jälkeen.
+- `timers.pause(id)`, `timers.resume(id)`, `timers.cancel(id)` — ohjaavat ajastinta; kukin palauttaa `true`, jos tunniste oli vielä elossa.
+- `timers.remaining(id)` — aktiiviset sekunnit seuraavaan laukeamiseen tai `nil`.
+- `timers.clear()` — peruuttaa kaikki ajastimet.
+
+Ajastinten takaisinkutsut ajetaan kuvien välissä Luasn päätilassa, kuten valikon takaisinkutsut: ne voivat piirtää ja muuttaa ajastimia, mutta eivät kutsua `wait()`:ia. Tauolla oleva projekti ei laukaise myöhässä olevia takaisinkutsuja ryöppynä. `timers.*` on vain Luassa, koska `.crayon`-kielessä ei ole oliosyntaksia.
+
+```lua
+local id = timers.every(0.5, function()
+  circle(400, 300, math.random(20, 80), "red")
+end, { count = 10 })
+timers.cancel(id)
+```
+
 ## Piirtoalue
 
 - `canvas.speed(n)` — tahti 0..10 (0 välitön, oletus 6).
@@ -137,7 +176,7 @@ Värin prioriteetti: asetustaulukon `color`, sitten nimenomainen sijaintiväri, 
 - `mouse.window()` — palauttaa `x, y` ikkunan pikseleinä.
 - `mousedown(btn)` — tosi, kun sitä pidetään painettuna (`left`, `right`, `middle`).
 - `mouseclick(btn)` — tosi askeleella, jolla sitä klikattiin.
-- `cursor(name)` — valitsee hiiren osoittimen (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` palauttaa `default`; `none` piilottaa sen. **Vaatii `-- version 2`.**
+- `cursor(name)` — valitsee hiiren osoittimen (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` palauttaa `default`; `none` piilottaa sen. **Vaatii API version 2.**
 
 Näppäinten nimet: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC on varattu sivun kääntämiselle, eikä sitä välitetä skripteille.
 
@@ -191,7 +230,7 @@ Muutokset tulevat heti voimaan kaikissa avoimissa ikkunoissa, ja uudet ikkunat p
 
 ## Kieli
 
-- `language()` — palauttaa käyttöliittymän kielikoodin (`"en"`, `"fr"`, `"de"`, …) asetuksista tai `--locale`-valitsimesta, ei asiakirjan `-- translate`-sanastoa. **Vaatii `-- version 2`.**
+- `language()` — palauttaa käyttöliittymän kielikoodin (`"en"`, `"fr"`, `"de"`, …) asetuksista tai `--locale`-valitsimesta, ei käyttöjärjestelmän kieltä tai projektin manifestin sanastoa. **Vaatii API version 2.**
 
 ## Valikko (vain Lua)
 

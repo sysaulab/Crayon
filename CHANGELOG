@@ -51,3 +51,12 @@ Version 1.2.0 - ALPHA 1
 	- Added Simplified Chinese, Japanese, and Korean app localizations, including script vocabularies, localized tutorials, the Crayon manual, and the Lua API reference.
 
 Version 1.2.0 - ALPHA 2
+
+	- Added the local image API for hosted API version 2 projects: `drawimage` for `.crayon` and `image.load/status/size/draw/draw_rect/draw_part/unload/clear_cache` for Lua. Images composite into the crayon canvas in draw order, support PNG/JPEG/GIF/BMP/WebP, decode in the background, and draw a black box with a red X for missing or corrupt files.
+	- Added **File > Convert to Lua** (Cmd/Ctrl+Shift+O) for writable projects whose manifest entry is a Crayon script. It transpiles the entry with the project's API version and vocabulary, writes `<stem>.lua` (or the next free `<stem>-N.lua`), updates the manifest entry, removes the old entry, opens the new file, and saves the container.
+	- Removed `.cram` support entirely: the File and tray commands, CLI/Finder opening, conversion code, dialogs, locale strings, documentation, and file associations are gone.
+	- Removed the remaining per-script directive system: dead `-- version`/`-- translate`/`-- locale` parser paths and error strings, stale tests, and documentation/manual references. New Crayon files contain only the starter body; vocabulary lives in the project manifest.
+	- Added `time()` and `wait(seconds)` for API version 2. They measure active runtime: the clock stops while the window is unfocused or paused, so scripts never jump forward after a pause.
+	- Added the Lua-only `timers.*` namespace (`after`, `every`, `pause`, `resume`, `cancel`, `remaining`, `clear`) for API version 2 projects. Callbacks run between frames like menu callbacks, count active time, and never catch up in a burst after a pause.
+	- Menu and timer callbacks may call `flip()` in API version 2; it presents a frame without attempting to yield.
+	- Removed the per-script header system: `-- version` and `-- translate` are ordinary comments. Loose scripts are permanently API version 1 and English-only; `.crapp` scripts take the API version and vocabulary only from the manifest.

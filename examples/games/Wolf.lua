@@ -1,4 +1,3 @@
--- version 1
 -- 3d.lua — a Wolfenstein-style raycast environment for Crayon.
 --
 -- Run: cargo run --release -- examples/3d.lua

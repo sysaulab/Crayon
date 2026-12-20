@@ -15,14 +15,10 @@
 エディタでこれを試して、ESC を押してください：
 
 ```crayon
--- version 2
--- translate clear クリア
--- translate pen ペン
--- translate fullcircle ぬりえん
 
-クリア skyblue
-ペン yellow
-ぬりえん 800 300 100
+clear skyblue
+pen yellow
+fullcircle 800 300 100
 ```
 
 `クリア` はページを塗ります。`ペン` は色を選びます。`ぬりえん` は塗りつぶした円を描きます。
@@ -36,8 +32,8 @@ Crayon にはかんたんな描画命令があります。多くはピクセル�
 | `せん x1 y1 x2 y2` | 直線 |
 | `えん cx cy r` | 円の輪郭 |
 | `ぬりえん cx cy r` | 塗りつぶした円 |
-| `だえん cx cy rx ry` | 楕円の輪郭（バージョン 2 が必要） |
-| `ぬりだえん cx cy rx ry` | 塗りつぶした楕円（バージョン 2 が必要） |
+| `だえん cx cy rx ry` | 楕円の輪郭（API バージョン 2 のプロジェクトが必要） |
+| `ぬりだえん cx cy rx ry` | 塗りつぶした楕円（API バージョン 2 のプロジェクトが必要） |
 | `しかく x y w h` | 四角形の輪郭 |
 | `ぬりしかく x y w h` | 塗りつぶした四角形 |
 | `たかくけい x1 y1 x2 y2 ...` | 閉じた輪郭 |
@@ -51,20 +47,16 @@ Crayon にはかんたんな描画命令があります。多くはピクセル�
 かんたんな家はこうです：
 
 ```crayon
--- version 2
--- translate pen ペン
--- translate fullrectangle ぬりしかく
--- translate fullpolygon ぬりたかくけい
 
-ペン brown
-ぬりしかく 550 600 400 300
-ペン red
-ぬりたかくけい 520 600 750 420 980 600
-ペン black
-ぬりしかく 700 760 100 140
-ペン lightyellow
-ぬりしかく 590 670 80 80
-ぬりしかく 830 670 80 80
+pen brown
+fullrectangle 550 600 400 300
+pen red
+fullpolygon 520 600 750 420 980 600
+pen black
+fullrectangle 700 760 100 140
+pen lightyellow
+fullrectangle 590 670 80 80
+fullrectangle 830 670 80 80
 ```
 
 ## 3. 色
@@ -72,15 +64,11 @@ Crayon にはかんたんな描画命令があります。多くはピクセル�
 `red`、`skyblue`、`lightyellow`、`light goldenrod yellow` などの X11 の色名を使います。単語が複数ある名前は引用符で囲みます。16 進数の色も使えます。`#f00` は赤で、`#FF0000` も同じ赤です。
 
 ```crayon
--- version 2
--- translate pen ペン
--- translate line せん
--- translate fullcircle ぬりえん
 
-ペン "light goldenrod yellow"
-せん 100 100 500 500
-ペン #2a9d8f
-ぬりえん 800 600 120
+pen "light goldenrod yellow"
+line 100 100 500 500
+pen #2a9d8f
+fullcircle 800 600 120
 ```
 
 ## 4. 変数と計算
@@ -88,28 +76,22 @@ Crayon にはかんたんな描画命令があります。多くはピクセル�
 **変数**は値を覚えておき、あとで使えるようにします。これで絵を変えやすくなります。
 
 ```crayon
--- version 2
--- translate pen ペン
--- translate fullcircle ぬりえん
 
 cx = 800
 cy = 600
 r = 120
-ペン orange
-ぬりえん cx cy r
+pen orange
+fullcircle cx cy r
 ```
 
 `+`、`-`、`*`、`/` で計算できます：
 
 ```crayon
--- version 2
--- translate pen ペン
--- translate line せん
 
 x1 = 300
 x2 = x1 + 500
-ペン blue
-せん x1 900 x2 900
+pen blue
+line x1 900 x2 900
 ```
 
 ## 5. 条件で分ける
@@ -117,22 +99,15 @@ x2 = x1 + 500
 `もし` は、何かが正しいときだけいくつかの行を実行します。`そうでなければ` は、それ以外のときに別の行を実行します。`おわり` が `もし` を閉じます。
 
 ```crayon
--- version 2
--- translate if もし
--- translate then ならば
--- translate pen ペン
--- translate drawtext もじをかく
--- translate else そうでなければ
--- translate end おわり
 
 score = 7
-もし score > 5 ならば
-  ペン green
-  もじをかく "よくできました！"
-そうでなければ
-  ペン red
-  もじをかく "もう一度"
-おわり
+if score > 5 then
+  pen green
+  drawtext "よくできました！"
+else
+  pen red
+  drawtext "もう一度"
+end
 ```
 
 ## 6. くりかえす
@@ -140,24 +115,16 @@ score = 7
 `くりかえす` は中の行を、何かが止めるまで繰り返します。`ぬける` でループを抜けます。`おわり` がループを閉じます。
 
 ```crayon
--- version 2
--- translate pen ペン
--- translate loop くりかえす
--- translate fullcircle ぬりえん
--- translate if もし
--- translate then ならば
--- translate break ぬける
--- translate end おわり
 
-ペン blue
+pen blue
 x = 100
-くりかえす
-  ぬりえん x 300 20
+loop
+  fullcircle x 300 20
   x = x + 60
-  もし x > 1000 ならば
-    ぬける
-  おわり
-おわり
+  if x > 1000 then
+    break
+  end
+end
 ```
 
 ## 7. めくってアニメーション
@@ -165,32 +132,20 @@ x = 100
 Crayon はパラパラまんがのようにフレームを表示できます。`アニメオン` で始めます。`めくる` を呼ぶたびに、Crayon は今の絵を見せて次のフレームを待ちます。`アニメオフ` で止まります。
 
 ```crayon
--- version 2
--- translate flipon アニメオン
--- translate loop くりかえす
--- translate clear クリア
--- translate pen ペン
--- translate fullcircle ぬりえん
--- translate if もし
--- translate then ならば
--- translate break ぬける
--- translate end おわり
--- translate flip めくる
--- translate flipoff アニメオフ
 
-アニメオン 30
+flipon 30
 frame = 0
-くりかえす
-  クリア skyblue
-  ペン yellow
-  ぬりえん 200 + frame * 8 300 80
+loop
+  clear skyblue
+  pen yellow
+  fullcircle 200 + frame * 8 300 80
   frame = frame + 1
-  もし frame > 100 ならば
-    ぬける
-  おわり
-  めくる
-おわり
-アニメオフ
+  if frame > 100 then
+    break
+  end
+  flip
+end
+flipoff
 ```
 
 `アニメオン` のあとの数字はフレームレートです。1 秒に 30 フレームです。
@@ -202,95 +157,81 @@ frame = 0
 では全部を組み合わせましょう。このプログラムは家と太陽と 3 人を描きます。太陽は空を進み、人たちは手を振ります。
 
 ```crayon
--- version 2
--- translate flipon アニメオン
--- translate loop くりかえす
--- translate clear クリア
--- translate pen ペン
--- translate fullcircle ぬりえん
--- translate line せん
--- translate fullrectangle ぬりしかく
--- translate fullpolygon ぬりたかくけい
--- translate if もし
--- translate then ならば
--- translate else そうでなければ
--- translate end おわり
--- translate flip めくる
 
-アニメオン 30
+flipon 30
 frame = 0
 sunx = 250
 
-くりかえす
-  クリア skyblue
+loop
+  clear skyblue
 
   -- 太陽と光
-  ペン yellow
-  ぬりえん sunx 240 90
-  せん sunx - 140 240 sunx - 100 240
-  せん sunx + 100 240 sunx + 140 240
-  せん sunx 100 sunx 140
-  せん sunx 340 sunx 380
-  せん sunx - 100 140 sunx - 70 170
-  せん sunx + 100 140 sunx + 70 170
-  せん sunx - 100 340 sunx - 70 310
-  せん sunx + 100 340 sunx + 70 310
+  pen yellow
+  fullcircle sunx 240 90
+  line sunx - 140 240 sunx - 100 240
+  line sunx + 100 240 sunx + 140 240
+  line sunx 100 sunx 140
+  line sunx 340 sunx 380
+  line sunx - 100 140 sunx - 70 170
+  line sunx + 100 140 sunx + 70 170
+  line sunx - 100 340 sunx - 70 310
+  line sunx + 100 340 sunx + 70 310
 
   -- 地面
-  ペン green
-  ぬりしかく 0 900 1600 300
+  pen green
+  fullrectangle 0 900 1600 300
 
   -- 家
-  ペン brown
-  ぬりしかく 550 600 400 300
-  ペン red
-  ぬりたかくけい 520 600 750 420 980 600
-  ペン black
-  ぬりしかく 700 760 100 140
-  ペン lightyellow
-  ぬりしかく 590 670 80 80
-  ぬりしかく 830 670 80 80
+  pen brown
+  fullrectangle 550 600 400 300
+  pen red
+  fullpolygon 520 600 750 420 980 600
+  pen black
+  fullrectangle 700 760 100 140
+  pen lightyellow
+  fullrectangle 590 670 80 80
+  fullrectangle 830 670 80 80
 
   -- 人たち
   wave = frame % 20
 
-  ペン black
-  ぬりえん 1120 760 35
-  せん 1120 795 1120 910
-  せん 1120 910 1090 990
-  せん 1120 910 1150 990
+  pen black
+  fullcircle 1120 760 35
+  line 1120 795 1120 910
+  line 1120 910 1090 990
+  line 1120 910 1150 990
 
-  ぬりえん 1320 740 35
-  せん 1320 775 1320 900
-  せん 1320 900 1290 980
-  せん 1320 900 1350 980
+  fullcircle 1320 740 35
+  line 1320 775 1320 900
+  line 1320 900 1290 980
+  line 1320 900 1350 980
 
-  ぬりえん 1220 850 25
-  せん 1220 875 1220 960
-  せん 1220 960 1200 1010
-  せん 1220 960 1240 1010
+  fullcircle 1220 850 25
+  line 1220 875 1220 960
+  line 1220 960 1200 1010
+  line 1220 960 1240 1010
 
   -- 振る腕
-  もし wave < 10 ならば
-    せん 1120 830 1070 780
-    せん 1120 830 1170 830
-    せん 1320 810 1270 760
-    せん 1320 810 1370 810
-    せん 1220 900 1190 860
-    せん 1220 900 1250 870
-  そうでなければ
-    せん 1120 830 1070 830
-    せん 1120 830 1170 780
-    せん 1320 810 1270 810
-    せん 1320 810 1370 760
-    せん 1220 900 1190 870
-    せん 1220 900 1250 860
-  おわり
+  if wave < 10 then
+    line 1120 830 1070 780
+    line 1120 830 1170 830
+    line 1320 810 1270 760
+    line 1320 810 1370 810
+    line 1220 900 1190 860
+    line 1220 900 1250 870
+  else
+    line 1120 830 1070 830
+    line 1120 830 1170 780
+    line 1320 810 1270 810
+    line 1320 810 1370 760
+    line 1220 900 1190 870
+    line 1220 900 1250 860
+  end
 
   frame = frame + 1
   sunx = 250 + (frame * 6) % 1100
-  めくる
-おわり
+  flip
+end
 ```
 
 太陽が動くのは、`sunx` がフレームごとに変わるからです。腕が動くのは、`wave` が 2 つの形の間で入れ替わるからです。`くりかえす` が新しいフレームを描き続け、`めくる` がそれを表示します。
@@ -300,28 +241,25 @@ sunx = 250
 `もじをかく` はカーソルの位置に文字を書き、次の行へ進みます：
 
 ```crayon
--- version 2
--- translate pen ペン
--- translate drawtext もじをかく
 
-ペン black
-もじをかく "こんにちは！"
-もじをかく "Crayon は文字も書けます。"
+pen black
+drawtext "こんにちは！"
+drawtext "Crayon は文字も書けます。"
 ```
 
 文字のスタイルは `ふとじ`、`しゃたい`、`かせん`、`ほそい`、`とくふと`、`ちぢみ`、`ひろがり` などの言葉です。
 
 ```crayon
--- version 2
--- translate drawtext もじをかく
 
-もじをかく "大ニュース" ふとじ
-もじをかく "小さなメモ" しゃたい
+drawtext "大ニュース" bold
+drawtext "小さなメモ" italic
 ```
 
 色つきの絵文字も使え、絵文字は自分の色を保ちます：`もじをかく "Hi 😀🇨🇦1️⃣"`。絵文字の家族、旗、キーキャップ、肌の色は 1 つの形として描かれます。
 
 中国語、日本語、韓国語も使えます：`もじをかく "你好 こんにちは 안녕하세요"`。漢字は中国語のフォント、かなは日本語のフォント、ハングルは韓国語のフォントを使います。
+
+プロジェクトでは画像も表示できます。`drawimage "assets/picture.png" 100 100 320 240` はローカルの画像を、クレヨンの線と同じ順番で絵に押し出します。画像は絵と同じように紙の上に載り、ファイルがないか壊れているときは、プログラムを止める代わりに赤い X の付いた黒い箱を表示します。画像は API バージョン 2 のプロジェクトで使えます。単体のスクリプトはバージョン 1 のままです。
 
 ## 10. うまくいかないとき
 
@@ -342,5 +280,8 @@ sunx = 250
 ## 11. 次に進む
 
 色や家の大きさ、太陽の速さを変えてみましょう。人や星や雲を増やしてもいいです。慣れたら、完全な Lua 言語が使える `.lua` スクリプトも書けます。
+
+ほとんどのスクリプトは**単体のスクリプト**です。`.crayon` または `.lua` ファイルが 1 つだけで動きます。単体のスクリプトは常に API バージョン 1 と英語の命令名・キーワード名を使います。**プロジェクト**は、スクリプト、画像、マニフェストをまとめた `.crapp` ファイルです。マニフェストの `api_version` フィールドがプロジェクトの API バージョン（1 または 2）を選び、`[localization.language]` を通して命令とキーワードに翻訳した名前を付けられます。**詳細**タブには API バージョンとロケールが表示されます。アプリが別の言語のときに作った新しいプロジェクトには、対応する翻訳語彙が入っています。
+
 
 **絵を描くのを楽しんでください！**

@@ -11,6 +11,7 @@ DRAWING
   blot(x,y[,color])    one faint stamp (build your own strokes)
   plot(x,y[,color])    alias for dot
   floodfill(x,y[,color])
+  drawimage("a.png", x, y[, w[, h]])   local project image (API v2)
   clear([color])
 
 PEN
@@ -105,7 +106,7 @@ SETTINGS  (persistent, per script)
   setting()             list keys
   setting(key)          get value (nil if missing)
   setting(key, value)   set; nil removes
-  language()            UI language code ("en", "fr", ...)  -- version 2
+  language()            UI language code ("en", "fr", ...)  API version 2
   values: true/false, finite numbers, strings, tables
   file: ~/.crayon/settings/HASH.toml
 
@@ -164,6 +165,8 @@ pub fn help_topic_text(topic: &str) -> Option<&'static str> {
         "blot" => "blot(x, y[, color])\n  One faint brush stamp. line(), circle(), arc() and ellipse() are built\n  from sequences of these; call it repeatedly to build your own strokes.",
         "colors" => "Colors\n  Any X11 name (red, skyblue, light goldenrod yellow, gray42, ...)\n  or hex (#f00, #FF0000). The table is assets/x11-colors.txt;\n  set CRAYON_COLORS=/path/to/file to override it.\n  Unknown names and bad hex raise an error.",
         "reset" => "canvas.reset(w, h)\n  Resize all pages to w×h and clear. Each dimension must be\n  1..4096. The canvas is scaled to the window.",
+        "drawimage" => "drawimage(path, x, y[, w[, h]])\n  Draw a local image from the .crapp project. Paths are relative to the\n  entry file or the project root. The image is stamped over the paper in\n  source order. Width or height may be nil to preserve the aspect ratio.\n  Requires API version 2 and a hosted project.",
+        "image" => "image — local project images (Lua only, API version 2)\n\n  local img = image.load(\"assets/a.png\")\n  image.status(img)      -- loading / ready / error\n  image.size(img)        -- natural width, height\n  image.draw(img, x, y, { w = 320, h = 240 })\n  image.draw_rect(img, x, y, w, h)\n  image.draw_part(img, x, y, sx, sy, sw, sh[, dw[, dh]])\n  image.unload(img)\n  image.clear_cache()\n\n  drawimage is the flat .crayon equivalent. Images decode in the background;\n  a not-ready draw is transparent. Missing or corrupt files draw a black box\n  with a red X. Formats: PNG, JPEG, GIF, BMP, WebP.",
         "savepng" => "savepng(\"out.png\")\n  Save the current page to a PNG. Paper texture is not\n  included — just the crayon layer on white.",
         "cursor" => "cursor(name)\n  Set the mouse pointer style on the drawing side. Names:\n  default, pointer, text, crosshair, move, wait, progress, help,\n  notallowed, grab, grabbing, ewresize, nsresize, neswresize,\n  nwseresize, colresize, rowresize, allresize, none.\n  cursor() restores default; none hides the pointer.\n  Requires API version 2.",
         "flipon" => "flipon([fps])\n  Enable double-buffering. All draw calls target a back buffer\n  that isn't displayed until flip() is called. Pacing is bypassed:\n  the frame is drawn as fast as possible.\n  Default frame rate is 24 fps; pass a number to override:\n    flipon(60)",
@@ -171,6 +174,9 @@ pub fn help_topic_text(topic: &str) -> Option<&'static str> {
         "flipoff" => "flipoff()\n  Exit flipbook mode. The last presented frame becomes the working\n  canvas, and normal single-buffered drawing resumes.",
         "fps" => "fps(n)\n  Set the flipbook frame rate to n (1..240). Affects the current\n  session and any subsequent flipon() that doesn't override it.\n  To set the rate at startup, prefer flipon(n).",
         "flipbook" => "flipbook — double-buffered frame-by-frame drawing\n\n  flipon()       start at the current fps (default 24)\n  flipon(60)     ...or pick a frame rate now\n  flip()          present frame; waits for next deadline to resume\n  flipoff()      exit\n\n  A script is stopped with an error after 2 seconds without a yield,\n  so an animation loop must call flip().\n\n  Example:\n    flipon(30)\n    for i=1,60 do\n      circle(400, 300, i*5)\n      flip()\n    end\n    flipoff()",
+        "time" => "time()\n  Seconds of active runtime since this run started. The clock stops while\n  the window is unfocused (unless background windows are enabled) and while\n  the script is paused, so it never jumps after a pause.\n  Requires API version 2.",
+        "wait" => "wait(seconds)\n  Pause the running script for that many seconds of active time. The window\n  keeps drawing and the event loop keeps running; the script resumes at a\n  frame boundary. wait(0) yields one loop pass. Only the running script may\n  wait: menu and timer callbacks cannot.\n  Example:\n    circle(400, 300, 50)\n    wait(0.5)\n    circle(400, 300, 80)\n  Requires API version 2.",
+        "timers" => "timers — scheduled callbacks (Lua only, API version 2)\n\n  local id = timers.after(2, function() clear() end)\n  local tick = timers.every(0.5, function() ... end, { count = 10 })\n  timers.pause(id) / timers.resume(id)\n  timers.remaining(id)   -- seconds left, or nil\n  timers.cancel(id)\n  timers.clear()\n\n  Every timer callback runs between frames on the main Lua state, like a\n  menu callback: it may draw and change timers, but it cannot wait().\n  Delays count active time, so a paused project does not fire late\n  callbacks in a burst. every() options: immediate (bool), count (integer).",
         "text" => "text — embedded Noto Sans Mono + SC/JP/KR CJK + Color Emoji\n\n  drawtext(str[, attributes[, color]])\n    Terminal-style print: draws at the text cursor and moves to the next\n    line. Defaults to the active pen color.\n  text.print / println / draw / at / newline / pos / attributes\n  text.reset / measure\n  attributes: { size, weight, width, italic, underline, line_height,\n                letter_spacing, color }\n  styles: bold italic thin light medium semibold heavy black\n          condensed expanded underline\n  CJK fallback: Han uses SC, kana uses JP, Hangul uses KR.\n  weight applies to CJK; width does not.\n  Emoji use their own colors; color applies to mono text and underlines.\n  Sequences such as 😀, 👨‍👩‍👧‍👦, 🇨🇦, and 1️⃣ are shaped as one unit.\n  © stays text; add U+FE0F (©️) for color presentation.\n  .crayon scripts use the flat drawtext command; text.* is Lua-only.\n  Note: `black` is a style keyword, so use #000000 for the color when the\n  second drawtext argument is ambiguous.",
         "drawtext" => "drawtext(text[, attributes[, color]])\n  Prints terminal-style at the current text cursor, then advances to the\n  next line. Color defaults to the active pen color; emoji keep their own\n  palette.\n  .crayon examples:\n    drawtext Hello\n    drawtext \"Game Over\" bold red\n    drawtext \"Subtitle\" #00ffaa\n    drawtext \"Bold italic\" \"bold italic\"\n    drawtext \"Hi 😀🇨🇦\"\n    drawtext \"你好 こんにちは 안녕하세요\"\n  In Lua, attributes may also be a table; see help(\"text\").",
         "menu" => "menu — native menu bar (Lua only)\n\n  local tools = menu.add(\"Tools\")\n  menu.item(tools, \"Red ink\", { on_click = function() pen(\"red\") end })\n  menu.separator(tools)\n  local grid = false\n  local grid_item\n  grid_item = menu.item(tools, \"Show grid\", {\n    checked = grid,\n    on_click = function()\n      grid = not grid\n      menu.set_checked(grid_item, grid)\n    end,\n  })\n\n  menu.add(title[, items])          top-level menu -> handle\n  menu.submenu(parent, title[, items])  nested menu -> handle\n  menu.item(parent, label, opts?)   entry -> handle\n  menu.separator(parent)            divider -> handle\n  menu.remove(handle)               remove an entry (and its children)\n  menu.clear()                      remove every script menu\n  menu.set_enabled / set_checked / set_label\n\n  opts: on_click, enabled (default true), checked (makes a check item),\n        accelerator/shortcut (\"Ctrl+S\", \"Shift+Alt+K\", \"CmdOrCtrl+Q\").\n  items: an array of labels, \"-\" separators, and option tables.\n\n  Callbacks run between frames, so they can draw and change menus.\n  canvas.reset() clears script menus. .crayon deliberately has no objects,\n  so the menu API is available only from Lua.",
@@ -188,8 +194,9 @@ pub fn help_topic_text(topic: &str) -> Option<&'static str> {
 /// The editor's `help`: the flat `.crayon` API only.
 ///
 /// The editor authors only `.crayon`, so table-style Lua APIs (`text.*`,
-/// `music.*`, `sound.*`, `menu.*`, `canvas.*`, `window.*`, `screen.*`,
-/// `mouse()`) are omitted rather than advertising commands it cannot run.
+/// `music.*`, `sound.*`, `menu.*`, `timers.*`, `canvas.*`, `window.*`,
+/// `screen.*`, `mouse()`) are omitted rather than advertising commands it
+/// cannot run.
 pub const CRAYON_HELP_TEXT: &str = r##"
 Crayon help — the flat .crayon API
 
@@ -208,6 +215,7 @@ DRAWING
   fullarc(cx,cy,r,a0,a1[,color])           solid pie slice
   fullpolygon(x1,y1, x2,y2, ...[,color])   solid polygon
   floodfill(x,y[,color]) fill matching area (pen color by default)
+  drawimage "a.png" x y [w h]   draw a project image; nil keeps aspect
   clear([color])         wipe the page, optionally tinted
 
 PEN
@@ -225,10 +233,14 @@ TEXT
 FLIPBOOK
   flipon([fps])   flip()   flipoff()   fps(n)
 
+TIME
+  time()            active seconds since this run started
+  wait(seconds)     pause the script for active seconds
+
 AUDIO
   playmusic("song.mid")   playsound("pop.wav")
   playnote(C4[, seconds[, volume[, attack, release]]])
-                          attack/release are fade times in seconds (-- version 2)
+                          attack/release are fade times in seconds (API version 2)
 
 INPUT
   key(name)   keydown(name)   keyup(name)
@@ -240,18 +252,18 @@ OUTPUT & SETTINGS
   print(value)            write a line to the terminal (not shown in the window)
   savepng("out.png")
   setting()   setting(key)   setting(key, value)
-  language()             UI language code ("en", "fr", ...)  -- version 2
+  language()             UI language code ("en", "fr", ...)  API version 2
 
 HELP
   help          this list
   help("line")  details on one command
 
 Only the flat API is available here. Table APIs (text.*, music.*, sound.*,
-canvas.*, menu.*, window.*, screen.*, mouse()) are Lua-only.
+canvas.*, menu.*, timers.*, window.*, screen.*, mouse()) are Lua-only.
 "##;
 
 /// Localized flat `.crayon` reference, falling back to English, with an
-/// appendix listing per-script custom `-- translate` spellings.
+/// appendix listing the manifest's custom vocabulary aliases.
 pub fn crayon_help_text_for(locale: &crate::i18n::LocaleData) -> String {
     let mut text = locale
         .help_flat
@@ -325,7 +337,9 @@ mod tests {
         assert!(
             crayon_help_text_for(&crate::i18n::LocaleData::english()).contains("flat .crayon API")
         );
-        for lua_topic in ["menu", "music", "sound", "window", "reset", "text"] {
+        for lua_topic in [
+            "menu", "music", "sound", "window", "reset", "text", "timers",
+        ] {
             assert!(
                 crayon_help_topic_text(lua_topic).is_none(),
                 "{lua_topic} should be hidden from editor help"
@@ -342,8 +356,11 @@ mod tests {
             "polygon",
             "fullpolygon",
             "drawtext",
+            "drawimage",
             "setting",
             "cursor",
+            "time",
+            "wait",
         ] {
             assert!(
                 crayon_help_topic_text(flat_topic).is_some(),

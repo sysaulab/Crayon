@@ -46,10 +46,10 @@ entry = "main.crayon"
 icon = "assets/icon.png"
 ```
 
-- `api_version` selects the script API version and must be `1` or `2`
-  (`1` is the default for older manifests). It is the only place the API
-  version is declared for project scripts; the `-- version` directive in
-  `.crayon`/`.lua` files is deprecated and ignored inside a project.
+- `api_version` selects the script API version and must be `1` or `2`. It is
+  required: a manifest without it is rejected. New projects written by Crayon
+  use `2`. It is the only place an API version can be declared; loose scripts
+  are permanently version 1.
 - `[app]` and `[app.meta]` are required. `id`, `name`, `version`,
   `description`, `created`, `modified`, and `entry` are required.
 - `version` is semver.
@@ -79,13 +79,17 @@ locale = "fr"
 say = "dis"
 ```
 
-- `locale` is a single BCP 47 language tag. The translation table is then
-  created from that language's defaults, so there is no need to list several.
+- `locale` is optional free-form metadata, conventionally a language tag. It
+  does not create aliases and does not affect transpilation.
+- Aliases come only from `[localization.language]`, which maps canonical word
+  -> localized word. The table lists each alias explicitly; no defaults are
+  generated from `locale`.
 - Canonical identifiers come from the host's Crayon vocabulary. Unknown
   identifiers are retained with a warning.
 - Aliases must be valid NFC Crayon identifiers and may not collide with a
   canonical identifier or another alias in the same locale.
-- The editor presents this as a single field; TOML is never shown or typed.
+- Details exposes only the optional `locale` field; the alias table has no
+  editor. TOML is never shown or typed.
 
 This table does not translate app strings or metadata, and it does not define
 a runtime translation function.
@@ -123,9 +127,11 @@ has two surfaces sharing one model:
   keeps its own caret, scroll, and undo history. It does not show any other
   per-file metadata.
 - **Details** is the only place manifest fields are edited. Select
-  it from the panel's Details tab: text fields for identity, tags/authors,
-  entry/icon pickers, read-only API version and timestamps, and the
-  localization default/supported language fields. TOML is never shown or typed.
+  it from the panel's Details tab: text fields for identity, license,
+  tags/authors, an editable API version selector (`1` or `2`), entry/icon
+  pickers, and one optional `locale` metadata field. There is no alias table
+  here, and creation/modification timestamps are not shown. TOML is never
+  shown or typed.
 
 New Project creates `~/Documents/Crayon/untitled.crapp` (then
 `untitled-2.crapp`, …) with a `main.crayon` starter and opens the editor.
@@ -135,6 +141,10 @@ entry is blocked until the reference is cleared.
 ESC runs the manifest `entry` on the drawing front. Entries are materialized
 into a private run cache (`app_data_dir()/run/<hash>/`), so relative assets,
 `dofile`, and `require` work. `setting()` is keyed by the `.crapp` path.
+Images are ordinary entries: the API version 2 image API reads PNG, JPEG, GIF,
+BMP, and WebP files from the run cache, resolving relative paths against the
+entry folder first and then the project root. Image paths may not escape the
+run cache; loose scripts do not get the image API.
 
 ## Bundled project source directories
 
@@ -156,11 +166,14 @@ Build a container from a source directory with:
 crayon --pack-crapp examples/crapp/hello hello.crapp
 ```
 
-## Legacy import
+## Converting a Crayon entry to Lua
 
-`.cram` is import-only; see [CRAM.md](CRAM.md). Importing converts the archive
-to a `.crapp`, writes it into `Documents/Crayon`, and runs it.
-
+**File > Convert to Lua** transpiles the manifest entry with the project's
+`api_version` and `[localization.language]` aliases. The result is written
+beside the entry as `<stem>.lua` (or `<stem>-2.lua`, `<stem>-3.lua`, … if that
+name is taken), the manifest's `entry` points at it, and the old Crayon entry is
+removed. The command is available only for writable projects whose entry is a
+Crayon-mode script, and it saves the container afterward.
 
 ## Inspecting a file
 

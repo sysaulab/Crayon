@@ -1,4 +1,3 @@
--- version 1
 -- =========================================================================
 -- PREMIUM PONG
 -- A single-file, asset-free Pong for the Crayon Lua runtime.

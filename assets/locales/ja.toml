@@ -69,6 +69,10 @@ help = "ヘルプ"
 print = "ひょうじ"
 language = "げんご"
 cursor = "カーソル"
+drawimage = "えをかく"
+
+time = "じかん"
+wait = "まつ"
 
 [values.keys]
 "スペース" = "space"
@@ -130,9 +134,8 @@ new_crayon = "新規 Crayon"
 new_lua = "新規 Lua"
 new_crapp = "新規プロジェクト…"
 open = "開く…"
-import_cram = "Cram を読み込む…"
+convert_to_lua = "Lua に変換"
 import_files = "ファイルを読み込む…"
-export_cram = "Cram に書き出す…"
 save = "保存"
 save_as = "別名で保存…"
 share = "共有…"
@@ -257,10 +260,6 @@ delete_title = "スクリプトを削除"
 delete_text = "「{name}」と関連ファイルを削除しますか？この操作は取り消せません。"
 delete_unsaved_text = "「{name}」と関連ファイルを削除しますか？保存されていない変更は失われます。この操作は取り消せません。"
 share_save_text = "共有する前に {name} の変更を保存しますか？"
-export_cram_title = "Cram として書き出す"
-import_cram_title = "Cram プロジェクトを読み込む"
-filter_cram = "Cram プロジェクト"
-export_save_text = "書き出す前に {name} の変更を保存しますか？"
 filter_crapp = "Crayon アプリケーション"
 
 [app.file]
@@ -285,33 +284,6 @@ assets_warning = "関連ファイルの一部を削除できませんでした: 
 [app.share]
 not_user = "Crayon フォルダの書き込み可能なスクリプトだけを共有できます。"
 failed = "スクリプトを共有できませんでした: {detail}"
-
-[app.cram]
-io = "Cram ファイルを読み書きできませんでした: {detail}"
-not_zip = "そのファイルは有効な Cram プロジェクトではありません: {detail}"
-invalid_name = "Cram プロジェクトに安全でないファイル名があります: 「{name}」。"
-duplicate = "Cram プロジェクトに「{name}」というファイルが 2 つあります。"
-too_many = "Cram プロジェクトのファイルが多すぎます。"
-too_large = "Cram プロジェクトが大きすぎます。"
-unsupported_compression = "「{name}」は対応していない圧縮方式を使っています。"
-symlink = "Cram プロジェクトに許可されないリンクがあります: 「{name}」。"
-comment_too_large = "Cram の説明が長すぎます。"
-no_entry = "Cram プロジェクトにスクリプトがありません。"
-ambiguous_entry = "Cram プロジェクトにメインスクリプトの候補が複数あります。"
-asset_outside = "「{name}」はメインスクリプト名「{stem}」で始まっていません。"
-export_not_user = "Crayon フォルダの書き込み可能なスクリプトだけを書き出せます。"
-export_failed = "Cram プロジェクトを書き出せませんでした: {detail}"
-import_failed = "Cram プロジェクトを読み込めませんでした: {detail}"
-destination_source = "Cram ファイルは、それが書き出したスクリプトを置き換えられません。"
-collision_title = "すでにあるファイル"
-collision_text = "これらのファイルは Crayon フォルダにすでにあります:\n\n{names}\n\nはい: 置き換えます。\nいいえ: 両方残します（読み込んだプロジェクトの名前を変えます）。\nキャンセル: 何もしません。"
-collision_open = "これらのファイルの一部は別のウインドウで開いているため置き換えられません:\n\n{names}\n\n両方残す（読み込んだプロジェクトの名前を変える）か、キャンセルしてください。"
-rewrite_title = "参照を更新しますか？"
-rewrite_text = "衝突を避けるため、読み込んだプロジェクトの名前を変えました。スクリプトが参照するファイル名を更新しますか？"
-imported = "{name} を読み込みました。"
-imported_renamed = "{name} を {new_name} として読み込みました。"
-exported = "{name} を書き出しました（{count} ファイル）。"
-more = "… ほか {count} 件"
 
 [app.warnings]
 read_failed = "スクリプト「{path}」を読めませんでした: {detail}"
@@ -385,7 +357,6 @@ delete_message = "「{path}」を削除しますか？"
 clear_reference = "参照を消して削除"
 status_unreferenced = "参照されていないファイル {count} 個"
 locale = "ロケール"
-import_description = "{name}.cram から読み込みました。"
 details_hint = "Tab 移動 · Enter 編集 · Esc プロジェクトを実行"
 read_only_hint = "この同梱プロジェクトは読み取り専用です。編集を押すとコピーを作ります。"
 read_failed = "「{path}」を読めませんでした: {detail}"
@@ -406,15 +377,6 @@ clear_reference_message = "「{path}」はアプリケーションが使って�
 "locale.duplicate" = "言語「{origin}」が語「{word}」を繰り返しています"
 "locale.collision" = "言語「{origin}」が語「{word}」を再利用しています"
 "locale.value_collision" = "言語「{origin}」が予約語「{word}」を引数の値に使っています"
-"transpile.malformed_version" = "バージョン指示が無効です（形式: -- version 1）"
-"transpile.unknown_version" = "対応していない API バージョン「{version}」; 対応: {supported}"
-"transpile.malformed_translate" = "翻訳指示が無効です（形式: -- translate fullcircle ぬりえん）"
-"transpile.unknown_translate" = "翻訳指示に不明な語「{word}」があります。「{suggestion}」のことですか？"
-"transpile.unknown_translate_word" = "翻訳指示に不明な語「{word}」があります"
-"transpile.bad_translate_word" = "翻訳指示の独自語「{word}」が無効です"
-"transpile.translate_duplicate" = "「{canonical}」の翻訳はすでに定義されています"
-"transpile.translate_collision" = "「{word}」はこのスクリプトの「{other}」がすでに使っています"
-"transpile.locale_removed" = "-- locale は削除されました。-- version 1 と -- translate 行を使ってください"
 "transpile.unknown_version_command" = "「{word}」は API バージョン {version} では使えません"
 "transpile.english_keyword" = "ここでは英語のキーワード「{word}」は使えません。「{suggestion}」を使ってください"
 "transpile.english_command" = "ここでは英語のコマンド「{word}」は使えません。「{suggestion}」を使ってください"
@@ -435,6 +397,16 @@ clear_reference_message = "「{path}」はアプリケーションが使って�
 "api.option.number" = "オプション「{key}」は数値でなければなりません（{got} でした）"
 "api.option.bool" = "オプション「{key}」は真偽値でなければなりません（{got} でした）"
 "api.option.string" = "オプション「{key}」は文字列でなければなりません（{got} でした）"
+"api.wait.seconds" = "秒は 0 から {limit} までの有限の数でなければなりません（受信: {n}）"
+"api.wait.context" = "wait() は実行中のスクリプト内でのみ使えます。メニューやタイマーのコールバックでは使えません"
+"api.timer.delay" = "遅延は 0 から {limit} 秒までの有限の数でなければなりません（受信: {n}）"
+"api.timer.interval" = "間隔は 0 より大きく {limit} 秒以下の有限の数でなければなりません（受信: {n}）"
+"api.timer.callback" = "コールバックは関数でなければなりません（受信: {got}）"
+"api.timer.options" = "オプションはテーブルでなければなりません（受信: {got}）"
+"api.timer.count" = "オプション 'count' は 1 以上の整数でなければなりません（受信: {n}）"
+"api.timer.unknown_option" = "オプション '{key}' は使えません（immediate または count を使ってください）"
+"api.timer.id" = "id は timers.after または timers.every が返す整数でなければなりません（受信: {got}）"
+"api.timer.limit" = "タイマーが多すぎます（上限 {limit}）"
 "api.arg.number_missing" = "引数 {pos}（{name}）がありません（数値が必要）"
 "api.arg.number" = "引数 {pos}（{name}）は数値でなければなりません（{got} でした）"
 "api.arg.whole_missing" = "引数 {pos}（{name}）がありません（整数が必要）"
@@ -539,7 +511,7 @@ Crayon ヘルプ — .crayon の平面 API
 サウンド
   おんがくをならす("うた.mid")   おとをならす("pop.wav")
   おとをだす(C4[, びょう[, おんりょう[, attack, release]]])
-                          attack/release は秒単位のエンベロープ時間（-- version 2）
+                          attack/release は秒単位のエンベロープ時間（API version 2）
 
 入力
   キー(なまえ)   キーおしこみ(なまえ)   キーはなす(なまえ)
@@ -552,7 +524,7 @@ Crayon ヘルプ — .crayon の平面 API
   ひょうじ(あたい)       1 行を出力
   ほぞん("しゅつりょく.png")
   せってい()   せってい(キー)   せってい(キー, あたい)
-  げんご()                 UI 言語コード（"ja"）  -- version 2
+  げんご()                 UI 言語コード（"ja"）  API version 2
 
 ヘルプ
   ヘルプ                   この一覧

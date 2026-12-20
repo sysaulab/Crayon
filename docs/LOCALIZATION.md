@@ -4,60 +4,48 @@ Crayon has two independent language choices:
 
 - the **app UI language** for menus, Settings, dialogs, editor chrome, and
   startup messages;
-- the **script language** for a `.crayon` file, selected by a header comment.
+- the **script language** for a `.crapp` project, declared in its manifest.
 
-`.lua` scripts are always English-only. Localized `.crayon` scripts are
-transpiled to the canonical English API, so Lua itself never sees localized
-globals.
+Loose `.crayon` scripts are permanently API version 1 and English-only.
+`.lua` scripts are always English-only for code words. Localized `.crayon`
+scripts are transpiled to the canonical English API, so Lua itself never sees
+localized globals.
 
-## Script header
+## Project vocabulary
 
-A `.crayon` file may begin with a leading comment block that declares its API
-version and custom vocabulary:
+Script vocabulary comes only from the project manifest.
 
-```crayon
--- version 2
--- translate if si
--- translate fullcircle cercleplein
+```toml
+api_version = 2
+
+[localization]
+locale = "fr"
+
+[localization.language]
+if = "si"
+fullcircle = "cercleplein"
 ```
 
-- `-- version <n>` selects the frozen API surface. Versions 1 and 2 are
-  supported; no version means version 1. Version 2 adds the `language()` and
-  `cursor()` calls and the `ellipse`/`fullellipse` commands (with
-  `oval`/`fulloval` English aliases); in version 1 those names are not reserved
-  and can be ordinary variables. Unknown versions are compile errors.
-- `-- translate <canonical> <word>` gives a keyword, primary command, or
-  argument-value word a single-token custom spelling. Custom words are NFC,
-  lowercase, and free of whitespace and punctuation; they are reserved and
-  cannot be variable names. Once a concept is translated, its English canonical
-  name is rejected with an error that names the custom word; untranslated
-  concepts stay English.
-- `-- locale <code>` has been removed. A `.crayon` header containing it is a
-  migration error: replace it with `-- version 1` and the equivalent
-  `-- translate` lines. The built-in locale files remain the app's UI
-  translations and the source the editor uses to generate a translate block for
-  a new document.
-- `.lua` scripts recognize only `-- version`; `-- translate` and `-- locale`
-  are ordinary comments. `.lua` keeps the real globals, wrapped in a
-  version-aware proxy that reports removed API names and withholds version-gated
-  calls (such as `language()` before version 2). `.lua` is always English-only
-  for localized code words.
+- `api_version` selects the frozen API surface. Version 2 adds the
+  `language()` and `cursor()` calls, the `ellipse`/`fullellipse` commands (with
+  `oval`/`fulloval` English aliases), the `attack`/`release` note envelopes, the
+  image API, `time()` and `wait()`, and the Lua-only `timers.*` namespace; in
+  version 1 those names are not reserved and can be ordinary variables.
+- `[localization.language]` maps canonical words to aliases. Aliases are NFC,
+  valid Crayon identifiers, and free of whitespace and punctuation; they are
+  reserved and cannot be variable names. Once a concept is translated, its
+  English canonical name is rejected with an error that names the alias;
+  untranslated concepts stay English.
+- `locale` is free-form metadata. The built-in locale files are the app UI
+  translations and the source the editor uses to suggest aliases.
+- `.lua` scripts keep the real globals, wrapped in a version-aware proxy that
+  reports removed API names and withholds version-gated calls (such as
+  `language()` or `image` before version 2). They use the manifest API version
+  but remain English-only for code words.
 
-The header may contain other comments and blank lines and ends at the first
-code line. The directives are comments, so source and Lua line numbers stay
-aligned. New Crayon documents and the localized tutorials are created with
-`-- version 2` plus the **complete** vocabulary block for the app language, so
-every localized word is available immediately. Manual and API snippets remain
-compact and include only the words they use.
-
-A canonical value may have several custom spellings. Portuguese, for example,
-uses different key and mouse words for `left`/`right`; both
-`-- translate left esquerda` and `-- translate left esquerdo` are accepted and
-both map to `left`.
-
-No translation lines means English. The app UI language is independent: a
-French UI creates a French starter/translate block, but opening an English
-script does not change it.
+New projects are created with API version 2 and a localized starter plus the
+complete matching alias table. Manual and API snippets remain compact and
+include only the words they use.
 
 ## Native identifiers
 
@@ -76,8 +64,8 @@ compile errors show the author's spelling again (paths and dotted names are not
 rewritten). `--crayon-to-lua` output necessarily contains the generated names,
 because it is the Lua that actually runs; the exported file is prefixed with a
 comment map from each original name to its generated name for whole-word
-search-and-replace. The map is export-only: runtime chunks stay header-free so
-their error lines match the `.crayon` source. `.lua` scripts are unaffected.
+search-and-replace. The map is export-only: runtime chunks stay bare so their
+error lines match the `.crayon` source. `.lua` scripts are unaffected.
 
 ## Built-in manual and reference
 
@@ -214,8 +202,8 @@ Rules:
 - App/error/help strings may be omitted; missing strings fall back to English.
 - Translated templates use `{name}` placeholders; a translation's placeholders
   should match the English template.
-- A non-English locale without a starter gets a directive-only starter rather
-  than English code.
+- A non-English locale without a starter gets a comment-only starter (the
+  localized empty hint) rather than English code.
 - Colors, note names, cursor names, table API member names, and option keys are
   not localized and remain canonical English.
 - The editor's Insert menu categories and color-window labels live in

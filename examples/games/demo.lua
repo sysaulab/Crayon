@@ -1,4 +1,3 @@
--- version 1
 -- CRAYON-90: Wax Crayons on Paper Demoscene
 -- Built around a crisp white paper canvas with layered crayon strokes,
 -- stippled depth, 3D nested polyhedra, procedural chiptune audio,

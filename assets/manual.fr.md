@@ -15,14 +15,10 @@ Un programme, c'est comme une recette. Chaque ligne dit à Crayon de faire une c
 Essaie ceci dans l'éditeur, puis appuie sur ÉCHAP :
 
 ```crayon
--- version 1
--- translate clear effacer
--- translate fullcircle cercleplein
--- translate pen crayon
 
-effacer skyblue
-crayon yellow
-cercleplein 800 300 100
+clear skyblue
+pen yellow
+fullcircle 800 300 100
 ```
 
 `effacer` remplit la page. `crayon` choisit une couleur. `cercleplein` dessine un cercle plein.
@@ -36,8 +32,8 @@ Crayon a des commandes de dessin simples. La plupart prennent des coordonnées e
 | `ligne x1 y1 x2 y2` | Une ligne droite |
 | `cercle cx cy r` | Le contour d'un cercle |
 | `cercleplein cx cy r` | Un cercle plein |
-| `ellipse cx cy rx ry` | Le contour d'une ellipse (version 2) |
-| `ellipsepleine cx cy rx ry` | Une ellipse pleine (version 2) |
+| `ellipse cx cy rx ry` | Le contour d'une ellipse (nécessite un projet en version 2 de l'API) |
+| `ellipsepleine cx cy rx ry` | Une ellipse pleine (nécessite un projet en version 2 de l'API) |
 | `rectangle x y w h` | Le contour d'un rectangle |
 | `rectangleplein x y w h` | Un rectangle plein |
 | `polygone x1 y1 x2 y2 ...` | Un contour fermé |
@@ -48,20 +44,16 @@ Crayon a des commandes de dessin simples. La plupart prennent des coordonnées e
 Voici une maison toute simple :
 
 ```crayon
--- version 1
--- translate fullpolygon polygoneplein
--- translate fullrectangle rectangleplein
--- translate pen crayon
 
-crayon brown
-rectangleplein 550 600 400 300
-crayon red
-polygoneplein 520 600 750 420 980 600
-crayon black
-rectangleplein 700 760 100 140
-crayon lightyellow
-rectangleplein 590 670 80 80
-rectangleplein 830 670 80 80
+pen brown
+fullrectangle 550 600 400 300
+pen red
+fullpolygon 520 600 750 420 980 600
+pen black
+fullrectangle 700 760 100 140
+pen lightyellow
+fullrectangle 590 670 80 80
+fullrectangle 830 670 80 80
 ```
 
 ## 3. Les couleurs
@@ -69,15 +61,11 @@ rectangleplein 830 670 80 80
 Utilise des noms de couleurs X11 comme `red`, `skyblue`, `lightyellow` ou `light goldenrod yellow`. Les noms en plusieurs mots doivent être entre guillemets. Tu peux aussi utiliser des couleurs hexadécimales : `#f00` est rouge et `#FF0000` est le même rouge.
 
 ```crayon
--- version 1
--- translate fullcircle cercleplein
--- translate line ligne
--- translate pen crayon
 
-crayon "light goldenrod yellow"
-ligne 100 100 500 500
-crayon #2a9d8f
-cercleplein 800 600 120
+pen "light goldenrod yellow"
+line 100 100 500 500
+pen #2a9d8f
+fullcircle 800 600 120
 ```
 
 ## 4. Les variables et les calculs
@@ -85,30 +73,22 @@ cercleplein 800 600 120
 Une **variable** garde une valeur pour que tu puisses l'utiliser plus tard. Ça rend les images plus faciles à modifier. Les noms de variables peuvent aussi être en français, comme `centre_x` ou `rayon` ; Crayon les affiche tels quels dans les erreurs.
 
 ```crayon
--- version 1
--- translate fullcircle cercleplein
--- translate pen crayon
 
 centre_x = 800
 centre_y = 600
 rayon = 120
-crayon orange
-cercleplein centre_x centre_y rayon
+pen orange
+fullcircle centre_x centre_y rayon
 ```
 
 Tu peux faire des calculs avec `+`, `-`, `*` et `/` :
 
 ```crayon
--- version 1
--- translate left gauche
--- translate line ligne
--- translate pen crayon
--- translate right droite
 
-gauche = 300
-droite = gauche + 500
-crayon blue
-ligne gauche 900 droite 900
+left = 300
+right = left + 500
+pen blue
+line left 900 right 900
 ```
 
 ## 5. Prendre des décisions
@@ -116,22 +96,15 @@ ligne gauche 900 droite 900
 `si` exécute certaines lignes seulement quand quelque chose est vrai. `sinon` exécute d'autres lignes autrement. `fin` ferme le `si`.
 
 ```crayon
--- version 1
--- translate drawtext dessinertexte
--- translate else sinon
--- translate end fin
--- translate if si
--- translate pen crayon
--- translate then alors
 
 score = 7
-si score > 5 alors
-  crayon green
-  dessinertexte "Bravo !"
-sinon
-  crayon red
-  dessinertexte "Essaie encore"
-fin
+if score > 5 then
+  pen green
+  drawtext "Bravo !"
+else
+  pen red
+  drawtext "Essaie encore"
+end
 ```
 
 ## 6. Répéter des choses
@@ -139,24 +112,16 @@ fin
 Une `boucle` répète les lignes à l'intérieur jusqu'à ce que quelque chose l'arrête. `arrêter` quitte la boucle. `fin` ferme la boucle.
 
 ```crayon
--- version 1
--- translate break arrêter
--- translate end fin
--- translate fullcircle cercleplein
--- translate if si
--- translate loop boucle
--- translate pen crayon
--- translate then alors
 
-crayon blue
+pen blue
 x = 100
-boucle
-  cercleplein x 300 20
+loop
+  fullcircle x 300 20
   x = x + 60
-  si x > 1000 alors
-    arrêter
-  fin
-fin
+  if x > 1000 then
+    break
+  end
+end
 ```
 
 ## 7. L'animation avec le retournement
@@ -164,32 +129,20 @@ fin
 Crayon peut montrer des images comme un folioscope. `animation` démarre le folioscope. Chaque fois que tu appelles `tourner`, Crayon montre le dessin actuel et attend l'image suivante. `arrêtanimation` arrête.
 
 ```crayon
--- version 1
--- translate break arrêter
--- translate clear effacer
--- translate end fin
--- translate flip tourner
--- translate flipoff arrêtanimation
--- translate flipon animation
--- translate fullcircle cercleplein
--- translate if si
--- translate loop boucle
--- translate pen crayon
--- translate then alors
 
-animation 30
+flipon 30
 image = 0
-boucle
-  effacer skyblue
-  crayon yellow
-  cercleplein 200 + image * 8 300 80
+loop
+  clear skyblue
+  pen yellow
+  fullcircle 200 + image * 8 300 80
   image = image + 1
-  si image > 100 alors
-    arrêter
-  fin
-  tourner
-fin
-arrêtanimation
+  if image > 100 then
+    break
+  end
+  flip
+end
+flipoff
 ```
 
 Le nombre après `animation` est la fréquence d'images : 30 images par seconde.
@@ -199,95 +152,81 @@ Le nombre après `animation` est la fréquence d'images : 30 images par seconde.
 Maintenant, mettons tout ensemble. Ce programme dessine une maison, un soleil et trois personnes. Le soleil traverse le ciel et les personnes font signe.
 
 ```crayon
--- version 1
--- translate clear effacer
--- translate else sinon
--- translate end fin
--- translate flip tourner
--- translate flipon animation
--- translate fullcircle cercleplein
--- translate fullpolygon polygoneplein
--- translate fullrectangle rectangleplein
--- translate if si
--- translate line ligne
--- translate loop boucle
--- translate pen crayon
--- translate then alors
 
-animation 30
+flipon 30
 image = 0
 soleilx = 250
 
-boucle
-  effacer skyblue
+loop
+  clear skyblue
 
   -- soleil et rayons
-  crayon yellow
-  cercleplein soleilx 240 90
-  ligne soleilx - 140 240 soleilx - 100 240
-  ligne soleilx + 100 240 soleilx + 140 240
-  ligne soleilx 100 soleilx 140
-  ligne soleilx 340 soleilx 380
-  ligne soleilx - 100 140 soleilx - 70 170
-  ligne soleilx + 100 140 soleilx + 70 170
-  ligne soleilx - 100 340 soleilx - 70 310
-  ligne soleilx + 100 340 soleilx + 70 310
+  pen yellow
+  fullcircle soleilx 240 90
+  line soleilx - 140 240 soleilx - 100 240
+  line soleilx + 100 240 soleilx + 140 240
+  line soleilx 100 soleilx 140
+  line soleilx 340 soleilx 380
+  line soleilx - 100 140 soleilx - 70 170
+  line soleilx + 100 140 soleilx + 70 170
+  line soleilx - 100 340 soleilx - 70 310
+  line soleilx + 100 340 soleilx + 70 310
 
   -- sol
-  crayon green
-  rectangleplein 0 900 1600 300
+  pen green
+  fullrectangle 0 900 1600 300
 
   -- maison
-  crayon brown
-  rectangleplein 550 600 400 300
-  crayon red
-  polygoneplein 520 600 750 420 980 600
-  crayon black
-  rectangleplein 700 760 100 140
-  crayon lightyellow
-  rectangleplein 590 670 80 80
-  rectangleplein 830 670 80 80
+  pen brown
+  fullrectangle 550 600 400 300
+  pen red
+  fullpolygon 520 600 750 420 980 600
+  pen black
+  fullrectangle 700 760 100 140
+  pen lightyellow
+  fullrectangle 590 670 80 80
+  fullrectangle 830 670 80 80
 
   -- personnes
   salut = image % 20
 
-  crayon black
-  cercleplein 1120 760 35
-  ligne 1120 795 1120 910
-  ligne 1120 910 1090 990
-  ligne 1120 910 1150 990
+  pen black
+  fullcircle 1120 760 35
+  line 1120 795 1120 910
+  line 1120 910 1090 990
+  line 1120 910 1150 990
 
-  cercleplein 1320 740 35
-  ligne 1320 775 1320 900
-  ligne 1320 900 1290 980
-  ligne 1320 900 1350 980
+  fullcircle 1320 740 35
+  line 1320 775 1320 900
+  line 1320 900 1290 980
+  line 1320 900 1350 980
 
-  cercleplein 1220 850 25
-  ligne 1220 875 1220 960
-  ligne 1220 960 1200 1010
-  ligne 1220 960 1240 1010
+  fullcircle 1220 850 25
+  line 1220 875 1220 960
+  line 1220 960 1200 1010
+  line 1220 960 1240 1010
 
   -- bras qui font signe
-  si salut < 10 alors
-    ligne 1120 830 1070 780
-    ligne 1120 830 1170 830
-    ligne 1320 810 1270 760
-    ligne 1320 810 1370 810
-    ligne 1220 900 1190 860
-    ligne 1220 900 1250 870
-  sinon
-    ligne 1120 830 1070 830
-    ligne 1120 830 1170 780
-    ligne 1320 810 1270 810
-    ligne 1320 810 1370 760
-    ligne 1220 900 1190 870
-    ligne 1220 900 1250 860
-  fin
+  if salut < 10 then
+    line 1120 830 1070 780
+    line 1120 830 1170 830
+    line 1320 810 1270 760
+    line 1320 810 1370 810
+    line 1220 900 1190 860
+    line 1220 900 1250 870
+  else
+    line 1120 830 1070 830
+    line 1120 830 1170 780
+    line 1320 810 1270 810
+    line 1320 810 1370 760
+    line 1220 900 1190 870
+    line 1220 900 1250 860
+  end
 
   image = image + 1
   soleilx = 250 + (image * 6) % 1100
-  tourner
-fin
+  flip
+end
 ```
 
 Le soleil bouge parce que `soleilx` change à chaque image. Les bras changent parce que `salut` alterne entre deux poses. La `boucle` continue de dessiner de nouvelles images, et `tourner` les montre.
@@ -297,26 +236,21 @@ Le soleil bouge parce que `soleilx` change à chaque image. Les bras changent pa
 `dessinertexte` écrit du texte au curseur et passe à la ligne suivante :
 
 ```crayon
--- version 1
--- translate drawtext dessinertexte
--- translate pen crayon
 
-crayon black
-dessinertexte "Bonjour !"
-dessinertexte "Crayon peut aussi écrire."
+pen black
+drawtext "Bonjour !"
+drawtext "Crayon peut aussi écrire."
 ```
 
 Les styles de texte sont des mots comme `gras`, `italique`, `souligné`, `mince`, `trèsgras`, `condensé` et `étendu`.
 
 ```crayon
--- version 1
--- translate bold gras
--- translate drawtext dessinertexte
--- translate italic italique
 
-dessinertexte "Grande nouvelle" gras
-dessinertexte "Une note discrète" italique
+drawtext "Grande nouvelle" bold
+drawtext "Une note discrète" italic
 ```
+
+Les projets peuvent aussi afficher des images. `drawimage "assets/picture.png" 100 100 320 240` imprime une image locale dans le dessin, dans l'ordre des traits de crayon. L'image repose sur le papier comme le dessin, et un fichier manquant ou abîmé affiche un carré noir avec un X rouge au lieu d'arrêter le programme. Les images fonctionnent dans les projets en version 2 de l'API ; les scripts isolés restent en version 1.
 
 ## 10. Quand quelque chose ne va pas
 
@@ -336,5 +270,8 @@ La commande `aide` montre la liste des commandes. Dans l'éditeur, `aide("cercle
 ## 11. Où aller ensuite
 
 Essaie de changer les couleurs, la taille de la maison ou la vitesse du soleil. Ajoute d'autres personnes, des étoiles ou des nuages. Quand tu seras à l'aise, tu peux aussi écrire des scripts `.lua`, qui ont tout le langage Lua à leur disposition.
+
+La plupart des scripts sont des **scripts isolés** : un seul fichier `.crayon` ou `.lua` qui s'exécute tout seul. Les scripts isolés utilisent toujours la version 1 de l'API et des noms de commandes et de mots-clés en anglais. Un **projet** est un fichier `.crapp` qui regroupe des scripts, des images et un manifeste. Le champ `api_version` du manifeste choisit la version de l'API du projet, 1 ou 2, et peut donner des noms traduits aux commandes et aux mots-clés via `[localization.language]`. L'onglet **Détails** affiche la version de l'API et la langue ; les nouveaux projets créés lorsque l'application est dans une autre langue contiennent le vocabulaire traduit correspondant.
+
 
 **Amuse-toi à dessiner !**

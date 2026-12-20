@@ -147,15 +147,20 @@ mod tests {
                 panic!("{code}: entry is a directory");
             };
             let source = String::from_utf8(bytes.clone()).unwrap();
-            let mut injected = String::new();
-            for (canonical, alias) in &localization.language {
-                injected.push_str(&format!("-- translate {canonical} {alias}\n"));
-            }
-            let source = format!("{injected}{source}");
-            crate::crayon_lang::transpile_versioned(&source, registry, None, manifest.api_version)
-                .unwrap_or_else(|error| {
-                    panic!("{code} tutorial does not transpile: {}", error.message)
-                });
+            let aliases: Vec<(String, String)> = localization
+                .language
+                .iter()
+                .map(|(canonical, alias)| (canonical.clone(), alias.clone()))
+                .collect();
+            crate::crayon_lang::transpile_project(
+                &source,
+                registry,
+                manifest.api_version,
+                &aliases,
+            )
+            .unwrap_or_else(|error| {
+                panic!("{code} tutorial does not transpile: {}", error.message)
+            });
         }
     }
 }

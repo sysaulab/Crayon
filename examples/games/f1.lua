@@ -1,4 +1,3 @@
--- version 1
 -- f1.lua — CRAYON GP: a pseudo-3D Formula 1 racer (OutRun style)
 -- Arrows / A-D steer, Up / W throttle, Down / S brake, R restarts.
 flipon(60)

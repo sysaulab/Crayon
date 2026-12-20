@@ -24,19 +24,20 @@ El menú **Insertar** del editor ofrece un selector de color y una paleta X11 co
 
 En macOS, **Ayuda > Manual de Crayon** abre una guía Markdown desplazable en su propia ventana. Presenta la programación, explica el lenguaje `.crayon` con tablas y ejemplos, y construye una escena animada de una casa y una familia. La ventana del manual se puede cerrar con Cmd+W; las ventanas de documento siguen abiertas.
 
-## Localización
+## Versionado de la API y localización
 
-Los scripts `.crayon` eligen un idioma con un comentario de encabezado en la primera línea no vacía:
 
-```crayon
--- version 2
-```
+La versión 1 usa los nombres actuales (`floodfill`, `flipon`, `flipoff`, `savepng`, `mousedown`, `mouseclick`) y los botones frontales con nombre del mando (`abutton`, `bbutton`, `xbutton`, `ybutton`, `cbutton`, `zbutton`); las antiguas grafías con guion bajo y los nombres de botón de una letra no son alias. Los alias documentados `plot`/`rect`/`fullrect` siguen formando parte de la v1. La versión 2 añade las llamadas `language()` y `cursor()`, los comandos `ellipse`/`fullellipse` (con los alias solo en inglés `oval`/`fulloval`), los argumentos de envolvente `attack`/`release` de `playnote` y la API de imágenes; en la versión 1 esos nombres no están reservados y pueden usarse como identificadores normales.
 
-El idioma elegido es estricto: solo se aceptan las palabras clave y los nombres de comando planos de ese idioma. Los nombres canónicos en inglés (`pen`, `line`, `if`, `end`, ...) producen un error de compilación que indica la palabra localizada. Los archivos sin directiva se comportan exactamente como antes (inglés). Los scripts `.lua` siguen siendo solo en inglés: no hay globales de Lua localizadas, y la ayuda y los errores de Lua siguen en inglés.
+Un proyecto alojado puede declarar un vocabulario en la tabla `[localization.language]` de `manifest.toml`: palabra canónica -> palabra localizada. Esos alias se aplican a todos los scripts del proyecto, quedan reservados en los nombres de variables y sustituyen el nombre canónico inglés de ese concepto. El campo `locale` del manifiesto es solo metadatos. Los archivos de idioma integrados son las traducciones de la interfaz de la aplicación y la fuente que usa el editor para sugerir vocabulario. Los colores, los nombres de notas y los nombres de cursor siguen en inglés canónico. La ayuda plana de `.crayon` y los errores de la API siguen el vocabulario del proyecto.
 
-Los idiomas integrados son `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` y `fi`. Los scripts localizados siguen generando Lua canónico, así que las tablas de la API y el comportamiento de Lua no cambian. Los nombres de teclas, botones/ejes del mando, botones del ratón y estilos de texto se aceptan en el idioma del script (`touche espace`, `dessinertexte "..." gras`); los colores y los nombres de notas siguen en inglés canónico. La ayuda plana de `.crayon` y los errores de la API siguen el idioma del documento.
+Los scripts `.lua` de un proyecto usan la versión de API del manifiesto pero siguen solo en inglés para las palabras de código. Conservan las globales reales, envueltas en un proxy consciente de la versión que informa de los nombres de API eliminados y retiene las llamadas limitadas por versión (como `language()` o `image` antes de la versión 2).
 
-El idioma de la interfaz de la aplicación sigue el idioma del sistema macOS y se puede seleccionar en Ajustes (**Idioma**) o anular para un inicio con `--locale fr`. Los documentos nuevos de Crayon usan el idioma de la aplicación para su directiva y su programa de inicio. Los archivos de idioma están integrados y se pueden ampliar o reemplazar en `~/Library/Application Support/Crayon/locales/*.toml`; consulta [LOCALIZATION.md](LOCALIZATION.md).
+Los idiomas de interfaz integrados son `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da`, `fi`, `zh`, `ja` y `ko`. Los scripts `.crayon` localizados siguen generando Lua canónico, así que las tablas de la API y el comportamiento de Lua no cambian.
+
+Los nombres de variables `.crayon` pueden usar caracteres no ASCII (por ejemplo, cirílico `счёт`). El transpilador los sustituye por nombres internos estables `_cz_…` y restaura la grafía original en los mensajes de error; los nombres ASCII y los scripts `.lua` no cambian.
+
+El idioma de la interfaz de la aplicación sigue el idioma del sistema macOS y se puede seleccionar en Ajustes (**Idioma**) o anular para un inicio con `--locale fr`. Los proyectos nuevos usan el idioma de la aplicación para generar un programa de inicio localizado y los alias de manifiesto correspondientes. Los archivos de idioma están integrados y se pueden ampliar o reemplazar en `~/Library/Application Support/Crayon/locales/*.toml`; consulta [LOCALIZATION.md](LOCALIZATION.md).
 
 ## Errores
 
@@ -71,6 +72,27 @@ Las coordenadas de dibujo y los radios deben ser finitos y estar dentro de ±1e9
 - `blot(x, y[, color])` — una marca tenue de la brocha con el lápiz actual. Repítela para crear tus propios trazos texturizados; `line`, `circle` y `arc` se construyen a partir de secuencias de estas. (Este era el comportamiento antiguo de `plot`.)
 - `floodfill(x, y[, color])` — rellena la región contigua.
 - `clear([color])` — borra la página actual y, opcionalmente, la rellena con un color.
+
+## Imágenes (API versión 2, solo proyectos alojados)
+
+Las imágenes son archivos locales dentro de un proyecto `.crapp`. Se componen en el lienzo de crayón en el momento de la llamada de dibujo, así que se intercalan con líneas, rellenos y texto en el orden del código; después la textura del papel se multiplica sobre toda la página. Los formatos admitidos son PNG, JPEG, GIF (primer fotograma), BMP y WebP. Las rutas se resuelven respecto a la carpeta del archivo de entrada y luego a la raíz del proyecto, y deben permanecer dentro de la caché de ejecución del proyecto. Una imagen ausente, corrupta, no admitida o demasiado grande dibuja una caja negra opaca con una X roja e informa de un error sin detener el script. La decodificación ocurre en segundo plano: dibujar una imagen aún no lista es transparente, y la imagen aparece la próxima vez que el script la dibuje. El sello predeterminado es ligeramente translúcido, con un sangrado alfa de un píxel, para que el trabajo de crayón subyacente siga siendo apenas visible; `stamp` lo sustituye.
+
+```lua
+local img = image.load("assets/picture.png")
+if image.status(img) == "ready" then
+  image.draw(img, 40, 40, { w = 320, h = 240, alpha = 1.0 })
+end
+```
+
+- `drawimage(path, x, y[, w[, h]])` — la global plana de `.crayon` y Lua. `w` o `h` pueden ser `nil`: un `nil` conserva la proporción, ambos `nil` usan el tamaño natural.
+- `image.load(path)` — devuelve un identificador entero, deduplicado por ruta resuelta. Nunca bloquea; una ruta incorrecta se convierte en una entrada `"error"`.
+- `image.status(id_or_path)` — devuelve `"loading"`, `"ready"` o `"error"`.
+- `image.size(id)` — ancho y alto naturales, o `nil, nil` hasta que esté lista.
+- `image.draw(id, x, y, opts?)` — opciones: `w`, `h`, `sx`, `sy`, `sw`, `sh`, `rotation` (grados, sentido horario), `ox`/`oy` (pivote normalizado, por defecto 0.5), `flip_x`, `flip_y`, `alpha` (0..1), `tint` (multiplica RGB) y `stamp` (0..1).
+- `image.draw_rect(id, x, y, w, h)` — rectángulo de destino explícito.
+- `image.draw_part(id, x, y, sx, sy, sw, sh[, dw[, dh]])` — subrectángulo de origen; el destino usa por defecto el tamaño del origen.
+- `image.unload(id)` y `image.clear_cache()` — liberan los datos decodificados. Los píxeles ya estampados en la página actual permanecen hasta que se borre la página o el script vuelva a dibujar.
+- La API de imágenes no está disponible para scripts sueltos ni para proyectos de versión 1 de la API.
 
 ## Lápiz
 
@@ -120,6 +142,25 @@ Prioridad de color: un `color` de la tabla de opciones, luego un color posiciona
 - `flip()` — intercambia los búferes y cede hasta el siguiente fotograma.
 - `flipoff()` — desactiva el modo de libro animado.
 
+## Tiempo y temporizadores (API versión 2)
+
+- `time()` — segundos de tiempo activo desde el inicio de esta ejecución. El reloj se detiene cuando la ventana está en pausa o sin foco (salvo que las ventanas en segundo plano estén activadas), así que nunca salta tras una pausa.
+- `wait(seconds)` — suspende el script en ejecución durante esos segundos de tiempo activo. `wait(0)` reanuda en la siguiente vuelta. Solo el script en ejecución puede esperar; las funciones de menú y de temporizador no.
+- `timers.after(delay, fn)` — ejecuta `fn` una vez tras `delay` segundos activos. Devuelve un id de temporizador.
+- `timers.every(interval, fn[, options])` — ejecuta `fn` cada `interval` segundos activos. Devuelve un id. `options.immediate` lo dispara de inmediato; `options.count` se detiene tras ese número de ejecuciones.
+- `timers.pause(id)`, `timers.resume(id)`, `timers.cancel(id)` — controlan un temporizador; cada uno devuelve `true` si el id seguía activo.
+- `timers.remaining(id)` — segundos activos hasta el próximo disparo, o `nil`.
+- `timers.clear()` — cancela todos los temporizadores.
+
+Las funciones de temporizador se ejecutan entre fotogramas en el estado Lua principal, como las de menú: pueden dibujar y cambiar temporizadores, pero no llamar a `wait()`. Un proyecto en pausa no dispara callbacks atrasados en ráfaga. `timers.*` solo existe en Lua, porque `.crayon` no tiene sintaxis de objetos.
+
+```lua
+local id = timers.every(0.5, function()
+  circle(400, 300, math.random(20, 80), "red")
+end, { count = 10 })
+timers.cancel(id)
+```
+
 ## Lienzo
 
 - `canvas.speed(n)` — ritmo 0..10 (0 instantáneo, predeterminado 6).
@@ -135,7 +176,7 @@ Prioridad de color: un `color` de la tabla de opciones, luego un color posiciona
 - `mouse.window()` — devuelve `x, y` en píxeles de la ventana.
 - `mousedown(btn)` — verdadero mientras está pulsado (`left`, `right`, `middle`).
 - `mouseclick(btn)` — verdadero en el paso en que se hace clic.
-- `cursor(name)` — elige el puntero del ratón (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` restaura `default`; `none` lo oculta. **Requiere `-- version 2`.**
+- `cursor(name)` — elige el puntero del ratón (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` restaura `default`; `none` lo oculta. **Requiere API version 2.**
 
 Nombres de teclas: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC está reservado para girar la página y no se entrega a los scripts.
 
@@ -189,7 +230,7 @@ Los cambios se aplican de inmediato a todas las ventanas abiertas y las ventanas
 
 ## Idioma
 
-- `language()` — devuelve el código de idioma de la interfaz (`"en"`, `"fr"`, `"de"`, …) elegido en Ajustes o con `--locale`, no el vocabulario `-- translate` del documento. **Requiere `-- version 2`.**
+- `language()` — devuelve el código de idioma de la interfaz (`"en"`, `"fr"`, `"de"`, …) elegido en Ajustes o con `--locale`, no el idioma del sistema operativo ni el vocabulario del manifiesto del proyecto. **Requiere API version 2.**
 
 ## Menú (solo Lua)
 

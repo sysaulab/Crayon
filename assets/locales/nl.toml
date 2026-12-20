@@ -69,6 +69,10 @@ help = "help"
 print = "afdrukken"
 language = "taal"
 cursor = "cursor"
+drawimage = "afbeeldingtekenen"
+
+time = "tijd"
+wait = "wachten"
 
 [values.keys]
 spatie = "space"
@@ -129,6 +133,7 @@ file = "Bestand"
 new_crayon = "Nieuw Crayon"
 new_lua = "Nieuw Lua"
 open = "Openen…"
+convert_to_lua = "Converteren naar Lua"
 save = "Bewaren"
 save_as = "Bewaren als…"
 share = "Delen…"
@@ -160,8 +165,6 @@ graphics = "Grafisch"
 sound = "Geluid"
 animation = "Animatie"
 others = "Overige"
-import_cram = "Cram importeren…"
-export_cram = "Exporteren als Cram…"
 replace = "Vervangen…"
 new_crapp = "Nieuw project…"
 import_files = "Import Files…"
@@ -248,10 +251,6 @@ delete_title = "Script verwijderen"
 delete_text = "‘{name}’ en de bijbehorende bestanden verwijderen? Dit kan niet ongedaan worden gemaakt."
 delete_unsaved_text = "‘{name}’ en de bijbehorende bestanden verwijderen? Niet-opgeslagen wijzigingen gaan verloren. Dit kan niet ongedaan worden gemaakt."
 share_save_text = "Wijzigingen aan {name} opslaan voordat je deelt?"
-export_cram_title = "Exporteren als Cram"
-import_cram_title = "Een Cram-project importeren"
-filter_cram = "Cram-project"
-export_save_text = "Wijzigingen in {name} opslaan voordat u exporteert?"
 filter_crapp = "Crayon Application"
 
 [app.file]
@@ -278,32 +277,6 @@ not_user = "Alleen beschrijfbare scripts in de map Crayon kunnen worden gedeeld.
 failed = "Kan het script niet delen: {detail}"
 
 
-[app.cram]
-io = "Het Cram-bestand kon niet worden gelezen of geschreven: {detail}"
-not_zip = "Dat bestand is geen geldig Cram-project: {detail}"
-invalid_name = "Het Cram-project bevat een onveilige bestandsnaam: ‘{name}’."
-duplicate = "Het Cram-project bevat twee bestanden met de naam ‘{name}’."
-too_many = "Het Cram-project bevat te veel bestanden."
-too_large = "Het Cram-project is te groot."
-unsupported_compression = "‘{name}’ gebruikt een niet-ondersteunde compressiemethode."
-symlink = "Het Cram-project bevat een koppeling, wat niet is toegestaan: ‘{name}’."
-comment_too_large = "De Cram-beschrijving is te lang."
-no_entry = "Het Cram-project bevat geen script."
-ambiguous_entry = "Het Cram-project heeft meer dan één mogelijk hoofdscript."
-asset_outside = "‘{name}’ begint niet met de naam van het hoofdscript ‘{stem}.’."
-export_not_user = "Alleen beschrijfbare scripts in de Crayon-map kunnen worden geëxporteerd."
-export_failed = "Het Cram-project kon niet worden geëxporteerd: {detail}"
-import_failed = "Het Cram-project kon niet worden geïmporteerd: {detail}"
-destination_source = "Het Cram-bestand kan het script dat het exporteert niet vervangen."
-collision_title = "Bestanden bestaan al"
-collision_text = "Deze bestanden bestaan al in de Crayon-map:\\n\\n{names}\\n\\nJa: vervangen.\\nNee: beide behouden (het geïmporteerde project wordt hernoemd).\\nAnnuleren: niets doen."
-collision_open = "Sommige van deze bestanden zijn geopend in een ander venster en kunnen niet worden vervangen:\\n\\n{names}\\n\\nBeide behouden (het geïmporteerde project hernoemen) of annuleren."
-rewrite_title = "Verwijzingen bijwerken?"
-rewrite_text = "Het geïmporteerde project is hernoemd om het conflict te vermijden. De bestandsnamen in de verwijzingen van de scripts bijwerken?"
-imported = "{name} geïmporteerd."
-imported_renamed = "{name} geïmporteerd als {new_name}."
-exported = "{name} geëxporteerd ({count} bestanden)."
-more = "… en {count} meer"
 [app.warnings]
 read_failed = "Kan script “{path}” niet lezen: {detail}"
 busy = "(tekening bezig — wacht of sluit het venster)"
@@ -345,6 +318,16 @@ audio_unavailable = "het audioapparaat “{requested}” is niet beschikbaar; �
 "api.option.number" = "optie “{key}” moet een getal zijn (gekregen: {got})"
 "api.option.bool" = "optie “{key}” moet een booleaanse waarde zijn (gekregen: {got})"
 "api.option.string" = "optie “{key}” moet een tekenreeks zijn (gekregen: {got})"
+"api.wait.seconds" = "seconden moeten een eindig getal tussen 0 en {limit} zijn (ontvangen: {n})"
+"api.wait.context" = "wait() kan alleen in een draaiend script worden gebruikt, niet in een menu- of timercallback"
+"api.timer.delay" = "de vertraging moet een eindig getal tussen 0 en {limit} seconden zijn (ontvangen: {n})"
+"api.timer.interval" = "het interval moet een eindig getal groter dan 0 en hoogstens {limit} seconden zijn (ontvangen: {n})"
+"api.timer.callback" = "de callback moet een functie zijn (ontvangen: {got})"
+"api.timer.options" = "de opties moeten een tabel zijn (ontvangen: {got})"
+"api.timer.count" = "de optie 'count' moet een heel getal van 1 of meer zijn (ontvangen: {n})"
+"api.timer.unknown_option" = "de optie '{key}' wordt niet ondersteund (gebruik immediate of count)"
+"api.timer.id" = "de id moet een geheel getal zijn dat timers.after of timers.every teruggeeft (ontvangen: {got})"
+"api.timer.limit" = "te veel timers (limiet: {limit})"
 "api.arg.number_missing" = "argument {pos} ({name}) ontbreekt (verwacht: een getal)"
 "api.arg.number" = "argument {pos} ({name}) moet een getal zijn (gekregen: {got})"
 "api.arg.whole_missing" = "argument {pos} ({name}) ontbreekt (verwacht: een geheel getal)"
@@ -462,7 +445,7 @@ UITVOER EN INSTELLINGEN
   afdrukken(waarde)      schrijft een regel naar de uitvoer
   bewaarpng("uitvoer.png")
   instelling()   instelling(sleutel)   instelling(sleutel, waarde)
-  taal()                  taalcode van de interface ("nl")  -- version 2
+  taal()                  taalcode van de interface ("nl")  API version 2
 
 HULP
   help                   deze lijst
@@ -595,4 +578,3 @@ clear_reference_message = "“{path}” wordt door de toepassing gebruikt. Verwi
 read_only_hint = "Dit meegeleverde project is alleen-lezen. Gebruik Bewerken om een kopie te maken."
 details_hint = "Tab verplaatst · Enter bewerkt · Esc start het project"
 read_failed = "Kon “{path}” niet lezen: {detail}"
-import_description = "Geïmporteerd uit {name}.cram."

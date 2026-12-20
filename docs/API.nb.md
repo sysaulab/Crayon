@@ -24,21 +24,20 @@ Editorens **Sett inn**-meny tilbyr en fargevelger og en søkbar X11-fargepalett 
 
 På macOS åpner **Hjelp > Crayon-håndboken** en rullbar Markdown-veiledning i sitt eget vindu. Den introduserer programmering, forklarer `.crayon`-språket med tabeller og eksempler og bygger en animert scene med hus og familie. Håndbokvinduet kan lukkes med Cmd+W; dokumentvinduene blir åpne.
 
-## Lokalisering
+## API-versjonering og lokalisering
 
-`.crayon`-skript velger språk med en kommentar på den første ikke tomme linjen:
 
-```crayon
--- version 2
-```
+Versjon 1 bruker de nåværende navnene (`floodfill`, `flipon`, `flipoff`, `savepng`, `mousedown`, `mouseclick`) og de navngitte frontknappene på spillkontrolleren (`abutton`, `bbutton`, `xbutton`, `ybutton`, `cbutton`, `zbutton`); de gamle understrekstavemåtene og ettbokstav-knappenavnene er ikke aliaser. De dokumenterte aliasene `plot`/`rect`/`fullrect` er fortsatt en del av v1. Versjon 2 legger til kallene `language()` og `cursor()`, kommandoene `ellipse`/`fullellipse` (med de bare engelske aliasene `oval`/`fulloval`), `attack`/`release`-konvoluttargumentene til `playnote` og bilde-API-et; i versjon 1 er disse navnene ikke reservert og kan brukes som vanlige identifikatorer.
 
-Det valgte språket er strengt: bare nøkkelordene og de flate kommandonavnene i det språket godtas. Engelske kanoniske navn (`pen`, `line`, `if`, `end`, ...) gir en kompileringsfeil som nevner det lokaliserte ordet. Filer uten et direktiv oppfører seg nøyaktig som før (engelsk). `.lua`-skript forblir engelske: det finnes ingen lokaliserte Lua-globaler, og Lua-hjelp og -feil forblir engelske.
+Et vertsprosjekt kan erklære ett ordforråd i tabellen `[localization.language]` i `manifest.toml`: kanonisk ord -> lokalisert ord. Disse aliasene gjelder for hvert skript i prosjektet, er reservert i variabelnavn og erstatter det engelske kanoniske ordet for begrepet. Manifestets `locale`-felt er bare metadata. De innebygde språkfilene er appens UI-oversettelser og kilden editoren bruker til å foreslå ordforråd. Farger, notenavn og markørnavn forblir kanonisk engelsk. Den flate `.crayon`-hjelpen og API-feilene følger prosjektets ordforråd.
 
-Innebygde språk er `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` og `fi`. Lokaliserte skript sender fortsatt ut kanonisk Lua, så API-tabellene og Lua-oppførselen endres ikke. Nøkkelnavn, spillkontrollerknapper/-akser, museknapper og tekststiler godtas på skriptspråket (`tast mellomrom`, `skrivtekst "..." fet`); farger og notenavn forblir kanonisk engelsk. Den flate `.crayon`-hjelpen og API-feilene følger dokumentets språk.
+`.lua`-skript i et prosjekt bruker manifestets API-versjon, men forblir bare engelske for kodeord. De beholder de ekte globalene, pakket inn i en versjonsbevisst proxy som rapporterer fjernede API-navn og holder tilbake versjonsstyrte kall (som `language()` eller `image` før versjon 2).
+
+Innebygde UI-språk er `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da`, `fi`, `zh`, `ja` og `ko`. Lokaliserte `.crayon`-skript sender fortsatt ut kanonisk Lua, så API-tabellene og Lua-oppførselen endres ikke.
 
 `.crayon`-variabelnavn kan bruke ikke-ASCII-tegn (for eksempel kyrillisk `счёт`). Transpilatoren erstatter dem med stabile interne `_cz_…`-navn og gjenoppretter den opprinnelige skrivemåten i feilmeldinger; ASCII-navn og `.lua`-skript er uendret.
 
-Appens UI-språk følger macOS-systemets språk og kan velges i Innstillinger (**Språk**) eller overstyres for én kjøring med `--locale fr`. Nye Crayon-dokumenter bruker appspråket for direktivet og startprogrammet sitt. Språkfiler er innebygde og kan utvides eller overstyres i `~/Library/Application Support/Crayon/locales/*.toml`; se [LOCALIZATION.md](LOCALIZATION.md).
+Appens UI-språk følger macOS-systemets språk og kan velges i Innstillinger (**Språk**) eller overstyres for én kjøring med `--locale fr`. Nye prosjekter bruker appspråket til å generere et lokalisert startprogram og samsvarende manifestaliaser. Språkfiler er innebygde og kan utvides eller overstyres i `~/Library/Application Support/Crayon/locales/*.toml`; se [LOCALIZATION.md](LOCALIZATION.md).
 
 ## Feil
 
@@ -73,6 +72,27 @@ Tegnekoordinater og radier må være endelige og innenfor ±1e9. Segmenter og fy
 - `blot(x, y[, color])` — ett svakt penselavtrykk med gjeldende penn. Gjenta det for å bygge egne teksturerte strøk; `line`, `circle` og `arc` er bygget av sekvenser av disse. (Dette var `plot`s gamle oppførsel.)
 - `floodfill(x, y[, color])` — fyll sammenhengende område.
 - `clear([color])` — tøm gjeldende side, eventuelt fylt med en farge.
+
+## Bilder (API-versjon 2, bare vertsprosjekter)
+
+Bilder er lokale filer i et `.crapp`-prosjekt. De sammensettes i crayon-lerretet ved tegnekallet, så de blandes med linjer, fyll og tekst i kildeorden; deretter multipliseres papirteksturen over hele siden. Støttede formater er PNG, JPEG, GIF (første bilde), BMP og WebP. Stier løses mot mappen til inngangsfilen og deretter prosjektroten og må bli i prosjektets kjøringsbuffer. Manglende, ødelagte, ikke-støttede eller for store bilder tegner en ugjennomsiktig svart boks med et rødt X og rapporterer én feil uten å stoppe skriptet. Dekodingen skjer i bakgrunnen: å tegne et bilde som ennå ikke er klart er gjennomsiktig, og bildet vises neste gang skriptet tegner det. Standardstempelet er lett gjennomskinnelig med en alfablødning på én piksel, så det underliggende crayon-arbeidet forblir svakt synlig; `stamp` overstyrer det.
+
+```lua
+local img = image.load("assets/picture.png")
+if image.status(img) == "ready" then
+  image.draw(img, 40, 40, { w = 320, h = 240, alpha = 1.0 })
+end
+```
+
+- `drawimage(path, x, y[, w[, h]])` — den flate `.crayon`- og Lua-globalen. `w` eller `h` kan være `nil`: én `nil` bevarer sideforholdet, begge `nil` bruker den naturlige størrelsen.
+- `image.load(path)` — returnerer et heltalls håndtak, deduplisert etter oppløst sti. Blokkerer aldri; en dårlig sti blir en `"error"`-oppføring.
+- `image.status(id_or_path)` — returnerer `"loading"`, `"ready"` eller `"error"`.
+- `image.size(id)` — naturlig bredde og høyde, eller `nil, nil` til den er klar.
+- `image.draw(id, x, y, opts?)` — alternativer: `w`, `h`, `sx`, `sy`, `sw`, `sh`, `rotation` (grader, med klokken), `ox`/`oy` (normalisert pivot, standard 0.5), `flip_x`, `flip_y`, `alpha` (0..1), `tint` (multipliserer RGB) og `stamp` (0..1).
+- `image.draw_rect(id, x, y, w, h)` — eksplisitt destinasjonsrektangel.
+- `image.draw_part(id, x, y, sx, sy, sw, sh[, dw[, dh]])` — kildens delrektangel; destinasjonen bruker som standard kildestørrelsen.
+- `image.unload(id)` og `image.clear_cache()` — frigjør dekodede data. Piksler som allerede er stemplet på gjeldende side, blir til siden tømmes eller skriptet tegner på nytt.
+- Bilde-API-et er utilgjengelig for løse skript og for prosjekter med API-versjon 1.
 
 ## Penn
 
@@ -122,6 +142,25 @@ Fargeprioritet: en `color` i alternativtabellen, deretter en eksplisitt posisjon
 - `flip()` — bytt buffere og vent til neste bilde.
 - `flipoff()` — deaktiver flipbokmodus.
 
+## Tid og tidtakere (API-versjon 2)
+
+- `time()` — sekunder aktiv kjøretid siden denne kjøringen startet. Klokken stopper mens vinduet er pauset eller uten fokus (med mindre bakgrunnsvinduer er slått på), så den hopper aldri etter en pause.
+- `wait(seconds)` — setter det kjørende skriptet på pause i så mange sekunder aktiv tid. `wait(0)` fortsetter ved neste runde. Bare det kjørende skriptet kan vente; meny- og tidtaker-callbacks kan ikke.
+- `timers.after(delay, fn)` — kjører `fn` én gang etter `delay` aktive sekunder. Returnerer en tidtaker-id.
+- `timers.every(interval, fn[, options])` — kjører `fn` hvert `interval` aktive sekund. Returnerer en id. `options.immediate` fyrer med en gang; `options.count` stopper etter så mange kjøringer.
+- `timers.pause(id)`, `timers.resume(id)`, `timers.cancel(id)` — styrer en tidtaker; hver returnerer `true` hvis id-en fortsatt levde.
+- `timers.remaining(id)` — aktive sekunder til neste kjøring, eller `nil`.
+- `timers.clear()` — avbryter alle tidtakere.
+
+Tidtaker-callbacks kjører mellom bilder i hovedtilstanden til Lua, som meny-callbacks: de kan tegne og endre tidtakere, men ikke kalle `wait()`. Et pauset prosjekt fyrer ikke sene callbacks i en byge. `timers.*` finnes bare i Lua, fordi `.crayon` ikke har objektsyntaks.
+
+```lua
+local id = timers.every(0.5, function()
+  circle(400, 300, math.random(20, 80), "red")
+end, { count = 10 })
+timers.cancel(id)
+```
+
 ## Lerret
 
 - `canvas.speed(n)` — tempo 0..10 (0 umiddelbart, standard 6).
@@ -137,7 +176,7 @@ Fargeprioritet: en `color` i alternativtabellen, deretter en eksplisitt posisjon
 - `mouse.window()` — returnerer `x, y` i vinduspiksler.
 - `mousedown(btn)` — sann mens den holdes nede (`left`, `right`, `middle`).
 - `mouseclick(btn)` — sann i trinnet det klikkes.
-- `cursor(name)` — velger musepekeren (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` gjenoppretter `default`; `none` skjuler den. **Krever `-- version 2`.**
+- `cursor(name)` — velger musepekeren (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` gjenoppretter `default`; `none` skjuler den. **Krever API version 2.**
 
 Tastenavn: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC er reservert for sidesnuingen og sendes ikke til skript.
 
@@ -191,7 +230,7 @@ Endringer gjelder umiddelbart for alle åpne vinduer, og nye vinduer arver dem.
 
 ## Språk
 
-- `language()` — returnerer språkkoden for grensesnittet (`"en"`, `"fr"`, `"de"`, …) fra innstillingene eller `--locale`, ikke `-- translate`-ordforrådet i dokumentet. **Krever `-- version 2`.**
+- `language()` — returnerer språkkoden for grensesnittet (`"en"`, `"fr"`, `"de"`, …) fra innstillingene eller `--locale`, ikke operativsystemets språk eller prosjektets manifestordforråd. **Krever API version 2.**
 
 ## Meny (bare Lua)
 

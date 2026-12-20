@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::f32::consts::FRAC_PI_2;
 use std::path::{Path, PathBuf};
@@ -9,13 +9,14 @@ use std::time::{Duration, Instant};
 use winit::window::Window;
 
 use crate::audio::AudioEngine;
+use crate::clock::RunClock;
 use crate::config as cfg;
 use crate::cursor::CursorState;
 use crate::editor::{Editor, Language};
 use crate::i18n::{enter_script, LocaleData, LocaleRegistry, ScriptKind};
 use crate::input::InputState;
 use crate::lua_api::install_lua_api;
-use crate::menu::{AppAction, MenuManager, MenuMode};
+use crate::menu::{AppAction, MenuManager, MenuMode, UserEvent};
 use crate::output::Output;
 use crate::pacing::PacingState;
 use crate::page::PageManager;
@@ -23,6 +24,7 @@ use crate::paper::{generate_paper, PaperStyle};
 use crate::settings::SettingsStore;
 use crate::shader::SHADER;
 use crate::text::{TextAttributes, TextEngine};
+use crate::timers::TimerStore;
 use crate::watchdog::{is_timeout_error, Timeout, Watchdog};
 
 /// Print a Lua error the way a script author expects: one location line and
@@ -43,16 +45,6 @@ fn print_lua_error(
         }
         _ => output.error(format_lua_error_for(e, locale, variable_names)),
     }
-}
-
-fn is_locale_directive(line: &str) -> bool {
-    line.strip_prefix("--")
-        .map(|rest| {
-            rest.split_whitespace()
-                .next()
-                .is_some_and(|word| word.eq_ignore_ascii_case("locale"))
-        })
-        .unwrap_or(false)
 }
 
 fn format_lua_error(error: &mlua::Error) -> String {
@@ -611,6 +603,9 @@ pub struct State {
     lua_envs: HashMap<u32, mlua::Table>,
     pub pages: Rc<RefCell<PageManager>>,
     pub pacing: Rc<PacingState>,
+    /// Active runtime for `time()`, `wait()`, and `timers.*`.
+    pub clock: Rc<RunClock>,
+    pub timers: Rc<RefCell<TimerStore>>,
     pub input: Rc<InputState>,
     /// Pointer style requested by the running script (drawing side only).
     pub cursor: Rc<CursorState>,
@@ -632,8 +627,6 @@ pub struct State {
     pub script_version: u32,
     /// Generated Lua names -> native `.crayon` spellings for error messages.
     pub variable_names: HashMap<String, String>,
-    /// A directive line remembered for interactive stdin.
-    pub stdin_directive: Option<String>,
     /// Interactive `.crayon` input collected while a `loop`/`if` block is open.
     pub pending: String,
     /// Output sink: terminal runs print; windowed runs record errors for the
@@ -656,12 +649,26 @@ pub struct State {
     last_frame: Instant,
     /// Directory of the running script; relative filenames resolve against it.
     script_dir: Rc<RefCell<Option<PathBuf>>>,
+    /// Decoded image registry for this window.
+    pub images: Rc<RefCell<crate::image_cache::ImageCache>>,
+    /// Materialized project root, when the current run is hosted.
+    project_root: Rc<RefCell<Option<PathBuf>>>,
+    /// True only for a hosted project whose manifest API version is 2.
+    image_api_allowed: Rc<Cell<bool>>,
     /// The default Lua `package.path`, so `.lua` `require` can prepend the
     /// script directory.
     base_package_path: String,
     title_key: (String, bool),
-    /// Last path used to enable/disable Rename/Delete in the File menu.
-    file_actions_key: Option<Option<String>>,
+    /// Last document identity used to enable/disable File menu actions.
+    file_actions_key: Option<FileActionsKey>,
+}
+
+/// The document state that affects File menu enablement. The manifest entry
+/// can change without the window path changing (Details form, conversion).
+#[derive(Clone, PartialEq, Eq)]
+struct FileActionsKey {
+    path: Option<String>,
+    convert_to_lua: bool,
 }
 
 /// A project to open in a new window. `key` is the `.crapp` path or bundled
@@ -703,6 +710,7 @@ impl State {
         window: Arc<Window>,
         gpu: Rc<GpuContext>,
         key: u64,
+        proxy: winit::event_loop::EventLoopProxy<UserEvent>,
         file: Option<String>,
         project: Option<ProjectSpec>,
         new_language: Option<Language>,
@@ -745,6 +753,8 @@ impl State {
             cfg::DEFAULT_CANVAS_HEIGHT.max(cfg::MIN_CANVAS_DIMENSION),
         )));
         let pacing = Rc::new(PacingState::new());
+        let clock = Rc::new(RunClock::new());
+        let timers = Rc::new(RefCell::new(TimerStore::new()));
         let pending_reset: Rc<RefCell<Option<(u32, u32)>>> = Rc::new(RefCell::new(None));
         let input = Rc::new(InputState::new(config.width, config.height));
 
@@ -896,12 +906,25 @@ impl State {
             output.error(error);
         }
         let script_dir: Rc<RefCell<Option<PathBuf>>> = Rc::new(RefCell::new(None));
+        let images = Rc::new(RefCell::new(crate::image_cache::ImageCache::new(
+            key,
+            Some(proxy),
+        )));
+        let project_root: Rc<RefCell<Option<PathBuf>>> = Rc::new(RefCell::new(None));
+        let image_api_allowed = Rc::new(Cell::new(false));
+        let image_context = crate::image_cache::ImageApiContext {
+            cache: images.clone(),
+            project_root: project_root.clone(),
+            allowed: image_api_allowed.clone(),
+        };
         let ui_language = Rc::new(RefCell::new(ui_locale.code.clone()));
         let cursor = Rc::new(CursorState::new());
         install_lua_api(
             &lua,
             pages.clone(),
             pacing.clone(),
+            clock.clone(),
+            timers.clone(),
             input.clone(),
             cursor.clone(),
             pending_reset.clone(),
@@ -909,6 +932,7 @@ impl State {
             menu.clone(),
             settings.clone(),
             script_dir.clone(),
+            image_context,
             ui_language.clone(),
             output.clone(),
         )
@@ -940,6 +964,8 @@ impl State {
             lua_envs: HashMap::new(),
             pages,
             pacing,
+            clock,
+            timers,
             input,
             cursor,
             audio,
@@ -954,7 +980,6 @@ impl State {
             locales,
             ui_locale,
             ui_language,
-            stdin_directive: None,
             pending: String::new(),
             output,
             running_from_editor: false,
@@ -966,6 +991,9 @@ impl State {
             ops_per_sec: 0.0,
             last_frame: Instant::now(),
             script_dir,
+            images,
+            project_root,
+            image_api_allowed,
             base_package_path,
             title_key: (String::new(), false),
             file_actions_key: None,
@@ -1049,6 +1077,8 @@ impl State {
         self.active_thread = None;
         self.watchdog.reset();
         self.pacing.next_frame.set(None);
+        self.clock.reset();
+        self.timers.borrow_mut().reset(&self.lua);
         self.input.clear_keys();
         self.pending.clear();
         self.pages.borrow_mut().flipoff();
@@ -1091,6 +1121,7 @@ impl State {
     /// app only when the focused window closes.
     pub fn shutdown(&mut self) {
         self.halt_script();
+        self.images.borrow_mut().clear();
         self.menu.borrow_mut().shutdown();
     }
 
@@ -1174,10 +1205,15 @@ impl State {
                 .is_some_and(|project| project.is_dirty())
     }
 
-    /// Enable Share/Rename/Delete for writable user documents.
+    /// Enable Share/Rename/Delete and Convert to Lua for the current document.
     pub fn sync_file_actions(&mut self) {
         let path = self.editor.path().map(str::to_string);
-        if self.file_actions_key.as_ref() == Some(&path) {
+        let convert = self.editor.can_convert_to_lua();
+        let key = FileActionsKey {
+            path: path.clone(),
+            convert_to_lua: convert,
+        };
+        if self.file_actions_key.as_ref() == Some(&key) {
             return;
         }
         let can = if self.editor.is_hosted() {
@@ -1195,13 +1231,14 @@ impl State {
             // file manager); Share stays available for user projects.
             self.menu
                 .borrow_mut()
-                .set_document_actions_enabled(false, false, can, false);
+                .set_document_actions_enabled(false, false, can);
         } else {
             self.menu
                 .borrow_mut()
-                .set_document_actions_enabled(can, can, can, false);
+                .set_document_actions_enabled(can, can, can);
         }
-        self.file_actions_key = Some(path);
+        self.menu.borrow_mut().set_convert_to_lua_enabled(convert);
+        self.file_actions_key = Some(key);
     }
 
     /// Force a menu re-check (focus gain catches chmod/external deletes).
@@ -1467,6 +1504,28 @@ impl State {
         }
     }
 
+    /// Transpile the project entry to Lua, switch the editor to it, and save.
+    pub fn convert_to_lua(&mut self) -> bool {
+        match self.editor.convert_entry_to_lua() {
+            Ok(_) => {
+                self.sync_insert_context();
+                let saved = self.save_project();
+                self.refresh_file_actions();
+                self.sync_window_title();
+                self.window.request_redraw();
+                saved
+            }
+            Err(error) => {
+                let message = error.message();
+                self.output.error(message.clone());
+                self.editor.set_error(None, message);
+                self.refresh_file_actions();
+                self.window.request_redraw();
+                false
+            }
+        }
+    }
+
     /// Run the project entry (or a loose script) on a fresh page with the
     /// current script's settings. Returns false when the source does not
     /// compile or the project cannot be materialized.
@@ -1476,16 +1535,17 @@ impl State {
         self.running_from_editor = true;
         self.running_member = None;
 
-        let mut source;
+        let source;
         let name;
         let language;
         let from_project;
         let project_version: Option<u32>;
+        let project_aliases: Vec<(String, String)>;
 
         if self.editor.is_hosted() {
             self.editor.commit_active_buffer();
             let key = self.editor.path().map(str::to_string).unwrap_or_default();
-            let prepared = (|| -> Result<(String, String, PathBuf), String> {
+            let prepared = (|| -> Result<(String, String, PathBuf, PathBuf), String> {
                 let Some(project) = self.editor.project_mut() else {
                     return Err("the project is not open".to_string());
                 };
@@ -1500,9 +1560,9 @@ impl State {
                     .ok_or_else(|| "no private data directory is available".to_string())?;
                 let materialized =
                     crate::project_run::materialize(&project.document.project, &dir)?;
-                Ok((entry, text, materialized.entry))
+                Ok((entry, text, materialized.entry, dir))
             })();
-            let (entry, text, entry_path) = match prepared {
+            let (entry, text, entry_path, project_dir) = match prepared {
                 Ok(value) => value,
                 Err(error) => {
                     self.output.error(error.clone());
@@ -1511,41 +1571,27 @@ impl State {
                 }
             };
             source = text;
-            project_version = self
+            let project = self
                 .editor
                 .project()
-                .map(|project| project.document.project.manifest.api_version);
-            // A hosted project carries its language aliases in the manifest, so
-            // fold them into the script's leading directive header as if they
-            // had been written with `-- translate`.
-            if let Some(project) = self.editor.project() {
-                if let Some(localization) = &project.document.project.manifest.localization {
-                    if !localization.language.is_empty() {
-                        let mut injected = String::new();
-                        for (canonical, alias) in &localization.language {
-                            injected.push_str(&format!("-- translate {canonical} {alias}\n"));
-                        }
-                        if let Some(first_newline) = source.find('\n') {
-                            if source[..first_newline]
-                                .trim_start()
-                                .to_ascii_lowercase()
-                                .starts_with("-- version")
-                            {
-                                source.insert_str(first_newline + 1, &injected);
-                            } else {
-                                source = format!("{injected}{source}");
-                            }
-                        } else {
-                            source = format!("{injected}{source}");
-                        }
-                    }
-                }
-            }
+                .map(|project| &project.document.project);
+            project_version = project.map(|project| project.manifest.api_version);
+            project_aliases = project
+                .and_then(|project| project.manifest.localization.as_ref())
+                .map(|localization| {
+                    localization
+                        .language
+                        .iter()
+                        .map(|(canonical, alias)| (canonical.clone(), alias.clone()))
+                        .collect()
+                })
+                .unwrap_or_default();
             name = entry.clone();
             language = Language::from_path(Some(&entry));
             self.running_member = Some(entry);
             self.running_kind = language;
             *self.script_dir.borrow_mut() = entry_path.parent().map(Path::to_path_buf);
+            *self.project_root.borrow_mut() = Some(project_dir);
             let mut settings = SettingsStore::load(Some(&key));
             if let Some(error) = settings.take_error() {
                 self.output.error(error);
@@ -1554,9 +1600,11 @@ impl State {
             from_project = true;
         } else {
             project_version = None;
+            project_aliases = Vec::new();
             source = self.editor.source();
             let path = self.editor.path().map(str::to_string);
             *self.script_dir.borrow_mut() = script_dir(path.as_deref());
+            *self.project_root.borrow_mut() = None;
             let mut settings = SettingsStore::load(path.as_deref());
             if let Some(error) = settings.take_error() {
                 self.output.error(error);
@@ -1577,6 +1625,8 @@ impl State {
         self.pending.clear();
         self.pacing.speed.set(cfg::DEFAULT_SPEED);
         self.active_thread = None;
+        self.images.borrow_mut().begin_run();
+        self.image_api_allowed.set(false);
         if source.trim().is_empty() {
             self.menu.borrow_mut().set_mode(MenuMode::Runner);
             return true;
@@ -1605,9 +1655,12 @@ impl State {
         self.variable_names.clear();
         let result = if language.is_crayon() {
             let result = match project_version {
-                Some(version) => {
-                    crate::crayon_lang::transpile_versioned(&source, &self.locales, None, version)
-                }
+                Some(version) => crate::crayon_lang::transpile_project(
+                    &source,
+                    &self.locales,
+                    version,
+                    &project_aliases,
+                ),
                 None => crate::crayon_lang::transpile(&source, &self.locales, None),
             };
             match result {
@@ -1619,6 +1672,7 @@ impl State {
                 }) => {
                     self.script_locale = locale.clone();
                     self.script_version = version;
+                    self.image_api_allowed.set(from_project && version >= 2);
                     self.variable_names = variable_names;
                     let _guard = enter_script(locale, ScriptKind::Crayon, version);
                     self.start_chunk(&lua, &chunk_name, true)
@@ -1629,18 +1683,10 @@ impl State {
                 }
             }
         } else {
-            let version = match project_version {
-                Some(version) => version,
-                None => match crate::crayon_lang::parse_lua_version(&source) {
-                    Ok(version) => version,
-                    Err(error) => {
-                        self.report_transpile_error(&name, &error);
-                        return false;
-                    }
-                },
-            };
+            let version = project_version.unwrap_or(crate::lang_spec::DEFAULT_API_VERSION);
             self.script_locale = self.locales.english();
             self.script_version = version;
+            self.image_api_allowed.set(from_project && version >= 2);
             self.apply_package_path();
             let _guard = enter_script(self.script_locale.clone(), ScriptKind::Lua, version);
             self.start_chunk(&source, &chunk_name, false)
@@ -2083,70 +2129,6 @@ impl State {
         self.window.request_redraw();
     }
 
-    /// Validate a user script, save it if needed, and ask for a `.cram`
-    /// destination. Returns `(script, destination)`.
-    pub fn export_cram_request(&mut self) -> Option<(PathBuf, PathBuf)> {
-        let status = crate::file_ops::script_status(self.editor.path().map(Path::new));
-        if !status.is_user() {
-            if !self.editor_visible() {
-                self.show_back_now();
-            }
-            self.output
-                .error(self.ui_locale.app_text("cram.export_not_user"));
-            self.window.request_redraw();
-            return None;
-        }
-        if self.editor.is_modified() {
-            let description = crate::i18n::fill(
-                &self.ui_locale.app_text("dialogs.export_save_text"),
-                &[("name", &self.editor.display_name())],
-            );
-            let answer = rfd::MessageDialog::new()
-                .set_title(self.ui_locale.app_text("dialogs.unsaved_title"))
-                .set_description(description)
-                .set_buttons(rfd::MessageButtons::OkCancel)
-                .show();
-            if !matches!(answer, rfd::MessageDialogResult::Ok) {
-                return None;
-            }
-            if !self.editor.save() {
-                self.window.request_redraw();
-                return None;
-            }
-            self.sync_window_title();
-            self.window.request_redraw();
-        }
-        let source = PathBuf::from(self.editor.path()?);
-        if !crate::file_ops::script_status(Some(source.as_path())).is_user() {
-            self.output
-                .error(self.ui_locale.app_text("cram.export_not_user"));
-            self.window.request_redraw();
-            return None;
-        }
-        let mut dialog = rfd::FileDialog::new()
-            .set_title(self.ui_locale.app_text("dialogs.export_cram_title"))
-            .set_file_name(self.editor.suggested_cram_name())
-            .add_filter(self.ui_locale.app_text("dialogs.filter_cram"), &["cram"]);
-        if let Ok(dir) = crate::storage::ensure_scripts_dir() {
-            dialog = dialog.set_directory(dir);
-        }
-        let mut destination = dialog.save_file()?;
-        if !destination
-            .extension()
-            .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| extension.eq_ignore_ascii_case("cram"))
-        {
-            destination.set_extension("cram");
-        }
-        if crate::file_ops::same_file(&source, &destination) {
-            self.output
-                .error(self.ui_locale.app_text("cram.destination_source"));
-            self.window.request_redraw();
-            return None;
-        }
-        Some((source, destination))
-    }
-
     pub fn select_all_from_menu(&mut self) {
         if !self.editor_visible() {
             self.show_back_now();
@@ -2245,17 +2227,45 @@ impl State {
         }
     }
 
+    /// Drain completed image decodes. Safe to call before `tick_lua`; it only
+    /// wakes a parked flipbook and requests a repaint, never restarts a script.
+    pub fn poll_image_results(&mut self) {
+        let events = self.images.borrow_mut().poll();
+        let mut wake = false;
+        for event in events {
+            if let Some(error) = event.error {
+                self.output.error(format!("image: {error}"));
+            }
+            if event.wanted {
+                wake = true;
+            }
+        }
+        if wake {
+            self.pages.borrow_mut().dirty = true;
+            self.pacing.next_frame.set(None);
+            self.window.request_redraw();
+        }
+    }
+
     pub fn tick_lua(&mut self) {
         if !self.pacing.ready() {
             return;
         }
-        if self.active_thread.is_some() {
-            self.update_telemetry_metrics();
+        if self.active_thread.is_none() {
+            self.clock.clear_wait();
+            return;
         }
+        // `wait()` suspends the coroutine on an active-time target; do not
+        // spend a frame budget or resume before it is reached.
+        if !self.clock.wait_ready() {
+            return;
+        }
+        self.update_telemetry_metrics();
         self.pacing.reset_frame();
         let Some(t) = self.active_thread.take() else {
             return;
         };
+        self.clock.clear_wait();
         let kind = if self.running_kind.is_crayon() {
             ScriptKind::Crayon
         } else {
@@ -2288,6 +2298,23 @@ impl State {
                 self.pacing.next_frame.set(None);
                 self.report_script_error(&e);
             }
+        }
+    }
+
+    /// Wall-clock instant at which a pending `wait()` or the next timer must
+    /// resume the script. `None` once the clock is frozen or nothing is pending.
+    pub fn script_wake(&self, now: Instant) -> Option<Instant> {
+        let pacing_ready = self.pacing.wait_until().is_none();
+        let wait = self.clock.wait_wall_deadline(now, pacing_ready);
+        let timer = self
+            .timers
+            .borrow()
+            .next_deadline()
+            .and_then(|deadline| self.clock.wall_deadline(now, deadline));
+        match (wait, timer) {
+            (Some(wait), Some(timer)) => Some(wait.min(timer)),
+            (Some(wait), None) => Some(wait),
+            (None, timer) => timer,
         }
     }
 
@@ -2340,6 +2367,55 @@ impl State {
         self.telemetry
     }
 
+    /// Run one stored Lua callback on the main state with the same per-entry
+    /// watchdog budget and error reporting as a chunk resume.
+    fn run_lua_callback(&mut self, callback: mlua::Function) -> bool {
+        let kind = if self.running_kind.is_crayon() {
+            ScriptKind::Crayon
+        } else {
+            ScriptKind::Lua
+        };
+        let _guard = enter_script(self.script_locale.clone(), kind, self.script_version);
+        let result = {
+            let _armed = self.watchdog.arm();
+            callback.call::<()>(())
+        };
+        if self.watchdog.timed_out() {
+            self.report_script_timeout();
+            false
+        } else if let Err(e) = result {
+            self.report_script_error(&e);
+            false
+        } else {
+            true
+        }
+    }
+
+    /// Fire due `timers.*` callbacks. Runs before `tick_lua` so a callback sees
+    /// the same clock reading the script would. No store borrow is held while a
+    /// callback runs, so it may create, pause, cancel, or clear timers.
+    pub fn poll_timers(&mut self) {
+        if !self.clock.is_running() {
+            return;
+        }
+        let now = self.clock.active();
+        let due = self.timers.borrow().due_ids(now);
+        for id in due {
+            let Some(callback) = self.timers.borrow().function(&self.lua, id) else {
+                continue;
+            };
+            // Account for the fire before running it: one-shots are removed and
+            // repeaters reschedule from `now`, so a callback sees an up-to-date id.
+            if !self.timers.borrow_mut().prepare_fire(id, now, &self.lua) {
+                continue;
+            }
+            if !self.run_lua_callback(callback) {
+                // Disable a failing timer instead of repeating its error every frame.
+                self.timers.borrow_mut().cancel(&self.lua, id);
+            }
+        }
+    }
+
     /// Call Lua callbacks for native menu clicks queued by the event loop.
     ///
     /// The menu borrow is released before each call so a callback may add,
@@ -2353,23 +2429,7 @@ impl State {
         for handle in handles {
             let callback = self.menu.borrow().callback(&self.lua, handle);
             if let Some(callback) = callback {
-                let kind = if self.running_kind.is_crayon() {
-                    ScriptKind::Crayon
-                } else {
-                    ScriptKind::Lua
-                };
-                let _guard = enter_script(self.script_locale.clone(), kind, self.script_version);
-                // Menu callbacks run on the main Lua state; give them the same
-                // per-entry budget as a chunk resume.
-                let result = {
-                    let _armed = self.watchdog.arm();
-                    callback.call::<()>(())
-                };
-                if self.watchdog.timed_out() {
-                    self.report_script_timeout();
-                } else if let Err(e) = result {
-                    self.report_script_error(&e);
-                }
+                self.run_lua_callback(callback);
                 ran = true;
             }
         }
@@ -2461,16 +2521,8 @@ impl State {
             if trimmed.is_empty() {
                 return;
             }
-            if is_locale_directive(trimmed) {
-                self.stdin_directive = Some(trimmed.to_string());
-                return;
-            }
             if trimmed == "help" {
-                // Stdin is always `.crayon`; use its directive, if any.
-                let locale = crate::crayon_lang::source_locale(
-                    self.stdin_directive.as_deref().unwrap_or(""),
-                    &self.locales,
-                );
+                let locale = self.locales.english();
                 self.output.line(crate::help::crayon_help_text_for(&locale));
                 return;
             }
@@ -2480,12 +2532,7 @@ impl State {
             }
         }
 
-        if self.pending.is_empty() {
-            if let Some(directive) = &self.stdin_directive {
-                self.pending.push_str(directive);
-                self.pending.push('\n');
-            }
-        } else {
+        if !self.pending.is_empty() {
             self.pending.push('\n');
         }
         self.pending.push_str(&line);

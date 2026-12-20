@@ -1,4 +1,3 @@
--- version 1
 -- solitaire.lua — Klondike solitaire for Crayon
 -- Drag a card (or a valid sequence) onto a destination, or click a card and
 -- then click where it should go. Double-click sends a card to the best place.

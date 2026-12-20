@@ -69,6 +69,10 @@ help = "hjælp"
 print = "udskriv"
 language = "sprog"
 cursor = "markør"
+drawimage = "tegnbillede"
+
+time = "tid"
+wait = "vent"
 
 [values.keys]
 mellemrum = "space"
@@ -129,6 +133,7 @@ file = "Filer"
 new_crayon = "Ny Crayon"
 new_lua = "Ny Lua"
 open = "Åbn…"
+convert_to_lua = "Konverter til Lua"
 save = "Gem"
 save_as = "Gem som…"
 share = "Del…"
@@ -160,8 +165,6 @@ graphics = "Grafik"
 sound = "Lyd"
 animation = "Animation"
 others = "Andet"
-import_cram = "Importér Cram…"
-export_cram = "Eksportér som Cram…"
 replace = "Erstat…"
 new_crapp = "Nyt projekt…"
 import_files = "Import Files…"
@@ -248,10 +251,6 @@ delete_title = "Slet script"
 delete_text = "Slet “{name}” og de tilhørende filer? Dette kan ikke fortrydes."
 delete_unsaved_text = "Slet “{name}” og de tilhørende filer? Ikke-gemte ændringer går tabt. Dette kan ikke fortrydes."
 share_save_text = "Gem ændringerne i {name} før du deler?"
-export_cram_title = "Eksportér som Cram"
-import_cram_title = "Importér et Cram-projekt"
-filter_cram = "Cram-projekt"
-export_save_text = "Gem ændringer i {name} før eksport?"
 filter_crapp = "Crayon Application"
 
 [app.file]
@@ -278,32 +277,6 @@ not_user = "Kun skrivbare scripts i Crayon-mappen kan deles."
 failed = "Kunne ikke dele scriptet: {detail}"
 
 
-[app.cram]
-io = "Cram-filen kunne ikke læses eller skrives: {detail}"
-not_zip = "Den fil er ikke et gyldigt Cram-projekt: {detail}"
-invalid_name = "Cram-projektet indeholder et usikkert filnavn: “{name}”."
-duplicate = "Cram-projektet indeholder to filer med navnet “{name}”."
-too_many = "Cram-projektet indeholder for mange filer."
-too_large = "Cram-projektet er for stort."
-unsupported_compression = "“{name}” bruger en komprimeringsmetode, der ikke understøttes."
-symlink = "Cram-projektet indeholder et link, hvilket ikke er tilladt: “{name}”."
-comment_too_large = "Cram-beskrivelsen er for lang."
-no_entry = "Cram-projektet indeholder ingen script."
-ambiguous_entry = "Cram-projektet har mere end ét muligt hovedscript."
-asset_outside = "“{name}” begynder ikke med hovedscriptets navn “{stem}.”."
-export_not_user = "Kun skrivbare scripts i Crayon-mappen kan eksporteres."
-export_failed = "Cram-projektet kunne ikke eksporteres: {detail}"
-import_failed = "Cram-projektet kunne ikke importeres: {detail}"
-destination_source = "Cram-filen kan ikke erstatte det script, den eksporterer."
-collision_title = "Filerne findes allerede"
-collision_text = "Disse filer findes allerede i Crayon-mappen:\\n\\n{names}\\n\\nJa: erstat dem.\\nNej: behold begge (det importerede projekt omdøbes).\\nAnnuller: gør ingenting."
-collision_open = "Nogle af disse filer er åbne i et andet vindue og kan ikke erstattes:\\n\\n{names}\\n\\nBehold begge (omdøb det importerede projekt) eller annuller."
-rewrite_title = "Opdater referencerne?"
-rewrite_text = "Det importerede projekt blev omdøbt for at undgå konflikten. Skal filnavnene i scriptets referencer opdateres?"
-imported = "{name} importeret."
-imported_renamed = "{name} importeret som {new_name}."
-exported = "{name} eksporteret ({count} filer)."
-more = "… og {count} mere"
 [app.warnings]
 read_failed = "Kunne ikke læse scriptet »{path}«: {detail}"
 busy = "(tegning i gang — vent eller luk vinduet)"
@@ -345,6 +318,16 @@ audio_unavailable = "lydenheden »{requested}« er utilgængelig; »{actual}« b
 "api.option.number" = "indstillingen »{key}« skal være et tal (modtaget: {got})"
 "api.option.bool" = "indstillingen »{key}« skal være en boolsk værdi (modtaget: {got})"
 "api.option.string" = "indstillingen »{key}« skal være en streng (modtaget: {got})"
+"api.wait.seconds" = "sekunder skal være et endeligt tal mellem 0 og {limit} (fik: {n})"
+"api.wait.context" = "wait() kan kun bruges i et kørende script, ikke i en menu- eller timer-callback"
+"api.timer.delay" = "forsinkelsen skal være et endeligt tal mellem 0 og {limit} sekunder (fik: {n})"
+"api.timer.interval" = "intervallet skal være et endeligt tal større end 0 og højst {limit} sekunder (fik: {n})"
+"api.timer.callback" = "callbacken skal være en funktion (fik: {got})"
+"api.timer.options" = "indstillingerne skal være en tabel (fik: {got})"
+"api.timer.count" = "indstillingen 'count' skal være et helt tal på 1 eller mere (fik: {n})"
+"api.timer.unknown_option" = "indstillingen '{key}' understøttes ikke (brug immediate eller count)"
+"api.timer.id" = "id'et skal være et helt tal, som timers.after eller timers.every returnerer (fik: {got})"
+"api.timer.limit" = "for mange timere (grænse: {limit})"
 "api.arg.number_missing" = "argument {pos} ({name}) mangler (forventet: et tal)"
 "api.arg.number" = "argument {pos} ({name}) skal være et tal (modtaget: {got})"
 "api.arg.whole_missing" = "argument {pos} ({name}) mangler (forventet: et helt tal)"
@@ -449,7 +432,7 @@ ANIMATION
 LYD
   spilmusik("sang.mid")   spillyd("pop.wav")
   spilnode(C4[, sekunder[, lydstyrke[, attack, release]]])
-                          attack/release er ind-/udtoningstider i sekunder (-- version 2)
+                          attack/release er ind-/udtoningstider i sekunder (API version 2)
 
 INPUT
   tast(navn)   tastned(navn)   tastop(navn)
@@ -462,7 +445,7 @@ OUTPUT OG INDSTILLINGER
   udskriv(værdi)       skriver en linje til output
   gempng("output.png")
   indstilling()   indstilling(nøgle)   indstilling(nøgle, værdi)
-  sprog()                 brugerfladens sprogkode ("da")  -- version 2
+  sprog()                 brugerfladens sprogkode ("da")  API version 2
 
 HJÆLP
   hjælp                    denne liste
@@ -594,4 +577,3 @@ clear_reference_message = "»{path}« bruges af programmet. Fjern referencen og 
 read_only_hint = "Dette medfølgende projekt er skrivebeskyttet. Brug Rediger for at lave en kopi."
 details_hint = "Tab flytter · Enter redigerer · Esc kører projektet"
 read_failed = "Kunne ikke læse »{path}«: {detail}"
-import_description = "Importeret fra {name}.cram."

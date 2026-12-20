@@ -24,21 +24,20 @@ Editorens **Indsæt**-menu tilbyder en farvevælger og en søgbar X11-farvepalet
 
 På macOS åbner **Hjælp > Crayon-manual** en rulbar Markdown-guide i sit eget vindue. Den introducerer programmering, forklarer `.crayon`-sproget med tabeller og eksempler og bygger en animeret scene med hus og familie. Manualvinduet kan lukkes med Cmd+W; dokumentvinduerne forbliver åbne.
 
-## Lokalisering
+## API-versionering og lokalisering
 
-`.crayon`-scripts vælger et sprog med en header-kommentar på den første ikke-tomme linje:
 
-```crayon
--- version 2
-```
+Version 1 bruger de nuværende navne (`floodfill`, `flipon`, `flipoff`, `savepng`, `mousedown`, `mouseclick`) og de navngivne frontknapper på gamepaden (`abutton`, `bbutton`, `xbutton`, `ybutton`, `cbutton`, `zbutton`); de gamle understregningsstavemåder og etbogstavs-knappenavnene er ikke aliaser. De dokumenterede aliaser `plot`/`rect`/`fullrect` er stadig en del af v1. Version 2 tilføjer kaldene `language()` og `cursor()`, kommandoerne `ellipse`/`fullellipse` (med de kun engelske aliaser `oval`/`fulloval`), `attack`/`release`-envelope-argumenterne til `playnote` og billed-API'en; i version 1 er disse navne ikke reserverede og kan bruges som almindelige identifikatorer.
 
-Det valgte sprog er strengt: kun dette sprogs nøgleord og flade kommandonavne accepteres. Engelske kanoniske navne (`pen`, `line`, `if`, `end`, ...) giver en kompileringsfejl, der navngiver det lokaliserede ord. Filer uden en direktiv opfører sig præcis som før (engelsk). `.lua`-scripts forbliver kun på engelsk: der er ingen lokaliserede Lua-globale funktioner, og Lua-hjælp og -fejl forbliver engelske.
+Et hostet projekt kan erklære et ordforråd i tabellen `[localization.language]` i `manifest.toml`: kanonisk ord -> lokaliseret ord. Disse aliaser gælder for hvert script i projektet, er reserverede i variabelnavne og erstatter det engelske kanoniske ord for begrebet. Manifestets `locale`-felt er kun metadata. De indbyggede sprogfiler er appens UI-oversættelser og den kilde, editoren bruger til at foreslå ordforråd. Farver, nodenavne og markørnavne forbliver kanonisk engelsk. Den flade `.crayon`-hjælp og API-fejlene følger projektets ordforråd.
 
-Indbyggede sprog er `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` og `fi`. Lokaliserede scripts udsender stadig kanonisk Lua, så API-tabellerne og Lua-adfærden ændres ikke. Nøglenavne, gamepad-knapper/akser, museknapper og tekststile accepteres på scriptets sprog (`tast mellemrum`, `skrivtekst "..." fed`); farver og nodenavne forbliver kanonisk engelsk. Den flade `.crayon`-hjælp og API-fejlene følger dokumentets sprog.
+`.lua`-scripts i et projekt bruger manifestets API-version men forbliver kun engelske for kodeord. De beholder de rigtige globaler, pakket ind i en versionsbevidst proxy, der rapporterer fjernede API-navne og tilbageholder versionsstyrede kald (som `language()` eller `image` før version 2).
+
+Indbyggede UI-sprog er `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da`, `fi`, `zh`, `ja` og `ko`. Lokaliserede `.crayon`-scripts udsender stadig kanonisk Lua, så API-tabellerne og Lua-adfærden ændres ikke.
 
 `.crayon`-variabelnavne må bruge ikke-ASCII-tegn (for eksempel kyrillisk `счёт`). Transpileren erstatter dem med stabile interne `_cz_…`-navne og gendanner den oprindelige stavemåde i fejlmeddelelser; ASCII-navne og `.lua`-scripts er uændrede.
 
-Appens UI-sprog følger macOS' systemsprog og kan vælges i Indstillinger (**Sprog**) eller tilsidesættes for en start med `--locale fr`. Nye Crayon-dokumenter bruger appens sprog til deres direktiv og startprogram. Sprogfilerne er indbyggede og kan udvides eller tilsidesættes i `~/Library/Application Support/Crayon/locales/*.toml`; se [LOCALIZATION.md](LOCALIZATION.md).
+Appens UI-sprog følger macOS' systemsprog og kan vælges i Indstillinger (**Sprog**) eller tilsidesættes for en start med `--locale fr`. Nye projekter bruger appens sprog til at generere et lokaliseret startprogram og matchende manifest-aliaser. Sprogfilerne er indbyggede og kan udvides eller tilsidesættes i `~/Library/Application Support/Crayon/locales/*.toml`; se [LOCALIZATION.md](LOCALIZATION.md).
 
 ## Fejl
 
@@ -73,6 +72,27 @@ Tegnekoordinater og radier skal være endelige og inden for ±1e9. Segmenter og 
 - `blot(x, y[, color])` — ét svagt penselstempel med den aktuelle pen. Gentag det for at bygge dine egne teksturerede strøg; `line`, `circle` og `arc` er bygget af sekvenser af disse. (Dette var `plot`s gamle adfærd.)
 - `floodfill(x, y[, color])` — udfyld sammenhængende område.
 - `clear([color])` — ryd den aktuelle side, eventuelt med en farve.
+
+## Billeder (API-version 2, kun hosted-projekter)
+
+Billeder er lokale filer i et `.crapp`-projekt. De sammensættes i crayon-lærredet ved tegnekaldet, så de blandes med linjer, fyld og tekst i kildeorden; derefter multipliceres papirteksturen over hele siden. Understøttede formater er PNG, JPEG, GIF (første billede), BMP og WebP. Stier løses i forhold til indgangsfilens mappe og derefter projektroden og skal blive i projektets kørselscache. Manglende, beskadigede, ikke-understøttede eller for store billeder tegner en uigennemsigtig sort boks med et rødt X og rapporterer én fejl uden at stoppe scriptet. Afkodningen sker i baggrunden: at tegne et billede, der endnu ikke er klar, er gennemsigtigt, og billedet vises næste gang, scriptet tegner det. Standardstemplet er let gennemskinneligt med en alfablødning på én pixel, så det underliggende crayon-arbejde forbliver svagt synligt; `stamp` tilsidesætter det.
+
+```lua
+local img = image.load("assets/picture.png")
+if image.status(img) == "ready" then
+  image.draw(img, 40, 40, { w = 320, h = 240, alpha = 1.0 })
+end
+```
+
+- `drawimage(path, x, y[, w[, h]])` — den flade `.crayon`- og Lua-global. `w` eller `h` må være `nil`: én `nil` bevarer billedformatet, begge `nil` bruger den naturlige størrelse.
+- `image.load(path)` — returnerer et heltalshandle, dedupliceret efter opløst sti. Blokerer aldrig; en dårlig sti bliver en `"error"`-post.
+- `image.status(id_or_path)` — returnerer `"loading"`, `"ready"` eller `"error"`.
+- `image.size(id)` — naturlig bredde og højde, eller `nil, nil` indtil den er klar.
+- `image.draw(id, x, y, opts?)` — valgmuligheder: `w`, `h`, `sx`, `sy`, `sw`, `sh`, `rotation` (grader, med uret), `ox`/`oy` (normaliseret pivot, standard 0.5), `flip_x`, `flip_y`, `alpha` (0..1), `tint` (multiplicerer RGB) og `stamp` (0..1).
+- `image.draw_rect(id, x, y, w, h)` — eksplicit destinationsrektangel.
+- `image.draw_part(id, x, y, sx, sy, sw, sh[, dw[, dh]])` — kildens delrektangel; destinationen bruger som standard kildens størrelse.
+- `image.unload(id)` og `image.clear_cache()` — frigør afkodede data. Pixels, der allerede er stemplet på den aktuelle side, bliver, indtil siden ryddes, eller scriptet tegner igen.
+- Billed-API'en er ikke tilgængelig for løse scripts eller for projekter med API-version 1.
 
 ## Pen
 
@@ -122,6 +142,25 @@ Farveprioritet: en `color` i indstillingstabellen, derefter en eksplicit positio
 - `flip()` — skift buffere og vent til næste billede.
 - `flipoff()` — deaktivér flipbogstilstand.
 
+## Tid og timere (API-version 2)
+
+- `time()` — sekunder aktiv køretid siden denne kørsel startede. Uret stopper, mens vinduet er sat på pause eller ikke har fokus (medmindre baggrundsvinduer er slået til), så det springer aldrig efter en pause.
+- `wait(seconds)` — sætter det kørende script på pause i så mange sekunder aktiv tid. `wait(0)` fortsætter ved næste runde. Kun det kørende script må vente; menu- og timer-callbacks må ikke.
+- `timers.after(delay, fn)` — kører `fn` én gang efter `delay` aktive sekunder. Returnerer et timer-id.
+- `timers.every(interval, fn[, options])` — kører `fn` hvert `interval` aktive sekund. Returnerer et id. `options.immediate` udløses med det samme; `options.count` stopper efter så mange kørsler.
+- `timers.pause(id)`, `timers.resume(id)`, `timers.cancel(id)` — styrer en timer; hver returnerer `true`, hvis id'et stadig var aktivt.
+- `timers.remaining(id)` — aktive sekunder til næste udløsning, eller `nil`.
+- `timers.clear()` — annullerer alle timere.
+
+Timer-callbacks kører mellem billeder i Luas hovedtilstand, som menu-callbacks: de må tegne og ændre timere, men ikke kalde `wait()`. Et projekt på pause udløser ikke sene callbacks i en byge. `timers.*` findes kun i Lua, fordi `.crayon` ikke har objektsyntaks.
+
+```lua
+local id = timers.every(0.5, function()
+  circle(400, 300, math.random(20, 80), "red")
+end, { count = 10 })
+timers.cancel(id)
+```
+
 ## Lærred
 
 - `canvas.speed(n)` — tempo 0..10 (0 øjeblikkeligt, standard 6).
@@ -137,7 +176,7 @@ Farveprioritet: en `color` i indstillingstabellen, derefter en eksplicit positio
 - `mouse.window()` — returnerer `x, y` i vinduespixels.
 - `mousedown(btn)` — sand, mens den holdes nede (`left`, `right`, `middle`).
 - `mouseclick(btn)` — sand i det trin, der klikkes.
-- `cursor(name)` — vælger musemarkøren (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` gendanner `default`; `none` skjuler den. **Kræver `-- version 2`.**
+- `cursor(name)` — vælger musemarkøren (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` gendanner `default`; `none` skjuler den. **Kræver API version 2.**
 
 Tastenavne: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC er reserveret til at vende siden og sendes ikke til scripts.
 
@@ -191,7 +230,7 @@ Indstillingsfilen er TOML, som brugeren kan redigere. En forkert fil rapporteres
 
 ## Sprog
 
-- `language()` — returnerer brugerfladens sprogkode (`"en"`, `"fr"`, `"de"`, …) fra indstillingerne eller `--locale`, ikke dokumentets `-- translate`-ordforråd. **Kræver `-- version 2`.**
+- `language()` — returnerer brugerfladens sprogkode (`"en"`, `"fr"`, `"de"`, …) fra indstillingerne eller `--locale`, ikke operativsystemets sprog eller projektets manifestordforråd. **Kræver API version 2.**
 
 ## Menu (kun Lua)
 

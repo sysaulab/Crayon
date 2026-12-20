@@ -24,21 +24,20 @@ Het **Invoegen**-menu van de editor biedt een kleurkiezer en een doorzoekbaar X1
 
 Op macOS opent **Help > Crayon-handleiding** een scrollbare Markdown-gids in een eigen venster. Die introduceert programmeren, legt de taal `.crayon` uit met tabellen en voorbeelden, en bouwt een geanimeerde scène met een huis en een gezin. Het handleidingsvenster sluit met Cmd+W; de documentvensters blijven open.
 
-## Lokalisatie
+## API-versiebeheer en lokalisatie
 
-`.crayon`-scripts kiezen een taal met een commentaarregel op de eerste niet-lege regel:
 
-```crayon
--- version 2
-```
+Versie 1 gebruikt de huidige namen (`floodfill`, `flipon`, `flipoff`, `savepng`, `mousedown`, `mouseclick`) en de benoemde gamepad-frontknoppen (`abutton`, `bbutton`, `xbutton`, `ybutton`, `cbutton`, `zbutton`); de oude schrijfwijzen met underscores en de knopnamen van één letter zijn geen aliassen. De gedocumenteerde aliassen `plot`/`rect`/`fullrect` blijven deel van v1. Versie 2 voegt de aanroepen `language()` en `cursor()`, de opdrachten `ellipse`/`fullellipse` (met de alleen Engelse aliassen `oval`/`fulloval`), de `attack`/`release`-enveloppeargumenten van `playnote` en de afbeeldingen-API toe; in versie 1 zijn die namen niet gereserveerd en kunnen ze als gewone identificatoren worden gebruikt.
 
-De gekozen taal is strikt: alleen de sleutelwoorden en platte opdrachtnamen van die taal worden geaccepteerd. Engelse canonieke namen (`pen`, `line`, `if`, `end`, ...) geven een compilatiefout die het gelokaliseerde woord noemt. Bestanden zonder richtlijn gedragen zich precies zoals voorheen (Engels). `.lua`-scripts blijven alleen Engels: er zijn geen gelokaliseerde Lua-globalen, en Lua-hulp en -fouten blijven Engels.
+Een gehost project kan één vocabulaire declareren in de tabel `[localization.language]` van `manifest.toml`: canoniek woord -> gelokaliseerd woord. Die aliassen gelden voor elk script in het project, zijn gereserveerd in variabelenamen en vervangen het Engelse canonieke woord voor dat begrip. Het veld `locale` van het manifest is alleen metadata. De ingebouwde taalbestanden zijn de vertalingen van de app-UI en de bron die de editor gebruikt om vocabulaire voor te stellen. Kleuren, notennamen en cursornamen blijven canoniek Engels. De platte `.crayon`-hulp en API-fouten volgen het projectvocabulaire.
 
-De ingebouwde talen zijn `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da` en `fi`. Gelokaliseerde scripts zenden nog steeds canonieke Lua uit, dus de API-tabellen en het gedrag van Lua veranderen niet. Toetsnamen, gamepadknoppen/-assen, muisknoppen en tekststijlen worden in de scripttaal geaccepteerd (`toets spatie`, `teksttekenen "..." vet`); kleuren en notennamen blijven canoniek Engels. De platte `.crayon`-hulp en API-fouten volgen de taal van het document.
+`.lua`-scripts in een project gebruiken de API-versie van het manifest maar blijven alleen Engels voor codewoorden. Ze behouden de echte globalen, verpakt in een versiebewuste proxy die verwijderde API-namen meldt en versiegebonden aanroepen (zoals `language()` of `image` vóór versie 2) tegenhoudt.
+
+Ingebouwde UI-talen zijn `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`, `sv`, `da`, `fi`, `zh`, `ja` en `ko`. Gelokaliseerde `.crayon`-scripts zenden nog steeds canonieke Lua uit, dus de API-tabellen en het Lua-gedrag veranderen niet.
 
 `.crayon`-variabelenamen mogen niet-ASCII-tekens bevatten (bijvoorbeeld Cyrillisch `счёт`). De transpiler vervangt ze door stabiele interne `_cz_…`-namen en herstelt de oorspronkelijke spelling in foutmeldingen; ASCII-namen en `.lua`-scripts blijven ongewijzigd.
 
-De UI-taal van de app volgt de systeemtaal van macOS en kan in Instellingen worden gekozen (**Taal**) of voor één start worden overschreven met `--locale fr`. Nieuwe Crayon-documenten gebruiken de app-taal voor hun richtlijn en startprogramma. Taalbestanden zijn ingebouwd en kunnen worden uitgebreid of overschreven in `~/Library/Application Support/Crayon/locales/*.toml`; zie [LOCALIZATION.md](LOCALIZATION.md).
+De UI-taal van de app volgt de systeemtaal van macOS en kan in Instellingen worden gekozen (**Taal**) of voor één start worden overschreven met `--locale fr`. Nieuwe projecten gebruiken de app-taal om een gelokaliseerd startprogramma en bijbehorende manifest-aliassen te genereren. Taalbestanden zijn ingebouwd en kunnen worden uitgebreid of overschreven in `~/Library/Application Support/Crayon/locales/*.toml`; zie [LOCALIZATION.md](LOCALIZATION.md).
 
 ## Fouten
 
@@ -73,6 +72,27 @@ Tekencoördinaten en stralen moeten eindig en binnen ±1e9 zijn. Segmenten en ge
 - `blot(x, y[, color])` — één vage kwaststempel met de huidige pen. Herhaal hem om je eigen getextureerde streken op te bouwen; `line`, `circle` en `arc` bestaan uit reeksen van zulke stempels. (Dit was het oude gedrag van `plot`.)
 - `floodfill(x, y[, color])` — vult het aaneengesloten gebied.
 - `clear([color])` — wist de huidige pagina, optioneel gevuld met een kleur.
+
+## Afbeeldingen (API-versie 2, alleen gehoste projecten)
+
+Afbeeldingen zijn lokale bestanden in een `.crapp`-project. Ze worden bij de tekenaanroep in het crayondoek samengevoegd, zodat ze in bronvolgorde tussen lijnen, vullingen en tekst vallen; daarna wordt de papiertextuur over de hele pagina vermenigvuldigd. Ondersteunde formaten zijn PNG, JPEG, GIF (eerste frame), BMP en WebP. Paden worden opgelost ten opzichte van de map van het startbestand en daarna de projecthoofdmap, en moeten binnen de uitvoercache van het project blijven. Ontbrekende, beschadigde, niet-ondersteunde of te grote afbeeldingen tekenen een ondoorzichtige zwarte doos met een rode X en melden één fout zonder het script te stoppen. Het decoderen gebeurt op de achtergrond: een nog niet gereed beeld tekenen is transparant, en de afbeelding verschijnt de volgende keer dat het script haar tekent. De standaardstempel is licht doorschijnend met een alfabloeding van één pixel, zodat het onderliggende crayonwerk vaag zichtbaar blijft; `stamp` overschrijft dat.
+
+```lua
+local img = image.load("assets/picture.png")
+if image.status(img) == "ready" then
+  image.draw(img, 40, 40, { w = 320, h = 240, alpha = 1.0 })
+end
+```
+
+- `drawimage(path, x, y[, w[, h]])` — de platte `.crayon`- en Lua-globale. `w` of `h` mag `nil` zijn: één `nil` behoudt de beeldverhouding, beide `nil` gebruiken de natuurlijke grootte.
+- `image.load(path)` — geeft een geheel getal als handle, gededupliceerd op opgelost pad. Blokkeert nooit; een slecht pad wordt een `"error"`-item.
+- `image.status(id_or_path)` — geeft `"loading"`, `"ready"` of `"error"`.
+- `image.size(id)` — natuurlijke breedte en hoogte, of `nil, nil` tot het klaar is.
+- `image.draw(id, x, y, opts?)` — opties: `w`, `h`, `sx`, `sy`, `sw`, `sh`, `rotation` (graden, met de klok mee), `ox`/`oy` (genormaliseerd draaipunt, standaard 0.5), `flip_x`, `flip_y`, `alpha` (0..1), `tint` (vermenigvuldigt RGB) en `stamp` (0..1).
+- `image.draw_rect(id, x, y, w, h)` — expliciete bestemmingsrechthoek.
+- `image.draw_part(id, x, y, sx, sy, sw, sh[, dw[, dh]])` — bron-deelrechthoek; de bestemming gebruikt standaard de bronafmeting.
+- `image.unload(id)` en `image.clear_cache()` — geven gedecodeerde gegevens vrij. Pixels die al op de huidige pagina zijn gestempeld, blijven tot de pagina wordt gewist of het script opnieuw tekent.
+- De afbeeldingen-API is niet beschikbaar voor losse scripts en voor API-versie-1-projecten.
 
 ## Pen
 
@@ -122,6 +142,25 @@ Kleurprioriteit: een `color` in de optietabel, dan een expliciete positionele kl
 - `flip()` — wisselt de buffers en wacht tot het volgende beeld.
 - `flipoff()` — schakelt de flipboekmodus uit.
 
+## Tijd en timers (API-versie 2)
+
+- `time()` — seconden actieve looptijd sinds deze uitvoering begon. De klok stopt terwijl het venster gepauzeerd of niet gefocust is (tenzij achtergrondvensters zijn ingeschakeld), dus hij springt nooit na een pauze.
+- `wait(seconds)` — pauzeert het draaiende script voor dat aantal seconden actieve tijd. `wait(0)` gaat verder bij de volgende ronde. Alleen het draaiende script mag wachten; menu- en timercallbacks niet.
+- `timers.after(delay, fn)` — voert `fn` één keer uit na `delay` actieve seconden. Geeft een timer-id terug.
+- `timers.every(interval, fn[, options])` — voert `fn` elke `interval` actieve seconden uit. Geeft een id terug. `options.immediate` vuurt meteen; `options.count` stopt na dat aantal uitvoeringen.
+- `timers.pause(id)`, `timers.resume(id)`, `timers.cancel(id)` — bedienen een timer; elk geeft `true` terug als het id nog leefde.
+- `timers.remaining(id)` — actieve seconden tot de volgende uitvoering, of `nil`.
+- `timers.clear()` — annuleert elke timer.
+
+Timercallbacks draaien tussen frames op de hoofd-Lua-status, zoals menucallbacks: ze mogen tekenen en timers wijzigen, maar niet `wait()` aanroepen. Een gepauzeerd project vuurt late callbacks niet in een golf af. `timers.*` bestaat alleen in Lua, omdat `.crayon` geen objectsyntax heeft.
+
+```lua
+local id = timers.every(0.5, function()
+  circle(400, 300, math.random(20, 80), "red")
+end, { count = 10 })
+timers.cancel(id)
+```
+
 ## Doek
 
 - `canvas.speed(n)` — tempo 0..10 (0 onmiddellijk, standaard 6).
@@ -137,7 +176,7 @@ Kleurprioriteit: een `color` in de optietabel, dan een expliciete positionele kl
 - `mouse.window()` — retourneert `x, y` in vensterpixels.
 - `mousedown(btn)` — waar zolang de knop ingedrukt is (`left`, `right`, `middle`).
 - `mouseclick(btn)` — waar op de stap waarin op de knop werd geklikt.
-- `cursor(name)` — kiest de muisaanwijzer (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` herstelt `default`; `none` verbergt hem. **Vereist `-- version 2`.**
+- `cursor(name)` — kiest de muisaanwijzer (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`, `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()` herstelt `default`; `none` verbergt hem. **Vereist API version 2.**
 
 Toetsnamen: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC is gereserveerd voor het omdraaien van de pagina en wordt niet aan scripts gegeven.
 
@@ -191,7 +230,7 @@ Wijzigingen gelden meteen voor elk open venster, en nieuwe vensters erven ze.
 
 ## Taal
 
-- `language()` — geeft de taalcode van de interface (`"en"`, `"fr"`, `"de"`, …) uit de instellingen of `--locale`, niet de `-- translate`-woordenschat van het document. **Vereist `-- version 2`.**
+- `language()` — geeft de taalcode van de interface (`"en"`, `"fr"`, `"de"`, …) uit de instellingen of `--locale`, niet de taal van het besturingssysteem of de manifestwoordenschat van het project. **Vereist API version 2.**
 
 ## Menu (alleen Lua)
 

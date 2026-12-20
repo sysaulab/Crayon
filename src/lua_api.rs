@@ -4,11 +4,13 @@ use std::fs::File;
 use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::Duration;
 
 use mlua::{Function, Lua, MultiValue, Table, Value};
 
 use crate::audio::AudioEngine;
 use crate::brush::Pen;
+use crate::clock::RunClock;
 use crate::config;
 use crate::help::{crayon_help_text_for, crayon_help_topic_text_for, help_text, help_topic_text};
 use crate::menu::{ItemOptions, MenuManager};
@@ -16,6 +18,7 @@ use crate::output::Output;
 use crate::pacing::PacingState;
 use crate::page::PageManager;
 use crate::text::{TextAttributes, TextEngine};
+use crate::timers::{TimerOptions, TimerStore};
 
 fn note_to_freq(name: &str) -> Result<f32, String> {
     let s = name.trim().to_uppercase();
@@ -271,6 +274,136 @@ fn arg_draw_number(
     name: &str,
 ) -> mlua::Result<f64> {
     draw_number(function, name, arg_number(function, args, index, name)?)
+}
+
+/// Read a duration in seconds for `wait` and `timers.*`. `key` selects the
+/// localized message; `allow_zero` distinguishes `after`/`wait` from `every`.
+fn timer_seconds(
+    function: &str,
+    args: &MultiValue,
+    index: usize,
+    name: &str,
+    key: &str,
+    limit: f64,
+    allow_zero: bool,
+) -> mlua::Result<Duration> {
+    let value = arg_number(function, args, index, name)?;
+    let valid = value.is_finite() && value >= 0.0 && value <= limit && (allow_zero || value > 0.0);
+    if !valid {
+        return Err(api_error(
+            function,
+            api_msg(
+                key,
+                &[("limit", &format!("{limit}")), ("n", &format!("{value}"))],
+            ),
+        ));
+    }
+    Ok(Duration::from_secs_f64(value))
+}
+
+/// Read a `timers.*` handle. Unknown ids are not an error at call sites; only a
+/// value that could never be a handle is.
+fn timer_id(function: &str, value: Option<&Value>) -> mlua::Result<u64> {
+    match value {
+        Some(Value::Integer(i)) if *i >= 0 => Ok(*i as u64),
+        Some(Value::Number(n))
+            if n.is_finite() && *n >= 0.0 && n.fract() == 0.0 && *n <= u64::MAX as f64 =>
+        {
+            Ok(*n as u64)
+        }
+        Some(other) => Err(api_error(
+            function,
+            api_msg("api.timer.id", &[("got", &type_name(other))]),
+        )),
+        None => Err(api_error(
+            function,
+            api_msg("api.timer.id", &[("got", "nil")]),
+        )),
+    }
+}
+
+/// Read a `timers.*` callback argument.
+fn timer_callback(function: &str, args: &MultiValue, index: usize) -> mlua::Result<Function> {
+    match args.get(index) {
+        Some(Value::Function(callback)) => Ok(callback.clone()),
+        Some(other) => Err(api_error(
+            function,
+            api_msg("api.timer.callback", &[("got", &type_name(other))]),
+        )),
+        None => Err(api_error(
+            function,
+            api_msg("api.timer.callback", &[("got", "nil")]),
+        )),
+    }
+}
+
+/// Parse `timers.every` options strictly: only `immediate` and `count` exist,
+/// and wrong types are reported rather than ignored.
+fn timer_options(function: &str, options: Option<&Table>) -> mlua::Result<TimerOptions> {
+    let Some(options) = options else {
+        return Ok(TimerOptions::default());
+    };
+    let mut parsed = TimerOptions::default();
+    for pair in options.pairs::<Value, Value>() {
+        let (key, value) = pair?;
+        let key = match key {
+            Value::String(key) => key.to_str()?.to_string(),
+            other => {
+                return Err(api_error(
+                    function,
+                    api_msg("api.timer.unknown_option", &[("key", &type_name(&other))]),
+                ))
+            }
+        };
+        match key.as_str() {
+            "immediate" => {
+                parsed.immediate = match value {
+                    Value::Boolean(flag) => flag,
+                    other => {
+                        return Err(api_error(
+                            function,
+                            api_msg(
+                                "api.option.bool",
+                                &[("key", "immediate"), ("got", &type_name(&other))],
+                            ),
+                        ))
+                    }
+                };
+            }
+            "count" => {
+                let count = match value {
+                    Value::Integer(n) if (1..=u32::MAX as i64).contains(&n) => n as u32,
+                    Value::Number(n)
+                        if n.is_finite()
+                            && n.fract() == 0.0
+                            && n >= 1.0
+                            && n <= u32::MAX as f64 =>
+                    {
+                        n as u32
+                    }
+                    other => {
+                        let got = match other {
+                            Value::Integer(n) => n.to_string(),
+                            Value::Number(n) => format!("{n}"),
+                            ref other => type_name(other).to_string(),
+                        };
+                        return Err(api_error(
+                            function,
+                            api_msg("api.timer.count", &[("n", &got)]),
+                        ));
+                    }
+                };
+                parsed.count = Some(count);
+            }
+            other => {
+                return Err(api_error(
+                    function,
+                    api_msg("api.timer.unknown_option", &[("key", other)]),
+                ))
+            }
+        }
+    }
+    Ok(parsed)
 }
 
 /// Clip a line segment to an axis-aligned rectangle (Liang–Barsky).
@@ -845,11 +978,274 @@ fn resolve_path(dir: &Rc<RefCell<Option<PathBuf>>>, raw: &str) -> String {
     raw.to_string()
 }
 
+#[derive(Clone)]
+struct ImageDrawOptions {
+    w: Option<f64>,
+    h: Option<f64>,
+    sx: Option<f64>,
+    sy: Option<f64>,
+    sw: Option<f64>,
+    sh: Option<f64>,
+    rotation: f64,
+    ox: f64,
+    oy: f64,
+    flip_x: bool,
+    flip_y: bool,
+    alpha: f64,
+    tint: Option<[u8; 3]>,
+    stamp: Option<f64>,
+}
+
+impl Default for ImageDrawOptions {
+    fn default() -> Self {
+        Self {
+            w: None,
+            h: None,
+            sx: None,
+            sy: None,
+            sw: None,
+            sh: None,
+            rotation: 0.0,
+            ox: 0.5,
+            oy: 0.5,
+            flip_x: false,
+            flip_y: false,
+            alpha: 1.0,
+            tint: None,
+            stamp: None,
+        }
+    }
+}
+
+fn positive_image_dimension(function: &str, name: &str, value: f64) -> mlua::Result<f64> {
+    if value.is_finite() && value > 0.0 && value <= config::MAX_DRAW_COORD {
+        Ok(value)
+    } else {
+        Err(api_error(
+            function,
+            format!("{name} must be a positive finite number"),
+        ))
+    }
+}
+
+fn image_opts(
+    function: &str,
+    colors: &crate::colors::ColorTable,
+    value: Option<&Value>,
+) -> mlua::Result<ImageDrawOptions> {
+    let mut opts = ImageDrawOptions::default();
+    let Some(value) = value else {
+        return Ok(opts);
+    };
+    let Value::Table(table) = value else {
+        return Err(api_error(function, "options must be a table"));
+    };
+    opts.w = table_number(function, table, "w")?
+        .map(|v| positive_image_dimension(function, "w", v))
+        .transpose()?;
+    opts.h = table_number(function, table, "h")?
+        .map(|v| positive_image_dimension(function, "h", v))
+        .transpose()?;
+    for (name, target) in [
+        ("sx", &mut opts.sx),
+        ("sy", &mut opts.sy),
+        ("sw", &mut opts.sw),
+        ("sh", &mut opts.sh),
+    ] {
+        if let Some(value) = table_number(function, table, name)? {
+            if !value.is_finite() || value < 0.0 || value > config::MAX_DRAW_COORD {
+                return Err(api_error(
+                    function,
+                    format!("{name} must be a non-negative finite number"),
+                ));
+            }
+            *target = Some(value);
+        }
+    }
+    if let Some(value) = table_number(function, table, "rotation")? {
+        if !value.is_finite() {
+            return Err(api_error(function, "rotation must be finite"));
+        }
+        opts.rotation = value;
+    }
+    for (name, target) in [("ox", &mut opts.ox), ("oy", &mut opts.oy)] {
+        if let Some(value) = table_number(function, table, name)? {
+            if !value.is_finite() || !(0.0..=1.0).contains(&value) {
+                return Err(api_error(
+                    function,
+                    format!("{name} must be between 0 and 1"),
+                ));
+            }
+            *target = value;
+        }
+    }
+    if let Some(value) = table_bool(function, table, "flip_x")? {
+        opts.flip_x = value;
+    }
+    if let Some(value) = table_bool(function, table, "flip_y")? {
+        opts.flip_y = value;
+    }
+    if let Some(value) = table_number(function, table, "alpha")? {
+        if !value.is_finite() || !(0.0..=1.0).contains(&value) {
+            return Err(api_error(function, "alpha must be between 0 and 1"));
+        }
+        opts.alpha = value;
+    }
+    if let Some(value) = table_number(function, table, "stamp")? {
+        if !value.is_finite() || !(0.0..=1.0).contains(&value) {
+            return Err(api_error(function, "stamp must be between 0 and 1"));
+        }
+        opts.stamp = Some(value);
+    }
+    if let Some(name) = table_string(function, table, "tint")? {
+        opts.tint = Some(resolve_color(colors, &name, function)?);
+    }
+    Ok(opts)
+}
+
+fn image_target_size(natural: (f32, f32), opts: &ImageDrawOptions) -> (f32, f32) {
+    let (nw, nh) = (natural.0.max(1.0), natural.1.max(1.0));
+    let w = match (opts.w, opts.h) {
+        (Some(w), _) => w as f32,
+        (None, Some(h)) => (h as f32 * nw / nh).max(1.0),
+        (None, None) => nw,
+    };
+    let h = match (opts.w, opts.h) {
+        (_, Some(h)) => h as f32,
+        (Some(w), None) => (w as f32 * nh / nw).max(1.0),
+        (None, None) => nh,
+    };
+    (w, h)
+}
+
+fn image_error_target(opts: &ImageDrawOptions) -> (f32, f32) {
+    let fallback = config::IMAGE_PLACEHOLDER_SIZE as f32;
+    match (opts.w, opts.h) {
+        (Some(w), Some(h)) => (w as f32, h as f32),
+        (Some(w), None) => (w as f32, fallback),
+        (None, Some(h)) => (fallback, h as f32),
+        (None, None) => (fallback, fallback),
+    }
+}
+
+fn draw_image_error_box(pages: &Rc<RefCell<PageManager>>, x: f32, y: f32, w: f32, h: f32) {
+    let mut pages = pages.borrow_mut();
+    let canvas = pages.current_mut();
+    let x0 = x.floor() as i32;
+    let y0 = y.floor() as i32;
+    let wi = w.round().max(1.0) as i32;
+    let hi = h.round().max(1.0) as i32;
+    canvas.fill_rect(x0, y0, wi, hi, [0, 0, 0]);
+    let steps = wi.max(hi).max(1);
+    for step in 0..=steps {
+        let px = x0 + step * wi / steps;
+        let py = y0 + step * hi / steps;
+        canvas.fill_rect(px - 1, py - 1, 3, 3, [220, 24, 24]);
+        let px = x0 + wi - step * wi / steps;
+        canvas.fill_rect(px - 1, py - 1, 3, 3, [220, 24, 24]);
+    }
+}
+
+fn image_status_for(
+    cache: &std::cell::RefCell<crate::image_cache::ImageCache>,
+    handle: u64,
+) -> Option<crate::image_cache::ImageStatus> {
+    cache.borrow().status(handle)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_image_handle(
+    function: &str,
+    pages: &Rc<RefCell<PageManager>>,
+    cache: &Rc<RefCell<crate::image_cache::ImageCache>>,
+    handle: u64,
+    x: f64,
+    y: f64,
+    opts: ImageDrawOptions,
+) -> mlua::Result<()> {
+    let status = image_status_for(cache, handle)
+        .ok_or_else(|| api_error(function, format!("unknown image handle {handle}")))?;
+    match status {
+        crate::image_cache::ImageStatus::Loading => {
+            cache.borrow_mut().mark_wanted(handle);
+            Ok(())
+        }
+        crate::image_cache::ImageStatus::Error => {
+            let (w, h) = image_error_target(&opts);
+            draw_image_error_box(pages, x as f32, y as f32, w, h);
+            Ok(())
+        }
+        crate::image_cache::ImageStatus::Ready => {
+            let image = cache
+                .borrow()
+                .image(handle)
+                .ok_or_else(|| api_error(function, format!("unknown image handle {handle}")))?;
+            let (w, h) = image_target_size((image.width as f32, image.height as f32), &opts);
+            let sx = opts.sx.unwrap_or(0.0) as f32;
+            let sy = opts.sy.unwrap_or(0.0) as f32;
+            let sw = opts.sw.unwrap_or(image.width as f64) as f32;
+            let sh = opts.sh.unwrap_or(image.height as f64) as f32;
+            if sw <= 0.0 || sh <= 0.0 {
+                return Err(api_error(function, "the source rectangle is empty"));
+            }
+            let opacity = (opts.alpha as f32
+                * opts.stamp.unwrap_or(config::IMAGE_STAMP_OPACITY as f64) as f32)
+                .clamp(0.0, 1.0);
+            let blit = crate::canvas::ImageBlit {
+                source: &image.rgba,
+                source_width: image.width,
+                source_height: image.height,
+                feather: Some(&image.feather),
+                source_rect: (sx, sy, sw, sh),
+                destination: (x as f32, y as f32, w, h),
+                rotation: opts.rotation as f32,
+                pivot: (opts.ox as f32, opts.oy as f32),
+                flip_x: opts.flip_x,
+                flip_y: opts.flip_y,
+                opacity,
+                tint: opts.tint,
+            };
+            pages.borrow_mut().current_mut().blit_image(&blit);
+            Ok(())
+        }
+    }
+}
+
+fn require_image_api(
+    function: &str,
+    context: &crate::image_cache::ImageApiContext,
+) -> mlua::Result<()> {
+    if context.allowed.get() {
+        Ok(())
+    } else {
+        Err(api_error(
+            function,
+            "the image API requires a .crapp project with API version 2",
+        ))
+    }
+}
+
+fn load_image(
+    context: &crate::image_cache::ImageApiContext,
+    script_dir: &Rc<RefCell<Option<PathBuf>>>,
+    raw: &str,
+) -> u64 {
+    let script_dir = script_dir.borrow().clone();
+    let root = context.project_root.borrow().clone();
+    context
+        .cache
+        .borrow_mut()
+        .load(raw, script_dir.as_deref(), root.as_deref())
+    // Errors are recorded as Error entries and reported by the main loop.
+}
+
 #[allow(clippy::too_many_arguments)] // one shared API setup for every subsystem
 pub fn install_lua_api(
     lua: &Lua,
     pages: Rc<RefCell<PageManager>>,
     pacing: Rc<PacingState>,
+    clock: Rc<RunClock>,
+    timers: Rc<RefCell<TimerStore>>,
     input: Rc<crate::input::InputState>,
     cursor: Rc<crate::cursor::CursorState>,
     pending_reset: Rc<RefCell<Option<(u32, u32)>>>,
@@ -857,6 +1253,7 @@ pub fn install_lua_api(
     menu: Rc<RefCell<MenuManager>>,
     settings: Rc<RefCell<crate::settings::SettingsStore>>,
     script_dir: Rc<RefCell<Option<PathBuf>>>,
+    images: crate::image_cache::ImageApiContext,
     ui_language: Rc<RefCell<String>>,
     output: Output,
 ) -> mlua::Result<()> {
@@ -864,6 +1261,8 @@ pub fn install_lua_api(
         lua,
         pages,
         pacing,
+        clock,
+        timers,
         input,
         cursor,
         pending_reset,
@@ -871,6 +1270,7 @@ pub fn install_lua_api(
         menu,
         settings,
         script_dir,
+        images,
         ui_language,
         output,
     )
@@ -881,6 +1281,8 @@ fn install_body(
     lua: &Lua,
     pages: Rc<RefCell<PageManager>>,
     pacing: Rc<PacingState>,
+    clock: Rc<RunClock>,
+    timers: Rc<RefCell<TimerStore>>,
     input: Rc<crate::input::InputState>,
     cursor: Rc<crate::cursor::CursorState>,
     _pending_reset: Rc<RefCell<Option<(u32, u32)>>>,
@@ -888,10 +1290,14 @@ fn install_body(
     menu: Rc<RefCell<MenuManager>>,
     settings: Rc<RefCell<crate::settings::SettingsStore>>,
     script_dir: Rc<RefCell<Option<PathBuf>>>,
+    images: crate::image_cache::ImageApiContext,
     ui_language: Rc<RefCell<String>>,
     output: Output,
 ) -> mlua::Result<()> {
     let globals = lua.globals();
+    // The main thread is where menu and timer callbacks run. Only a script
+    // coroutine may yield (flip/wait), so callbacks compare against this.
+    let main_thread = lua.current_thread().to_pointer() as usize;
 
     // Make `.lua` `dofile`/`loadfile` resolve relative to the running script.
     {
@@ -1488,12 +1894,14 @@ fn install_body(
     let pa = pacing.clone();
     globals.set(
         "_flip",
-        lua.create_function(move |_, ()| {
+        lua.create_function(move |lua, ()| {
             let mut pm = pg.borrow_mut();
             if pm.flip_mode {
                 pm.flip();
                 pa.schedule_next();
-                Ok(true)
+                // Menu and timer callbacks run on the main state and cannot
+                // yield; there the wrapper just flips a frame and returns.
+                Ok(lua.current_thread().to_pointer() as usize != main_thread)
             } else {
                 Ok(false)
             }
@@ -1592,6 +2000,253 @@ fn install_body(
             Ok(())
         })?,
     )?;
+
+    // ── Images (API version 2, hosted projects only) ──
+    {
+        let image_pages = pages.clone();
+        let image_dir = script_dir.clone();
+        let image_context = images.clone();
+        let image_cols = colors.clone();
+        let drawimage_context = image_context.clone();
+        let drawimage_dir = image_dir.clone();
+        let drawimage_pages = image_pages.clone();
+        globals.set(
+            "_drawimage",
+            lua.create_function(move |_, args: MultiValue| {
+                require_image_api("drawimage", &drawimage_context)?;
+                let path = match args.front() {
+                    Some(Value::String(text)) => text.to_str()?.to_string(),
+                    Some(value) => {
+                        return Err(api_error(
+                            "drawimage",
+                            api_msg("api.path.string", &[("got", &type_name(value))]),
+                        ))
+                    }
+                    None => {
+                        return Err(api_error(
+                            "drawimage",
+                            api_msg("api.path.string", &[("got", "nil")]),
+                        ))
+                    }
+                };
+                let x = arg_draw_number("drawimage", &args, 1, "x")?;
+                let y = arg_draw_number("drawimage", &args, 2, "y")?;
+                let w = opt_arg_number("drawimage", &args, 3, "width")?
+                    .map(|v| positive_image_dimension("drawimage", "width", v))
+                    .transpose()?;
+                let h = opt_arg_number("drawimage", &args, 4, "height")?
+                    .map(|v| positive_image_dimension("drawimage", "height", v))
+                    .transpose()?;
+                let handle = load_image(&drawimage_context, &drawimage_dir, &path);
+                let opts = ImageDrawOptions {
+                    w,
+                    h,
+                    ..ImageDrawOptions::default()
+                };
+                draw_image_handle(
+                    "drawimage",
+                    &drawimage_pages,
+                    &drawimage_context.cache,
+                    handle,
+                    x,
+                    y,
+                    opts,
+                )
+            })?,
+        )?;
+
+        let table = lua.create_table()?;
+        let load_context = image_context.clone();
+        let load_dir = image_dir.clone();
+        table.set(
+            "load",
+            lua.create_function(move |_, path: String| {
+                require_image_api("image.load", &load_context)?;
+                Ok(load_image(&load_context, &load_dir, &path))
+            })?,
+        )?;
+        let status_context = image_context.clone();
+        let status_dir = image_dir.clone();
+        table.set(
+            "status",
+            lua.create_function(move |lua, args: MultiValue| {
+                require_image_api("image.status", &status_context)?;
+                let handle = match args.front() {
+                    Some(Value::Integer(id)) if *id > 0 => *id as u64,
+                    Some(Value::String(text)) => {
+                        let path = text.to_str()?.to_string();
+                        load_image(&status_context, &status_dir, &path)
+                    }
+                    Some(value) => {
+                        return Err(api_error(
+                            "image.status",
+                            format!(
+                                "expected an image handle or path (got {})",
+                                type_name(value)
+                            ),
+                        ))
+                    }
+                    None => {
+                        return Err(api_error(
+                            "image.status",
+                            "expected an image handle or path",
+                        ))
+                    }
+                };
+                let status = status_context
+                    .cache
+                    .borrow()
+                    .status(handle)
+                    .ok_or_else(|| {
+                        api_error("image.status", format!("unknown image handle {handle}"))
+                    })?;
+                Ok(lua.create_string(status.as_str()))
+            })?,
+        )?;
+        let size_context = image_context.clone();
+        table.set(
+            "size",
+            lua.create_function(move |_, handle: u64| {
+                require_image_api("image.size", &size_context)?;
+                let size = size_context.cache.borrow().size(handle);
+                Ok(match size {
+                    Some((w, h)) => (Some(w), Some(h)),
+                    None => (None, None),
+                })
+            })?,
+        )?;
+        let draw_context = image_context.clone();
+        let draw_pages = image_pages.clone();
+        let draw_cols = image_cols.clone();
+        table.set(
+            "draw",
+            lua.create_function(move |_, args: MultiValue| {
+                require_image_api("image.draw", &draw_context)?;
+                let handle = match args.front() {
+                    Some(Value::Integer(id)) if *id > 0 => *id as u64,
+                    Some(value) => {
+                        return Err(api_error(
+                            "image.draw",
+                            format!("expected an image handle (got {})", type_name(value)),
+                        ))
+                    }
+                    None => return Err(api_error("image.draw", "expected an image handle")),
+                };
+                let x = arg_draw_number("image.draw", &args, 1, "x")?;
+                let y = arg_draw_number("image.draw", &args, 2, "y")?;
+                let opts = image_opts("image.draw", &draw_cols, args.get(3))?;
+                draw_image_handle(
+                    "image.draw",
+                    &draw_pages,
+                    &draw_context.cache,
+                    handle,
+                    x,
+                    y,
+                    opts,
+                )
+            })?,
+        )?;
+        let rect_context = image_context.clone();
+        let rect_pages = image_pages.clone();
+        table.set(
+            "draw_rect",
+            lua.create_function(move |_, (handle, x, y, w, h): (u64, f64, f64, f64, f64)| {
+                require_image_api("image.draw_rect", &rect_context)?;
+                let x = draw_number("image.draw_rect", "x", x)?;
+                let y = draw_number("image.draw_rect", "y", y)?;
+                let w = positive_image_dimension("image.draw_rect", "w", w)?;
+                let h = positive_image_dimension("image.draw_rect", "h", h)?;
+                let opts = ImageDrawOptions {
+                    w: Some(w),
+                    h: Some(h),
+                    ..ImageDrawOptions::default()
+                };
+                draw_image_handle(
+                    "image.draw_rect",
+                    &rect_pages,
+                    &rect_context.cache,
+                    handle,
+                    x,
+                    y,
+                    opts,
+                )
+            })?,
+        )?;
+        let part_context = image_context.clone();
+        let part_pages = image_pages.clone();
+        table.set(
+            "draw_part",
+            lua.create_function(move |_, args: MultiValue| {
+                require_image_api("image.draw_part", &part_context)?;
+                let handle = match args.front() {
+                    Some(Value::Integer(id)) if *id > 0 => *id as u64,
+                    Some(value) => {
+                        return Err(api_error(
+                            "image.draw_part",
+                            format!("expected an image handle (got {})", type_name(value)),
+                        ))
+                    }
+                    None => return Err(api_error("image.draw_part", "expected an image handle")),
+                };
+                let x = arg_draw_number("image.draw_part", &args, 1, "x")?;
+                let y = arg_draw_number("image.draw_part", &args, 2, "y")?;
+                let sx = arg_draw_number("image.draw_part", &args, 3, "sx")?;
+                let sy = arg_draw_number("image.draw_part", &args, 4, "sy")?;
+                let sw = positive_image_dimension(
+                    "image.draw_part",
+                    "sw",
+                    arg_number("image.draw_part", &args, 5, "sw")?,
+                )?;
+                let sh = positive_image_dimension(
+                    "image.draw_part",
+                    "sh",
+                    arg_number("image.draw_part", &args, 6, "sh")?,
+                )?;
+                let dw = opt_arg_number("image.draw_part", &args, 7, "dw")?
+                    .map(|v| positive_image_dimension("image.draw_part", "dw", v))
+                    .transpose()?;
+                let dh = opt_arg_number("image.draw_part", &args, 8, "dh")?
+                    .map(|v| positive_image_dimension("image.draw_part", "dh", v))
+                    .transpose()?;
+                let opts = ImageDrawOptions {
+                    w: dw,
+                    h: dh,
+                    sx: Some(sx),
+                    sy: Some(sy),
+                    sw: Some(sw),
+                    sh: Some(sh),
+                    ..ImageDrawOptions::default()
+                };
+                draw_image_handle(
+                    "image.draw_part",
+                    &part_pages,
+                    &part_context.cache,
+                    handle,
+                    x,
+                    y,
+                    opts,
+                )
+            })?,
+        )?;
+        let unload_context = image_context.clone();
+        table.set(
+            "unload",
+            lua.create_function(move |_, handle: u64| {
+                require_image_api("image.unload", &unload_context)?;
+                Ok(unload_context.cache.borrow_mut().unload(handle))
+            })?,
+        )?;
+        let clear_context = image_context.clone();
+        table.set(
+            "clear_cache",
+            lua.create_function(move |_, ()| {
+                require_image_api("image.clear_cache", &clear_context)?;
+                clear_context.cache.borrow_mut().clear();
+                Ok(())
+            })?,
+        )?;
+        globals.set("_image", table)?;
+    }
 
     // ── Canvas table ──
     let tbl = lua.create_table()?;
@@ -2345,6 +3000,173 @@ fn install_body(
     lua.load("function flip() if _flip() then coroutine.yield() end end")
         .exec()?;
 
+    // ── Time and waiting (API version 2) ──
+    // Both measure active runtime: the clock advances only while the window is
+    // ticked, so an unfocused or paused window neither jumps nor wakes early.
+    let clk = clock.clone();
+    globals.set(
+        "_time",
+        lua.create_function(move |_, ()| Ok(clk.active().as_secs_f64()))?,
+    )?;
+
+    let clk = clock.clone();
+    globals.set(
+        "_wait_raw",
+        lua.create_function(move |lua, args: MultiValue| {
+            let seconds = timer_seconds(
+                "wait",
+                &args,
+                0,
+                "seconds",
+                "api.wait.seconds",
+                config::MAX_WAIT_SECONDS,
+                true,
+            )?;
+            if lua.current_thread().to_pointer() as usize == main_thread {
+                return Err(api_error("wait", api_msg("api.wait.context", &[])));
+            }
+            clk.begin_wait(seconds);
+            Ok(true)
+        })?,
+    )?;
+    // The yield must happen in Lua: menu and timer callbacks reach this wrapper
+    // on the main state, where `_wait_raw` already refused, so they never yield.
+    lua.load("function _wait(seconds) if _wait_raw(seconds) then coroutine.yield() end end")
+        .exec()?;
+
+    // ── Timers (Lua only, API version 2) ──
+    // `.crayon` has no object syntax, so the table is reachable only from Lua.
+    // Callbacks run on the main state, like menu callbacks.
+    let timers_tbl = lua.create_table()?;
+
+    let store = timers.clone();
+    let clk = clock.clone();
+    timers_tbl.set(
+        "after",
+        lua.create_function(move |lua, args: MultiValue| {
+            let delay = timer_seconds(
+                "timers.after",
+                &args,
+                0,
+                "delay",
+                "api.timer.delay",
+                config::MAX_TIMER_SECONDS,
+                true,
+            )?;
+            let callback = timer_callback("timers.after", &args, 1)?;
+            let mut store = store.borrow_mut();
+            if store.len() >= config::MAX_TIMERS_PER_WINDOW {
+                return Err(api_error(
+                    "timers.after",
+                    api_msg(
+                        "api.timer.limit",
+                        &[("limit", &config::MAX_TIMERS_PER_WINDOW.to_string())],
+                    ),
+                ));
+            }
+            let id = store
+                .after(lua, clk.active(), delay, callback)
+                .map_err(|e| api_error("timers.after", e))?;
+            Ok(id as i64)
+        })?,
+    )?;
+
+    let store = timers.clone();
+    let clk = clock.clone();
+    timers_tbl.set(
+        "every",
+        lua.create_function(move |lua, args: MultiValue| {
+            let interval = timer_seconds(
+                "timers.every",
+                &args,
+                0,
+                "interval",
+                "api.timer.interval",
+                config::MAX_TIMER_SECONDS,
+                false,
+            )?;
+            let callback = timer_callback("timers.every", &args, 1)?;
+            let options = match args.get(2) {
+                None | Some(Value::Nil) => None,
+                Some(Value::Table(table)) => Some(table.clone()),
+                Some(other) => {
+                    return Err(api_error(
+                        "timers.every",
+                        api_msg("api.timer.options", &[("got", &type_name(other))]),
+                    ))
+                }
+            };
+            let options = timer_options("timers.every", options.as_ref())?;
+            let mut store = store.borrow_mut();
+            if store.len() >= config::MAX_TIMERS_PER_WINDOW {
+                return Err(api_error(
+                    "timers.every",
+                    api_msg(
+                        "api.timer.limit",
+                        &[("limit", &config::MAX_TIMERS_PER_WINDOW.to_string())],
+                    ),
+                ));
+            }
+            let id = store
+                .every(lua, clk.active(), interval, callback, options)
+                .map_err(|e| api_error("timers.every", e))?;
+            Ok(id as i64)
+        })?,
+    )?;
+
+    let store = timers.clone();
+    timers_tbl.set(
+        "cancel",
+        lua.create_function(move |lua, id: Value| {
+            let id = timer_id("timers.cancel", Some(&id))?;
+            Ok(store.borrow_mut().cancel(lua, id))
+        })?,
+    )?;
+
+    let store = timers.clone();
+    let clk = clock.clone();
+    timers_tbl.set(
+        "pause",
+        lua.create_function(move |_, id: Value| {
+            let id = timer_id("timers.pause", Some(&id))?;
+            Ok(store.borrow_mut().pause(clk.active(), id))
+        })?,
+    )?;
+
+    let store = timers.clone();
+    let clk = clock.clone();
+    timers_tbl.set(
+        "resume",
+        lua.create_function(move |_, id: Value| {
+            let id = timer_id("timers.resume", Some(&id))?;
+            Ok(store.borrow_mut().resume(clk.active(), id))
+        })?,
+    )?;
+
+    let store = timers.clone();
+    let clk = clock.clone();
+    timers_tbl.set(
+        "remaining",
+        lua.create_function(move |_, id: Value| {
+            let id = timer_id("timers.remaining", Some(&id))?;
+            Ok(store
+                .borrow()
+                .remaining(clk.active(), id)
+                .map(|left| left.as_secs_f64()))
+        })?,
+    )?;
+
+    let store = timers.clone();
+    timers_tbl.set(
+        "clear",
+        lua.create_function(move |lua, ()| {
+            store.borrow_mut().clear(lua);
+            Ok(())
+        })?,
+    )?;
+
+    globals.set("_timers", timers_tbl)?;
+
     // ── Menu (Lua only) ──
     // `.crayon` has no object syntax, so menus are reachable only from Lua.
     let menu_tbl = lua.create_table()?;
@@ -2542,7 +3364,7 @@ fn install_body(
     )?;
 
     // ── UI language ──
-    // Reports the app's language, independent of the script's `-- translate`
+    // Reports the app's language, independent of the script vocabulary.
     // vocabulary; the shared cell is updated when the Settings language changes.
     // The implementation lives under a hidden global so only API versions that
     // include `language` expose the public name.
@@ -2646,6 +3468,10 @@ pub fn install_lua_proxy(lua: &Lua, version: u32) -> mlua::Result<Table> {
         if let Some(hidden) = crate::lang_spec::hidden_global(name) {
             env.raw_set(*name, globals.get::<Value>(hidden)?)?;
         }
+    }
+    if spec.number >= 2 {
+        env.raw_set("image", globals.get::<Value>("_image")?)?;
+        env.raw_set("timers", globals.get::<Value>("_timers")?)?;
     }
     for &(old, new) in crate::lang_spec::REMOVED_COMMANDS {
         let message = format!("'{old}' was renamed to '{new}' in API version {version}");
@@ -2803,6 +3629,7 @@ pub fn floodfill_paced(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Instant;
 
     fn transpile_crayon(src: &str) -> String {
         crate::crayon_lang::transpile(src, crate::i18n::LocaleRegistry::embedded(), None)
@@ -3176,10 +4003,16 @@ mod tests {
     #[test]
     fn tutorial_example_renders_a_frame() {
         let (lua, _pages, _input) = lua_with_input(160, 90);
-        let source = include_str!("../examples/tutorial.en.crayon");
-        let lua_src = transpile_crayon(source);
-        let env =
-            install_crayon_sandbox(&lua, crate::lang_spec::DEFAULT_API_VERSION).expect("sandbox");
+        let source = include_str!("../examples/crapp/tutorial-en/tutorial.en.crayon");
+        let lua_src = crate::crayon_lang::transpile_project(
+            source,
+            crate::i18n::LocaleRegistry::embedded(),
+            2,
+            &[],
+        )
+        .expect("tutorial transpiles")
+        .lua;
+        let env = install_crayon_sandbox(&lua, 2).expect("sandbox");
         let function = lua
             .load(&lua_src)
             .set_name("tutorial.lua")
@@ -3307,7 +4140,7 @@ mod tests {
         script_dir: Option<PathBuf>,
     ) -> (Lua, Rc<RefCell<PageManager>>, Rc<crate::input::InputState>) {
         let ui = Rc::new(RefCell::new("en".to_string()));
-        let (lua, pages, input, _, _) = lua_with_input_in_locale(w, h, script_dir, ui);
+        let (lua, pages, input, _, _, _, _) = lua_with_input_in_locale(w, h, script_dir, ui);
         (lua, pages, input)
     }
 
@@ -3323,40 +4156,55 @@ mod tests {
         Rc<crate::input::InputState>,
         Rc<RefCell<String>>,
         Rc<crate::cursor::CursorState>,
+        Rc<crate::clock::RunClock>,
+        Rc<RefCell<crate::timers::TimerStore>>,
     ) {
         let lua = Lua::new();
         let pages = Rc::new(RefCell::new(PageManager::new(w, h)));
         let pacing = Rc::new(PacingState::new());
+        let clock = Rc::new(crate::clock::RunClock::new());
+        let timers = Rc::new(RefCell::new(crate::timers::TimerStore::new()));
         let input = Rc::new(crate::input::InputState::new(w, h));
         let cursor = Rc::new(crate::cursor::CursorState::new());
         let pending_reset = Rc::new(RefCell::new(None));
         let audio = Rc::new(AudioEngine::new_with_output(None));
         let menu = Rc::new(RefCell::new(MenuManager::new(None, 0)));
         let settings = Rc::new(RefCell::new(crate::settings::SettingsStore::memory()));
-        let script_dir = Rc::new(RefCell::new(script_dir));
+        let script_dir_value = Rc::new(RefCell::new(script_dir));
+        let images = Rc::new(RefCell::new(crate::image_cache::ImageCache::new(0, None)));
+        let project_root = Rc::new(RefCell::new(None));
+        let image_api_allowed = Rc::new(std::cell::Cell::new(true));
+        let image_context = crate::image_cache::ImageApiContext {
+            cache: images,
+            project_root,
+            allowed: image_api_allowed,
+        };
         let output = crate::output::Output::windowed();
         install_lua_api(
             &lua,
             pages.clone(),
             pacing,
+            clock.clone(),
+            timers.clone(),
             input.clone(),
             cursor.clone(),
             pending_reset,
             audio,
             menu,
             settings,
-            script_dir,
+            script_dir_value,
+            image_context,
             ui.clone(),
             output,
         )
         .expect("install lua api");
-        (lua, pages, input, ui, cursor)
+        (lua, pages, input, ui, cursor, clock, timers)
     }
 
     #[test]
     fn language_returns_the_live_ui_locale_code() {
         let ui = Rc::new(RefCell::new("fr".to_string()));
-        let (lua, _pages, _input, ui, _cursor) = lua_with_input_in_locale(40, 40, None, ui);
+        let (lua, _pages, _input, ui, _cursor, _, _) = lua_with_input_in_locale(40, 40, None, ui);
         let env = install_crayon_sandbox(&lua, 2).expect("sandbox");
         let code: String = lua
             .load("return language()")
@@ -3378,7 +4226,7 @@ mod tests {
     #[test]
     fn language_is_available_only_from_version_two() {
         let ui = Rc::new(RefCell::new("es".to_string()));
-        let (lua, _pages, _input, _ui, _cursor) = lua_with_input_in_locale(40, 40, None, ui);
+        let (lua, _pages, _input, _ui, _cursor, _, _) = lua_with_input_in_locale(40, 40, None, ui);
         let v2 = install_crayon_sandbox(&lua, 2).expect("v2 sandbox");
         let code: String = lua
             .load("return language()")
@@ -3399,7 +4247,7 @@ mod tests {
     #[test]
     fn lua_proxy_exposes_language_only_from_version_two() {
         let ui = Rc::new(RefCell::new("it".to_string()));
-        let (lua, _pages, _input, _ui, _cursor) = lua_with_input_in_locale(40, 40, None, ui);
+        let (lua, _pages, _input, _ui, _cursor, _, _) = lua_with_input_in_locale(40, 40, None, ui);
         let v2 = install_lua_proxy(&lua, 2).expect("v2 proxy");
         let code: String = lua
             .load("return language()")
@@ -3429,7 +4277,7 @@ mod tests {
     #[test]
     fn cursor_is_available_only_from_version_two() {
         let ui = Rc::new(RefCell::new("en".to_string()));
-        let (lua, _pages, _input, _ui, _cursor) = lua_with_input_in_locale(40, 40, None, ui);
+        let (lua, _pages, _input, _ui, _cursor, _, _) = lua_with_input_in_locale(40, 40, None, ui);
 
         let v2 = install_crayon_sandbox(&lua, 2).expect("v2 sandbox");
         let value: Value = lua
@@ -3467,7 +4315,7 @@ mod tests {
     #[test]
     fn cursor_sets_and_resets_the_shared_state() {
         let ui = Rc::new(RefCell::new("en".to_string()));
-        let (lua, _pages, _input, _ui, cursor) = lua_with_input_in_locale(40, 40, None, ui);
+        let (lua, _pages, _input, _ui, cursor, _, _) = lua_with_input_in_locale(40, 40, None, ui);
         let env = install_crayon_sandbox(&lua, 2).expect("v2 sandbox");
 
         lua.load("cursor('pointer')")
@@ -3499,7 +4347,7 @@ mod tests {
     #[test]
     fn cursor_reports_unknown_names() {
         let ui = Rc::new(RefCell::new("en".to_string()));
-        let (lua, _pages, _input, _ui, _cursor) = lua_with_input_in_locale(40, 40, None, ui);
+        let (lua, _pages, _input, _ui, _cursor, _, _) = lua_with_input_in_locale(40, 40, None, ui);
         let env = install_crayon_sandbox(&lua, 2).expect("v2 sandbox");
         let error = lua
             .load("cursor('blurple')")
@@ -3515,7 +4363,7 @@ mod tests {
     #[test]
     fn french_cursor_error_is_localized() {
         let ui = Rc::new(RefCell::new("fr".to_string()));
-        let (lua, _pages, _input, _ui, _cursor) = lua_with_input_in_locale(40, 40, None, ui);
+        let (lua, _pages, _input, _ui, _cursor, _, _) = lua_with_input_in_locale(40, 40, None, ui);
         let french = crate::i18n::LocaleRegistry::embedded()
             .resolve("fr")
             .expect("french");
@@ -4189,5 +5037,420 @@ mod tests {
             .expect("localized circle topic");
         assert!(text.contains("cercle"), "{text}");
         assert!(crate::help::crayon_help_text_for(&french).contains("DESSIN"));
+    }
+
+    fn image_env(
+        dir: Option<PathBuf>,
+        allowed: bool,
+    ) -> (
+        Lua,
+        Rc<RefCell<PageManager>>,
+        crate::image_cache::ImageApiContext,
+    ) {
+        let lua = Lua::new();
+        let pages = Rc::new(RefCell::new(PageManager::new(64, 64)));
+        let pacing = Rc::new(PacingState::new());
+        let input = Rc::new(crate::input::InputState::new(64, 64));
+        let cursor = Rc::new(crate::cursor::CursorState::new());
+        let pending_reset = Rc::new(RefCell::new(None));
+        let audio = Rc::new(AudioEngine::new_with_output(None));
+        let menu = Rc::new(RefCell::new(MenuManager::new(None, 0)));
+        let settings = Rc::new(RefCell::new(crate::settings::SettingsStore::memory()));
+        let script_dir = Rc::new(RefCell::new(dir.clone()));
+        let cache = Rc::new(RefCell::new(crate::image_cache::ImageCache::new(0, None)));
+        let context = crate::image_cache::ImageApiContext {
+            cache,
+            project_root: Rc::new(RefCell::new(dir)),
+            allowed: Rc::new(std::cell::Cell::new(allowed)),
+        };
+        install_lua_api(
+            &lua,
+            pages.clone(),
+            pacing,
+            Rc::new(crate::clock::RunClock::new()),
+            Rc::new(RefCell::new(crate::timers::TimerStore::new())),
+            input,
+            cursor,
+            pending_reset,
+            audio,
+            menu,
+            settings,
+            script_dir,
+            context.clone(),
+            Rc::new(RefCell::new("en".to_string())),
+            crate::output::Output::windowed(),
+        )
+        .expect("install image api");
+        (lua, pages, context)
+    }
+
+    #[test]
+    fn image_api_is_gated_to_hosted_v2_projects() {
+        let (lua, _pages, _context) = image_env(None, false);
+        let env = install_lua_proxy(&lua, 2).expect("v2 proxy");
+        let error = lua
+            .load("image.load('a.png')")
+            .set_environment(env.clone())
+            .exec()
+            .expect_err("loose image call")
+            .to_string();
+        assert!(error.contains("requires a .crapp project"), "{error}");
+        let error = lua
+            .load("drawimage('a.png', 0, 0)")
+            .set_environment(env)
+            .exec()
+            .expect_err("loose drawimage")
+            .to_string();
+        assert!(error.contains("requires a .crapp project"), "{error}");
+    }
+
+    #[test]
+    fn missing_image_draws_the_error_box() {
+        let dir = std::env::temp_dir().join(format!("crayon-lua-image-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (lua, pages, _context) = image_env(Some(dir.clone()), true);
+        let env = install_lua_proxy(&lua, 2).expect("v2 proxy");
+        lua.load("drawimage('missing.png', 4, 4, 12, 12)")
+            .set_environment(env)
+            .exec()
+            .expect("fallback draw");
+        let canvas = pages.borrow();
+        let c = canvas.current_ref();
+        let index = ((5 * c.width + 8) * 4) as usize;
+        assert_eq!(&c.pixels[index..index + 3], &[0, 0, 0]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn load_then_draw_composites_a_ready_image() {
+        let dir =
+            std::env::temp_dir().join(format!("crayon-lua-image-ready-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut bytes = Vec::new();
+        {
+            let mut encoder = png::Encoder::new(&mut bytes, 1, 1);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.set_depth(png::BitDepth::Eight);
+            let mut writer = encoder.write_header().unwrap();
+            writer.write_image_data(&[255, 0, 0, 255]).unwrap();
+        }
+        std::fs::write(dir.join("red.png"), bytes).unwrap();
+        let (lua, pages, context) = image_env(Some(dir.clone()), true);
+        let env = install_lua_proxy(&lua, 2).expect("v2 proxy");
+        let _: i64 = lua
+            .load("return image.load('red.png')")
+            .set_environment(env.clone())
+            .eval()
+            .expect("load");
+        let status = |lua: &Lua| -> String {
+            lua.load("return image.status(1)")
+                .set_environment(env.clone())
+                .eval()
+                .unwrap()
+        };
+        assert_eq!(status(&lua), "loading");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while status(&lua) == "loading" && std::time::Instant::now() < deadline {
+            context.cache.borrow_mut().poll();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(status(&lua), "ready");
+        let (w, h): (u32, u32) = lua
+            .load("local w,h = image.size(1); return w,h")
+            .set_environment(env.clone())
+            .eval()
+            .unwrap();
+        assert_eq!((w, h), (1, 1));
+        lua.load("image.draw(1, 0, 0)")
+            .set_environment(env)
+            .exec()
+            .expect("draw");
+        let canvas = pages.borrow();
+        let c = canvas.current_ref();
+        assert!(c.pixels[0] > 200 && c.pixels[1] < 80 && c.pixels[2] < 80);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn image_commands_are_version_gated() {
+        let (lua, _pages, _context) = image_env(None, true);
+        let v1 = install_crayon_sandbox(&lua, 1).expect("v1");
+        assert!(matches!(v1.get::<Value>("drawimage").unwrap(), Value::Nil));
+        let v2 = install_crayon_sandbox(&lua, 2).expect("v2");
+        assert!(matches!(
+            v2.get::<Value>("drawimage").unwrap(),
+            Value::Function(_)
+        ));
+        let proxy1 = install_lua_proxy(&lua, 1).expect("proxy1");
+        assert!(matches!(proxy1.get::<Value>("image").unwrap(), Value::Nil));
+        let proxy2 = install_lua_proxy(&lua, 2).expect("proxy2");
+        assert!(matches!(
+            proxy2.get::<Value>("image").unwrap(),
+            Value::Table(_)
+        ));
+    }
+    #[test]
+    fn crayon_sandbox_exposes_drawimage_in_v2() {
+        let dir = std::env::temp_dir().join(format!("crayon-crayon-image-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (lua, _pages, _context) = image_env(Some(dir.clone()), true);
+        let env = install_crayon_sandbox(&lua, 2).expect("v2 sandbox");
+        lua.load("drawimage('missing.png', 0, 0)")
+            .set_environment(env)
+            .exec()
+            .expect("sandbox drawimage");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn time_wait_and_timers_are_version_two_features() {
+        let ui = Rc::new(RefCell::new("en".to_string()));
+        let (lua, _pages, _input, _ui, _cursor, _clock, _timers) =
+            lua_with_input_in_locale(40, 40, None, ui);
+        for name in ["time", "wait"] {
+            let v1 = install_crayon_sandbox(&lua, 1).expect("v1 sandbox");
+            assert!(
+                matches!(v1.get::<Value>(name).unwrap(), Value::Nil),
+                "{name}"
+            );
+            let v2 = install_crayon_sandbox(&lua, 2).expect("v2 sandbox");
+            assert!(
+                matches!(v2.get::<Value>(name).unwrap(), Value::Function(_)),
+                "{name}"
+            );
+            let proxy1 = install_lua_proxy(&lua, 1).expect("v1 proxy");
+            assert!(
+                matches!(proxy1.get::<Value>(name).unwrap(), Value::Nil),
+                "{name}"
+            );
+            let proxy2 = install_lua_proxy(&lua, 2).expect("v2 proxy");
+            assert!(
+                matches!(proxy2.get::<Value>(name).unwrap(), Value::Function(_)),
+                "{name}"
+            );
+        }
+        // The timers namespace is Lua-only: absent from every `.crayon`
+        // sandbox, exposed by the version-2 proxy.
+        for version in [1, 2] {
+            let sandbox = install_crayon_sandbox(&lua, version).expect("sandbox");
+            assert!(
+                matches!(sandbox.get::<Value>("timers").unwrap(), Value::Nil),
+                "sandbox v{version}"
+            );
+        }
+        let proxy1 = install_lua_proxy(&lua, 1).expect("v1 proxy");
+        assert!(matches!(proxy1.get::<Value>("timers").unwrap(), Value::Nil));
+        let proxy2 = install_lua_proxy(&lua, 2).expect("v2 proxy");
+        assert!(matches!(
+            proxy2.get::<Value>("timers").unwrap(),
+            Value::Table(_)
+        ));
+    }
+
+    #[test]
+    fn time_reports_active_seconds_since_the_run_started() {
+        let ui = Rc::new(RefCell::new("en".to_string()));
+        let (lua, _pages, _input, _ui, _cursor, clock, _timers) =
+            lua_with_input_in_locale(40, 40, None, ui);
+        let env = install_crayon_sandbox(&lua, 2).expect("sandbox");
+        let start: f64 = lua
+            .load("return time()")
+            .set_environment(env.clone())
+            .eval()
+            .expect("time");
+        assert_eq!(start, 0.0);
+
+        let base = Instant::now();
+        clock.advance(base);
+        clock.advance(base + Duration::from_secs_f64(1.25));
+        let elapsed: f64 = lua
+            .load("return time()")
+            .set_environment(env)
+            .eval()
+            .expect("time");
+        assert!((elapsed - 1.25).abs() < 1e-9, "{elapsed}");
+    }
+
+    #[test]
+    fn wait_suspends_until_active_time_reaches_the_target() {
+        let ui = Rc::new(RefCell::new("en".to_string()));
+        let (lua, _pages, _input, _ui, _cursor, clock, _timers) =
+            lua_with_input_in_locale(40, 40, None, ui);
+        let env = install_crayon_sandbox(&lua, 2).expect("sandbox");
+        let function = lua
+            .load("wait(0.5)\nfinished = true")
+            .set_environment(env.clone())
+            .into_function()
+            .expect("wait chunk");
+        let thread = lua.create_thread(function).expect("thread");
+        thread.resume::<()>(()).expect("first resume yields");
+        assert_eq!(thread.status(), mlua::ThreadStatus::Resumable);
+        assert!(!clock.wait_ready());
+        assert_eq!(clock.wait_remaining(), Some(Duration::from_secs_f64(0.5)));
+
+        let base = Instant::now();
+        clock.advance(base);
+        clock.advance(base + Duration::from_secs_f64(0.25));
+        assert!(!clock.wait_ready(), "half the wait has not elapsed");
+        clock.advance(base + Duration::from_secs_f64(0.5));
+        assert!(clock.wait_ready(), "the target is reached");
+
+        clock.clear_wait();
+        thread.resume::<()>(()).expect("second resume finishes");
+        assert_eq!(thread.status(), mlua::ThreadStatus::Finished);
+        let finished: bool = env.get("finished").expect("finished");
+        assert!(finished);
+    }
+
+    #[test]
+    fn wait_rejects_bad_durations_and_callback_contexts() {
+        let ui = Rc::new(RefCell::new("en".to_string()));
+        let (lua, _pages, _input, _ui, _cursor, _clock, _timers) =
+            lua_with_input_in_locale(40, 40, None, ui);
+        let env = install_crayon_sandbox(&lua, 2).expect("sandbox");
+        for script in ["wait(-1)", "wait(0/0)", "wait(1/0)", "wait('soon')"] {
+            let error = lua
+                .load(script)
+                .set_environment(env.clone())
+                .exec()
+                .expect_err(script)
+                .to_string();
+            assert!(error.contains("wait"), "{script}: {error}");
+        }
+        // The main state is where menu and timer callbacks run; yielding there
+        // is impossible, so wait() reports the context instead.
+        let error = lua
+            .load("wait(0.1)")
+            .set_environment(env)
+            .exec()
+            .expect_err("main-state wait")
+            .to_string();
+        assert!(
+            error.contains("wait() can only be used inside a running script"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn timers_create_control_and_fire_callbacks() {
+        let ui = Rc::new(RefCell::new("en".to_string()));
+        let (lua, _pages, _input, _ui, _cursor, clock, timers) =
+            lua_with_input_in_locale(40, 40, None, ui);
+        let env = install_lua_proxy(&lua, 2).expect("v2 proxy");
+        lua.load(
+            r#"
+            fired = 0
+            one = timers.after(1.0, function() fired = fired + 1 end)
+            tick = timers.every(0.5, function() fired = fired + 10 end,
+                                { immediate = true, count = 2 })
+            "#,
+        )
+        .set_environment(env.clone())
+        .exec()
+        .expect("create timers");
+
+        let one: u64 = lua.globals().get("one").expect("one");
+        let tick: u64 = lua.globals().get("tick").expect("tick");
+        assert_eq!(timers.borrow().len(), 2);
+        assert!(timers.borrow().remaining(clock.active(), one).unwrap() > Duration::ZERO);
+        assert_eq!(
+            timers.borrow().remaining(clock.active(), tick),
+            Some(Duration::ZERO)
+        );
+
+        let callback = timers.borrow().function(&lua, one).expect("callback");
+        callback.call::<()>(()).expect("callback runs");
+        let fired: i64 = lua.globals().get("fired").expect("fired");
+        assert_eq!(fired, 1);
+
+        // A one-shot is removed by prepare_fire; a counted repeater survives
+        // until its last fire.
+        assert!(timers.borrow_mut().prepare_fire(one, clock.active(), &lua));
+        assert_eq!(timers.borrow().len(), 1);
+        assert!(timers.borrow_mut().prepare_fire(tick, clock.active(), &lua));
+        assert_eq!(timers.borrow().len(), 1);
+        assert!(timers.borrow_mut().prepare_fire(tick, clock.active(), &lua));
+        assert!(timers.borrow().is_empty());
+
+        // Controls on a fresh timer.
+        lua.load("paused = timers.after(2.0, function() end)")
+            .set_environment(env.clone())
+            .exec()
+            .expect("timer");
+        let paused: u64 = lua.globals().get("paused").expect("paused");
+        assert!(lua
+            .load("return timers.pause(paused)")
+            .set_environment(env.clone())
+            .eval::<bool>()
+            .expect("pause"));
+        assert_eq!(
+            timers.borrow().remaining(clock.active(), paused),
+            Some(Duration::from_secs_f64(2.0))
+        );
+        assert!(timers.borrow().due_ids(Duration::from_secs(999)).is_empty());
+        assert!(lua
+            .load("return timers.resume(paused)")
+            .set_environment(env.clone())
+            .eval::<bool>()
+            .expect("resume"));
+        assert!(lua
+            .load("return timers.cancel(paused)")
+            .set_environment(env.clone())
+            .eval::<bool>()
+            .expect("cancel"));
+        assert!(!lua
+            .load("return timers.cancel(paused)")
+            .set_environment(env.clone())
+            .eval::<bool>()
+            .expect("gone"));
+        assert!(timers.borrow().is_empty());
+        lua.load("timers.clear()")
+            .set_environment(env)
+            .exec()
+            .expect("clear");
+    }
+
+    #[test]
+    fn timer_arguments_are_validated() {
+        let ui = Rc::new(RefCell::new("en".to_string()));
+        let (lua, _pages, _input, _ui, _cursor, _clock, _timers) =
+            lua_with_input_in_locale(40, 40, None, ui);
+        let env = install_lua_proxy(&lua, 2).expect("v2 proxy");
+        for script in [
+            "timers.after(-1, function() end)",
+            "timers.every(0, function() end)",
+            "timers.every(-2, function() end)",
+            "timers.after(1, 5)",
+            "timers.every(1, function() end, 5)",
+            "timers.every(1, function() end, { count = 0 })",
+            "timers.every(1, function() end, { immediate = 1 })",
+            "timers.every(1, function() end, { nope = true })",
+            "timers.cancel('soon')",
+        ] {
+            let error = lua
+                .load(script)
+                .set_environment(env.clone())
+                .exec()
+                .expect_err(script)
+                .to_string();
+            assert!(error.contains("timers."), "{script}: {error}");
+        }
+    }
+
+    #[test]
+    fn flip_in_a_callback_flips_without_yielding() {
+        let ui = Rc::new(RefCell::new("en".to_string()));
+        let (lua, _pages, _input, _ui, _cursor, _clock, _timers) =
+            lua_with_input_in_locale(40, 40, None, ui);
+        let env = install_crayon_sandbox(&lua, 2).expect("sandbox");
+        // Menu and timer callbacks run on the main state. flip() must present a
+        // frame there without attempting coroutine.yield().
+        lua.load("flipon(30)\nflip()\nflipoff()")
+            .set_environment(env)
+            .exec()
+            .expect("flip in a callback");
     }
 }

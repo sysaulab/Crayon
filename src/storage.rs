@@ -35,13 +35,6 @@ pub struct UserProject {
     pub size: u64,
 }
 
-/// How to install an application file that may already exist.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AppInstallMode {
-    Replace,
-    KeepBoth,
-}
-
 /// The user's home directory, which is the app container root when sandboxed.
 pub(crate) fn home_dir() -> Option<PathBuf> {
     let var = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
@@ -152,23 +145,13 @@ pub fn create_default_script(
 
 /// Create a new unique `.crapp` application in `Documents/Crayon` with the
 /// caller-supplied archive bytes. Existing files are never overwritten.
-pub fn create_unique_application(bytes: &[u8]) -> Result<PathBuf, String> {
-    create_unique_application_named(bytes, "untitled")
-}
-
-/// Create a new unique `<stem>.crapp` application in `Documents/Crayon`.
 pub fn create_unique_application_named(bytes: &[u8], stem: &str) -> Result<PathBuf, String> {
     let dir = ensure_scripts_dir()?;
-    install_application(bytes, stem, &dir, AppInstallMode::KeepBoth)
+    install_application(bytes, stem, &dir)
 }
 
-/// Write `<stem>.crapp` into `dir`, replacing it or reserving a unique name.
-pub fn install_application(
-    bytes: &[u8],
-    stem: &str,
-    dir: &Path,
-    mode: AppInstallMode,
-) -> Result<PathBuf, String> {
+/// Write `<stem>.crapp` into `dir` under a unique name, never overwriting.
+pub fn install_application(bytes: &[u8], stem: &str, dir: &Path) -> Result<PathBuf, String> {
     fs::create_dir_all(dir)
         .map_err(|error| format!("cannot create '{}': {error}", dir.display()))?;
     let stem = if stem.trim().is_empty() {
@@ -176,10 +159,7 @@ pub fn install_application(
     } else {
         stem
     };
-    let path = match mode {
-        AppInstallMode::Replace => dir.join(format!("{stem}.crapp")),
-        AppInstallMode::KeepBoth => reserve_unique(dir, stem, "crapp")?.0,
-    };
+    let path = reserve_unique(dir, stem, "crapp")?.0;
     if let Err(error) = crate::crapp::write_atomic(&path, bytes) {
         let _ = fs::remove_file(&path);
         return Err(format!("cannot write '{}': {error}", path.display()));

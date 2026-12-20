@@ -185,13 +185,70 @@ circle 800 600 220
 ";
 
 const LUA_STARTER: &str = "\
--- version 2
 -- My Crayon picture (Lua)
 -- Press ESC to flip the page and run it.
 
 pen(\"red\", 8)
 circle(800, 600, 220)
 ";
+
+/// Why a project entry could not be converted to Lua.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConvertToLuaError {
+    pub entry: Option<String>,
+    pub line: Option<usize>,
+    pub detail: String,
+}
+
+impl ConvertToLuaError {
+    fn new(entry: Option<&str>, line: Option<usize>, detail: impl Into<String>) -> Self {
+        Self {
+            entry: entry.map(str::to_string),
+            line,
+            detail: detail.into(),
+        }
+    }
+
+    pub fn message(&self) -> String {
+        match (&self.entry, self.line) {
+            (Some(entry), Some(line)) => format!("{entry}:{line}: {}", self.detail),
+            (Some(entry), None) => format!("{entry}: {}", self.detail),
+            (None, Some(line)) => format!("{line}: {}", self.detail),
+            (None, None) => self.detail.clone(),
+        }
+    }
+}
+
+/// Pick a free `<stem>.lua`, then `<stem>-2.lua`, `<stem>-3.lua`, … in the
+/// entry's directory. The stem is capped so the final component stays within
+/// the container's 255-byte path-component limit.
+fn converted_lua_path(project: &crate::crapp::CrappProject, entry: &str) -> String {
+    let (parent, name) = crate::crapp::paths::split_parent(entry);
+    let stem = std::path::Path::new(name)
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .filter(|stem| !stem.is_empty())
+        .unwrap_or("main");
+    let mut stem = stem.to_string();
+    while stem.len() > 200 {
+        stem.pop();
+    }
+    if stem.is_empty() {
+        stem = "main".to_string();
+    }
+    for suffix in 1..=9999u32 {
+        let name = if suffix == 1 {
+            format!("{stem}.lua")
+        } else {
+            format!("{stem}-{suffix}.lua")
+        };
+        let candidate = crate::crapp::paths::join(parent, &name);
+        if !project.is_file(&candidate) && !project.is_dir(&candidate) {
+            return candidate;
+        }
+    }
+    crate::crapp::paths::join(parent, &format!("{stem}-9999.lua"))
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Language {
@@ -437,7 +494,7 @@ struct ReplaceBarLayout {
     replace_all_button: (f32, f32, f32, f32),
 }
 
-/// A folded leading directive header: the hidden prefix is replaced by one
+/// A folded leading comment header: the hidden prefix is replaced by one
 /// summary display row.
 #[derive(Clone, Copy, Debug, Default)]
 struct HeaderFold {
@@ -555,7 +612,7 @@ struct Geo {
     find_bar: Option<FindBar>,
     /// Find & Replace buttons, when the two-row bar is open.
     replace_bar: Option<ReplaceBarLayout>,
-    /// Folded leading directive header for this frame.
+    /// Folded leading comment header for this frame.
     fold: HeaderFold,
     /// Number of display rows (buffer lines minus hidden lines, plus summary).
     rows: usize,
@@ -600,56 +657,46 @@ impl Geo {
     }
 }
 
-/// Derive compact `-- translate` lines for the localized words used by a
-/// snippet body. New starters use the complete [`full_translate_block`].
-#[cfg(test)]
-pub(crate) fn translate_block(body: &str, locale: &LocaleData) -> Vec<String> {
-    if locale.is_english() {
-        return Vec::new();
-    }
-    let mut entries: std::collections::BTreeSet<(String, String)> =
-        std::collections::BTreeSet::new();
-    for word in crate::crayon_lang::bare_words(body) {
-        if let Some(canonical) = locale.canonical_keyword(&word) {
-            if canonical != word {
-                entries.insert((canonical.to_string(), word.clone()));
-            }
-        }
-        if let Some(canonical) = locale.canonical_command(&word) {
-            if canonical != word {
-                entries.insert((canonical.to_string(), word.clone()));
-            }
-        }
-        for group in ["keys", "buttons", "axes", "mouse", "styles"] {
-            if let Some(canonical) = locale.value_lookup(group, &word) {
-                if canonical != word {
-                    entries.insert((canonical.to_string(), word.clone()));
-                }
-            }
-        }
-    }
-    entries
-        .into_iter()
-        .map(|(canonical, word)| format!("-- translate {canonical} {word}"))
-        .collect()
+fn starter_source(_locale: &LocaleData) -> String {
+    STARTER.to_string()
 }
 
-/// The complete current (version 2) vocabulary for a locale. Used by new
-/// localized scripts so every translated word is available immediately.
-pub(crate) fn full_translate_block(locale: &LocaleData) -> Vec<String> {
-    if locale.is_english() {
-        return Vec::new();
+/// The starter program written into a newly created loose script. Loose
+/// scripts are v1 English, so the starter is canonical English.
+pub fn new_file_source(language: Language, _locale: &LocaleData) -> String {
+    match language {
+        Language::Crayon => STARTER.to_string(),
+        Language::Lua => LUA_STARTER.to_string(),
     }
-    let mut entries: std::collections::BTreeSet<(String, String)> =
-        std::collections::BTreeSet::new();
+}
+
+/// The localized starter used by a newly created `.crapp` project. The
+/// project manifest carries the matching `[localization.language]` aliases.
+pub fn new_project_source(locale: &LocaleData) -> String {
+    let mut body = if locale.is_english() {
+        STARTER.to_string()
+    } else if let Some(body) = &locale.starter {
+        body.trim_start_matches('\n').to_string()
+    } else {
+        format!("-- {}\n", locale.app_text("editor.empty_hint"))
+    };
+    if !body.ends_with('\n') {
+        body.push('\n');
+    }
+    body
+}
+
+/// The manifest alias table for a newly created localized project.
+pub fn project_language_aliases(locale: &LocaleData) -> std::collections::BTreeMap<String, String> {
+    let mut aliases = std::collections::BTreeMap::new();
     for (canonical, word) in &locale.keyword_local {
         if canonical != word {
-            entries.insert((canonical.clone(), word.clone()));
+            aliases.insert(canonical.clone(), word.clone());
         }
     }
     for (canonical, word) in &locale.command_local {
         if canonical != word {
-            entries.insert((canonical.clone(), word.clone()));
+            aliases.insert(canonical.clone(), word.clone());
         }
     }
     for map in [
@@ -661,43 +708,11 @@ pub(crate) fn full_translate_block(locale: &LocaleData) -> Vec<String> {
     ] {
         for (word, canonical) in map {
             if canonical != word {
-                entries.insert((canonical.clone(), word.clone()));
+                aliases.insert(canonical.clone(), word.clone());
             }
         }
     }
-    entries
-        .into_iter()
-        .map(|(canonical, word)| format!("-- translate {canonical} {word}"))
-        .collect()
-}
-
-fn starter_source(locale: &LocaleData) -> String {
-    let body = if locale.is_english() {
-        STARTER.to_string()
-    } else if let Some(body) = &locale.starter {
-        body.trim_start_matches('\n').to_string()
-    } else {
-        format!("-- {}\n", locale.app_text("editor.empty_hint"))
-    };
-    let mut out = String::from("-- version 2\n");
-    for line in full_translate_block(locale) {
-        out.push_str(&line);
-        out.push('\n');
-    }
-    out.push('\n');
-    out.push_str(&body);
-    if !out.ends_with('\n') {
-        out.push('\n');
-    }
-    out
-}
-
-/// The starter program written into a newly created script file.
-pub fn new_file_source(language: Language, locale: &LocaleData) -> String {
-    match language {
-        Language::Crayon => starter_source(locale),
-        Language::Lua => LUA_STARTER.to_string(),
-    }
+    aliases
 }
 
 pub struct Editor {
@@ -768,9 +783,9 @@ pub struct Editor {
     error_message: Option<String>,
     /// When the inline error panel was last clicked, for its copy flash.
     panel_copy_flash: Option<Instant>,
-    /// Leading `-- version`/`-- translate` prefix length, when foldable.
+    /// Legacy folded-header prefix length (always zero after header removal).
     header_len: usize,
-    /// Whether that directive prefix is folded into one summary row.
+    /// Whether that comment prefix is folded into one summary row.
     header_collapsed: bool,
     /// This editor is the front end of a `.crapp` project.
     hosted: bool,
@@ -871,31 +886,9 @@ impl Editor {
         self.dirty = true;
     }
 
-    /// The leading comment block (blank/comment lines before the first code
-    /// line), which carries `-- version` and `-- translate` directives.
-    fn header_source(&self) -> String {
-        let mut source = String::new();
-        for line in &self.lines {
-            let trimmed = line.trim_start_matches('\u{feff}').trim();
-            if trimmed.is_empty() {
-                source.push('\n');
-                continue;
-            }
-            if !trimmed.starts_with("--") {
-                break;
-            }
-            source.push_str(line);
-            source.push('\n');
-        }
-        source
-    }
-
     fn refresh_header_len(&mut self) {
-        self.header_len = if self.language.is_crayon() {
-            crate::crayon_lang::directive_header_len(&self.header_source()).unwrap_or(0)
-        } else {
-            0
-        };
+        // Script headers are gone; long leading comments are ordinary text.
+        self.header_len = 0;
     }
 
     fn header_fold_active(&self) -> bool {
@@ -939,7 +932,7 @@ impl Editor {
         }
     }
 
-    /// Expand/collapse the directive header. `persist` is true only for explicit
+    /// Expand/collapse the comment header. `persist` is true only for explicit
     /// user toggles; automatic expansion must not overwrite the saved choice.
     fn set_header_collapsed(&mut self, collapsed: bool, persist: bool) {
         if !self.header_fold_active() {
@@ -985,46 +978,57 @@ impl Editor {
         self.set_header_collapsed(!self.header_collapsed, true);
     }
 
+    fn project_aliases(&self) -> Vec<(String, String)> {
+        self.project
+            .as_ref()
+            .and_then(|project| project.document.project.manifest.localization.as_ref())
+            .map(|localization| {
+                localization
+                    .language
+                    .iter()
+                    .map(|(canonical, alias)| (canonical.clone(), alias.clone()))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     pub fn script_locale(&self) -> Arc<LocaleData> {
-        // `.lua` is always English-only; a comment there is not a directive.
+        // `.lua` is always English-only; loose scripts are v1 English.
         if !self.language.is_crayon() {
             return self.locales.english();
         }
-        let header = self.header_source();
         if let Some(project) = self.project.as_ref() {
-            return crate::crayon_lang::source_profile_versioned(
-                &header,
+            let version = project.document.project.manifest.api_version;
+            return crate::crayon_lang::project_profile(
                 &self.locales,
-                None,
-                project.document.project.manifest.api_version,
+                version,
+                &self.project_aliases(),
             )
             .1;
         }
-        crate::crayon_lang::source_locale(&header, &self.locales)
+        self.locales.english()
     }
 
     pub fn script_version(&self) -> u32 {
-        if let Some(project) = self.project.as_ref() {
-            return project.document.project.manifest.api_version;
-        }
-        let header = self.header_source();
-        if self.language.is_crayon() {
-            crate::crayon_lang::source_version(&header, &self.locales)
-        } else {
-            crate::crayon_lang::parse_lua_version(&header)
-                .unwrap_or(crate::lang_spec::DEFAULT_API_VERSION)
-        }
+        self.project
+            .as_ref()
+            .map(|project| project.document.project.manifest.api_version)
+            .unwrap_or(crate::lang_spec::DEFAULT_API_VERSION)
     }
 
-    /// A stable revision of the directive header, so the Insert menu rebuilds
-    /// when `-- version`/`-- translate` changes even if the base locale code
-    /// stays English.
+    /// A stable revision of the effective script profile, so the Insert menu
+    /// rebuilds when a manifest alias or the API version changes.
     pub fn profile_revision(&self) -> u64 {
-        let mut bytes = self.header_source().into_bytes();
-        bytes.push(match self.language {
-            Language::Crayon => 0,
-            Language::Lua => 1,
-        });
+        let mut bytes = format!("{:?}:{}:", self.language, self.script_version()).into_bytes();
+        let locale = self.script_locale();
+        let mut commands: Vec<_> = locale.command_local.iter().collect();
+        commands.sort();
+        for (canonical, localized) in commands {
+            bytes.extend_from_slice(canonical.as_bytes());
+            bytes.push(0);
+            bytes.extend_from_slice(localized.as_bytes());
+            bytes.push(0);
+        }
         crate::hash::fnv1a64(&bytes)
     }
 
@@ -1372,6 +1376,133 @@ impl Editor {
         self.modified = false;
     }
 
+    /// True when this window hosts a writable project whose manifest entry is
+    /// a Crayon-mode script. Convert to Lua targets the entry, not the active
+    /// member.
+    pub fn can_convert_to_lua(&self) -> bool {
+        let Some(project) = self.project.as_ref() else {
+            return false;
+        };
+        self.hosted
+            && !project.read_only
+            && project.document.path.is_some()
+            && Language::from_path(Some(project.entry())).is_crayon()
+    }
+
+    /// Transpile the manifest entry, add `<stem>.lua`, repoint the manifest,
+    /// remove the old entry, and load the new file. The old buffer is removed
+    /// before activation, so it cannot overwrite the converted entry on save.
+    pub fn convert_entry_to_lua(&mut self) -> Result<String, ConvertToLuaError> {
+        if !self.can_convert_to_lua() {
+            return Err(ConvertToLuaError::new(
+                None,
+                None,
+                "This project cannot be converted to Lua.",
+            ));
+        }
+
+        // A Details edit may be changing the entry right now. Conversion
+        // changes the entry file and its language, never the project's
+        // localization: a pending Locale edit (or an entry name typed there)
+        // must not replace the translation table with "lua".
+        let localization = self
+            .project
+            .as_ref()
+            .and_then(|project| project.document.project.manifest.localization.clone());
+        self.commit_form_edit();
+        if let Some(project) = self.project.as_mut() {
+            project.document.project.manifest.localization = localization;
+        }
+        {
+            let Some(project) = self.project.as_ref() else {
+                return Err(ConvertToLuaError::new(None, None, "No project is open."));
+            };
+            if let Some(error) = project.form.error.clone() {
+                return Err(ConvertToLuaError::new(None, None, error));
+            }
+            if let Some(issue) = project.document.project.validate().first_error() {
+                return Err(ConvertToLuaError::new(None, None, issue.message.clone()));
+            }
+        }
+
+        let entry = {
+            let Some(project) = self.project.as_ref() else {
+                return Err(ConvertToLuaError::new(None, None, "No project is open."));
+            };
+            project.entry().to_string()
+        };
+        self.commit_active_buffer();
+        let source = {
+            let Some(project) = self.project.as_mut() else {
+                return Err(ConvertToLuaError::new(None, None, "No project is open."));
+            };
+            if !project.document.project.is_file(&entry) {
+                return Err(ConvertToLuaError::new(
+                    Some(&entry),
+                    None,
+                    "The project entry is missing.",
+                ));
+            }
+            if !Language::from_path(Some(&entry)).is_crayon() {
+                return Err(ConvertToLuaError::new(
+                    Some(&entry),
+                    None,
+                    "The project entry is already Lua.",
+                ));
+            }
+            if project.document.project.manifest.meta.icon.as_deref() == Some(entry.as_str()) {
+                return Err(ConvertToLuaError::new(
+                    Some(&entry),
+                    None,
+                    "The project entry is also its icon.",
+                ));
+            }
+            if let Err(error) = project.sync_buffers_into_entries() {
+                return Err(ConvertToLuaError::new(Some(&entry), None, error));
+            }
+            match project.member_text(&entry) {
+                Ok(source) => source,
+                Err(error) => return Err(ConvertToLuaError::new(Some(&entry), None, error)),
+            }
+        };
+        let version = self
+            .project
+            .as_ref()
+            .map(|project| project.document.project.manifest.api_version)
+            .unwrap_or(crate::lang_spec::DEFAULT_API_VERSION);
+        let aliases = self.project_aliases();
+        let transpiled =
+            crate::crayon_lang::transpile_project(&source, &self.locales, version, &aliases)
+                .map_err(|error| {
+                    ConvertToLuaError::new(Some(&entry), Some(error.line), error.message)
+                })?;
+        let mut lua = transpiled.lua_with_name_header();
+        if !lua.ends_with('\n') {
+            lua.push('\n');
+        }
+
+        let Some(project) = self.project.as_mut() else {
+            return Err(ConvertToLuaError::new(None, None, "No project is open."));
+        };
+        let new_path = converted_lua_path(&project.document.project, &entry);
+        let (parent, name) = crate::crapp::paths::split_parent(&new_path);
+        let new_path = project
+            .import_file(parent, name, lua.into_bytes())
+            .map_err(|error| ConvertToLuaError::new(Some(&entry), None, error))?;
+        if let Err(error) = project.set_entry(&new_path) {
+            let _ = project.delete_entry(&new_path);
+            return Err(ConvertToLuaError::new(Some(&entry), None, error));
+        }
+        if let Err(error) = project.delete_entry(&entry) {
+            let _ = project.set_entry(&entry);
+            let _ = project.delete_entry(&new_path);
+            return Err(ConvertToLuaError::new(Some(&entry), None, error));
+        }
+
+        self.activate_member(&new_path);
+        Ok(new_path)
+    }
+
     /// Point the hosted project at a new `.crapp` file (Save As).
     pub fn set_project_key(&mut self, key: String) {
         if let Some(project) = self.project.as_mut() {
@@ -1432,12 +1563,6 @@ impl Editor {
             return format!("{stem}.crapp");
         }
         self.file_label()
-    }
-
-    /// Default name for an Export as Cram save panel.
-    pub fn suggested_cram_name(&self) -> String {
-        let (stem, _) = crate::storage::split_script_name(&self.file_label());
-        format!("{stem}.cram")
     }
 
     pub fn untitled_name(&self) -> String {
@@ -3592,6 +3717,17 @@ impl Editor {
         if let Err(error) = project.commit_form(field, &value) {
             project.form.error = Some(error);
             project.form.editing = Some(value);
+        } else if field == crate::crapp::session::DetailsField::Locale && !value.trim().is_empty() {
+            // Choosing a project language also inserts that language's complete
+            // vocabulary when the manifest does not already define one.
+            if let Some(locale) = self.locales.resolve(value.trim()) {
+                if let Some(localization) = project.document.project.manifest.localization.as_mut()
+                {
+                    if localization.language.is_empty() {
+                        localization.language = crate::editor::project_language_aliases(&locale);
+                    }
+                }
+            }
         }
         self.dirty = true;
     }
@@ -3989,7 +4125,7 @@ impl Editor {
         self.draw_context_menu();
     }
 
-    /// Draw the one-row summary that replaces a folded directive header.
+    /// Draw the one-row summary that replaces a folded comment header.
     fn draw_folded_header(&mut self, geo: &Geo, row_top: f32, row_bottom: f32, text_y: f32) {
         let text_left = geo.text_x - 4.0;
         let text_w = (geo.text_right - text_left).max(1.0);
@@ -7360,58 +7496,7 @@ mod tests {
     }
 
     #[test]
-    fn french_starter_carries_the_directive() {
-        let registry = LocaleRegistry::embedded();
-        let french = registry.resolve("fr").expect("french");
-        let editor = Editor::starter(
-            Output::windowed(),
-            Arc::new(LocaleRegistry::load(None)),
-            french,
-        );
-        assert!(
-            editor.lines[0].starts_with("-- version 2"),
-            "{:?}",
-            editor.lines[0]
-        );
-        assert!(
-            editor
-                .lines
-                .iter()
-                .any(|line| line == "-- translate circle cercle"),
-            "{:?}",
-            editor.lines
-        );
-        assert!(
-            editor
-                .lines
-                .iter()
-                .any(|line| line == "-- translate pen crayon"),
-            "{:?}",
-            editor.lines
-        );
-        assert!(
-            editor
-                .lines
-                .iter()
-                .any(|line| line == "-- translate line ligne"),
-            "{:?}",
-            editor.lines
-        );
-        assert!(
-            editor.lines.iter().any(|line| line.contains("cercle")),
-            "{:?}",
-            editor.lines
-        );
-        assert!(
-            crate::crayon_lang::transpile(&editor.source(), LocaleRegistry::embedded(), None)
-                .is_ok(),
-            "{:?}",
-            editor.lines
-        );
-    }
-
-    #[test]
-    fn french_words_are_highlighted_from_the_directive_locale() {
+    fn french_words_are_highlighted_from_the_script_locale() {
         let registry = LocaleRegistry::embedded();
         let french = registry.resolve("fr").expect("french");
         assert_eq!(tokenize("si", &french).last().unwrap().2, Tok::Keyword);
@@ -7420,7 +7505,7 @@ mod tests {
     }
 
     #[test]
-    fn accented_words_are_highlighted_from_the_directive_locale() {
+    fn accented_words_are_highlighted_from_the_script_locale() {
         let registry = LocaleRegistry::embedded();
         let french = registry.resolve("fr").expect("french");
         let spanish = registry.resolve("es").expect("spanish");
@@ -7438,7 +7523,7 @@ mod tests {
     }
 
     #[test]
-    fn russian_words_are_highlighted_from_the_directive_locale() {
+    fn russian_words_are_highlighted_from_the_script_locale() {
         let registry = LocaleRegistry::embedded();
         let russian = registry.resolve("ru").expect("russian");
         assert_eq!(tokenize("если", &russian).last().unwrap().2, Tok::Keyword);
@@ -7446,83 +7531,6 @@ mod tests {
         assert_eq!(tokenize("pen", &russian).last().unwrap().2, Tok::Plain);
         let spans = tokenize("если x", &russian);
         assert_eq!(spans[0], (0, 4, Tok::Keyword), "{spans:?}");
-    }
-
-    #[test]
-    fn russian_starter_carries_the_directive() {
-        let registry = Arc::new(LocaleRegistry::load(None));
-        let russian = registry.resolve("ru").expect("russian");
-        let editor = Editor::starter(Output::windowed(), registry, russian);
-        assert!(
-            editor.lines[0].starts_with("-- version 2"),
-            "{:?}",
-            editor.lines[0]
-        );
-        assert!(
-            editor
-                .lines
-                .iter()
-                .any(|line| line == "-- translate circle круг"),
-            "{:?}",
-            editor.lines
-        );
-        assert!(
-            editor
-                .lines
-                .iter()
-                .any(|line| line == "-- translate line линия"),
-            "{:?}",
-            editor.lines
-        );
-        assert!(
-            editor.lines.iter().any(|line| line.contains("круг")),
-            "{:?}",
-            editor.lines
-        );
-        assert!(
-            crate::crayon_lang::transpile(&editor.source(), LocaleRegistry::embedded(), None)
-                .is_ok(),
-            "{:?}",
-            editor.lines
-        );
-    }
-
-    #[test]
-    fn newline_indents_after_russian_block_openers() {
-        let registry = Arc::new(LocaleRegistry::load(None));
-        let russian = registry.resolve("ru").expect("russian");
-        let cases = [
-            ("    цикл", "        "),
-            ("если истина тогда", "    "),
-            ("иначе", "    "),
-            ("конец", ""),
-        ];
-        let header = "\
--- version 1
--- translate loop цикл
--- translate if если
--- translate then тогда
--- translate else иначе
--- translate end конец
--- translate true истина";
-        for (line, expected) in cases {
-            let mut editor = Editor::new(
-                None,
-                &format!("{header}\n{line}"),
-                Output::windowed(),
-                registry.clone(),
-                russian.clone(),
-            );
-            let last = editor.lines.len() - 1;
-            editor.cursor = Pos {
-                line: last,
-                col: editor.lines[last].chars().count(),
-            };
-            editor.newline();
-            let next = &editor.lines[last + 1];
-            assert!(next.starts_with(expected), "{line:?} -> {next:?}");
-            assert_eq!(next.trim_start().len(), 0, "{line:?} -> {next:?}");
-        }
     }
 
     #[test]
@@ -7549,24 +7557,6 @@ mod tests {
             assert_eq!(ed.lines, vec![format!("    {word}")], "{word}");
             assert_eq!(ed.cursor.col, 4 + word.chars().count(), "{word}");
         }
-    }
-
-    #[test]
-    fn typing_a_localized_closer_dedents() {
-        let registry = Arc::new(LocaleRegistry::load(None));
-        let russian = registry.resolve("ru").expect("russian");
-        let header = "-- version 1\n-- translate end конец";
-        let mut ed = Editor::new(
-            None,
-            &format!("{header}\n        "),
-            Output::windowed(),
-            registry,
-            russian,
-        );
-        let last = ed.lines.len() - 1;
-        ed.cursor = Pos { line: last, col: 8 };
-        type_chars(&mut ed, "конец");
-        assert_eq!(ed.lines[last], "    конец");
     }
 
     #[test]
@@ -7621,11 +7611,11 @@ mod tests {
     }
 
     #[test]
-    fn lua_editor_ignores_a_locale_directive() {
+    fn lua_editor_uses_english_vocabulary() {
         let registry = Arc::new(LocaleRegistry::load(None));
         let editor = Editor::new(
             Some("test.lua".into()),
-            "-- locale ru\nкарандаш red",
+            "-- ordinary comment\nкарандаш red",
             Output::windowed(),
             registry,
             Arc::new(LocaleRegistry::load(None)).english(),
@@ -8884,21 +8874,6 @@ mod tests {
         assert!(ed.rename.is_none());
     }
 
-    // ── Folded directive header ─────────────────────────────────────────
-
-    /// A `.crayon` buffer with `directives` leading directive lines (a version
-    /// plus translations), followed by a prose comment and one body line.
-    fn folded_editor(directives: usize) -> Editor {
-        let mut source = String::from("-- version 1\n");
-        for i in 1..directives {
-            source.push_str(&format!("-- translate word{i} mot{i}\n"));
-        }
-        source.push_str("-- body comment\nbody line\n");
-        let locales = Arc::new(LocaleRegistry::load(None));
-        let english = locales.english();
-        Editor::new(None, &source, Output::windowed(), locales, english)
-    }
-
     #[test]
     fn hosted_editor_switches_buffers_and_requests_a_container_save() {
         let locales = Arc::new(LocaleRegistry::load(None));
@@ -8943,222 +8918,326 @@ mod tests {
         assert_eq!(editor.member_path(), Some("main.crayon"));
     }
 
-    #[test]
-    fn long_directive_header_starts_folded_and_maps_rows() {
-        let mut ed = folded_editor(5);
-        assert_eq!(ed.header_len, 5);
-        assert!(ed.header_collapsed);
-        let geo = ed.geometry();
-        assert!(geo.fold.active);
-        assert_eq!(geo.rows, 4, "summary row plus three visible lines");
-        assert!(geo.fold.summary(0));
-        assert_eq!(geo.fold.row_to_line(0, 8), None);
-        assert_eq!(geo.fold.row_to_line(1, 8), Some(5));
-        assert_eq!(geo.fold.row_to_line(2, 8), Some(6));
-        assert_eq!(geo.fold.line_to_row(4, 8), None);
-        // The initial caret is kept out of the hidden header.
-        assert_eq!(ed.cursor.line, 5);
-        // The prose comment after the directives stays visible.
-        assert_eq!(ed.lines[5], "-- body comment");
-    }
+    // ── Convert to Lua ──────────────────────────────────────────────────
 
-    #[test]
-    fn short_headers_and_lua_never_fold() {
-        let mut ed = editor();
-        ed.lines = vec![
-            "-- version 1".into(),
-            "-- translate if si".into(),
-            "pen red".into(),
-        ];
-        ed.refresh_header_len();
-        assert_eq!(ed.header_len, 2);
-        assert!(!ed.header_collapsed);
-        assert!(!ed.geometry().fold.active);
-
-        let mut lua = editor_with_file("short.lua");
-        lua.lines = vec![
-            "-- version 1".into(),
-            "-- translate if si".into(),
-            "-- translate do faire".into(),
-            "pen(\"red\")".into(),
-        ];
-        lua.refresh_header_len();
-        assert_eq!(lua.header_len, 0, ".lua comments are not directives");
-        assert!(!lua.geometry().fold.active);
-        assert_eq!(lua.geometry().rows, lua.lines.len());
-    }
-
-    #[test]
-    fn moving_up_from_the_first_visible_line_opens_the_header() {
-        let mut ed = folded_editor(5);
-        assert_eq!(ed.cursor.line, 5);
-        ed.move_vertical(-1, false);
-        assert!(!ed.header_collapsed);
-        assert_eq!(ed.cursor.line, 4);
-        let geo = ed.geometry();
-        assert!(!geo.fold.active);
-        assert_eq!(geo.rows, ed.lines.len());
-    }
-
-    #[test]
-    fn select_all_opens_the_header() {
-        let mut ed = folded_editor(5);
-        ed.select_all();
-        assert!(!ed.header_collapsed);
-        assert_eq!(ed.anchor, Some(Pos { line: 0, col: 0 }));
-        assert_eq!(ed.cursor.line, ed.lines.len() - 1);
-    }
-
-    #[test]
-    fn collapsing_moves_a_hidden_caret_out_of_the_header() {
-        let mut ed = folded_editor(5);
-        ed.set_header_collapsed(false, false);
-        ed.cursor = Pos { line: 2, col: 0 };
-        ed.anchor = Some(Pos { line: 4, col: 0 });
-        ed.set_header_collapsed(true, false);
-        assert_eq!(ed.cursor.line, 5);
-        assert!(ed.anchor.is_none());
-    }
-
-    #[test]
-    fn errors_expand_the_header_and_refuse_to_hide() {
-        let mut ed = folded_editor(5);
-        ed.set_error(Some(2), "boom".into());
-        assert!(!ed.header_collapsed);
-        assert_eq!(ed.error_line, Some(1));
-        ed.set_header_collapsed(true, false);
-        assert!(
-            !ed.header_collapsed,
-            "an inline error in the header must stay visible"
+    fn conversion_editor(
+        project: crate::crapp::CrappProject,
+        path: Option<&str>,
+        read_only: bool,
+    ) -> Editor {
+        let locales = Arc::new(LocaleRegistry::load(None));
+        let english = locales.english();
+        let mut editor = Editor::starter(Output::windowed(), locales, english);
+        let document =
+            crate::crapp::CrappDocument::new(project, path.map(std::path::PathBuf::from));
+        editor.open_project(
+            document,
+            "test.crapp".to_string(),
+            read_only,
+            Vec::new(),
+            None,
+            ProjectSurface::Files,
         );
-        let geo = ed.geometry();
-        assert!(geo.panel.is_some());
-        assert!(!geo.fold.active);
+        editor
     }
 
     #[test]
-    fn find_match_in_the_header_expands_it() {
-        let mut ed = folded_editor(5);
-        assert!(ed.header_collapsed);
-        ed.open_find();
-        ed.set_find_query("mot2".into());
-        assert!(!ed.header_collapsed);
-        assert_eq!(ed.cursor.line, 2);
+    fn convert_to_lua_repoints_the_entry_and_removes_the_crayon_file() {
+        let locales = Arc::new(LocaleRegistry::load(None));
+        let english = locales.english();
+        let project = crate::crapp::default_project(&english).unwrap();
+        let mut editor = conversion_editor(project, Some("/tmp/test.crapp"), false);
+        assert!(editor.can_convert_to_lua());
+        let new_path = editor.convert_entry_to_lua().expect("convert");
+        assert_eq!(new_path, "main.lua");
+        assert_eq!(editor.member_path(), Some("main.lua"));
+        assert_eq!(editor.language(), Language::Lua);
+        assert!(editor.source().contains("pen(\"red\", 8)"));
+        let project = editor.project().expect("project");
+        assert_eq!(project.entry(), "main.lua");
+        assert!(project.document.project.is_file("main.lua"));
+        assert!(!project.document.project.is_file("main.crayon"));
+        assert!(!editor.can_convert_to_lua());
     }
 
     #[test]
-    fn summary_row_click_toggles_the_fold() {
-        let mut ed = folded_editor(5);
-        let geo = ed.geometry();
-        let y = geo.code_top + geo.line_step * 0.5;
-        assert!(ed.mouse_pressed(geo.text_x + 20.0, y));
-        assert!(!ed.header_collapsed);
-        assert_eq!(ed.cursor.line, 5, "toggling does not move the caret");
-
-        // With the header open that spot is the first directive line.
-        assert!(ed.mouse_pressed(geo.text_x + 20.0, y));
-        assert_eq!(ed.cursor.line, 0);
-        assert!(!ed.header_collapsed);
-    }
-
-    #[test]
-    fn chrome_marker_toggles_the_fold() {
-        let mut ed = folded_editor(5);
-        let geo = ed.geometry();
-        let (x0, y0, x1, y1) = geo.header_toggle.expect("fold marker");
-        assert!(ed.mouse_pressed((x0 + x1) * 0.5, (y0 + y1) * 0.5));
-        assert!(!ed.header_collapsed);
-        assert!(!ed.is_modified(), "toggling never edits the buffer");
-        let geo = ed.geometry();
-        let (x0, y0, x1, y1) = geo.header_toggle.expect("fold marker");
-        assert!(ed.mouse_pressed((x0 + x1) * 0.5, (y0 + y1) * 0.5));
-        assert!(ed.header_collapsed);
-    }
-
-    #[test]
-    fn pos_at_maps_display_rows_to_buffer_lines() {
-        let mut ed = folded_editor(5);
-        let geo = ed.geometry();
-        let summary_y = geo.code_top + geo.line_step * 0.5;
-        assert_eq!(ed.pos_at(&geo, geo.text_x, summary_y).line, 5);
-        let body_y = geo.code_top + geo.line_top(1) + geo.line_step * 0.5;
-        assert_eq!(ed.pos_at(&geo, geo.text_x, body_y).line, 5);
-        let last_y = geo.code_top + geo.line_top(2) + geo.line_step * 0.5;
-        assert_eq!(ed.pos_at(&geo, geo.text_x, last_y).line, 6);
-    }
-
-    #[test]
-    fn folded_content_height_uses_display_rows() {
-        let mut ed = folded_editor(5);
-        ed.resize(1000, 600);
-        ed.lines.extend((0..200).map(|i| format!("body {i}")));
-        ed.refresh_header_len();
-        let geo = ed.geometry();
-        let view_h = geo.code_bottom - geo.code_top;
-        let expected = (geo.rows as f32 * geo.line_step - view_h).max(0.0);
-        assert!((ed.max_scroll_px(&geo) - expected).abs() < 0.01);
-        assert_eq!(geo.rows, ed.lines.len() - 5 + 1);
-    }
-
-    #[test]
-    fn folded_editor_redraws_without_panicking() {
-        let mut ed = folded_editor(5);
-        ed.resize(900, 600);
-        assert!(ed.render_if_dirty());
-        ed.set_header_collapsed(false, false);
-        assert!(ed.render_if_dirty());
-        ed.set_header_collapsed(true, false);
-        assert!(ed.render_if_dirty());
-    }
-
-    #[test]
-    fn inline_error_panel_after_the_header_uses_the_row_map() {
-        let mut ed = folded_editor(5);
-        ed.set_error(Some(7), "boom".into());
-        assert!(
-            ed.header_collapsed,
-            "an error in the body does not open the header"
-        );
-        let geo = ed.geometry();
-        let panel = geo.panel.as_ref().expect("inline panel");
-        assert_eq!(panel.anchor_row, 2, "buffer line 6 is display row 2");
-        assert_eq!(geo.rows, 4);
-        assert!((panel.top - 3.0 * geo.line_step).abs() < 0.01);
-    }
-
-    #[test]
-    fn folded_summary_row_paints_the_background_marker_and_label() {
-        let mut ed = folded_editor(5);
-        ed.resize(900, 600);
-        assert!(ed.render_if_dirty());
-        let geo = ed.geometry();
-        let width = ed.canvas.width as usize;
-        let pixel = |x: usize, y: usize| {
-            let index = (y * width + x) * 4;
-            [
-                ed.canvas.pixels[index],
-                ed.canvas.pixels[index + 1],
-                ed.canvas.pixels[index + 2],
-            ]
-        };
-        let row_y = geo.code_top + geo.line_step * 0.5;
-        // The summary band uses the folded-header background.
+    fn convert_to_lua_picks_a_suffix_instead_of_overwriting() {
+        let locales = Arc::new(LocaleRegistry::load(None));
+        let english = locales.english();
+        let mut project = crate::crapp::default_project(&english).unwrap();
+        project
+            .import_file("", "main.lua", b"-- existing\n".to_vec())
+            .unwrap();
+        project
+            .import_file("", "main-2.lua", b"-- existing 2\n".to_vec())
+            .unwrap();
+        let mut editor = conversion_editor(project, Some("/tmp/test.crapp"), false);
         assert_eq!(
-            pixel((geo.text_right - 40.0) as usize, (row_y + 2.0) as usize),
-            FOLDED_HEADER_BG
+            editor.convert_entry_to_lua().expect("convert"),
+            "main-3.lua"
         );
-        // The triangle sits at the row start.
-        let marker_x = geo.text_x.round() as usize;
-        let row_top = geo.code_top;
-        let marker_y = (row_top + (geo.line_step - 7.0) * 0.5).round() as usize;
-        assert_eq!(pixel(marker_x, marker_y + 3), LINE_NO_CURRENT);
-        // A label ink pixel appears just after the marker.
-        let label_x0 = (geo.text_x + 12.0) as usize;
-        let label_x1 = (geo.text_x + 220.0) as usize;
-        let y0 = row_y as usize;
-        let y1 = (row_y + geo.line_step) as usize;
-        let has_ink =
-            (y0..y1).any(|y| (label_x0..label_x1).any(|x| pixel(x, y) != FOLDED_HEADER_BG));
-        assert!(has_ink, "the folded-header label should be drawn");
+        let project = editor.project().expect("project");
+        assert_eq!(project.entry(), "main-3.lua");
+        assert_eq!(
+            project.member_bytes("main.lua").unwrap(),
+            b"-- existing\n".to_vec()
+        );
+        assert_eq!(
+            project.member_bytes("main-2.lua").unwrap(),
+            b"-- existing 2\n".to_vec()
+        );
+    }
+
+    #[test]
+    fn convert_to_lua_keeps_the_entry_directory() {
+        let locales = Arc::new(LocaleRegistry::load(None));
+        let english = locales.english();
+        let mut project = crate::crapp::default_project(&english).unwrap();
+        project
+            .import_file("src", "main.crayon", b"pen red\n".to_vec())
+            .unwrap();
+        project
+            .import_file("src", "main.lua", b"-- existing\n".to_vec())
+            .unwrap();
+        project.set_entry("src/main.crayon").unwrap();
+        let mut editor = conversion_editor(project, Some("/tmp/test.crapp"), false);
+        assert_eq!(
+            editor.convert_entry_to_lua().expect("convert"),
+            "src/main-2.lua"
+        );
+        assert_eq!(editor.project().unwrap().entry(), "src/main-2.lua");
+    }
+
+    #[test]
+    fn convert_to_lua_uses_the_manifest_version_and_aliases() {
+        let locales = Arc::new(LocaleRegistry::load(None));
+        let french = locales.resolve("fr").expect("french");
+        let mut project = crate::crapp::default_project(&french).unwrap();
+        project
+            .set_file_bytes("main.crayon", b"cercle 1 2 3\n".to_vec())
+            .unwrap();
+        let mut editor = conversion_editor(project, Some("/tmp/test.crapp"), false);
+        editor.convert_entry_to_lua().expect("convert");
+        assert!(editor.source().contains("circle(1, 2, 3)"));
+        let localization = editor
+            .project()
+            .unwrap()
+            .document
+            .project
+            .manifest
+            .localization
+            .as_ref()
+            .expect("translation survives conversion");
+        assert_eq!(localization.locale, "fr");
+        assert_eq!(
+            localization.language.get("circle").map(String::as_str),
+            Some("cercle")
+        );
+        let bytes = editor
+            .project_mut()
+            .unwrap()
+            .document
+            .save_bytes(&crate::crapp::now_timestamp())
+            .expect("container");
+        let (manifest, _, _) = crate::crapp::read_prelude(&bytes).expect("prelude");
+        let localization = manifest.localization.as_ref().expect("saved translation");
+        assert_eq!(localization.locale, "fr");
+        assert_eq!(
+            localization.language.get("circle").map(String::as_str),
+            Some("cercle")
+        );
+    }
+
+    #[test]
+    fn convert_to_lua_reports_a_version_error_without_mutating() {
+        let locales = Arc::new(LocaleRegistry::load(None));
+        let english = locales.english();
+        let mut project = crate::crapp::default_project(&english).unwrap();
+        project.manifest.api_version = 1;
+        project
+            .set_file_bytes("main.crayon", b"ellipse 1 2 3 4\n".to_vec())
+            .unwrap();
+        let mut editor = conversion_editor(project, Some("/tmp/test.crapp"), false);
+        let error = editor.convert_entry_to_lua().expect_err("v2 command in v1");
+        assert_eq!(error.line, Some(1));
+        assert!(
+            error.message().starts_with("main.crayon:1:"),
+            "{}",
+            error.message()
+        );
+        let project = editor.project().unwrap();
+        assert_eq!(project.entry(), "main.crayon");
+        assert!(project.document.project.is_file("main.crayon"));
+        assert!(!project.document.project.is_file("main.lua"));
+    }
+
+    #[test]
+    fn convert_to_lua_reports_a_syntax_error_without_mutating() {
+        let locales = Arc::new(LocaleRegistry::load(None));
+        let english = locales.english();
+        let mut project = crate::crapp::default_project(&english).unwrap();
+        project
+            .set_file_bytes("main.crayon", b"cercle 1 2 3\n".to_vec())
+            .unwrap();
+        let mut editor = conversion_editor(project, Some("/tmp/test.crapp"), false);
+        let error = editor.convert_entry_to_lua().expect_err("unknown command");
+        assert_eq!(error.line, Some(1));
+        assert_eq!(editor.project().unwrap().entry(), "main.crayon");
+        assert!(!editor
+            .project()
+            .unwrap()
+            .document
+            .project
+            .is_file("main.lua"));
+    }
+
+    #[test]
+    fn convert_to_lua_works_while_another_member_is_active() {
+        let locales = Arc::new(LocaleRegistry::load(None));
+        let english = locales.english();
+        let mut project = crate::crapp::default_project(&english).unwrap();
+        project
+            .import_file("", "asset.lua", b"print('asset')\n".to_vec())
+            .unwrap();
+        let mut editor = conversion_editor(project, Some("/tmp/test.crapp"), false);
+        assert!(editor.activate_member("asset.lua"));
+        assert_eq!(editor.member_path(), Some("asset.lua"));
+        assert!(editor.can_convert_to_lua());
+        assert_eq!(editor.convert_entry_to_lua().expect("convert"), "main.lua");
+        assert_eq!(editor.project().unwrap().entry(), "main.lua");
+        assert_eq!(editor.member_path(), Some("main.lua"));
+    }
+
+    #[test]
+    fn convert_to_lua_is_disabled_when_not_applicable() {
+        let locales = Arc::new(LocaleRegistry::load(None));
+        let english = locales.english();
+
+        let project = crate::crapp::default_project(&english).unwrap();
+        let editor = conversion_editor(project, Some("/tmp/test.crapp"), true);
+        assert!(!editor.can_convert_to_lua(), "read-only");
+
+        let project = crate::crapp::default_project(&english).unwrap();
+        let editor = conversion_editor(project, None, false);
+        assert!(!editor.can_convert_to_lua(), "pathless");
+
+        let mut project = crate::crapp::default_project(&english).unwrap();
+        project
+            .import_file("", "entry.lua", b"print('hi')\n".to_vec())
+            .unwrap();
+        project.set_entry("entry.lua").unwrap();
+        let editor = conversion_editor(project, Some("/tmp/test.crapp"), false);
+        assert!(!editor.can_convert_to_lua(), "Lua entry");
+    }
+
+    #[test]
+    fn convert_to_lua_allows_an_empty_entry() {
+        let locales = Arc::new(LocaleRegistry::load(None));
+        let english = locales.english();
+        let mut project = crate::crapp::default_project(&english).unwrap();
+        project.set_file_bytes("main.crayon", Vec::new()).unwrap();
+        let mut editor = conversion_editor(project, Some("/tmp/test.crapp"), false);
+        editor.convert_entry_to_lua().expect("convert");
+        assert!(editor.source().starts_with("-- Crayon API version 2."));
+    }
+
+    #[test]
+    fn setting_the_details_locale_inserts_the_vocabulary_table() {
+        let locales = Arc::new(LocaleRegistry::load(None));
+        let english = locales.english();
+        let project = crate::crapp::default_project(&english).unwrap();
+        let mut editor = conversion_editor(project, Some("/tmp/test.crapp"), false);
+        {
+            let project = editor.project_mut().unwrap();
+            project.form.focus = 10; // DetailsField::Locale
+            project.form.editing = Some("fr".to_string());
+        }
+        editor.commit_form_edit();
+        let localization = editor
+            .project()
+            .unwrap()
+            .document
+            .project
+            .manifest
+            .localization
+            .as_ref()
+            .expect("localization");
+        assert_eq!(localization.locale, "fr");
+        assert_eq!(
+            localization.language.get("circle").map(String::as_str),
+            Some("cercle")
+        );
+        assert_eq!(
+            localization.language.get("line").map(String::as_str),
+            Some("ligne")
+        );
+    }
+
+    #[test]
+    fn convert_to_lua_preserves_the_project_locale() {
+        let locales = Arc::new(LocaleRegistry::load(None));
+        let french = locales.resolve("fr").expect("french");
+        let mut project = crate::crapp::default_project(&french).unwrap();
+        project
+            .set_file_bytes("main.crayon", b"cercle 1 2 3\n".to_vec())
+            .unwrap();
+        let mut editor = conversion_editor(project, Some("/tmp/test.crapp"), false);
+        {
+            // A pending Details Locale edit must not turn the project into "lua".
+            let project = editor.project_mut().unwrap();
+            project.surface = ProjectSurface::Details;
+            project.form.focus = 10; // DetailsField::Locale
+            project.form.editing = Some("lua".to_string());
+        }
+        editor.convert_entry_to_lua().expect("convert");
+        let project = editor.project().unwrap();
+        let localization = project
+            .document
+            .project
+            .manifest
+            .localization
+            .as_ref()
+            .expect("translation");
+        assert_eq!(localization.locale, "fr");
+        assert_eq!(
+            localization.language.get("circle").map(String::as_str),
+            Some("cercle")
+        );
+        assert_eq!(
+            project.form_value(crate::crapp::session::DetailsField::Locale),
+            "fr"
+        );
+        assert!(editor.source().contains("circle(1, 2, 3)"));
+    }
+
+    #[test]
+    fn converted_project_round_trips_through_the_container() {
+        let locales = Arc::new(LocaleRegistry::load(None));
+        let english = locales.english();
+        let project = crate::crapp::default_project(&english).unwrap();
+        let mut editor = conversion_editor(project, Some("/tmp/test.crapp"), false);
+        editor.convert_entry_to_lua().expect("convert");
+        let bytes = editor
+            .project_mut()
+            .unwrap()
+            .document
+            .save_bytes(&crate::crapp::now_timestamp())
+            .expect("container bytes");
+        let path =
+            std::env::temp_dir().join(format!("crayon-converted-{}.crapp", std::process::id()));
+        crate::crapp::write_atomic(&path, &bytes).expect("write");
+        let loaded = crate::crapp::load(&path).expect("load");
+        assert_eq!(loaded.project.manifest.meta.entry, "main.lua");
+        assert!(loaded.project.is_file("main.lua"));
+        assert!(!loaded.project.is_file("main.crayon"));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn inline_error_panel_anchors_under_its_line() {
+        let mut ed = editor();
+        ed.set_error(Some(2), "boom".into());
+        assert_eq!(ed.error_line, Some(1));
+        assert!(ed.geometry().panel.is_some());
     }
 }

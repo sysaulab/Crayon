@@ -54,6 +54,7 @@ pub enum ApiItem {
     FloodFill,
     Clear,
     DrawText,
+    DrawImage,
     // Sound: flat play commands.
     PlayMusic,
     PlaySound,
@@ -63,6 +64,8 @@ pub enum ApiItem {
     Flip,
     FlipOff,
     Fps,
+    Time,
+    Wait,
     // Others: settings, files, input, gamepad, and Lua-only table APIs.
     SavePng,
     Setting,
@@ -106,6 +109,7 @@ impl ApiItem {
             Self::FloodFill => "floodfill",
             Self::Clear => "clear",
             Self::DrawText => "drawtext",
+            Self::DrawImage => "drawimage",
             Self::PlayMusic => "playmusic",
             Self::PlaySound => "playsound",
             Self::PlayNote => "playnote",
@@ -113,6 +117,8 @@ impl ApiItem {
             Self::Flip => "flip",
             Self::FlipOff => "flipoff",
             Self::Fps => "fps",
+            Self::Time => "time",
+            Self::Wait => "wait",
             Self::SavePng => "savepng",
             Self::Setting => "setting",
             Self::Gamepad => "gp",
@@ -197,7 +203,7 @@ const LUA_LANGUAGE: [LanguageItem; 6] = [
     LanguageItem::Break,
 ];
 
-const GRAPHICS_ITEMS: [ApiItem; 18] = [
+const GRAPHICS_ITEMS: [ApiItem; 19] = [
     ApiItem::Pen,
     ApiItem::Thickness,
     ApiItem::Line,
@@ -216,15 +222,18 @@ const GRAPHICS_ITEMS: [ApiItem; 18] = [
     ApiItem::FloodFill,
     ApiItem::Clear,
     ApiItem::DrawText,
+    ApiItem::DrawImage,
 ];
 
 const SOUND_ITEMS: [ApiItem; 3] = [ApiItem::PlayMusic, ApiItem::PlaySound, ApiItem::PlayNote];
 
-const ANIMATION_ITEMS: [ApiItem; 4] = [
+const ANIMATION_ITEMS: [ApiItem; 6] = [
     ApiItem::FlipOn,
     ApiItem::Flip,
     ApiItem::FlipOff,
     ApiItem::Fps,
+    ApiItem::Time,
+    ApiItem::Wait,
 ];
 
 /// Flat-only items both languages share, before the Lua-only table APIs.
@@ -286,6 +295,15 @@ pub fn category_items(language: Language, category: ApiCategory) -> &'static [Ap
             Language::Lua => &LUA_OTHER_ITEMS,
         },
     }
+}
+
+/// True when the item's flat command exists in the document's API version.
+/// Lua-only table members (`text.*`, `canvas.*`) are available in every
+/// version and are always shown.
+pub fn item_available(item: ApiItem, version: u32) -> bool {
+    crayon_api_parts(item)
+        .map(|(canonical, _)| crate::lang_spec::is_version_command(version, canonical))
+        .unwrap_or(true)
 }
 
 fn keyword(locale: &LocaleData, canonical: &str) -> String {
@@ -428,6 +446,7 @@ fn crayon_api_parts(item: ApiItem) -> Option<(&'static str, &'static str)> {
         ApiItem::FloodFill => ("floodfill", " 400 300 red"),
         ApiItem::Clear => ("clear", " white"),
         ApiItem::DrawText => ("drawtext", " \"Hello\" red"),
+        ApiItem::DrawImage => ("drawimage", " \"assets/picture.png\" 400 300 320 240"),
         ApiItem::PlayMusic => ("playmusic", " music.mid"),
         ApiItem::PlaySound => ("playsound", " pop.wav"),
         ApiItem::PlayNote => ("playnote", " C4 1"),
@@ -435,6 +454,8 @@ fn crayon_api_parts(item: ApiItem) -> Option<(&'static str, &'static str)> {
         ApiItem::Flip => ("flip", ""),
         ApiItem::FlipOff => ("flipoff", ""),
         ApiItem::Fps => ("fps", " 30"),
+        ApiItem::Time => ("time", ""),
+        ApiItem::Wait => ("wait", " 0.5"),
         ApiItem::SavePng => ("savepng", " drawing.png"),
         ApiItem::Setting => ("setting", " volume 0.7"),
         ApiItem::Gamepad => ("gp", " abutton"),
@@ -474,6 +495,7 @@ fn lua_api_name(item: ApiItem) -> Option<&'static str> {
         ApiItem::FloodFill => "floodfill",
         ApiItem::Clear => "clear",
         ApiItem::DrawText => "drawtext",
+        ApiItem::DrawImage => "drawimage",
         ApiItem::PlayMusic => "playmusic",
         ApiItem::PlaySound => "playsound",
         ApiItem::PlayNote => "playnote",
@@ -481,6 +503,8 @@ fn lua_api_name(item: ApiItem) -> Option<&'static str> {
         ApiItem::Flip => "flip",
         ApiItem::FlipOff => "flipoff",
         ApiItem::Fps => "fps",
+        ApiItem::Time => "time",
+        ApiItem::Wait => "wait",
         ApiItem::SavePng => "savepng",
         ApiItem::Setting => "setting",
         ApiItem::Gamepad => "gp",
@@ -540,6 +564,7 @@ pub fn api_snippet(item: ApiItem, language: Language, locale: &LocaleData) -> Sn
             ApiItem::FloodFill => "floodfill(400, 300, \"red\")",
             ApiItem::Clear => "clear(\"white\")",
             ApiItem::DrawText => "drawtext(\"Hello\", \"bold\", \"red\")",
+            ApiItem::DrawImage => "drawimage(\"assets/picture.png\", 400, 300, 320, 240)",
             ApiItem::PlayMusic => "playmusic(\"music.mid\")",
             ApiItem::PlaySound => "playsound(\"pop.wav\")",
             ApiItem::PlayNote => "playnote(\"C4\", 1)",
@@ -547,6 +572,8 @@ pub fn api_snippet(item: ApiItem, language: Language, locale: &LocaleData) -> Sn
             ApiItem::Flip => "flip()",
             ApiItem::FlipOff => "flipoff()",
             ApiItem::Fps => "fps(30)",
+            ApiItem::Time => "time()",
+            ApiItem::Wait => "wait(0.5)",
             ApiItem::SavePng => "savepng(\"drawing.png\")",
             ApiItem::Setting => "setting(\"volume\", 0.7)",
             ApiItem::Gamepad => "gp(\"abutton\")",
@@ -623,16 +650,17 @@ mod tests {
             .collect()
     }
 
-    /// A self-contained localized snippet: version + translate block + body.
-    fn localized(body: &str, locale: &LocaleData) -> String {
-        let mut source = String::from("-- version 2\n");
-        for line in crate::editor::translate_block(body, locale) {
-            source.push_str(&line);
-            source.push('\n');
-        }
-        source.push('\n');
-        source.push_str(body);
-        source
+    /// Transpile a localized snippet with the same manifest aliases a project
+    /// would carry.
+    fn transpile_localized(
+        registry: &LocaleRegistry,
+        body: &str,
+        locale: &LocaleData,
+    ) -> Result<crate::crayon_lang::Transpiled, crate::crayon_lang::TranspileError> {
+        let aliases: Vec<(String, String)> = crate::editor::project_language_aliases(locale)
+            .into_iter()
+            .collect();
+        crate::crayon_lang::transpile_project(body, registry, 2, &aliases)
     }
 
     #[test]
@@ -704,7 +732,9 @@ mod tests {
                 ApiItem::FlipOn,
                 ApiItem::Flip,
                 ApiItem::FlipOff,
-                ApiItem::Fps
+                ApiItem::Fps,
+                ApiItem::Time,
+                ApiItem::Wait
             ]
         );
 
@@ -714,6 +744,21 @@ mod tests {
         let crayon_others = category_items(Language::Crayon, ApiCategory::Others);
         assert!(crayon_others.contains(&ApiItem::Setting));
         assert!(!crayon_others.contains(&ApiItem::TextPrintln));
+    }
+
+    #[test]
+    fn version_two_items_are_hidden_from_version_one_documents() {
+        assert!(!item_available(ApiItem::Time, 1));
+        assert!(item_available(ApiItem::Time, 2));
+        assert!(!item_available(ApiItem::Wait, 1));
+        assert!(item_available(ApiItem::Wait, 2));
+        assert!(!item_available(ApiItem::DrawImage, 1));
+        assert!(item_available(ApiItem::DrawImage, 2));
+        assert!(item_available(ApiItem::Flip, 1));
+        assert!(
+            item_available(ApiItem::TextDraw, 1),
+            "Lua-only table members exist in every version"
+        );
     }
 
     #[test]
@@ -794,9 +839,8 @@ mod tests {
         let language = Language::Crayon;
         for item in all_api_items(language) {
             let snippet = api_snippet(*item, language, &locale);
-            let source = format!("-- version 2\n{}", snippet.text);
             assert!(
-                crayon_lang::transpile(&source, registry, None).is_ok(),
+                crayon_lang::transpile_project(&snippet.text, registry, 2, &[]).is_ok(),
                 "{} does not transpile",
                 snippet.text
             );
@@ -810,7 +854,7 @@ mod tests {
                 _ => snippet.text.clone(),
             };
             assert!(
-                crayon_lang::transpile(&source, registry, None).is_ok(),
+                crayon_lang::transpile_project(&source, registry, 2, &[]).is_ok(),
                 "{:?} does not transpile",
                 item
             );
@@ -866,9 +910,8 @@ mod tests {
             let end_word = locale.localized_keyword("end");
             for item in all_api_items(language) {
                 let snippet = api_snippet(*item, language, &locale);
-                let source = localized(&snippet.text, &locale);
                 assert!(
-                    crayon_lang::transpile(&source, registry, None).is_ok(),
+                    transpile_localized(registry, &snippet.text, &locale).is_ok(),
                     "{code}: {} does not transpile",
                     snippet.text
                 );
@@ -881,9 +924,8 @@ mod tests {
                     }
                     _ => snippet.text.clone(),
                 };
-                let source = localized(&body, &locale);
                 assert!(
-                    crayon_lang::transpile(&source, registry, None).is_ok(),
+                    transpile_localized(registry, &body, &locale).is_ok(),
                     "{code}: {item:?} does not transpile"
                 );
             }
@@ -897,9 +939,8 @@ mod tests {
         let language = Language::Crayon;
         for item in all_api_items(language) {
             let snippet = api_snippet(*item, language, &ru);
-            let source = localized(&snippet.text, &ru);
             assert!(
-                crayon_lang::transpile(&source, registry, None).is_ok(),
+                transpile_localized(registry, &snippet.text, &ru).is_ok(),
                 "{} does not transpile in Russian",
                 snippet.text
             );
@@ -912,9 +953,8 @@ mod tests {
                 }
                 _ => snippet.text.clone(),
             };
-            let source = localized(&body, &ru);
             assert!(
-                crayon_lang::transpile(&source, registry, None).is_ok(),
+                transpile_localized(registry, &body, &ru).is_ok(),
                 "{:?} does not transpile in Russian",
                 item
             );

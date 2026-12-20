@@ -44,12 +44,12 @@ result on the front.
   read-only; editing one copies it and its `<name>.*` assets into
   `Documents/Crayon` before the editor switches to the copy.
 - Save/Save As target the focused window. Share… (macOS) opens the system share
-  sheet for a writable user script with a `.cram` archive of the script and its
-  `<script>.*` assets, asking to save first when the buffer is modified. Rename… opens a docked prompt with
+  sheet for a writable user script, asking to save first when the buffer is
+  modified. Rename… opens a docked prompt with
   the file name selected (Enter renames, Esc cancels); a `.crayon`↔`.lua`
   change switches the editor language. Delete… confirms, removes the script,
-  its per-script settings, and its `<script>.*` assets, then closes the window;
-  exported `.cram` archives are kept. These commands only apply
+  its per-script settings, and its `<script>.*` assets, then closes the window.
+  These commands only apply
   to writable scripts in `Documents/Crayon` and are disabled otherwise; Rename
   leaves sibling assets (`<script>.mid`, `<script>.gui.lua`, …) in place. Close
   Window offers to save that
@@ -85,48 +85,37 @@ can be closed with Cmd+W; the document windows stay open.
 
 ## API versioning and localization
 
-`.crayon` scripts may declare a leading header block:
+The API version comes from the `.crapp` manifest's `api_version` (`1` or `2`).
+Loose `.crayon` and `.lua` scripts are permanently API version 1 and English-only.
 
-```crayon
--- version 2
--- translate if si
--- translate fullcircle cercleplein
-```
-
-`-- version <n>` freezes the API surface. Versions 1 and 2 are supported; no
-version means version 1; unknown versions are compile errors. Version 1 uses the
-current new names (`floodfill`, `flipon`, `flipoff`, `savepng`, `mousedown`,
-`mouseclick`) and the named gamepad face buttons (`abutton`, `bbutton`,
-`xbutton`, `ybutton`, `cbutton`, `zbutton`); the old underscore spellings and
-the single-letter button names are not aliases. The documented
+Version 1 uses the current names (`floodfill`, `flipon`, `flipoff`, `savepng`,
+`mousedown`, `mouseclick`) and the named gamepad face buttons (`abutton`,
+`bbutton`, `xbutton`, `ybutton`, `cbutton`, `zbutton`); the old underscore
+spellings and the single-letter button names are not aliases. The documented
 `plot`/`rect`/`fullrect` aliases remain part of v1. Version 2 adds the
-`language()` and `cursor()` calls, the `ellipse`/`fullellipse` commands
-(with English-only `oval`/`fulloval` aliases), and the `attack`/`release`
-envelope arguments to `playnote`; in version 1 `language`,
-`cursor`, `ellipse` and `fullellipse` are not reserved and can be used as
-ordinary identifiers. The version manifest
-covers the flat commands, keywords, namespace tables, safe libraries, base
-functions, and argument-value words.
+`language()` and `cursor()` calls, the `ellipse`/`fullellipse` commands (with
+English-only `oval`/`fulloval` aliases), the `attack`/`release` envelope
+arguments to `playnote`, the image API, `time()`/`wait()`, and the Lua-only
+`timers.*` namespace; in version 1 those names are not reserved and can be
+used as ordinary identifiers.
 
-`-- translate <canonical> <word>` defines a per-script custom spelling for a
-keyword, primary command, or argument-value word. Custom words are single
-tokens (NFC, lowercase, no whitespace or punctuation), are reserved from
-variable names, and replace the English canonical for that concept;
-untranslated concepts stay English. The built-in locale files are the app UI's
-translations and the source the editor uses to generate translate blocks.
-`-- locale` has been removed; a header containing it is a migration error.
+A hosted project may declare one vocabulary in
+`manifest.toml`'s `[localization.language]` table: canonical word -> localized
+word. Those aliases apply to every script in the project, are reserved from
+variable names, and replace the English canonical for that concept. The
+manifest's `locale` field is metadata only. The built-in locale files are the
+app UI's translations and the source the editor uses to suggest vocabulary.
+Colors, note names, and cursor names stay canonical English. The flat
+`.crayon` help and API errors follow the project vocabulary.
 
-`.lua` scripts recognize only `-- version`; `-- translate` and `-- locale` are
-ordinary comments. `.lua` keeps the real globals, wrapped in a version-aware
-proxy that reports removed API names and withholds version-gated calls (such as
-`language()` before version 2); it remains English-only for code words.
+`.lua` scripts in a project use the manifest API version but remain English-only
+for code words. They keep the real globals, wrapped in a version-aware proxy
+that reports removed API names and withholds version-gated calls (such as
+`language()` or `image` before version 2).
 
 Embedded UI locales are `en`, `fr`, `es`, `it`, `de`, `ru`, `nl`, `pt`, `nb`,
 `sv`, `da`, `fi`, `zh`, `ja`, and `ko`. Localized `.crayon` scripts still emit
-canonical Lua, so the API tables and Lua behavior do not change. Key names, gamepad buttons/axes,
-mouse buttons, and text styles can be customized with `-- translate`; colors,
-note names, and cursor names stay canonical English. The flat `.crayon` help
-and API errors follow the script's custom vocabulary.
+canonical Lua, so the API tables and Lua behavior do not change.
 
 `.crayon` variable names may use non-ASCII characters (for example Cyrillic
 `счёт`). The transpiler replaces them with stable internal `_cz_…` names and
@@ -135,9 +124,8 @@ scripts are unchanged.
 
 The app UI language follows the macOS system language and can be selected in
 Settings (**Language**) or overridden for a launch with `--locale fr`. New
-Crayon documents use the app language to generate `-- version 2` and a
-translate block for the localized starter. Locale files are embedded and may be
-extended or overridden in
+projects use the app language to generate a localized starter and matching
+manifest aliases. Locale files are embedded and may be extended or overridden in
 `~/Library/Application Support/Crayon/locales/*.toml`; see [LOCALIZATION.md](LOCALIZATION.md).
 
 ## Errors
@@ -193,6 +181,46 @@ color is given.
   built from sequences of these. (This was `plot`'s old behavior.)
 - `floodfill(x, y[, color])` — fill contiguous region.
 - `clear([color])` — clear the current page, optionally filling it with a color.
+
+## Images (API version 2, hosted projects only)
+
+Images are local files inside a `.crapp` project. They are composited into the
+crayon canvas at the draw call, so they interleave with lines, fills, and text
+in source order; the paper texture is then multiplied over the whole page.
+Supported formats are PNG, JPEG, GIF (first frame), BMP, and WebP. Paths are
+resolved against the entry file's folder, then the project root, and must stay
+inside the project's run cache. Missing, corrupt, unsupported, or oversized
+images draw an opaque black box with a red X and report one error without
+stopping the script. Decoding happens in the background: drawing a not-yet-ready
+image is transparent, and the image appears the next time the script draws it.
+The default stamp is slightly translucent with a one-pixel alpha bleed, so
+underlying crayon work remains faintly visible; `stamp` overrides it.
+
+```lua
+local img = image.load("assets/picture.png")
+if image.status(img) == "ready" then
+  image.draw(img, 40, 40, { w = 320, h = 240, alpha = 1.0 })
+end
+```
+
+- `drawimage(path, x, y[, w[, h]])` — the flat `.crayon` and Lua global.
+  `w` or `h` may be `nil`: one `nil` preserves the aspect ratio, both `nil` use
+  the natural size.
+- `image.load(path)` — returns an integer handle, deduplicated by resolved path.
+  It never blocks; a bad path becomes an `"error"` entry.
+- `image.status(id_or_path)` — returns `"loading"`, `"ready"`, or `"error"`.
+- `image.size(id)` — natural width and height, or `nil, nil` until ready.
+- `image.draw(id, x, y, opts?)` — options: `w`, `h`, `sx`, `sy`, `sw`, `sh`,
+  `rotation` (degrees, clockwise), `ox`/`oy` (normalized pivot, default 0.5),
+  `flip_x`, `flip_y`, `alpha` (0..1), `tint` (multiplies RGB), and `stamp`
+  (0..1).
+- `image.draw_rect(id, x, y, w, h)` — explicit destination rectangle.
+- `image.draw_part(id, x, y, sx, sy, sw, sh[, dw[, dh]])` — source
+  sub-rectangle; the destination defaults to the source size.
+- `image.unload(id)` and `image.clear_cache()` — free decoded data. Pixels
+  already stamped into the current page stay until the page is cleared or the
+  script redraws.
+- The image API is unavailable to loose scripts and to API version 1 projects.
 
 ## Pen
 
@@ -301,6 +329,36 @@ that never calls `flip()` — is stopped with an error at the line where it was
 stuck. Animated scripts are unaffected because `flip()` ends the entry and
 the next frame gets a fresh budget.
 
+## Time and timers (API version 2)
+
+- `time()` — seconds of active runtime since this run started. The clock stops
+  while the window is paused or unfocused (unless background windows are
+  enabled), so it never jumps after a pause.
+- `wait(seconds)` — suspend the running script for that many seconds of active
+  time. `wait(0)` resumes on the next loop pass. Only the running script may
+  wait; menu and timer callbacks cannot.
+- `timers.after(delay, fn)` — run `fn` once after `delay` active seconds.
+  Returns a timer id.
+- `timers.every(interval, fn[, options])` — run `fn` every `interval` active
+  seconds. Returns a timer id. `options.immediate` fires at once;
+  `options.count` stops after that many fires.
+- `timers.pause(id)`, `timers.resume(id)`, `timers.cancel(id)` — control a
+  timer; each returns `true` when the id was live.
+- `timers.remaining(id)` — active seconds until the next fire, or `nil`.
+- `timers.clear()` — cancel every timer.
+
+Timer callbacks run between frames on the main Lua state, like menu callbacks:
+they can draw and change timers but cannot call `wait()`. A paused project does
+not fire late callbacks in a burst. `timers.*` is Lua-only, because `.crayon`
+has no object syntax.
+
+```lua
+local id = timers.every(0.5, function()
+  circle(400, 300, math.random(20, 80), "red")
+end, { count = 10 })
+timers.cancel(id)
+```
+
 ## Canvas
 
 - `canvas.speed(n)` — pacing 0..10 (0 instant, default 6).
@@ -322,7 +380,7 @@ the next frame gets a fresh budget.
   `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`, `help`,
   `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`,
   `nwseresize`, `colresize`, `rowresize`, `allresize`, `none`). `cursor()`
-  restores `default`; `none` hides the pointer. **Requires `-- version 2`.**
+  restores `default`; `none` hides the pointer. **Requires API version 2.**
   The editor side always shows a visible text cursor.
 
 Key names: `a`..`z`, `0`..`9`, `left`, `right`, `up`, `down`, `space`, `enter`, `tab`, `shift`, `ctrl`, `alt`, `backspace`. ESC is reserved for flipping the page and is not delivered to scripts.
@@ -399,8 +457,8 @@ Changes apply immediately to every open window, and new windows inherit them.
 
 - `language()` — returns the active UI locale code as a lowercase string (`"en"`, `"fr"`, `"de"`, …).
   It follows the language chosen in Settings or with `--locale`, not the OS locale or the
-  document's `-- translate` vocabulary; in a `.crayon` script the command uses that script's
-  localized name. **Requires `-- version 2`.** In version 1 (or with no version header)
+  project's manifest vocabulary; in a `.crayon` script the command uses that script's
+  localized name. **Requires API version 2.** In version 1
   `language` is not exposed and remains an ordinary identifier.
 
 ## Menu (Lua only)
@@ -484,13 +542,20 @@ have no visible effect.
 
 ## File paths
 
-Five calls take a file path: `savepng(path)`, `music.load(path)`,
+Five audio/output calls take a file path: `savepng(path)`, `music.load(path)`,
 `sound.load(path)`, `playmusic(path)`, and the path form of
 `playsound(id or path)`. Absolute paths are used exactly as written. Relative
 paths resolve against the running script's directory — the folder containing
 the script file — not against Crayon's current working directory. The join is
 lexical: Crayon does not expand `~`, normalize `..`, check that the file
 exists, or confine access to a sandbox.
+
+Image calls are stricter because they are project-local. `drawimage` and
+`image.load` resolve a relative path against the entry file's folder first,
+then the project root, and require the result to stay inside the materialized
+`.crapp` run cache. Absolute paths are accepted only when they resolve inside
+that cache. URLs are rejected. Images are read-only assets; they are not a
+general filesystem escape.
 
 A script directory exists whenever the script has a file: one passed on the
 command line, opened from Finder or `open`, or opened or saved in the editor.
@@ -520,8 +585,8 @@ Windows the app data folder is `%APPDATA%\Crayon`; on Linux it is
 `$XDG_DATA_HOME/crayon` (or `~/.local/share/crayon`).
 
 `.crayon` scripts have no `io`, `os`, `package`, `load`, `loadfile`, `dofile`,
-or `require`; `savepng`, `playmusic`, and `playsound` are their only
-filesystem access, and they follow the rules above. `.lua` scripts get the real
+or `require`; `savepng`, `playmusic`, `playsound`, `drawimage`, and the `image`
+API are their only filesystem access, and they follow the rules above. `.lua` scripts get the real
 globals. `dofile` and `loadfile` are wrapped to resolve relative names like the
 five calls above. `package.path` is prefixed with
 `<scriptdir>/?.lua;<scriptdir>/?/init.lua;`, so `require` looks beside the

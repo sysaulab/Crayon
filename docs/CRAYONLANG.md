@@ -52,7 +52,7 @@ the original spelling in error messages. See
 contains the internal names because it is the Lua that actually runs; the
 exported file starts with a `-- original -> _cz_…` comment map so you can
 search for a generated name and replace it with a readable ASCII identifier.
-The header shifts line numbers in the exported file only; scripts run by the app
+The comment map shifts line numbers in the exported file only; scripts run by the app
 compile the bare Lua, so their error lines still match the `.crayon` source.
 
 ## Control Flow
@@ -114,12 +114,18 @@ accepts an optional trailing color and otherwise uses the active pen color, so
 ...` joins the points in order and closes the shape; give it at least three
 points. `fullpolygon` takes the same points and fills the shape; an optional
 trailing word is the fill color (`fullpolygon 100 100 300 100 200 300 coral`).
+`drawimage "assets/picture.png" x y [w h]` stamps a project image; `w` or `h`
+may be `nil` to preserve the aspect ratio (API version 2, hosted projects only).
+Quote paths that contain `/`.
 
-With `-- version 2`, `ellipse cx cy rx ry [color]` draws an ellipse outline
+With API version 2, `ellipse cx cy rx ry [color]` draws an ellipse outline
 (`rx` horizontal, `ry` vertical) and `fullellipse` fills it; `oval` and
 `fulloval` are English-only aliases. Also in version 2, `cursor text` sets the
 mouse pointer (`cursor` alone restores the arrow, `cursor none` hides it); the
-names are canonical English and listed in the API reference.
+names are canonical English and listed in the API reference. `time` reports
+active seconds since the run started, and `wait seconds` pauses the script for
+that much active time; the `timers.*` namespace is Lua-only because `.crayon`
+has no object syntax.
 
 ## Text
 
@@ -202,174 +208,57 @@ end
 
 ## Localization
 
-A `.crayon` file can define its own vocabulary in the leading comment block:
+Script vocabulary comes from the project manifest, not from the script. A
+`.crapp` manifest can declare aliases once:
+
+```toml
+api_version = 2
+
+[localization]
+locale = "fr"
+
+[localization.language]
+if = "si"
+circle = "cercle"
+pen = "crayon"
+```
 
 ```crayon
--- version 2
--- translate if si
--- translate circle cercle
--- translate pen crayon
-
 crayon #e63946 8
 cercle 800 600 220
 ```
 
-`-- version 2` selects the current API; `-- version 1` keeps the original
-surface, and no version means version 1. Version 2 adds the `language()` and
-`cursor()` calls and the `ellipse`/`fullellipse` commands (with
-`oval`/`fulloval` English aliases); in version 1 those names are not reserved
-and can be variables. It also lets `playnote` take optional `attack` and
-`release` envelope times in seconds after the volume; version 1 scripts that
-pass them get an error.
-Unknown versions are errors.
-`-- translate <canonical> <word>` gives a keyword, primary
-command, or argument-value word a single-token custom spelling. Custom names
-are NFC, lowercase, and cannot contain whitespace or punctuation; they are
-reserved and cannot be variables. Once a concept is translated, its English
-canonical name is rejected with an error that names the custom word;
-untranslated concepts stay English. The header may contain other comments and
-blank lines and ends at the first code line. `-- locale` has been removed; a
-file containing it is a migration error. `.lua` recognizes only `-- version`;
-its global API is version-gated by a proxy environment, and
-`-- translate`/`-- locale` are ordinary comments.
+The aliases apply to every script in the project and are reserved from
+variable names. Once a concept is translated, its English canonical name is
+rejected with an error that names the alias; untranslated concepts stay
+English. Values can also be aliased (for example `left = "gauche"`). A
+manifest's `locale` field is metadata; aliases may use any language.
 
-The French vocabulary below is the built-in UI locale and a convenient source
-for `-- translate` lines. The localized tutorials and every new localized
-document carry the **complete** vocabulary block; the partial example above is
-the minimum a script needs. A canonical value can have several custom spellings
-(for example Portuguese `left` → `esquerda` for keys and `esquerdo` for the
-mouse); each maps to the same value.
+Loose `.crayon` and `.lua` scripts are permanently API version 1 and
+English-only.
 
-| English | `fr` | English | `fr` |
-|---|---|---|---|
-| loop | boucle | end | fin |
-| if | si | then | alors |
-| else | sinon | elseif | sinonsi |
-| while | tantque | for | pour |
-| in | dans | do | faire |
-| repeat | répéter | until | jusquà |
-| function | fonction | return | retourner |
-| local | local | true | vrai |
-| false | faux | nil | nul |
-| and | et | or | ou |
-| not | non | break | arrêter |
-| continue | continuer | | |
+Version 2 adds the `language()` and `cursor()` calls, the
+`ellipse`/`fullellipse` commands (with `oval`/`fulloval` English aliases), the
+`attack`/`release` envelope times for `playnote`, the image API, `time()` and
+`wait()`, and the Lua-only `timers.*` namespace. In version 1 those names are
+not reserved and can be variables.
 
-| English | `fr` | English | `fr` |
-|---|---|---|---|
-| pen | crayon | thickness | épaisseur |
-| line | ligne | dot | point |
-| blot | tache | circle | cercle |
-| arc | arc | rectangle | rectangle |
-| polygon | polygone | fullrectangle | rectangleplein |
-| fullpolygon | polygoneplein | fullcircle | cercleplein |
-| fullarc | arcplein | floodfill | remplir |
-| flipon | animation | flip | tourner |
-| flipoff | arrêtanimation | fps | ips |
-| clear | effacer | savepng | enregistrerpng |
-| drawtext | dessinertexte | playmusic | jouermusique |
-| playsound | jouerson | playnote | jouernote |
-| gp | manette | gpdown | boutonmanetteenfoncé |
-| gpup | boutonmanettelâché | gpaxis | manetteaxe |
-| gpconnected | manetteconnectée | key | touche |
-| keydown | toucheenfoncée | keyup | touchelâchée |
-| mousedown | sourisboutonenfoncé | mouseclick | sourisclic |
-| setting | réglage | help | aide |
-| print | afficher | | |
-| language | langue | cursor | curseur |
-| ellipse | ellipse | fullellipse | ellipsepleine |
+The localized tutorials and every new localized project carry the complete
+vocabulary table in their manifest. The built-in locale files are the app UI's
+translations and the source the editor uses to suggest aliases. Spanish
+example:
 
-`language`, `cursor`, `ellipse`, and `fullellipse` are version-2 words: a
-`-- version 1` document cannot translate them, and those names stay usable as
-ordinary variables there.
-
-Fixed argument words are accepted in French too: `touche espace`, `touche
-gauche`, `manetteaxe gauchex`, and text styles such as `dessinertexte "Bonjour"
-gras`. Colors and note names remain canonical English (`red`, `#e63946`,
-`C4`); the French starter uses a hex color.
-
-The Russian built-in vocabulary is:
-
-| English | `ru` | English | `ru` |
-|---|---|---|---|
-| loop | цикл | end | конец |
-| if | если | then | тогда |
-| else | иначе | elseif | иначеесли |
-| while | пока | for | для |
-| in | в | do | делать |
-| repeat | повторять | until | покане |
-| function | функция | return | вернуть |
-| local | локальный | true | истина |
-| false | ложь | nil | ничто |
-| and | и | or | или |
-| not | не | break | прервать |
-| continue | продолжить | | |
-
-| English | `ru` | English | `ru` |
-|---|---|---|---|
-| pen | карандаш | thickness | толщина |
-| line | линия | dot | точка |
-| blot | пятно | circle | круг |
-| arc | дуга | rectangle | прямоугольник |
-| polygon | многоугольник | fullrectangle | залитьпрямоугольник |
-| fullpolygon | залитьмногоугольник | fullcircle | залитькруг |
-| ellipse | эллипс | fullellipse | залитьэллипс |
-| fullarc | залитьсектор | floodfill | заливка |
-| flipon | анимация | flip | перевернуть |
-| flipoff | стопанимация | fps | кадры |
-| clear | очистить | savepng | сохранитьpng |
-| drawtext | написатьтекст | playmusic | игратьмузыку |
-| playsound | игратьзвук | playnote | игратьноту |
-| gp | геймпад | gpdown | кнопкагеймпаданажата |
-| gpup | кнопкагеймпадаотпущена | gpaxis | осьгеймпада |
-| gpconnected | геймпадподключён | key | клавиша |
-| keydown | клавишанажата | keyup | клавишаотпущена |
-| mousedown | кнопкамышинажата | mouseclick | кликмыши |
-| setting | настройка | help | помощь |
-| print | напечатать | | |
-| language | язык | cursor | курсор |
-
-`cursor(name)` sets the mouse pointer on the drawing side. Names are canonical
-English (`default`, `pointer`, `text`, `crosshair`, `move`, `wait`, `progress`,
-`help`, `notallowed`, `grab`, `grabbing`, `ewresize`, `nsresize`, `neswresize`,
-`nwseresize`, `colresize`, `rowresize`, `allresize`, `none`); `cursor()`
-restores the arrow and `none` hides the pointer. The editor side always shows
-a visible text cursor. This command requires `-- version 2`.
-
-```crayon
--- version 2
--- translate circle круг
--- translate pen карандаш
-
-карандаш #e63946 8
-круг 800 600 220
+```toml
+[localization.language]
+circle = "círculo"
+pen = "lápiz"
 ```
 
-Variable names can also be Russian: `счёт = 7` is a normal variable, and an
-error mentioning it shows `счёт`, not the internal name.
-
-Spanish (`es`), Italian (`it`), German (`de`), Russian (`ru`), Dutch (`nl`),
-Portuguese (`pt`), Norwegian Bokmål (`nb`), Swedish (`sv`), Danish (`da`), and
-Finnish (`fi`) are also embedded. The editor generates a translate block and a
-localized starter when you create a document; the vocabulary tables below are
-the reference. For example, Spanish:
-
 ```crayon
--- version 2
--- translate circle círculo
--- translate pen lápiz
-
 lápiz #e63946 8
 círculo 800 600 220
 ```
 
-Each locale's full keyword and command vocabulary is in
-`assets/locales/<code>.toml`; the localized `ayuda`/`aiuto`/`hilfe`/`помощь`/
-`help`/`ajuda`/`hjelp`/`hjälp`/`hjælp`/`ohje`
-command shows it in the app. The app UI language (menus, Settings, dialogs,
-editor) is separate. It follows the macOS system language, can be changed in
-Settings, or can be overridden with `--locale fr` (or `es`, `it`, `de`, `ru`, `nl`,
-`pt`, `nb`, `sv`, `da`, `fi`). See `docs/LOCALIZATION.md` for locale files and user overrides.
 
 ## Notes
 

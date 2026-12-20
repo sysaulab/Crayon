@@ -12,7 +12,7 @@ Crayon 运行的脚本可用的 Lua 全局量。脚本可以是 `.lua` 文件或
 - 只有获得焦点的窗口会运行 Lua、播放动画、播放音频并让其光标闪烁。未获得焦点的窗口会冻结在最后一帧，其音频也会停止；获得焦点后它们会继续。脚本创建的菜单跟随获得焦点的窗口。设置中的 **失去焦点时继续运行** 选项则允许每个窗口在 Crayon 是活动应用时继续运行（输入和菜单仍跟随焦点）。
 - **Crayon > 设置…**（Cmd+,）会打开一个原生自动保存面板：纸张纹理、手柄、音频输出、编辑器文字大小、后台窗口行为，以及音乐/音效主音量。更改会立即应用于所有打开的窗口，并持久保存在 `~/Library/Application Support/Crayon/preferences.toml` 中。默认纸张在设置中标记为 **纸张**，但存储为 `subtle`；`--paper` 会为一次启动覆盖已保存的选择。
 - 每个窗口都有自己的编辑器（行号、语法颜色、选择、撤销/重做、光标）和设置。编辑器一次编辑一个文件；没有标签页。**新建 Crayon** 和 **新建 Lua** 会在编辑器打开之前，在 `~/Documents/Crayon` 中创建一个唯一命名的文件（`untitled.crayon`、`untitled-2.crayon`、…），因此新文档已经有一个路径。在没有文档的情况下启动时，Crayon 会显示一个可调整大小的欢迎窗口，其中有“新建/打开/设置”、**在 Finder 中打开**（会打开用户脚本文件夹；在 Windows 和 Linux 上标记为 **打开文件夹**），以及两列：**你的脚本**（`Documents/Crayon`）和 **内置**（捆绑的游戏、教程和 Lua API 参考）。在 macOS 上，可写的用户脚本条目还有一个共享图标，会打开系统共享表。内置脚本是只读的；编辑其中一个会先将它及其 `<name>.*` 资源复制到 `Documents/Crayon`，然后编辑器切换到副本。
-- 保存/另存为作用于获得焦点的窗口。共享…（macOS）会为可写用户脚本打开系统共享表，其中包含该脚本及其 `<script>.*` 资源的 `.cram` 归档；当缓冲区已修改时会先要求保存。重命名… 会打开一个停靠提示，并选中文件名（Enter 重命名，Esc 取消）；`.crayon`↔`.lua` 的更改会切换编辑器语言。删除… 会确认，移除脚本、其每个脚本的设置及其 `<script>.*` 资源，然后关闭窗口；导出的 `.cram` 归档会保留。这些命令只适用于 `Documents/Crayon` 中的可写脚本，其他情况下会被禁用；重命名会保留同级资源（`<script>.mid`、`<script>.gui.lua`、…）。关闭窗口会提议保存该窗口的编辑，然后关闭它。在 macOS 上，应用在没有窗口时仍继续运行（Dock/新建/打开会重新打开一个窗口）；其他平台在最后一个窗口关闭时退出。退出会为每个已修改窗口提示，并在取消时中止。
+- 保存/另存为作用于获得焦点的窗口。共享…（macOS）会为可写用户脚本打开系统共享表，当缓冲区已修改时会先要求保存。重命名… 会打开一个停靠提示，并选中文件名（Enter 重命名，Esc 取消）；`.crayon`↔`.lua` 的更改会切换编辑器语言。删除… 会确认，移除脚本、其每个脚本的设置及其 `<script>.*` 资源，然后关闭窗口；这些命令只适用于 `Documents/Crayon` 中的可写脚本，其他情况下会被禁用；重命名会保留同级资源（`<script>.mid`、`<script>.gui.lua`、…）。关闭窗口会提议保存该窗口的编辑，然后关闭它。在 macOS 上，应用在没有窗口时仍继续运行（Dock/新建/打开会重新打开一个窗口）；其他平台在最后一个窗口关闭时退出。退出会为每个已修改窗口提示，并在取消时中止。
 - 当一次运行失败时，该窗口会翻回其编辑器，出错的源代码行会被着色；解释会显示在该行正下方的全尺寸面板中。没有源代码行的错误会显示在底部停靠面板中。编译错误会让你留在编辑器中，而不是翻到空白图画。
 - ESC 保留用于翻页，不会传递给脚本的 `key("escape")`。
 
@@ -24,27 +24,20 @@ Crayon 运行的脚本可用的 Lua 全局量。脚本可以是 `.lua` 文件或
 
 在 macOS 上，**帮助 > Crayon 手册** 会在自己的窗口中打开一个可滚动的 Markdown 指南。它介绍编程，用表格和示例解释 `.crayon` 语言，并构建一个动画的房屋与家庭场景。手册窗口可以用 Cmd+W 关闭；文档窗口保持打开。
 
-## API 版本与本地化
+## API 版本管理与本地化
 
-`.crayon` 脚本可以声明一个前导头部块：
 
-```crayon
--- version 2
--- translate if 如果
--- translate fullcircle 实心圆
-```
+版本 1 使用当前名称（`floodfill`、`flipon`、`flipoff`、`savepng`、`mousedown`、`mouseclick`）以及有名称的手柄正面按键（`abutton`、`bbutton`、`xbutton`、`ybutton`、`cbutton`、`zbutton`）；旧的下划线拼写和单字母按键名不是别名。文档中记录的 `plot`/`rect`/`fullrect` 别名仍属于 v1。版本 2 添加了 `language()` 和 `cursor()` 调用、`ellipse`/`fullellipse` 命令（带仅限英文的 `oval`/`fulloval` 别名）、`playnote` 的 `attack`/`release` 包络参数以及图像 API；在版本 1 中这些名称未被保留，可以作为普通标识符使用。
 
-`-- version <n>` 会固定 API 的可用范围。支持版本 1 和 2；没有版本意味着版本 1；未知版本是编译错误。版本 1 使用当前的新名称（`floodfill`、`flipon`、`flipoff`、`savepng`、`mousedown`、`mouseclick`）以及命名手柄正面按键（`abutton`、`bbutton`、`xbutton`、`ybutton`、`cbutton`、`zbutton`）；旧的下划线拼写和单字母按键名不是别名。文档中记录的 `plot`/`rect`/`fullrect` 别名仍属于 v1。版本 2 添加了 `language()` 和 `cursor()` 调用、`ellipse`/`fullellipse` 命令（带仅限英文的 `oval`/`fulloval` 别名），以及 `playnote` 的 `attack`/`release` 包络参数；在版本 1 中，`language`、`cursor`、`ellipse` 和 `fullellipse` 未被保留，可以作为普通标识符使用。版本清单涵盖扁平命令、关键字、命名空间表、安全库、基础函数和参数值词。
+托管项目可以在 `manifest.toml` 的 `[localization.language]` 表中声明一套词汇：规范词 -> 本地化词。这些别名适用于项目中的每个脚本，会从变量名中保留，并替换该概念的英文规范词。清单的 `locale` 字段仅作元数据。内置语言文件是应用 UI 的翻译，也是编辑器用来建议词汇的来源。颜色、音名和光标名称保持规范英文。扁平的 `.crayon` 帮助和 API 错误遵循项目词汇。
 
-`-- translate <canonical> <word>` 为关键字、主命令或参数值词定义每个脚本的自定义拼写。自定义词是单个词元（NFC、小写、不含空白或标点），会从变量名中保留，并替换该概念的英文规范词；未翻译的概念保持英文。内置语言文件是应用 UI 的翻译，也是编辑器用来生成 translate 块的来源。`-- locale` 已被移除；包含它的头部是迁移错误。
+项目中的 `.lua` 脚本使用清单的 API 版本，但代码词仍仅限英文。它们保留真正的全局量，并包装在能感知版本的代理中，该代理会报告已移除的 API 名称，并暂不提供受版本限制的调用（例如版本 2 之前的 `language()` 或 `image`）。
 
-`.lua` 脚本只识别 `-- version`；`-- translate` 和 `-- locale` 是普通注释。`.lua` 保留真正的全局量，并包装在一个能感知版本的代理中，该代理会报告已移除的 API 名称，并暂不提供受版本限制的调用（例如版本 2 之前的 `language()`）；它的代码词仍仅限英文。
-
-内置 UI 语言有 `en`、`fr`、`es`、`it`、`de`、`ru`、`nl`、`pt`、`nb`、`sv`、`da`、`fi`、`zh`、`ja` 和 `ko`。本地化 `.crayon` 脚本仍会发出规范 Lua，因此 API 表和 Lua 行为不会改变。按键名称、手柄按键/轴、鼠标按键和文本样式可以用 `-- translate` 自定义；颜色、音名和光标名称保持规范英文。扁平的 `.crayon` 帮助和 API 错误遵循脚本的自定义词汇。
+内置 UI 语言有 `en`、`fr`、`es`、`it`、`de`、`ru`、`nl`、`pt`、`nb`、`sv`、`da`、`fi`、`zh`、`ja` 和 `ko`。本地化 `.crayon` 脚本仍会发出规范 Lua，因此 API 表和 Lua 行为不会改变。
 
 `.crayon` 变量名可以使用非 ASCII 字符（例如西里尔文 `счёт`）。转译器会将它们替换为稳定的内部 `_cz_…` 名称，并在错误消息中恢复原始拼写；ASCII 名称和 `.lua` 脚本保持不变。
 
-应用 UI 语言跟随 macOS 系统语言，可以在设置（**语言**）中选择，或通过 `--locale zh` 为一次启动覆盖。新建 Crayon 文档会使用应用语言生成 `-- version 2`，并为本地化入门程序生成 translate 块。语言文件是嵌入的，可以在 `~/Library/Application Support/Crayon/locales/*.toml` 中扩展或覆盖；参见 [LOCALIZATION.md](LOCALIZATION.md)。
+应用 UI 语言跟随 macOS 系统语言，可以在设置（**语言**）中选择，或通过 `--locale fr` 为一次启动覆盖。新项目使用应用语言生成本地化入门程序和相应的清单别名。语言文件是嵌入的，可以在 `~/Library/Application Support/Crayon/locales/*.toml` 中扩展或覆盖；参见 [LOCALIZATION.md](LOCALIZATION.md)。
 
 ## 错误
 
@@ -81,6 +74,27 @@ game.lua:13: text.attributes: option 'italic' must be a boolean (got number)
 - `blot(x, y[, color])` — 使用当前画笔留下一个淡淡的笔刷印记。重复调用可构建你自己的纹理笔触；`line`、`circle`、`arc` 和 `ellipse` 都是由这些印记序列构成的。（这是 `plot` 旧有的行为。）
 - `floodfill(x, y[, color])` — 填充连续区域。
 - `clear([color])` — 清除当前页面，可选地用某种颜色填充。
+
+## 图像（API 版本 2，仅限托管项目）
+
+图像是 `.crapp` 项目内的本地文件。它们在绘制调用时合成到蜡笔画布中，因此按源码顺序与线条、填充和文本交错；随后纸张纹理乘到整个页面上。支持的格式有 PNG、JPEG、GIF（第一帧）、BMP 和 WebP。路径先相对于入口文件所在文件夹解析，再相对于项目根目录解析，并且必须留在项目的运行缓存内。缺失、损坏、不支持或过大的图像会绘制一个带红色 X 的不透明黑框，并报告一个错误而不停止脚本。解码在后台进行：绘制尚未就绪的图像是透明的，图像会在脚本下次绘制它时出现。默认印记略有半透明，并有一像素的 alpha 溢出，因此下方的蜡笔笔触仍隐约可见；`stamp` 可以覆盖它。
+
+```lua
+local img = image.load("assets/picture.png")
+if image.status(img) == "ready" then
+  image.draw(img, 40, 40, { w = 320, h = 240, alpha = 1.0 })
+end
+```
+
+- `drawimage(path, x, y[, w[, h]])` — 扁平的 `.crayon` 和 Lua 全局函数。`w` 或 `h` 可以为 `nil`：一个 `nil` 保持宽高比，两个 `nil` 使用自然大小。
+- `image.load(path)` — 返回整数句柄，按解析后的路径去重。永不阻塞；错误路径会成为 `"error"` 条目。
+- `image.status(id_or_path)` — 返回 `"loading"`、`"ready"` 或 `"error"`。
+- `image.size(id)` — 返回自然宽度和高度，或在就绪前返回 `nil, nil`。
+- `image.draw(id, x, y, opts?)` — 选项：`w`、`h`、`sx`、`sy`、`sw`、`sh`、`rotation`（度数，顺时针）、`ox`/`oy`（归一化轴心，默认 0.5）、`flip_x`、`flip_y`、`alpha`（0..1）、`tint`（乘以 RGB）和 `stamp`（0..1）。
+- `image.draw_rect(id, x, y, w, h)` — 显式目标矩形。
+- `image.draw_part(id, x, y, sx, sy, sw, sh[, dw[, dh]])` — 源子矩形；目标默认使用源大小。
+- `image.unload(id)` 和 `image.clear_cache()` — 释放已解码的数据。已经印到当前页面上的像素会保留，直到页面被清除或脚本重新绘制。
+- 图像 API 不适用于独立脚本和 API 版本 1 的项目。
 
 ## 画笔
 
@@ -136,6 +150,25 @@ game.lua:13: text.attributes: option 'italic' must be a boolean (got number)
 
 一次进入 Lua（一帧，或一次菜单回调）最多可以运行 2 秒。运行时间更长且不让出执行的脚本——例如从不调用 `flip()` 的循环——会在卡住的那一行被停止并报错。动画脚本不受影响，因为 `flip()` 会结束该次进入，下一帧会获得新的预算。
 
+## 时间与计时器（API 版本 2）
+
+- `time()` — 本次运行开始以来的活动运行秒数。窗口暂停或失去焦点时（除非启用了后台窗口），时钟会停止，因此暂停后不会突然跳变。
+- `wait(seconds)` — 让正在运行的脚本暂停指定秒数的活动时间。`wait(0)` 在下一轮恢复。只有正在运行的脚本可以等待；菜单和计时器回调不能。
+- `timers.after(delay, fn)` — 在 `delay` 个活动秒后执行一次 `fn`。返回计时器 id。
+- `timers.every(interval, fn[, options])` — 每隔 `interval` 个活动秒执行 `fn`。返回 id。`options.immediate` 立即触发；`options.count` 在执行指定次数后停止。
+- `timers.pause(id)`、`timers.resume(id)`、`timers.cancel(id)` — 控制计时器；当 id 仍然有效时返回 `true`。
+- `timers.remaining(id)` — 距离下次触发的活动秒数，或 `nil`。
+- `timers.clear()` — 取消所有计时器。
+
+计时器回调在帧之间于主 Lua 状态上运行，和菜单回调一样：它们可以绘制并修改计时器，但不能调用 `wait()`。暂停的项目不会突发触发迟到的回调。`timers.*` 仅适用于 Lua，因为 `.crayon` 没有对象语法。
+
+```lua
+local id = timers.every(0.5, function()
+  circle(400, 300, math.random(20, 80), "red")
+end, { count = 10 })
+timers.cancel(id)
+```
+
 ## 画布
 
 - `canvas.speed(n)` — 节奏 0..10（0 为即时，默认 6）。
@@ -151,7 +184,7 @@ game.lua:13: text.attributes: option 'italic' must be a boolean (got number)
 - `mouse.window()` — 返回窗口像素中的 `x, y`。
 - `mousedown(btn)` — 按住时为 true（`left`、`right`、`middle`）。
 - `mouseclick(btn)` — 点击的那一步为 true。
-- `cursor(name)` — 在图画一侧设置鼠标指针（`default`、`pointer`、`text`、`crosshair`、`move`、`wait`、`progress`、`help`、`notallowed`、`grab`、`grabbing`、`ewresize`、`nsresize`、`neswresize`、`nwseresize`、`colresize`、`rowresize`、`allresize`、`none`）。`cursor()` 恢复 `default`；`none` 隐藏指针。**需要 `-- version 2`。** 编辑器一侧始终显示可见的文本光标。
+- `cursor(name)` — 在图画一侧设置鼠标指针（`default`、`pointer`、`text`、`crosshair`、`move`、`wait`、`progress`、`help`、`notallowed`、`grab`、`grabbing`、`ewresize`、`nsresize`、`neswresize`、`nwseresize`、`colresize`、`rowresize`、`allresize`、`none`）。`cursor()` 恢复 `default`；`none` 隐藏指针。**需要 API version 2。** 编辑器一侧始终显示可见的文本光标。
 
 按键名称：`a`..`z`、`0`..`9`、`left`、`right`、`up`、`down`、`space`、`enter`、`tab`、`shift`、`ctrl`、`alt`、`backspace`。ESC 保留用于翻页，不会传递给脚本。
 
@@ -205,7 +238,7 @@ volume = setting("volume")
 
 ## 语言
 
-- `language()` — 以小写字符串返回当前 UI 语言代码（`"en"`、`"fr"`、`"de"`、…）。它遵循在设置中选择的语言或 `--locale` 指定的语言，而不是操作系统语言或文档的 `-- translate` 词汇；在 `.crayon` 脚本中，该命令使用该脚本的本地化名称。**需要 `-- version 2`。** 在版本 1 中（或没有版本头部时），`language` 不会被暴露，仍作为普通标识符。
+- `language()` — 以小写字符串返回当前 UI 语言代码（`"en"`、`"fr"`、`"de"`、…）。它遵循在设置中选择的语言或 `--locale` 指定的语言，而不是操作系统的区域设置或项目清单中的词汇；在 `.crayon` 脚本中，该命令使用该脚本的本地化名称。**需要 API version 2。** 在版本 1 中，`language` 不会被暴露，仍作为普通标识符。
 
 ## 菜单（仅 Lua）
 

@@ -15,14 +15,10 @@ Un programma è come una ricetta. Ogni riga dice a Crayon di fare una cosa. L'or
 Prova questo nell'editor, poi premi ESC:
 
 ```crayon
--- version 1
--- translate clear pulisci
--- translate fullcircle cerchiopieno
--- translate pen penna
 
-pulisci skyblue
-penna yellow
-cerchiopieno 800 300 100
+clear skyblue
+pen yellow
+fullcircle 800 300 100
 ```
 
 `pulisci` riempie la pagina. `penna` sceglie un colore. `cerchiopieno` disegna un cerchio pieno.
@@ -36,8 +32,8 @@ Crayon ha comandi di disegno semplici. Molti usano coordinate in pixel. La tela 
 | `linea x1 y1 x2 y2` | Una linea retta |
 | `cerchio cx cy r` | Il contorno di un cerchio |
 | `cerchiopieno cx cy r` | Un cerchio pieno |
-| `ellisse cx cy rx ry` | Il contorno di un'ellisse (versione 2) |
-| `ellissepiena cx cy rx ry` | Un'ellisse piena (versione 2) |
+| `ellisse cx cy rx ry` | Il contorno di un'ellisse (richiede un progetto con la versione 2 dell'API) |
+| `ellissepiena cx cy rx ry` | Un'ellisse piena (richiede un progetto con la versione 2 dell'API) |
 | `rettangolo x y w h` | Il contorno di un rettangolo |
 | `rettangolopieno x y w h` | Un rettangolo pieno |
 | `poligono x1 y1 x2 y2 ...` | Un contorno chiuso |
@@ -48,20 +44,16 @@ Crayon ha comandi di disegno semplici. Molti usano coordinate in pixel. La tela 
 Ecco una casa semplice:
 
 ```crayon
--- version 1
--- translate fullpolygon poligonopieno
--- translate fullrectangle rettangolopieno
--- translate pen penna
 
-penna brown
-rettangolopieno 550 600 400 300
-penna red
-poligonopieno 520 600 750 420 980 600
-penna black
-rettangolopieno 700 760 100 140
-penna lightyellow
-rettangolopieno 590 670 80 80
-rettangolopieno 830 670 80 80
+pen brown
+fullrectangle 550 600 400 300
+pen red
+fullpolygon 520 600 750 420 980 600
+pen black
+fullrectangle 700 760 100 140
+pen lightyellow
+fullrectangle 590 670 80 80
+fullrectangle 830 670 80 80
 ```
 
 ## 3. I colori
@@ -69,15 +61,11 @@ rettangolopieno 830 670 80 80
 Usa nomi di colore X11 come `red`, `skyblue`, `lightyellow` o `light goldenrod yellow`. I nomi composti da più parole vanno tra virgolette. Puoi usare anche i colori esadecimali: `#f00` è rosso e `#FF0000` è lo stesso rosso.
 
 ```crayon
--- version 1
--- translate fullcircle cerchiopieno
--- translate line linea
--- translate pen penna
 
-penna "light goldenrod yellow"
-linea 100 100 500 500
-penna #2a9d8f
-cerchiopieno 800 600 120
+pen "light goldenrod yellow"
+line 100 100 500 500
+pen #2a9d8f
+fullcircle 800 600 120
 ```
 
 ## 4. Variabili e matematica
@@ -85,28 +73,22 @@ cerchiopieno 800 600 120
 Una **variabile** memorizza un valore così puoi usarlo più tardi. Questo rende i disegni più facili da modificare. Anche i nomi delle variabili possono essere in italiano, come `centro_x` o `raggio`; Crayon li mostra così come sono negli errori.
 
 ```crayon
--- version 1
--- translate fullcircle cerchiopieno
--- translate pen penna
 
 centro_x = 800
 centro_y = 600
 raggio = 120
-penna orange
-cerchiopieno centro_x centro_y raggio
+pen orange
+fullcircle centro_x centro_y raggio
 ```
 
 Puoi fare i calcoli con `+`, `-`, `*` e `/`:
 
 ```crayon
--- version 1
--- translate line linea
--- translate pen penna
 
 left = 300
 right = left + 500
-penna blue
-linea left 900 right 900
+pen blue
+line left 900 right 900
 ```
 
 ## 5. Prendere decisioni
@@ -114,22 +96,15 @@ linea left 900 right 900
 `se` esegue alcune righe solo quando qualcosa è vero. `altrimenti` esegue righe diverse in caso contrario. `fine` chiude il blocco `se`.
 
 ```crayon
--- version 1
--- translate drawtext disegnatesto
--- translate else altrimenti
--- translate end fine
--- translate if se
--- translate pen penna
--- translate then allora
 
 score = 7
-se score > 5 allora
-  penna green
-  disegnatesto "Ben fatto!"
-altrimenti
-  penna red
-  disegnatesto "Riprova"
-fine
+if score > 5 then
+  pen green
+  drawtext "Ben fatto!"
+else
+  pen red
+  drawtext "Riprova"
+end
 ```
 
 ## 6. Ripetere le cose
@@ -137,24 +112,16 @@ fine
 Un `ciclo` ripete le righe al suo interno finché qualcosa non lo ferma. `interrompi` esce dal ciclo. `fine` chiude il ciclo.
 
 ```crayon
--- version 1
--- translate break interrompi
--- translate end fine
--- translate fullcircle cerchiopieno
--- translate if se
--- translate loop ciclo
--- translate pen penna
--- translate then allora
 
-penna blue
+pen blue
 x = 100
-ciclo
-  cerchiopieno x 300 20
+loop
+  fullcircle x 300 20
   x = x + 60
-  se x > 1000 allora
-    interrompi
-  fine
-fine
+  if x > 1000 then
+    break
+  end
+end
 ```
 
 ## 7. L'animazione con gira
@@ -162,32 +129,20 @@ fine
 Crayon può mostrare i fotogrammi come un flipbook. `animazione` avvia il flipbook. Ogni volta che chiami `gira`, Crayon mostra il disegno corrente e aspetta il fotogramma successivo. `fermaanimazione` ferma tutto.
 
 ```crayon
--- version 1
--- translate break interrompi
--- translate clear pulisci
--- translate end fine
--- translate flip gira
--- translate flipoff fermaanimazione
--- translate flipon animazione
--- translate fullcircle cerchiopieno
--- translate if se
--- translate loop ciclo
--- translate pen penna
--- translate then allora
 
-animazione 30
+flipon 30
 frame = 0
-ciclo
-  pulisci skyblue
-  penna yellow
-  cerchiopieno 200 + frame * 8 300 80
+loop
+  clear skyblue
+  pen yellow
+  fullcircle 200 + frame * 8 300 80
   frame = frame + 1
-  se frame > 100 allora
-    interrompi
-  fine
-  gira
-fine
-fermaanimazione
+  if frame > 100 then
+    break
+  end
+  flip
+end
+flipoff
 ```
 
 Il numero dopo `animazione` è la frequenza dei fotogrammi: 30 fotogrammi al secondo.
@@ -197,95 +152,81 @@ Il numero dopo `animazione` è la frequenza dei fotogrammi: 30 fotogrammi al sec
 Ora mettiamo tutto insieme. Questo programma disegna una casa, un sole e tre persone. Il sole attraversa il cielo e le persone salutano.
 
 ```crayon
--- version 1
--- translate clear pulisci
--- translate else altrimenti
--- translate end fine
--- translate flip gira
--- translate flipon animazione
--- translate fullcircle cerchiopieno
--- translate fullpolygon poligonopieno
--- translate fullrectangle rettangolopieno
--- translate if se
--- translate line linea
--- translate loop ciclo
--- translate pen penna
--- translate then allora
 
-animazione 30
+flipon 30
 frame = 0
 sunx = 250
 
-ciclo
-  pulisci skyblue
+loop
+  clear skyblue
 
   -- sole e raggi
-  penna yellow
-  cerchiopieno sunx 240 90
-  linea sunx - 140 240 sunx - 100 240
-  linea sunx + 100 240 sunx + 140 240
-  linea sunx 100 sunx 140
-  linea sunx 340 sunx 380
-  linea sunx - 100 140 sunx - 70 170
-  linea sunx + 100 140 sunx + 70 170
-  linea sunx - 100 340 sunx - 70 310
-  linea sunx + 100 340 sunx + 70 310
+  pen yellow
+  fullcircle sunx 240 90
+  line sunx - 140 240 sunx - 100 240
+  line sunx + 100 240 sunx + 140 240
+  line sunx 100 sunx 140
+  line sunx 340 sunx 380
+  line sunx - 100 140 sunx - 70 170
+  line sunx + 100 140 sunx + 70 170
+  line sunx - 100 340 sunx - 70 310
+  line sunx + 100 340 sunx + 70 310
 
   -- terreno
-  penna green
-  rettangolopieno 0 900 1600 300
+  pen green
+  fullrectangle 0 900 1600 300
 
   -- casa
-  penna brown
-  rettangolopieno 550 600 400 300
-  penna red
-  poligonopieno 520 600 750 420 980 600
-  penna black
-  rettangolopieno 700 760 100 140
-  penna lightyellow
-  rettangolopieno 590 670 80 80
-  rettangolopieno 830 670 80 80
+  pen brown
+  fullrectangle 550 600 400 300
+  pen red
+  fullpolygon 520 600 750 420 980 600
+  pen black
+  fullrectangle 700 760 100 140
+  pen lightyellow
+  fullrectangle 590 670 80 80
+  fullrectangle 830 670 80 80
 
   -- persone
   wave = frame % 20
 
-  penna black
-  cerchiopieno 1120 760 35
-  linea 1120 795 1120 910
-  linea 1120 910 1090 990
-  linea 1120 910 1150 990
+  pen black
+  fullcircle 1120 760 35
+  line 1120 795 1120 910
+  line 1120 910 1090 990
+  line 1120 910 1150 990
 
-  cerchiopieno 1320 740 35
-  linea 1320 775 1320 900
-  linea 1320 900 1290 980
-  linea 1320 900 1350 980
+  fullcircle 1320 740 35
+  line 1320 775 1320 900
+  line 1320 900 1290 980
+  line 1320 900 1350 980
 
-  cerchiopieno 1220 850 25
-  linea 1220 875 1220 960
-  linea 1220 960 1200 1010
-  linea 1220 960 1240 1010
+  fullcircle 1220 850 25
+  line 1220 875 1220 960
+  line 1220 960 1200 1010
+  line 1220 960 1240 1010
 
   -- braccia che salutano
-  se wave < 10 allora
-    linea 1120 830 1070 780
-    linea 1120 830 1170 830
-    linea 1320 810 1270 760
-    linea 1320 810 1370 810
-    linea 1220 900 1190 860
-    linea 1220 900 1250 870
-  altrimenti
-    linea 1120 830 1070 830
-    linea 1120 830 1170 780
-    linea 1320 810 1270 810
-    linea 1320 810 1370 760
-    linea 1220 900 1190 870
-    linea 1220 900 1250 860
-  fine
+  if wave < 10 then
+    line 1120 830 1070 780
+    line 1120 830 1170 830
+    line 1320 810 1270 760
+    line 1320 810 1370 810
+    line 1220 900 1190 860
+    line 1220 900 1250 870
+  else
+    line 1120 830 1070 830
+    line 1120 830 1170 780
+    line 1320 810 1270 810
+    line 1320 810 1370 760
+    line 1220 900 1190 870
+    line 1220 900 1250 860
+  end
 
   frame = frame + 1
   sunx = 250 + (frame * 6) % 1100
-  gira
-fine
+  flip
+end
 ```
 
 Il sole si muove perché `sunx` cambia a ogni fotogramma. Le braccia cambiano perché `wave` alterna due pose. Il `ciclo` continua a disegnare nuovi fotogrammi e `gira` li mostra.
@@ -295,26 +236,21 @@ Il sole si muove perché `sunx` cambia a ogni fotogramma. Le braccia cambiano pe
 `disegnatesto` scrive il testo nella posizione del cursore e passa alla riga successiva:
 
 ```crayon
--- version 1
--- translate drawtext disegnatesto
--- translate pen penna
 
-penna black
-disegnatesto "Ciao!"
-disegnatesto "Anche Crayon sa scrivere."
+pen black
+drawtext "Ciao!"
+drawtext "Anche Crayon sa scrivere."
 ```
 
 Gli stili di testo sono parole come `grassetto`, `corsivo`, `sottolineato`, `sottile`, `regolare`, `extragrassetto`, `nerissimo`, `condensato` ed `espanso`.
 
 ```crayon
--- version 1
--- translate bold grassetto
--- translate drawtext disegnatesto
--- translate italic corsivo
 
-disegnatesto "Grandi notizie" grassetto
-disegnatesto "Una nota silenziosa" corsivo
+drawtext "Grandi notizie" bold
+drawtext "Una nota silenziosa" italic
 ```
+
+I progetti possono anche mostrare immagini. `drawimage "assets/picture.png" 100 100 320 240` imprime un'immagine locale nel disegno, nell'ordine dei tratti di pastello. L'immagine sta sulla carta come il disegno, e un file mancante o danneggiato mostra un riquadro nero con una X rossa invece di fermare il programma. Le immagini funzionano nei progetti con la versione 2 dell'API; gli script isolati restano alla versione 1.
 
 ## 10. Quando qualcosa va storto
 
@@ -334,5 +270,8 @@ Il comando `aiuto` mostra l'elenco dei comandi. Nell'editor, `aiuto("cerchio")` 
 ## 11. Dove andare adesso
 
 Prova a cambiare i colori, la dimensione della casa o la velocità del sole. Aggiungi altre persone, stelle o nuvole. Quando ti senti sicuro, puoi anche scrivere script `.lua`, che hanno a disposizione tutto il linguaggio Lua.
+
+La maggior parte degli script sono **script isolati**: un singolo file `.crayon` o `.lua` che viene eseguito da solo. Gli script isolati usano sempre la versione 1 dell'API e nomi di comandi e parole chiave in inglese. Un **progetto** è un file `.crapp` che raccoglie script, immagini e un manifest. Il campo `api_version` del manifest sceglie la versione dell'API del progetto, 1 o 2, e può dare nomi tradotti a comandi e parole chiave tramite `[localization.language]`. La scheda **Dettagli** mostra la versione dell'API e la lingua; i nuovi progetti creati mentre l'app è in un'altra lingua includono il vocabolario tradotto corrispondente.
+
 
 **Divertiti a disegnare!**

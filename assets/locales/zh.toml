@@ -69,6 +69,10 @@ help = "帮助"
 print = "显示"
 language = "语言"
 cursor = "光标"
+drawimage = "绘制图片"
+
+time = "时间"
+wait = "等待"
 
 [values.keys]
 "空格" = "space"
@@ -130,9 +134,8 @@ new_crayon = "新建 Crayon"
 new_lua = "新建 Lua"
 new_crapp = "新建项目…"
 open = "打开…"
-import_cram = "导入 Cram…"
+convert_to_lua = "转换为 Lua"
 import_files = "导入文件…"
-export_cram = "导出为 Cram…"
 save = "保存"
 save_as = "另存为…"
 share = "分享…"
@@ -257,10 +260,6 @@ delete_title = "删除脚本"
 delete_text = "删除“{name}”及其相关文件吗？此操作无法撤销。"
 delete_unsaved_text = "删除“{name}”及其相关文件吗？未保存的更改将丢失。此操作无法撤销。"
 share_save_text = "分享前保存对 {name} 的更改吗？"
-export_cram_title = "导出为 Cram"
-import_cram_title = "导入 Cram 项目"
-filter_cram = "Cram 项目"
-export_save_text = "导出前保存对 {name} 的更改吗？"
 filter_crapp = "Crayon 应用程序"
 
 [app.file]
@@ -285,33 +284,6 @@ assets_warning = "无法删除部分相关文件：{detail}"
 [app.share]
 not_user = "只有 Crayon 文件夹中的可写脚本可以分享。"
 failed = "无法分享脚本：{detail}"
-
-[app.cram]
-io = "无法读取或写入 Cram 文件：{detail}"
-not_zip = "该文件不是有效的 Cram 项目：{detail}"
-invalid_name = "Cram 项目包含不安全的文件名：“{name}”。"
-duplicate = "Cram 项目包含两个名为“{name}”的文件。"
-too_many = "Cram 项目包含的文件过多。"
-too_large = "Cram 项目过大。"
-unsupported_compression = "“{name}”使用了不支持的压缩方式。"
-symlink = "Cram 项目包含不允许的链接：“{name}”。"
-comment_too_large = "Cram 描述过长。"
-no_entry = "Cram 项目没有脚本。"
-ambiguous_entry = "Cram 项目有多个可能的主脚本。"
-asset_outside = "“{name}”不是以主脚本名“{stem}”开头。"
-export_not_user = "只有 Crayon 文件夹中的可写脚本可以导出。"
-export_failed = "无法导出 Cram 项目：{detail}"
-import_failed = "无法导入 Cram 项目：{detail}"
-destination_source = "Cram 文件不能替换它所导出的脚本。"
-collision_title = "文件已存在"
-collision_text = "这些文件已存在于 Crayon 文件夹中：\n\n{names}\n\n是：替换它们。\n否：保留两者（导入的项目将被重命名）。\n取消：不执行任何操作。"
-collision_open = "其中一些文件已在另一个窗口中打开，无法替换：\n\n{names}\n\n保留两者（重命名导入的项目）或取消。"
-rewrite_title = "更新引用吗？"
-rewrite_text = "导入的项目已重命名以避免冲突。要更新其脚本中引用的文件名吗？"
-imported = "已导入 {name}。"
-imported_renamed = "已导入 {name}，名称为 {new_name}。"
-exported = "已导出 {name}（{count} 个文件）。"
-more = "… 还有 {count} 个"
 
 [app.warnings]
 read_failed = "无法读取脚本“{path}”：{detail}"
@@ -385,7 +357,6 @@ delete_message = "删除“{path}”吗？"
 clear_reference = "清除引用并删除"
 status_unreferenced = "{count} 个未引用文件"
 locale = "语言区域"
-import_description = "从 {name}.cram 导入。"
 details_hint = "Tab 移动 · Enter 编辑 · Esc 运行项目"
 read_only_hint = "此内置项目为只读。使用“编辑”创建副本。"
 read_failed = "无法读取“{path}”：{detail}"
@@ -406,15 +377,6 @@ clear_reference_message = "“{path}”被应用程序使用。清除引用并�
 "locale.duplicate" = "语言文件“{origin}”重复了词“{word}”"
 "locale.collision" = "语言文件“{origin}”重复使用了词“{word}”"
 "locale.value_collision" = "语言文件“{origin}”将保留词“{word}”用作参数值"
-"transpile.malformed_version" = "版本指令无效（应写作：-- version 1）"
-"transpile.unknown_version" = "不支持的 API 版本“{version}”；支持：{supported}"
-"transpile.malformed_translate" = "翻译指令无效（应写作：-- translate fullcircle 实心圆）"
-"transpile.unknown_translate" = "翻译指令中有未知的词“{word}”；你是不是想写“{suggestion}”？"
-"transpile.unknown_translate_word" = "翻译指令中有未知的词“{word}”"
-"transpile.bad_translate_word" = "翻译指令中的自定义词“{word}”无效"
-"transpile.translate_duplicate" = "“{canonical}”的翻译已定义"
-"transpile.translate_collision" = "“{word}”已被此脚本中的“{other}”使用"
-"transpile.locale_removed" = "-- locale 已被移除；请改用 -- version 1 和 -- translate 行"
 "transpile.unknown_version_command" = "“{word}”在 API 版本 {version} 中不可用"
 "transpile.english_keyword" = "此处不允许使用英语关键字“{word}”；请使用“{suggestion}”"
 "transpile.english_command" = "此处不允许使用英语命令“{word}”；请使用“{suggestion}”"
@@ -435,6 +397,16 @@ clear_reference_message = "“{path}”被应用程序使用。清除引用并�
 "api.option.number" = "选项“{key}”必须是数字（得到 {got}）"
 "api.option.bool" = "选项“{key}”必须是布尔值（得到 {got}）"
 "api.option.string" = "选项“{key}”必须是字符串（得到 {got}）"
+"api.wait.seconds" = "秒数必须是 0 到 {limit} 之间的有限数字（收到：{n}）"
+"api.wait.context" = "wait() 只能在正在运行的脚本中使用，不能在菜单或计时器回调中使用"
+"api.timer.delay" = "延迟必须是 0 到 {limit} 秒之间的有限数字（收到：{n}）"
+"api.timer.interval" = "间隔必须是大于 0 且不超过 {limit} 秒的有限数字（收到：{n}）"
+"api.timer.callback" = "回调必须是一个函数（收到：{got}）"
+"api.timer.options" = "选项必须是一个表（收到：{got}）"
+"api.timer.count" = "选项 'count' 必须是 1 或更大的整数（收到：{n}）"
+"api.timer.unknown_option" = "不支持选项 '{key}'（请使用 immediate 或 count）"
+"api.timer.id" = "id 必须是 timers.after 或 timers.every 返回的整数（收到：{got}）"
+"api.timer.limit" = "计时器太多（上限 {limit}）"
 "api.arg.number_missing" = "缺少参数 {pos}（{name}）（应为数字）"
 "api.arg.number" = "参数 {pos}（{name}）必须是数字（得到 {got}）"
 "api.arg.whole_missing" = "缺少参数 {pos}（{name}）（应为整数）"
@@ -539,7 +511,7 @@ Crayon 帮助 — .crayon 平面 API
 声音
   播放音乐("歌曲.mid")   播放声音("pop.wav")
   播放音符(C4[, 秒数[, 音量[, attack, release]]])
-                          attack/release 是起音和释放时长（秒，-- version 2）
+                          attack/release 是起音和释放时长（秒，API version 2）
 
 输入
   按键(名称)   按键按下(名称)   按键松开(名称)
@@ -552,7 +524,7 @@ Crayon 帮助 — .crayon 平面 API
   显示(值)       输出一行
   保存图片("输出.png")
   设置()   设置(键)   设置(键, 值)
-  语言()                界面语言代码（"zh"）  -- version 2
+  语言()                界面语言代码（"zh"）  API version 2
 
 帮助
   帮助                    此列表

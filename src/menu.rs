@@ -45,6 +45,10 @@ pub enum UserEvent {
     /// The welcome window was closed.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     WelcomeClosed,
+    /// A background image decode finished for the given window.
+    ImageReady {
+        window_key: u64,
+    },
     /// The macOS color picker committed an RGB color.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     ColorPicked {
@@ -77,10 +81,9 @@ pub enum AppAction {
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     NewCrapp,
     Open,
-    ImportCram,
+    ConvertToLua,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     ImportFiles,
-    ExportCram,
     Save,
     SaveAs,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -153,9 +156,8 @@ enum MenuSlot {
     NewLua,
     NewCrapp,
     Open,
-    ImportCram,
+    ConvertToLua,
     ImportFiles,
-    ExportCram,
     Save,
     SaveAs,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -241,9 +243,8 @@ fn builtin_label(slot: MenuSlot, locale: &LocaleData) -> String {
         MenuSlot::NewLua => locale.app_text("menu.new_lua"),
         MenuSlot::NewCrapp => locale.app_text("menu.new_crapp"),
         MenuSlot::Open => locale.app_text("menu.open"),
-        MenuSlot::ImportCram => locale.app_text("menu.import_cram"),
+        MenuSlot::ConvertToLua => locale.app_text("menu.convert_to_lua"),
         MenuSlot::ImportFiles => locale.app_text("menu.import_files"),
-        MenuSlot::ExportCram => locale.app_text("menu.export_cram"),
         MenuSlot::Save => locale.app_text("menu.save"),
         MenuSlot::SaveAs => locale.app_text("menu.save_as"),
         MenuSlot::Share => locale.app_text("menu.share"),
@@ -380,21 +381,23 @@ impl MenuManager {
         }
     }
 
-    /// Enable or disable the File menu's Share/Export/Rename/Delete items.
-    pub fn set_document_actions_enabled(
-        &mut self,
-        rename: bool,
-        delete: bool,
-        share: bool,
-        export: bool,
-    ) {
+    /// Enable or disable the File menu's Share/Rename/Delete items.
+    pub fn set_document_actions_enabled(&mut self, rename: bool, delete: bool, share: bool) {
         for (slot, handle) in self.editor_builtin.iter() {
             match slot {
                 MenuSlot::Share => handle.set_enabled(share),
-                MenuSlot::ExportCram => handle.set_enabled(export),
                 MenuSlot::Rename => handle.set_enabled(rename),
                 MenuSlot::Delete => handle.set_enabled(delete),
                 _ => {}
+            }
+        }
+    }
+
+    /// Enable Convert to Lua only for writable projects with a Crayon entry.
+    pub fn set_convert_to_lua_enabled(&mut self, enabled: bool) {
+        for (slot, handle) in self.editor_builtin.iter() {
+            if *slot == MenuSlot::ConvertToLua {
+                handle.set_enabled(enabled);
             }
         }
     }
@@ -673,6 +676,9 @@ impl MenuManager {
         for (category, api_menu) in insert::API_CATEGORIES.iter().zip(api_menus) {
             let mut text_separator = false;
             for item in insert::category_items(language, *category) {
+                if !insert::item_available(*item, self.insert_version) {
+                    continue;
+                }
                 if *category == insert::ApiCategory::Others
                     && language == Language::Lua
                     && *item == insert::ApiItem::TextPrintln
@@ -697,7 +703,7 @@ impl MenuManager {
     }
 
     /// Update the Insert menu items when the document language or its
-    /// script locale directive changes. The color items (on macOS) are
+    /// script profile changes. The color items (on macOS) are
     /// unaffected. Returns true when the submenus were rebuilt.
     pub fn set_insert_context(
         &mut self,
@@ -1255,7 +1261,7 @@ fn add_app_file_menu(
     let file = Submenu::new(locale.app_text("menu.file"), true);
     builtin.push((MenuSlot::File, BuiltinHandle::Submenu(file.clone())));
 
-    // New Project, Open, Import Cram.
+    // New Project, Open.
     let id = MenuId::new(format!("crayon.w{key}.app.new_crapp"));
     let item = MenuItem::with_id(
         id.clone(),
@@ -1268,19 +1274,21 @@ fn add_app_file_menu(
     app_by_id.insert(id, AppAction::NewCrapp);
     file.append(&PredefinedMenuItem::separator())?;
 
-    for (slot, slug, accelerator, action, separator_after) in [
+    for (slot, slug, accelerator, action, enabled, separator_after) in [
         (
             MenuSlot::Open,
             "open",
             "CmdOrCtrl+O",
             AppAction::Open,
+            true,
             false,
         ),
         (
-            MenuSlot::ImportCram,
-            "import_cram",
+            MenuSlot::ConvertToLua,
+            "convert_to_lua",
             "CmdOrCtrl+Shift+O",
-            AppAction::ImportCram,
+            AppAction::ConvertToLua,
+            false,
             true,
         ),
     ] {
@@ -1288,7 +1296,7 @@ fn add_app_file_menu(
         let item = MenuItem::with_id(
             id.clone(),
             builtin_label(slot, locale),
-            true,
+            enabled,
             accelerator.parse::<Accelerator>().ok(),
         );
         file.append(&item)?;
@@ -1538,6 +1546,26 @@ mod tests {
         assert_eq!(builtin_label(MenuSlot::File, &ru), "Файл");
         assert_eq!(builtin_label(MenuSlot::Insert, &ru), "Вставка");
         assert_eq!(builtin_label(MenuSlot::Language, &ru), "Язык");
+    }
+
+    #[test]
+    fn convert_to_lua_label_and_action_route() {
+        let registry = crate::i18n::LocaleRegistry::embedded();
+        let en = registry.english();
+        assert_eq!(builtin_label(MenuSlot::ConvertToLua, &en), "Convert to Lua");
+        let fr = registry.resolve("fr").expect("french");
+        assert_eq!(
+            builtin_label(MenuSlot::ConvertToLua, &fr),
+            "Convertir en Lua"
+        );
+
+        let mut manager = MenuManager::new(None, 5);
+        let convert = MenuId::new("crayon.w5.app.convert_to_lua");
+        manager
+            .app_by_id
+            .insert(convert.clone(), AppAction::ConvertToLua);
+        manager.queue_event(&MenuEvent { id: convert });
+        assert_eq!(manager.drain_app_actions(), vec![AppAction::ConvertToLua]);
     }
 
     #[test]

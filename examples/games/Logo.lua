@@ -1,4 +1,3 @@
--- version 2
 -- Kid-Friendly LogoWriter Interpreter for Crayon (.lua)
 -- Type commands in the bottom bar and press Enter.
 -- Pen starts at the center of the drawing area, pen-down, facing up (0 deg).
@@ -455,6 +454,8 @@ end
 
 -- The divider is a vertical drag target; the console below it is the text area.
 local function update_cursor(mx, my)
+  -- Loose scripts are API version 1 and have no cursor().
+  if not cursor then return end
   if mx < 0 or mx > W or my < 0 or my > H then
     cursor("default")
   elseif dragging_divider or is_over_divider(mx, my) then

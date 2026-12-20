@@ -1,4 +1,3 @@
--- version 1
 -- trail.lua
 -- TRAIL — To the Old Oak Tree
 -- A small Oregon-Trail-like game about kids walking to the oak tree and back.

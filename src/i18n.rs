@@ -3,12 +3,12 @@
 //!
 //! Two independent locales are in play:
 //! - the **UI locale** for menus, Settings, editor chrome, dialogs and warnings;
-//! - the **script vocabulary** declared by a `.crayon` file's leading
-//!   `-- version` and `-- translate` comments.
+//! - the **script vocabulary** declared by a `.crapp` manifest's
+//!   `[localization.language]` table.
 //!
-//! `.lua` recognizes only `-- version` and always uses English code words.
-//! Custom `.crayon` scripts are transpiled back to the canonical English API,
-//! so Lua never sees localized globals.
+//! Loose scripts are permanently API version 1 and English-only. `.lua` always
+//! uses English code words. Localized `.crayon` scripts are transpiled back to
+//! the canonical English API, so Lua never sees localized globals.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -1147,9 +1147,8 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "menu.new_lua" => "New Lua",
         "menu.new_crapp" => "New Project…",
         "menu.open" => "Open…",
-        "menu.import_cram" => "Import Cram…",
+        "menu.convert_to_lua" => "Convert to Lua",
         "menu.import_files" => "Import Files…",
-        "menu.export_cram" => "Export Cram…",
         "menu.save" => "Save",
         "menu.save_as" => "Save As…",
         "menu.share" => "Share…",
@@ -1239,7 +1238,6 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "crapp.status_unreferenced" => "{count} unreferenced file(s)",
         "crapp.files" => "Files",
         "crapp.new_file" => "New File",
-        "crapp.import_description" => "Imported from {name}.cram.",
         "crapp.details_hint" => "Tab moves · Enter edits · Esc runs the project",
         "crapp.read_only_hint" => "This bundled project is read-only. Use Edit to make a copy.",
         "crapp.read_failed" => "Could not read '{path}': {detail}",
@@ -1349,47 +1347,6 @@ pub fn english_text(key: &str) -> Option<&'static str> {
         "dialogs.filter_lua" => "Lua script",
         "dialogs.open_title" => "Open a Crayon script",
         "dialogs.open_filter" => "Crayon and Lua scripts",
-        "dialogs.export_cram_title" => "Export as Cram",
-        "dialogs.import_cram_title" => "Import a Cram project",
-        "dialogs.filter_cram" => "Cram project",
-        "dialogs.export_save_text" => "Save changes to {name} before exporting?",
-        "cram.io" => "Could not read or write the Cram file: {detail}",
-        "cram.not_zip" => "That file is not a valid Cram project: {detail}",
-        "cram.invalid_name" => "The Cram project contains an unsafe file name: “{name}”.",
-        "cram.duplicate" => "The Cram project contains two files named “{name}”.",
-        "cram.too_many" => "The Cram project contains too many files.",
-        "cram.too_large" => "The Cram project is too large.",
-        "cram.unsupported_compression" => {
-            "“{name}” uses an unsupported compression method."
-        }
-        "cram.symlink" => "The Cram project contains a link, which is not allowed: “{name}”.",
-        "cram.comment_too_large" => "The Cram description is too long.",
-        "cram.no_entry" => "The Cram project has no script.",
-        "cram.ambiguous_entry" => "The Cram project has more than one possible main script.",
-        "cram.asset_outside" => {
-            "“{name}” does not start with the main script’s name “{stem}.”."
-        }
-        "cram.export_not_user" => {
-            "Only writable scripts in the Crayon folder can be exported."
-        }
-        "cram.export_failed" => "Could not export the Cram project: {detail}",
-        "cram.import_failed" => "Could not import the Cram project: {detail}",
-        "cram.destination_source" => "The Cram file cannot replace the script it exports.",
-        "cram.collision_title" => "Files already exist",
-        "cram.collision_text" => {
-            "These files already exist in the Crayon folder:\n\n{names}\n\nYes: replace them.\nNo: keep both (the imported project is renamed).\nCancel: do nothing."
-        }
-        "cram.collision_open" => {
-            "Some of these files are open in another window, so they cannot be replaced:\n\n{names}\n\nKeep both (rename the imported project) or cancel."
-        }
-        "cram.rewrite_title" => "Update references?",
-        "cram.rewrite_text" => {
-            "The imported project was renamed to avoid the conflict. Update the file names referenced in its scripts?"
-        }
-        "cram.imported" => "Imported {name}.",
-        "cram.imported_renamed" => "Imported {name} as {new_name}.",
-        "cram.exported" => "Exported {name} ({count} files).",
-        "cram.more" => "… and {count} more",
         "dialogs.audio_title" => "Audio Output",
         "dialogs.audio_missing" => {
             "Audio device '{name}' is unavailable; using the system default."
@@ -1423,23 +1380,6 @@ pub fn english_error(key: &str) -> Option<&'static str> {
         "locale.value_collision" => {
             "locale '{origin}' uses reserved word '{word}' as an argument value"
         }
-        "transpile.malformed_version" => "invalid version directive (expected: -- version 1)",
-        "transpile.unknown_version" => {
-            "unsupported API version '{version}'; supported: {supported}"
-        }
-        "transpile.malformed_translate" => {
-            "invalid translate directive (expected: -- translate fullcircle cercleplein)"
-        }
-        "transpile.unknown_translate" => {
-            "unknown word '{word}' in translate directive; did you mean '{suggestion}'?"
-        }
-        "transpile.unknown_translate_word" => "unknown word '{word}' in translate directive",
-        "transpile.bad_translate_word" => "invalid custom word '{word}' in translate directive",
-        "transpile.translate_duplicate" => "translation for '{canonical}' is already defined",
-        "transpile.translate_collision" => "'{word}' is already used by '{other}' in this script",
-        "transpile.locale_removed" => {
-            "-- locale has been removed; use -- version 1 and -- translate lines instead"
-        }
         "transpile.unknown_version_command" => "'{word}' is not available in API version {version}",
         "transpile.english_keyword" => {
             "English keyword '{word}' is not allowed here; use '{suggestion}'"
@@ -1470,6 +1410,24 @@ pub fn english_error(key: &str) -> Option<&'static str> {
         "api.option.number" => "option '{key}' must be a number (got {got})",
         "api.option.bool" => "option '{key}' must be a boolean (got {got})",
         "api.option.string" => "option '{key}' must be a string (got {got})",
+        "api.wait.seconds" => "seconds must be a finite number between 0 and {limit} (got {n})",
+        "api.wait.context" => {
+            "wait() can only be used inside a running script, not in a menu or timer callback"
+        }
+        "api.timer.delay" => {
+            "delay must be a finite number between 0 and {limit} seconds (got {n})"
+        }
+        "api.timer.interval" => {
+            "interval must be a finite number greater than 0 and at most {limit} seconds (got {n})"
+        }
+        "api.timer.callback" => "callback must be a function (got {got})",
+        "api.timer.options" => "options must be a table (got {got})",
+        "api.timer.count" => "option 'count' must be a whole number of 1 or more (got {n})",
+        "api.timer.unknown_option" => "option '{key}' is not supported (use immediate or count)",
+        "api.timer.id" => {
+            "id must be an integer returned by timers.after or timers.every (got {got})"
+        }
+        "api.timer.limit" => "too many timers (limit {limit})",
         "api.arg.number_missing" => "argument {pos} ({name}) is missing (expected a number)",
         "api.arg.number" => "argument {pos} ({name}) must be a number (got {got})",
         "api.arg.whole_missing" => "argument {pos} ({name}) is missing (expected a whole number)",
@@ -1936,28 +1894,82 @@ file = "Dossier"
             "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi", "zh", "ja", "ko",
         ] {
             let locale = registry.resolve(code).expect("locale");
-            let source = crate::editor::new_file_source(crate::editor::Language::Crayon, &locale);
+            let source = crate::editor::new_project_source(&locale);
+            let aliases: Vec<(String, String)> = crate::editor::project_language_aliases(&locale)
+                .into_iter()
+                .collect();
             assert!(
-                source.contains("-- translate line "),
-                "{code} starter is missing the full vocabulary"
+                aliases.iter().any(|(canonical, _)| canonical == "line"),
+                "{code} starter is missing line"
             );
             if code == "es" {
                 assert!(
-                    source.contains("-- translate and tambien"),
+                    aliases
+                        .iter()
+                        .any(|(canonical, alias)| canonical == "and" && alias == "tambien"),
                     "spanish starter is missing and -> tambien"
                 );
             }
             if code == "pt" {
-                assert!(source.contains("-- translate left esquerda"));
-                assert!(source.contains("-- translate left esquerdo"));
+                assert!(aliases.iter().any(|(canonical, _)| canonical == "left"));
             }
             if code == "ru" {
-                assert!(source.contains("-- translate left влево"));
-                assert!(source.contains("-- translate left левая"));
+                assert!(aliases.iter().any(|(canonical, _)| canonical == "left"));
             }
-            crate::crayon_lang::transpile(&source, registry, None).unwrap_or_else(|error| {
-                panic!("{code} starter does not transpile: {}", error.message)
-            });
+            crate::crayon_lang::transpile_project(&source, registry, 2, &aliases).unwrap_or_else(
+                |error| panic!("{code} starter does not transpile: {}", error.message),
+            );
+        }
+    }
+
+    #[test]
+    fn generated_crayon_starters_have_no_directive_block() {
+        let registry = LocaleRegistry::embedded();
+        let mut locales = vec![registry.english()];
+        for code in [
+            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi", "zh", "ja", "ko",
+        ] {
+            locales.push(registry.resolve(code).expect("locale"));
+        }
+        let has_directive = |source: &str| {
+            source.lines().any(|line| {
+                let line = line.trim_start();
+                line.starts_with("-- version")
+                    || line.starts_with("-- translate")
+                    || line.starts_with("-- locale")
+            })
+        };
+        for locale in locales {
+            for source in [
+                crate::editor::new_file_source(crate::editor::Language::Crayon, &locale),
+                crate::editor::new_project_source(&locale),
+            ] {
+                assert!(
+                    !has_directive(&source),
+                    "{} starter contains a directive block:\n{source}",
+                    locale.code
+                );
+            }
+            if let Some(starter) = &locale.starter {
+                assert!(
+                    !has_directive(starter),
+                    "{} locale starter contains a directive block",
+                    locale.code
+                );
+            }
+            let project = crate::crapp::default_project(&locale).expect("project");
+            if !locale.is_english() {
+                let localization = project
+                    .manifest
+                    .localization
+                    .as_ref()
+                    .unwrap_or_else(|| panic!("{} is missing manifest aliases", locale.code));
+                assert!(
+                    localization.language.contains_key("line"),
+                    "{} manifest aliases are missing line",
+                    locale.code
+                );
+            }
         }
     }
 

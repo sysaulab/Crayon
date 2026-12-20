@@ -22,7 +22,6 @@ pub enum TrayAction {
     ShowHide,
     NewProject,
     Open,
-    ImportCram,
     Rename,
     Delete,
     Settings,
@@ -42,7 +41,6 @@ struct TrayLabels {
     show_hide: String,
     new_project: String,
     open: String,
-    import_cram: String,
     rename: String,
     delete: String,
     settings: String,
@@ -54,7 +52,6 @@ fn tray_labels(locale: &LocaleData) -> TrayLabels {
         show_hide: locale.app_text("menu.show_hide"),
         new_project: locale.app_text("menu.new_crapp"),
         open: locale.app_text("menu.open"),
-        import_cram: locale.app_text("menu.import_cram"),
         rename: locale.app_text("menu.rename"),
         delete: locale.app_text("menu.delete"),
         settings: locale.app_text("menu.settings"),
@@ -157,7 +154,6 @@ fn build_tray(proxy: EventLoopProxy<UserEvent>, labels: &TrayLabels) -> (TrayIco
     let show_hide = MenuItem::new(&labels.show_hide, true, None);
     let new_project = MenuItem::new(&labels.new_project, true, None);
     let open = MenuItem::new(&labels.open, true, None);
-    let import_cram = MenuItem::new(&labels.import_cram, true, None);
     let rename = MenuItem::new(&labels.rename, true, None);
     let delete = MenuItem::new(&labels.delete, true, None);
     let settings = MenuItem::new(&labels.settings, true, None);
@@ -166,7 +162,7 @@ fn build_tray(proxy: EventLoopProxy<UserEvent>, labels: &TrayLabels) -> (TrayIco
     menu.append(&show_hide).expect("tray show/hide");
     menu.append(&PredefinedMenuItem::separator())
         .expect("tray sep");
-    menu.append_items(&[&new_project, &open, &import_cram])
+    menu.append_items(&[&new_project, &open])
         .expect("tray items");
     menu.append_items(&[&rename, &delete]).expect("tray items");
     menu.append(&PredefinedMenuItem::separator())
@@ -176,7 +172,6 @@ fn build_tray(proxy: EventLoopProxy<UserEvent>, labels: &TrayLabels) -> (TrayIco
     let show_hide_id = show_hide.id().clone();
     let new_project_id = new_project.id().clone();
     let open_id = open.id().clone();
-    let import_cram_id = import_cram.id().clone();
     let rename_id = rename.id().clone();
     let delete_id = delete.id().clone();
     let settings_id = settings.id().clone();
@@ -190,8 +185,6 @@ fn build_tray(proxy: EventLoopProxy<UserEvent>, labels: &TrayLabels) -> (TrayIco
             TrayAction::NewProject
         } else if event.id == open_id {
             TrayAction::Open
-        } else if event.id == import_cram_id {
-            TrayAction::ImportCram
         } else if event.id == rename_id {
             TrayAction::Rename
         } else if event.id == delete_id {

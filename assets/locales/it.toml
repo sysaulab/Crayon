@@ -69,6 +69,10 @@ help = "aiuto"
 print = "stampa"
 language = "lingua"
 cursor = "cursore"
+drawimage = "disegnaimmagine"
+
+time = "tempo"
+wait = "attendere"
 
 [values.keys]
 spazio = "space"
@@ -129,6 +133,7 @@ file = "File"
 new_crayon = "Nuovo Crayon"
 new_lua = "Nuovo Lua"
 open = "Apri…"
+convert_to_lua = "Converti in Lua"
 save = "Salva"
 save_as = "Salva come…"
 share = "Condividi…"
@@ -160,8 +165,6 @@ graphics = "Grafica"
 sound = "Audio"
 animation = "Animazione"
 others = "Altro"
-import_cram = "Importa Cram…"
-export_cram = "Esporta come Cram…"
 replace = "Sostituisci…"
 new_crapp = "Nuovo progetto…"
 import_files = "Import Files…"
@@ -248,10 +251,6 @@ delete_title = "Elimina script"
 delete_text = "Eliminare «{name}» e i suoi file associati? Questa azione non può essere annullata."
 delete_unsaved_text = "Eliminare «{name}» e i suoi file associati? Le modifiche non salvate andranno perse. Questa azione non può essere annullata."
 share_save_text = "Salvare le modifiche a {name} prima di condividere?"
-export_cram_title = "Esporta come Cram"
-import_cram_title = "Importa un progetto Cram"
-filter_cram = "Progetto Cram"
-export_save_text = "Salvare le modifiche a {name} prima di esportare?"
 filter_crapp = "Crayon Application"
 
 [app.file]
@@ -278,32 +277,6 @@ not_user = "Solo gli script modificabili nella cartella Crayon possono essere co
 failed = "Impossibile condividere lo script: {detail}"
 
 
-[app.cram]
-io = "Impossibile leggere o scrivere il file Cram: {detail}"
-not_zip = "Quel file non è un progetto Cram valido: {detail}"
-invalid_name = "Il progetto Cram contiene un nome di file non sicuro: «{name}»."
-duplicate = "Il progetto Cram contiene due file chiamati «{name}»."
-too_many = "Il progetto Cram contiene troppi file."
-too_large = "Il progetto Cram è troppo grande."
-unsupported_compression = "«{name}» usa un metodo di compressione non supportato."
-symlink = "Il progetto Cram contiene un collegamento, non consentito: «{name}»."
-comment_too_large = "La descrizione del Cram è troppo lunga."
-no_entry = "Il progetto Cram non contiene alcuno script."
-ambiguous_entry = "Il progetto Cram ha più di uno script principale possibile."
-asset_outside = "«{name}» non inizia con il nome dello script principale «{stem}.»."
-export_not_user = "Solo gli script modificabili nella cartella Crayon possono essere esportati."
-export_failed = "Impossibile esportare il progetto Cram: {detail}"
-import_failed = "Impossibile importare il progetto Cram: {detail}"
-destination_source = "Il file Cram non può sostituire lo script che esporta."
-collision_title = "I file esistono già"
-collision_text = "Questi file esistono già nella cartella Crayon:\\n\\n{names}\\n\\nSì: sostituiscili.\\nNo: mantieni entrambi (il progetto importato viene rinominato).\\nAnnulla: non fare nulla."
-collision_open = "Alcuni di questi file sono aperti in un'altra finestra e non possono essere sostituiti:\\n\\n{names}\\n\\nMantieni entrambi (rinomina il progetto importato) o annulla."
-rewrite_title = "Aggiornare i riferimenti?"
-rewrite_text = "Il progetto importato è stato rinominato per evitare il conflitto. Aggiornare i nomi dei file a cui fanno riferimento i suoi script?"
-imported = "{name} importato."
-imported_renamed = "{name} importato come {new_name}."
-exported = "{name} esportato ({count} file)."
-more = "… e altri {count}"
 [app.warnings]
 read_failed = "Impossibile leggere lo script «{path}»: {detail}"
 busy = "(disegno in corso — attendi o chiudi la finestra)"
@@ -345,6 +318,16 @@ audio_unavailable = "il dispositivo audio «{requested}» non è disponibile; ve
 "api.option.number" = "l'opzione «{key}» deve essere un numero (ricevuto {got})"
 "api.option.bool" = "l'opzione «{key}» deve essere un booleano (ricevuto {got})"
 "api.option.string" = "l'opzione «{key}» deve essere una stringa (ricevuto {got})"
+"api.wait.seconds" = "i secondi devono essere un numero finito tra 0 e {limit} (ricevuto: {n})"
+"api.wait.context" = "wait() si può usare solo dentro uno script in esecuzione, non in una funzione di menu o timer"
+"api.timer.delay" = "il ritardo deve essere un numero finito tra 0 e {limit} secondi (ricevuto: {n})"
+"api.timer.interval" = "l'intervallo deve essere un numero finito maggiore di 0 e al massimo {limit} secondi (ricevuto: {n})"
+"api.timer.callback" = "la funzione di callback deve essere una funzione (ricevuto: {got})"
+"api.timer.options" = "le opzioni devono essere una tabella (ricevuto: {got})"
+"api.timer.count" = "l'opzione 'count' deve essere un numero intero di 1 o più (ricevuto: {n})"
+"api.timer.unknown_option" = "l'opzione '{key}' non è supportata (usa immediate o count)"
+"api.timer.id" = "l'id deve essere un intero restituito da timers.after o timers.every (ricevuto: {got})"
+"api.timer.limit" = "troppi timer (limite: {limit})"
 "api.arg.number_missing" = "manca l'argomento {pos} ({name}) (era atteso un numero)"
 "api.arg.number" = "l'argomento {pos} ({name}) deve essere un numero (ricevuto {got})"
 "api.arg.whole_missing" = "manca l'argomento {pos} ({name}) (era atteso un intero)"
@@ -449,7 +432,7 @@ ANIMAZIONE
 AUDIO
   suonamusica("canzone.mid")   riproducisuono("pop.wav")
   suonanota(C4[, secondi[, volume[, attack, release]]])
-                          attack/release sono i tempi di attacco/rilascio in secondi (-- versione 2)
+                          attack/release sono i tempi di attacco/rilascio in secondi (API version 2)
 
 INGRESSI
   tasto(nome)   tastopremuto(nome)   tastolasciato(nome)
@@ -462,7 +445,7 @@ USCITA E IMPOSTAZIONI
   stampa(valore)         scrive una riga nell'uscita
   salvapng("uscita.png")
   impostazione()   impostazione(chiave)   impostazione(chiave, valore)
-  lingua()                codice della lingua dell'interfaccia ("it")  -- version 2
+  lingua()                codice della lingua dell'interfaccia ("it")  API version 2
 
 AIUTO
   aiuto                  questo elenco
@@ -595,4 +578,3 @@ clear_reference_message = "«{path}» è usato dall’applicazione. Cancellarlo 
 read_only_hint = "Questo progetto incluso è di sola lettura. Usa Modifica per crearne una copia."
 details_hint = "Tab sposta · Invio modifica · Esc avvia il progetto"
 read_failed = "Impossibile leggere «{path}»: {detail}"
-import_description = "Importato da {name}.cram."

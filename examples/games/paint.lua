@@ -1,4 +1,3 @@
--- version 1
 -- paint.lua — Interactive Crayon paint program with color palette & graphical width picker
 flipon(60)
 

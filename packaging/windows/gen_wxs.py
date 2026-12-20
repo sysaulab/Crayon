@@ -116,15 +116,6 @@ def main() -> None:
             <RegistryValue Root="HKCR" Key="Crayon.Script\\shell" Type="string" Value="open" />
             <RegistryValue Root="HKCR" Key="Crayon.Script\\shell\\open\\command" Type="string" Value="&quot;[INSTALLDIR]crayon.exe&quot; &quot;%1&quot;" />
           </Component>
-          <Component Id="CramAssociation" Guid="{guid_for('CramAssociation')}">
-            <RegistryValue Root="HKCR" Key=".cram" Type="string" Value="Crayon.Program" KeyPath="yes" />
-            <RegistryValue Root="HKCR" Key=".cram" Name="Content Type" Type="string" Value="application/x-crayon-cram" />
-            <RegistryValue Root="HKCR" Key=".cram" Name="PerceivedType" Type="string" Value="document" />
-            <RegistryValue Root="HKCR" Key="Crayon.Program" Type="string" Value="Crayon Program" />
-            <RegistryValue Root="HKCR" Key="Crayon.Program\\DefaultIcon" Type="string" Value="[INSTALLDIR]crayon.ico,0" />
-            <RegistryValue Root="HKCR" Key="Crayon.Program\\shell" Type="string" Value="open" />
-            <RegistryValue Root="HKCR" Key="Crayon.Program\\shell\\open\\command" Type="string" Value="&quot;[INSTALLDIR]crayon.exe&quot; &quot;%1&quot;" />
-          </Component>
           <Component Id="CrappAssociation" Guid="{guid_for('CrappAssociation')}">
             <RegistryValue Root="HKCR" Key=".crapp" Type="string" Value="Crayon.Application" KeyPath="yes" />
             <RegistryValue Root="HKCR" Key=".crapp" Name="Content Type" Type="string" Value="application/x-crayon-crapp" />
@@ -137,7 +128,6 @@ def main() -> None:
     association_components = [
         "IconFile",
         "CrayonScriptAssociation",
-        "CramAssociation",
         "CrappAssociation",
     ]
     feature_refs = "\n".join(

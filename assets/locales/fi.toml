@@ -69,6 +69,10 @@ help = "ohje"
 print = "tulosta"
 language = "kieli"
 cursor = "kursori"
+drawimage = "piirräkuva"
+
+time = "aika"
+wait = "odota"
 
 [values.keys]
 "väli" = "space"
@@ -129,6 +133,7 @@ file = "Tiedosto"
 new_crayon = "Uusi Crayon"
 new_lua = "Uusi Lua"
 open = "Avaa…"
+convert_to_lua = "Muunna Luaksi"
 save = "Tallenna"
 save_as = "Tallenna nimellä…"
 share = "Jaa…"
@@ -160,8 +165,6 @@ graphics = "Grafiikka"
 sound = "Ääni"
 animation = "Animaatio"
 others = "Muut"
-import_cram = "Tuo Cram…"
-export_cram = "Vie Cram-muodossa…"
 replace = "Korvaa…"
 new_crapp = "Uusi projekti…"
 import_files = "Import Files…"
@@ -248,10 +251,6 @@ delete_title = "Poista skripti"
 delete_text = "Poistetaanko ”{name}” ja siihen liittyvät tiedostot? Tätä ei voi kumota."
 delete_unsaved_text = "Poistetaanko ”{name}” ja siihen liittyvät tiedostot? Tallentamattomat muutokset menetetään. Tätä ei voi kumota."
 share_save_text = "Tallennetaanko muutokset kohteeseen {name} ennen jakamista?"
-export_cram_title = "Vie Cram-muodossa"
-import_cram_title = "Tuo Cram-projekti"
-filter_cram = "Cram-projekti"
-export_save_text = "Tallennetaanko {name}-tiedoston muutokset ennen vientiä?"
 filter_crapp = "Crayon Application"
 
 [app.file]
@@ -278,32 +277,6 @@ not_user = "Vain Crayon-kansion kirjoitettavia skriptejä voi jakaa."
 failed = "Skriptin jakaminen epäonnistui: {detail}"
 
 
-[app.cram]
-io = "Cram-tiedostoa ei voitu lukea tai kirjoittaa: {detail}"
-not_zip = "Tiedosto ei ole kelvollinen Cram-projekti: {detail}"
-invalid_name = "Cram-projekti sisältää turvattoman tiedostonimen: ”{name}”."
-duplicate = "Cram-projektissa on kaksi tiedostoa nimeltä ”{name}”."
-too_many = "Cram-projektissa on liian monta tiedostoa."
-too_large = "Cram-projekti on liian suuri."
-unsupported_compression = "”{name}” käyttää pakkausmenetelmää, jota ei tueta."
-symlink = "Cram-projekti sisältää linkin, mikä ei ole sallittua: ”{name}”."
-comment_too_large = "Cram-kuvaus on liian pitkä."
-no_entry = "Cram-projektissa ei ole skriptiä."
-ambiguous_entry = "Cram-projektissa on useampi mahdollinen pääskripti."
-asset_outside = "”{name}” ei ala pääskriptin nimellä ”{stem}.”."
-export_not_user = "Vain Crayon-kansion kirjoitettavat skriptit voidaan viedä."
-export_failed = "Cram-projektia ei voitu viedä: {detail}"
-import_failed = "Cram-projektia ei voitu tuoda: {detail}"
-destination_source = "Cram-tiedosto ei voi korvata vientinsä kohdeskriptiä."
-collision_title = "Tiedostot ovat jo olemassa"
-collision_text = "Nämä tiedostot ovat jo Crayon-kansiossa:\\n\\n{names}\\n\\nKyllä: korvaa ne.\\nEi: säilytä molemmat (tuotu projekti nimetään uudelleen).\\nPeruuta: älä tee mitään."
-collision_open = "Jotkin näistä tiedostoista ovat avoinna toisessa ikkunassa, eikä niitä voi korvata:\\n\\n{names}\\n\\nSäilytä molemmat (nimeä tuotu projekti uudelleen) tai peruuta."
-rewrite_title = "Päivitetäänkö viittaukset?"
-rewrite_text = "Tuotu projekti nimettiin uudelleen ristiriidan välttämiseksi. Päivitetäänkö skriptien viittaamat tiedostonimet?"
-imported = "{name} tuotu."
-imported_renamed = "{name} tuotu nimellä {new_name}."
-exported = "{name} viety ({count} tiedostoa)."
-more = "… ja {count} muuta"
 [app.warnings]
 read_failed = "Skriptiä »{path}« ei voitu lukea: {detail}"
 busy = "(piirustus käynnissä — odota tai sulje ikkuna)"
@@ -345,6 +318,16 @@ audio_unavailable = "äänilaite »{requested}« ei ole saatavilla; käytetään
 "api.option.number" = "asetuksen »{key}« täytyy olla luku (saatiin: {got})"
 "api.option.bool" = "asetuksen »{key}« täytyy olla totuusarvo (saatiin: {got})"
 "api.option.string" = "asetuksen »{key}« täytyy olla merkkijono (saatiin: {got})"
+"api.wait.seconds" = "sekuntien on oltava äärellinen luku välillä 0–{limit} (saatiin: {n})"
+"api.wait.context" = "wait() toimii vain käynnissä olevassa skriptissä, ei valikon tai ajastimen takaisinkutsussa"
+"api.timer.delay" = "viiveen on oltava äärellinen luku välillä 0–{limit} sekuntia (saatiin: {n})"
+"api.timer.interval" = "välin on oltava äärellinen luku, joka on suurempi kuin 0 ja enintään {limit} sekuntia (saatiin: {n})"
+"api.timer.callback" = "takaisinkutsun on oltava funktio (saatiin: {got})"
+"api.timer.options" = "asetusten on oltava taulu (saatiin: {got})"
+"api.timer.count" = "asetuksen 'count' on oltava kokonaisluku 1 tai enemmän (saatiin: {n})"
+"api.timer.unknown_option" = "asetusta '{key}' ei tueta (käytä immediate tai count)"
+"api.timer.id" = "tunnisteen on oltava kokonaisluku, jonka timers.after tai timers.every palauttaa (saatiin: {got})"
+"api.timer.limit" = "liian monta ajastinta (raja: {limit})"
 "api.arg.number_missing" = "argumentti {pos} ({name}) puuttuu (odotettiin: lukua)"
 "api.arg.number" = "argumentin {pos} ({name}) täytyy olla luku (saatiin: {got})"
 "api.arg.whole_missing" = "argumentti {pos} ({name}) puuttuu (odotettiin: kokonaislukua)"
@@ -462,7 +445,7 @@ TULOSTEET JA ASETUKSET
   tulosta(arvo)       kirjoittaa rivin tulosteeseen
   tallennapng("tulos.png")
   asetus()   asetus(avain)   asetus(avain, arvo)
-  kieli()                 käyttöliittymän kielikoodi ("fi")  -- version 2
+  kieli()                 käyttöliittymän kielikoodi ("fi")  API version 2
 
 OHJE
   ohje                    tämä luettelo
@@ -595,4 +578,3 @@ clear_reference_message = "”{path}” on sovelluksen käytössä. Poistetaanko
 read_only_hint = "Tämä mukana tuleva projekti on vain luku -tilassa. Luo kopio valitsemalla Muokkaa."
 details_hint = "Tab siirtää · Enter muokkaa · Esc suorittaa projektin"
 read_failed = "Tiedostoa ”{path}” ei voitu lukea: {detail}"
-import_description = "Tuotu tiedostosta {name}.cram."

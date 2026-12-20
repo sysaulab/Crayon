@@ -271,7 +271,7 @@ pub fn is_crapp_path(path: &Path) -> bool {
 }
 
 /// Write container bytes atomically (temp file + rename). Exposed for callers
-/// that install a whole application file, such as `.cram` conversion.
+/// that install a whole application file.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), CrappError> {
     zipio::write_atomic(path, bytes)
 }
@@ -510,6 +510,7 @@ fn read_source_dir(
 
 pub fn default_project(locale: &LocaleData) -> Result<CrappProject, CrappError> {
     let now = now_timestamp();
+    let aliases = crate::editor::project_language_aliases(locale);
     let manifest = Manifest {
         api_version: DEFAULT_API_VERSION,
         app: AppInfo {
@@ -529,15 +530,15 @@ pub fn default_project(locale: &LocaleData) -> Result<CrappProject, CrappError> 
             icon: None,
             unknown: Default::default(),
         },
-        localization: None,
+        localization: (!aliases.is_empty()).then(|| Localization {
+            locale: locale.code.clone(),
+            language: aliases,
+            unknown: Default::default(),
+        }),
         unknown: Default::default(),
     };
     let mut project = CrappProject::new(manifest);
-    let source = crate::editor::new_file_source(crate::editor::Language::Crayon, locale).replacen(
-        "-- version 2\n",
-        "",
-        1,
-    );
+    let source = crate::editor::new_project_source(locale);
     project
         .import_file("", "main.crayon", source.into_bytes())
         .map_err(|error| CrappError::Validation {
@@ -585,6 +586,87 @@ mod tests {
             .import_file("assets", "icon.png", vec![1, 2, 3])
             .unwrap();
         project
+    }
+
+    #[test]
+    fn default_localized_project_manifest_carries_the_alias_table() {
+        let locales = crate::i18n::LocaleRegistry::embedded();
+        let french = locales.resolve("fr").expect("french");
+        let project = default_project(&french).expect("project");
+        let toml = project.manifest.canonical_toml().expect("toml");
+        assert!(toml.contains("[localization.language]"), "{toml}");
+        assert!(toml.contains("circle = \"cercle\""), "{toml}");
+        assert!(toml.contains("line = \"ligne\""), "{toml}");
+        let source = project
+            .entries
+            .get("main.crayon")
+            .and_then(|entry| match entry {
+                Entry::File(bytes) => std::str::from_utf8(bytes).ok(),
+                Entry::Dir => None,
+            })
+            .expect("starter");
+        let aliases = project
+            .manifest
+            .localization
+            .as_ref()
+            .map(|localization| &localization.language)
+            .expect("aliases");
+        for word in ["pen", "circle", "line"] {
+            assert!(aliases.contains_key(word), "{word} missing from aliases");
+        }
+        assert!(source.contains("cercle"), "{source}");
+
+        // The table must survive the container prelude and drive transpilation.
+        let bytes = project.to_bytes().expect("container");
+        let (manifest, _, _) = read_prelude(&bytes).expect("prelude");
+        let language = manifest
+            .localization
+            .as_ref()
+            .map(|localization| &localization.language)
+            .expect("saved aliases");
+        assert_eq!(language.get("circle").map(String::as_str), Some("cercle"));
+        let aliases: Vec<(String, String)> = language
+            .iter()
+            .map(|(canonical, alias)| (canonical.clone(), alias.clone()))
+            .collect();
+        crate::crayon_lang::transpile_project(source, &locales, manifest.api_version, &aliases)
+            .expect("starter transpiles from the saved manifest");
+    }
+
+    #[test]
+    fn default_projects_transpile_from_their_saved_manifests() {
+        let locales = crate::i18n::LocaleRegistry::embedded();
+        for code in [
+            "fr", "es", "it", "de", "ru", "nl", "pt", "nb", "sv", "da", "fi", "zh", "ja", "ko",
+        ] {
+            let locale = locales.resolve(code).expect("locale");
+            let project = default_project(&locale).expect("project");
+            let bytes = project.to_bytes().expect("container");
+            let (manifest, _, _) = read_prelude(&bytes).expect("prelude");
+            let aliases: Vec<(String, String)> = manifest
+                .localization
+                .as_ref()
+                .map(|localization| {
+                    localization
+                        .language
+                        .iter()
+                        .map(|(canonical, alias)| (canonical.clone(), alias.clone()))
+                        .collect()
+                })
+                .expect("aliases");
+            let source = project
+                .entries
+                .get("main.crayon")
+                .and_then(|entry| match entry {
+                    Entry::File(bytes) => std::str::from_utf8(bytes).ok(),
+                    Entry::Dir => None,
+                })
+                .expect("starter");
+            crate::crayon_lang::transpile_project(source, &locales, manifest.api_version, &aliases)
+                .unwrap_or_else(|error| {
+                    panic!("{code}: {}", error.message);
+                });
+        }
     }
 
     #[test]

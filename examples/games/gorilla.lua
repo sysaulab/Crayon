@@ -1,4 +1,3 @@
--- version 1
 -- gorilla.lua — QBasic Gorillas, revisited
 --
 -- This version draws the gorillas with arcs instead of rectangles, uses the

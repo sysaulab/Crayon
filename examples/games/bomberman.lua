@@ -1,4 +1,3 @@
--- version 1
 -- bomberman.lua — Crayon Blast: a grid-based bomb-'em-up
 -- Arrows / WASD move, Space drops a bomb, P pauses, R restarts.
 -- Blow up every foe to clear the area. Gamepad: D-pad + A/B.

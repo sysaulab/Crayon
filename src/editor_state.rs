@@ -1,4 +1,4 @@
-//! Per-file editor view state (currently the folded directive header).
+//! Per-file editor view state (currently the folded comment header).
 //!
 //! Kept separate from the Lua-facing per-script settings store so scripts never
 //! see or overwrite editor UI preferences.
@@ -181,7 +181,7 @@ mod tests {
             "crayon-editor-state-deleted-{}.crayon",
             std::process::id()
         ));
-        fs::write(&path, "-- version 1\n").unwrap();
+        fs::write(&path, "pen red\n").unwrap();
         let before = key(&path);
         fs::remove_file(&path).unwrap();
         assert_eq!(key(&path), before);

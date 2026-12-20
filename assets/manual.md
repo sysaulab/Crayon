@@ -31,8 +31,8 @@ Crayon has simple drawing commands. Most take coordinates in pixels. The canvas 
 | `line x1 y1 x2 y2` | A straight line |
 | `circle cx cy r` | A circle outline |
 | `fullcircle cx cy r` | A filled circle |
-| `ellipse cx cy rx ry` | An ellipse outline (needs version 2) |
-| `fullellipse cx cy rx ry` | A filled ellipse (needs version 2) |
+| `ellipse cx cy rx ry` | An ellipse outline (needs a project with API version 2) |
+| `fullellipse cx cy rx ry` | A filled ellipse (needs a project with API version 2) |
 | `rectangle x y w h` | A rectangle outline |
 | `fullrectangle x y w h` | A filled rectangle |
 | `polygon x1 y1 x2 y2 ...` | A closed outline |
@@ -249,6 +249,8 @@ Color emoji work too, and keep their own colors: `drawtext "Hi 😀🇨🇦1️�
 
 Chinese, Japanese and Korean work as well: `drawtext "你好 こんにちは 안녕하세요"`. Han characters use the Chinese font, kana uses Japanese, and Hangul uses Korean.
 
+Projects can also show pictures. `drawimage "assets/picture.png" 100 100 320 240` stamps a local image into the drawing, in order with the crayon strokes. The image sits on the paper like the drawing, and a missing or broken file shows a black box with a red X instead of stopping the program. Pictures work in projects with API version 2; loose scripts stay on version 1.
+
 ## 10. When something goes wrong
 
 Crayon tells you the file and line when a program has a mistake, and flips back to the editor with the line highlighted.
@@ -268,5 +270,8 @@ The `help` command shows the command list. Inside the editor, `help("circle")` s
 ## 11. Where to go next
 
 Try changing the colors, the house size, or the speed of the sun. Add more people, stars, or clouds. When you are comfortable, you can also write `.lua` scripts, which have the full Lua language available.
+
+Most scripts are **loose scripts**: one `.crayon` or `.lua` file that runs by itself. Loose scripts always use API version 1 and English command and keyword names. A **project** is a `.crapp` file that bundles scripts, pictures, and a manifest. The manifest's `api_version` field chooses the project's API version, 1 or 2, and can give commands and keywords translated names through `[localization.language]`. The editor's **Details** tab shows the API version and locale; new projects created while the app is in another language include the matching translated vocabulary.
+
 
 **Have fun drawing!**

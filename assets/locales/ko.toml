@@ -69,6 +69,10 @@ help = "도움말"
 print = "표시"
 language = "언어"
 cursor = "커서"
+drawimage = "그림그리기"
+
+time = "시간"
+wait = "기다리기"
 
 [values.keys]
 "스페이스" = "space"
@@ -130,9 +134,8 @@ new_crayon = "새 Crayon"
 new_lua = "새 Lua"
 new_crapp = "새 프로젝트…"
 open = "열기…"
-import_cram = "Cram 가져오기…"
+convert_to_lua = "Lua로 변환"
 import_files = "파일 가져오기…"
-export_cram = "Cram으로 내보내기…"
 save = "저장"
 save_as = "다른 이름으로 저장…"
 share = "공유…"
@@ -257,10 +260,6 @@ delete_title = "스크립트 삭제"
 delete_text = "“{name}”과(와) 관련 파일을 삭제할까요? 이 작업은 되돌릴 수 없습니다."
 delete_unsaved_text = "“{name}”과(와) 관련 파일을 삭제할까요? 저장하지 않은 변경 사항은 사라집니다. 이 작업은 되돌릴 수 없습니다."
 share_save_text = "공유하기 전에 {name}의 변경 사항을 저장할까요?"
-export_cram_title = "Cram으로 내보내기"
-import_cram_title = "Cram 프로젝트 가져오기"
-filter_cram = "Cram 프로젝트"
-export_save_text = "내보내기 전에 {name}의 변경 사항을 저장할까요?"
 filter_crapp = "Crayon 애플리케이션"
 
 [app.file]
@@ -285,33 +284,6 @@ assets_warning = "관련 파일 일부를 삭제할 수 없습니다: {detail}"
 [app.share]
 not_user = "Crayon 폴더의 쓰기 가능한 스크립트만 공유할 수 있습니다."
 failed = "스크립트를 공유할 수 없습니다: {detail}"
-
-[app.cram]
-io = "Cram 파일을 읽거나 쓸 수 없습니다: {detail}"
-not_zip = "올바른 Cram 프로젝트가 아닙니다: {detail}"
-invalid_name = "Cram 프로젝트에 안전하지 않은 파일 이름이 있습니다: “{name}”."
-duplicate = "Cram 프로젝트에 “{name}”이라는 파일이 두 개 있습니다."
-too_many = "Cram 프로젝트에 파일이 너무 많습니다."
-too_large = "Cram 프로젝트가 너무 큽니다."
-unsupported_compression = "“{name}”이(가) 지원하지 않는 압축 방식을 사용합니다."
-symlink = "Cram 프로젝트에 허용되지 않는 링크가 있습니다: “{name}”."
-comment_too_large = "Cram 설명이 너무 깁니다."
-no_entry = "Cram 프로젝트에 스크립트가 없습니다."
-ambiguous_entry = "Cram 프로젝트에 가능한 기본 스크립트가 여러 개 있습니다."
-asset_outside = "“{name}”이(가) 기본 스크립트 이름 “{stem}”으로 시작하지 않습니다."
-export_not_user = "Crayon 폴더의 쓰기 가능한 스크립트만 내보낼 수 있습니다."
-export_failed = "Cram 프로젝트를 내보낼 수 없습니다: {detail}"
-import_failed = "Cram 프로젝트를 가져올 수 없습니다: {detail}"
-destination_source = "Cram 파일은 그것이 내보낸 스크립트를 대체할 수 없습니다."
-collision_title = "이미 있는 파일"
-collision_text = "이 파일들은 Crayon 폴더에 이미 있습니다:\n\n{names}\n\n예: 바꿉니다.\n아니요: 둘 다 유지합니다(가져온 프로젝트의 이름이 바뀝니다).\n취소: 아무것도 하지 않습니다."
-collision_open = "이 파일 중 일부는 다른 창에서 열려 있어 바꿀 수 없습니다:\n\n{names}\n\n둘 다 유지(가져온 프로젝트 이름 바꾸기)하거나 취소하세요."
-rewrite_title = "참조를 업데이트할까요?"
-rewrite_text = "충돌을 피하기 위해 가져온 프로젝트의 이름이 바뀌었습니다. 스크립트에서 참조하는 파일 이름을 업데이트할까요?"
-imported = "{name}을(를) 가져왔습니다."
-imported_renamed = "{name}을(를) {new_name}(으)로 가져왔습니다."
-exported = "{name}을(를) 내보냈습니다(파일 {count}개)."
-more = "… 외 {count}개"
 
 [app.warnings]
 read_failed = "스크립트 “{path}”을(를) 읽을 수 없습니다: {detail}"
@@ -385,7 +357,6 @@ delete_message = "“{path}”을(를) 삭제할까요?"
 clear_reference = "참조 지우고 삭제"
 status_unreferenced = "참조되지 않은 파일 {count}개"
 locale = "로캘"
-import_description = "{name}.cram에서 가져옴."
 details_hint = "Tab 이동 · Enter 편집 · Esc 프로젝트 실행"
 read_only_hint = "이 포함된 프로젝트는 읽기 전용입니다. 편집을 눌러 사본을 만드세요."
 read_failed = "“{path}”을(를) 읽을 수 없습니다: {detail}"
@@ -406,15 +377,6 @@ clear_reference_message = "“{path}”은(는) 애플리케이션에서 사용 
 "locale.duplicate" = "언어 “{origin}”이(가) 단어 “{word}”을(를) 반복합니다"
 "locale.collision" = "언어 “{origin}”이(가) 단어 “{word}”을(를) 다시 사용합니다"
 "locale.value_collision" = "언어 “{origin}”이(가) 예약어 “{word}”을(를) 인수 값으로 사용합니다"
-"transpile.malformed_version" = "버전 지시문이 잘못되었습니다(형식: -- version 1)"
-"transpile.unknown_version" = "지원하지 않는 API 버전 “{version}”; 지원: {supported}"
-"transpile.malformed_translate" = "번역 지시문이 잘못되었습니다(형식: -- translate fullcircle 채운원)"
-"transpile.unknown_translate" = "번역 지시문에 알 수 없는 단어 “{word}”이(가) 있습니다. “{suggestion}”을(를) 뜻했나요?"
-"transpile.unknown_translate_word" = "번역 지시문에 알 수 없는 단어 “{word}”이(가) 있습니다"
-"transpile.bad_translate_word" = "번역 지시문의 사용자 단어 “{word}”이(가) 잘못되었습니다"
-"transpile.translate_duplicate" = "“{canonical}”의 번역이 이미 정의되어 있습니다"
-"transpile.translate_collision" = "“{word}”은(는) 이 스크립트의 “{other}”에서 이미 사용 중입니다"
-"transpile.locale_removed" = "-- locale은(는) 제거되었습니다. -- version 1과 -- translate 줄을 사용하세요"
 "transpile.unknown_version_command" = "“{word}”은(는) API 버전 {version}에서 사용할 수 없습니다"
 "transpile.english_keyword" = "여기서는 영어 키워드 “{word}”을(를) 사용할 수 없습니다. “{suggestion}”을(를) 사용하세요"
 "transpile.english_command" = "여기서는 영어 명령 “{word}”을(를) 사용할 수 없습니다. “{suggestion}”을(를) 사용하세요"
@@ -435,6 +397,16 @@ clear_reference_message = "“{path}”은(는) 애플리케이션에서 사용 
 "api.option.number" = "옵션 “{key}”은(는) 숫자여야 합니다({got} 받음)"
 "api.option.bool" = "옵션 “{key}”은(는) 불리언이어야 합니다({got} 받음)"
 "api.option.string" = "옵션 “{key}”은(는) 문자열이어야 합니다({got} 받음)"
+"api.wait.seconds" = "초는 0에서 {limit} 사이의 유한한 수여야 합니다 (받음: {n})"
+"api.wait.context" = "wait()는 실행 중인 스크립트 안에서만 사용할 수 있으며 메뉴나 타이머 콜백에서는 사용할 수 없습니다"
+"api.timer.delay" = "지연은 0에서 {limit}초 사이의 유한한 수여야 합니다 (받음: {n})"
+"api.timer.interval" = "간격은 0보다 크고 최대 {limit}초인 유한한 수여야 합니다 (받음: {n})"
+"api.timer.callback" = "콜백은 함수여야 합니다 (받음: {got})"
+"api.timer.options" = "옵션은 테이블이어야 합니다 (받음: {got})"
+"api.timer.count" = "옵션 'count'는 1 이상의 정수여야 합니다 (받음: {n})"
+"api.timer.unknown_option" = "옵션 '{key}'은(는) 지원되지 않습니다 (immediate 또는 count를 사용하세요)"
+"api.timer.id" = "id는 timers.after 또는 timers.every가 반환한 정수여야 합니다 (받음: {got})"
+"api.timer.limit" = "타이머가 너무 많습니다 (한도 {limit})"
 "api.arg.number_missing" = "인수 {pos}({name})이(가) 누락되었습니다(숫자 필요)"
 "api.arg.number" = "인수 {pos}({name})은(는) 숫자여야 합니다({got} 받음)"
 "api.arg.whole_missing" = "인수 {pos}({name})이(가) 누락되었습니다(정수 필요)"
@@ -539,7 +511,7 @@ Crayon 도움말 — .crayon 평면 API
 소리
   음악틀기("노래.mid")   소리내기("pop.wav")
   음내기(C4[, 초[, 음량[, attack, release]]])
-                          attack/release는 초 단위 엔벨로프 시간(-- version 2)
+                          attack/release는 초 단위 엔벨로프 시간(API version 2)
 
 입력
   키(이름)   키누름(이름)   키뗌(이름)
@@ -552,7 +524,7 @@ Crayon 도움말 — .crayon 평면 API
   표시(값)       한 줄 출력
   그림저장("출력.png")
   설정()   설정(키)   설정(키, 값)
-  언어()                UI 언어 코드("ko")  -- version 2
+  언어()                UI 언어 코드("ko")  API version 2
 
 도움말
   도움말                   이 목록

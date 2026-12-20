@@ -4,6 +4,7 @@ mod audio;
 mod brush;
 mod bundled;
 mod canvas;
+mod clock;
 #[cfg(target_os = "macos")]
 mod color_palette;
 #[cfg(not(target_os = "macos"))]
@@ -12,7 +13,6 @@ mod color_palette_view;
 mod color_picker;
 mod colors;
 mod config;
-mod cram;
 mod crapp;
 mod crayon_lang;
 mod cursor;
@@ -24,6 +24,7 @@ mod folder_access;
 mod hash;
 mod help;
 mod i18n;
+mod image_cache;
 mod input;
 mod insert;
 mod lang_spec;
@@ -53,6 +54,7 @@ mod shader;
 mod share;
 mod storage;
 mod text;
+mod timers;
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 mod tray;
 #[cfg(not(target_os = "macos"))]
@@ -102,8 +104,8 @@ struct Cli {
     /// saved preference (default subtle).
     #[arg(long, value_enum)]
     paper: Option<PaperStyle>,
-    /// UI language for this launch (for example fr). Scripts use their own
-    /// `-- version` and `-- translate` header comments.
+    /// UI language for this launch (for example fr). Script API versions and
+    /// vocabulary come from the `.crapp` manifest; loose scripts are v1 English.
     #[arg(long, value_name = "CODE")]
     locale: Option<String>,
 
@@ -341,10 +343,6 @@ struct App {
     share_picker: Option<share::SharePicker>,
     #[cfg(target_os = "macos")]
     pending_share: Option<std::path::PathBuf>,
-    /// The `.cram` archive behind the current share sheet, removed when the
-    /// next share replaces it.
-    #[cfg(target_os = "macos")]
-    share_archive: Option<std::path::PathBuf>,
     pending_stdin: Vec<String>,
     quitting: bool,
 }
@@ -418,6 +416,7 @@ impl App {
             window.clone(),
             gpu,
             key,
+            self.proxy.clone(),
             spec.file.clone(),
             spec.project.clone(),
             spec.new_language,
@@ -703,9 +702,14 @@ impl App {
             AppAction::NewLua => self.new_script(event_loop, Language::Lua),
             AppAction::NewCrapp => self.new_project(event_loop),
             AppAction::Open => self.open_dialog(event_loop),
-            AppAction::ImportCram => self.import_dialog(event_loop),
             AppAction::ImportFiles => {}
-            AppAction::ExportCram => {}
+            AppAction::ConvertToLua => {
+                if let Some(id) = owner.or(self.focused) {
+                    if let Some(state) = self.windows.get_mut(&id) {
+                        state.convert_to_lua();
+                    }
+                }
+            }
             AppAction::Replace => {
                 if let Some(id) = owner.or(self.focused) {
                     if let Some(state) = self.windows.get_mut(&id) {
@@ -900,9 +904,6 @@ impl App {
             TrayAction::ShowHide => self.toggle_window_visibility(event_loop),
             TrayAction::NewProject => self.new_project(event_loop),
             TrayAction::Open => self.handle_app_action(event_loop, None, AppAction::Open),
-            TrayAction::ImportCram => {
-                self.handle_app_action(event_loop, None, AppAction::ImportCram)
-            }
             TrayAction::Rename => {
                 if let Some(id) = self
                     .focused
@@ -1400,6 +1401,10 @@ impl App {
             state.input.poll_gamepads(&mut self.gamepads);
         }
         state.apply_pending_reset();
+        state.poll_image_results();
+        let now = Instant::now();
+        state.clock.advance(now);
+        state.poll_timers();
         state.tick_lua();
         state.sync_cursor();
         if !state.back_visible {
@@ -1415,10 +1420,12 @@ impl App {
         if redraw || dirty {
             state.window.request_redraw();
         }
+        let after = Instant::now();
         [
             state.pacing.wait_until(),
             state.editor_deadline(),
             state.animation_deadline(),
+            state.script_wake(after),
         ]
         .into_iter()
         .flatten()
@@ -1815,10 +1822,6 @@ impl App {
             self.open_project_path(event_loop, path_ref, ProjectOpenMode::Run);
             return;
         }
-        if crate::cram::is_cram_path(path_ref) {
-            self.import_cram(event_loop, path_ref);
-            return;
-        }
         self.close_welcome();
         if let Some(id) = self.window_with_path(std::path::Path::new(path)) {
             self.focus_window(id);
@@ -1851,129 +1854,6 @@ impl App {
                 reusable: false,
             },
         );
-    }
-
-    fn import_dialog(&mut self, event_loop: &ActiveEventLoop) {
-        let mut dialog = rfd::FileDialog::new()
-            .set_title(self.ui_locale.app_text("dialogs.import_cram_title"))
-            .add_filter(self.ui_locale.app_text("dialogs.filter_cram"), &["cram"]);
-        if let Ok(dir) = crate::storage::ensure_scripts_dir() {
-            dialog = dialog.set_directory(dir);
-        }
-        if let Some(path) = dialog.pick_file() {
-            self.import_cram(event_loop, &path);
-        }
-    }
-
-    fn cram_names(&self, names: &[String]) -> String {
-        const MAX_SHOWN: usize = 12;
-        let mut list = names
-            .iter()
-            .take(MAX_SHOWN)
-            .cloned()
-            .collect::<Vec<_>>()
-            .join("\n");
-        if names.len() > MAX_SHOWN {
-            let count = (names.len() - MAX_SHOWN).to_string();
-            list.push('\n');
-            list.push_str(&crate::i18n::fill(
-                &self.ui_locale.app_text("cram.more"),
-                &[("count", &count)],
-            ));
-        }
-        list
-    }
-
-    /// Validate, optionally ask about collisions, extract, and open a `.cram`.
-    /// Convert a legacy `.cram` archive into a `.crapp` in `Documents/Crayon`,
-    /// then open and run it.
-    fn import_cram(&mut self, event_loop: &ActiveEventLoop, input: &std::path::Path) -> bool {
-        let project = match crate::cram::import_to_project(input, &self.ui_locale) {
-            Ok(project) => project,
-            Err(error) => {
-                self.show_alert(error.message(&self.ui_locale));
-                return false;
-            }
-        };
-        let stem = input
-            .file_stem()
-            .and_then(|value| value.to_str())
-            .map(str::to_string)
-            .unwrap_or_else(|| "imported".to_string());
-        let dir = match crate::storage::ensure_scripts_dir() {
-            Ok(dir) => dir,
-            Err(detail) => {
-                self.show_alert(crate::i18n::fill(
-                    &self.ui_locale.app_text("cram.import_failed"),
-                    &[("detail", &detail)],
-                ));
-                return false;
-            }
-        };
-        let target = dir.join(format!("{stem}.crapp"));
-        let mut mode = crate::storage::AppInstallMode::Replace;
-        if target.exists() {
-            let open = self.window_with_path(&target).is_some();
-            let answer = if open {
-                let answer = rfd::MessageDialog::new()
-                    .set_title(self.ui_locale.app_text("cram.collision_title"))
-                    .set_description(crate::i18n::fill(
-                        &self.ui_locale.app_text("cram.collision_open"),
-                        &[("names", &format!("{stem}.crapp"))],
-                    ))
-                    .set_buttons(rfd::MessageButtons::OkCancel)
-                    .show();
-                if !matches!(answer, rfd::MessageDialogResult::Ok) {
-                    return false;
-                }
-                rfd::MessageDialogResult::No
-            } else {
-                rfd::MessageDialog::new()
-                    .set_title(self.ui_locale.app_text("cram.collision_title"))
-                    .set_description(crate::i18n::fill(
-                        &self.ui_locale.app_text("cram.collision_text"),
-                        &[("names", &format!("{stem}.crapp"))],
-                    ))
-                    .set_buttons(rfd::MessageButtons::YesNoCancel)
-                    .show()
-            };
-            match answer {
-                rfd::MessageDialogResult::Yes => mode = crate::storage::AppInstallMode::Replace,
-                rfd::MessageDialogResult::No => mode = crate::storage::AppInstallMode::KeepBoth,
-                _ => return false,
-            }
-        }
-        let bytes = match project.to_bytes() {
-            Ok(bytes) => bytes,
-            Err(error) => {
-                self.show_alert(error.message(&self.ui_locale));
-                return false;
-            }
-        };
-        let path = match crate::storage::install_application(&bytes, &stem, &dir, mode) {
-            Ok(path) => path,
-            Err(error) => {
-                self.show_alert(error);
-                return false;
-            }
-        };
-        let name = path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_else(|| stem.clone());
-        let message = crate::i18n::fill(
-            &self.ui_locale.app_text("cram.imported"),
-            &[("name", &name)],
-        );
-        if !self.open_project_path(event_loop, &path, ProjectOpenMode::Run) {
-            return false;
-        }
-        if let Some(id) = self.focused {
-            if let Some(state) = self.windows.get(&id) {
-                state.output.line(message);
-            }
-        }
-        true
     }
 
     fn route_stdin(&mut self, line: String) {
@@ -2011,11 +1891,7 @@ impl App {
 
     #[cfg(target_os = "macos")]
     fn share_user_script(&mut self, path: &std::path::Path) {
-        // Close any open sheet before its archive is replaced or removed.
         self.share_picker = None;
-        if let Some(previous) = self.share_archive.take() {
-            let _ = std::fs::remove_file(previous);
-        }
         if crate::crapp::is_crapp_path(path) {
             if let Some(id) = self.window_with_path(path) {
                 if let Some(state) = self.windows.get_mut(&id) {
@@ -2315,16 +2191,6 @@ impl ApplicationHandler<UserEvent> for App {
                 }
                 return;
             }
-            if crate::cram::is_cram_path(path_ref) {
-                self.startup_file = Some((path.clone(), Instant::now()));
-                if !self.import_cram(event_loop, path_ref) {
-                    self.show_welcome(event_loop);
-                }
-                if self.windows.is_empty() && !self.welcome_visible() {
-                    event_loop.exit();
-                }
-                return;
-            }
         }
         if file.is_none() && interactive {
             // A fresh interactive launch lands on the welcome screen instead of
@@ -2600,6 +2466,13 @@ impl ApplicationHandler<UserEvent> for App {
             UserEvent::Welcome(action) => self.handle_welcome(event_loop, action),
             UserEvent::WelcomeRefresh => self.refresh_welcome(),
             UserEvent::WelcomeClosed => {}
+            UserEvent::ImageReady { window_key } => {
+                if let Some(id) = self.window_by_key(window_key) {
+                    if let Some(state) = self.windows.get_mut(&id) {
+                        state.poll_image_results();
+                    }
+                }
+            }
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             UserEvent::ColorPicked { window_key, rgb } => {
                 if let Some(id) = self.window_by_key(window_key) {
@@ -2687,6 +2560,16 @@ impl ApplicationHandler<UserEvent> for App {
             }
         }
         self.app_was_active = active;
+
+        // The active-time clock follows the tick policy exactly: a window only
+        // accumulates script time while it is about to be ticked.
+        let background = self.preferences.background_windows;
+        let focused = self.focused;
+        for (id, state) in self.windows.iter() {
+            state
+                .clock
+                .set_running(active && (background || focused == Some(*id)));
+        }
 
         let targets: Vec<WindowId> = if self.preferences.background_windows {
             if active {
@@ -2997,8 +2880,6 @@ fn main() {
         share_picker: None,
         #[cfg(target_os = "macos")]
         pending_share: None,
-        #[cfg(target_os = "macos")]
-        share_archive: None,
         pending_stdin: Vec::new(),
         quitting: false,
     };

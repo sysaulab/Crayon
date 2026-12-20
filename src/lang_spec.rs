@@ -60,6 +60,9 @@ pub const FLAT_COMMANDS: &[&str] = &[
     "print",
     "language",
     "cursor",
+    "drawimage",
+    "time",
+    "wait",
 ];
 
 /// Commands that can have a localized name in the current API version (2).
@@ -107,6 +110,9 @@ pub const PRIMARY_COMMANDS: &[&str] = &[
     "print",
     "language",
     "cursor",
+    "drawimage",
+    "time",
+    "wait",
 ];
 
 /// Version 1's frozen flat commands: the current list without the version-2
@@ -224,6 +230,9 @@ pub const HIDDEN_GLOBALS: &[(&str, &str)] = &[
     ("oval", "_ellipse"),
     ("fullellipse", "_fullellipse"),
     ("fulloval", "_fullellipse"),
+    ("drawimage", "_drawimage"),
+    ("time", "_time"),
+    ("wait", "_wait"),
 ];
 
 /// The hidden global backing a public command name, when it has one.
@@ -249,7 +258,9 @@ pub const CRAYON_ENV_BASE_FUNCTIONS: &[&str] = &[
 ];
 
 /// Help topics that only document Lua table APIs and are hidden from `.crayon`.
-pub const LUA_ONLY_HELP_TOPICS: &[&str] = &["menu", "music", "sound", "window", "reset", "text"];
+pub const LUA_ONLY_HELP_TOPICS: &[&str] = &[
+    "menu", "music", "sound", "window", "reset", "text", "image", "timers",
+];
 
 /// Key names accepted by `key`, `keydown`, and `keyup` (character keys a-z and
 /// 0-9 are handled separately).
@@ -301,7 +312,7 @@ pub fn is_flat_command(word: &str) -> bool {
     FLAT_COMMANDS.contains(&word)
 }
 
-/// The default API version for scripts that do not declare `-- version`.
+/// The default API version for loose scripts.
 pub const DEFAULT_API_VERSION: u32 = 1;
 
 /// A frozen API surface. Version 1 is today's vocabulary; future breaking
@@ -462,8 +473,19 @@ mod tests {
             "fullellipse",
             "oval",
             "fulloval",
+            "drawimage",
+            "time",
+            "wait",
         ];
-        let v2_only_primary = ["language", "cursor", "ellipse", "fullellipse"];
+        let v2_only_primary = [
+            "language",
+            "cursor",
+            "ellipse",
+            "fullellipse",
+            "drawimage",
+            "time",
+            "wait",
+        ];
 
         for word in v2_only_flat {
             assert!(!is_version_command(1, word), "{word}");
@@ -522,6 +544,9 @@ mod tests {
         assert_eq!(hidden_global("oval"), Some("_ellipse"));
         assert_eq!(hidden_global("fullellipse"), Some("_fullellipse"));
         assert_eq!(hidden_global("fulloval"), Some("_fullellipse"));
+        assert_eq!(hidden_global("drawimage"), Some("_drawimage"));
+        assert_eq!(hidden_global("time"), Some("_time"));
+        assert_eq!(hidden_global("wait"), Some("_wait"));
         assert_eq!(hidden_global("pen"), None);
     }
 }

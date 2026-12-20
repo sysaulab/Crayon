@@ -69,6 +69,10 @@ help = "hjälp"
 print = "skrivut"
 language = "språk"
 cursor = "pekare"
+drawimage = "ritabild"
+
+time = "tid"
+wait = "vänta"
 
 [values.keys]
 mellanslag = "space"
@@ -129,6 +133,7 @@ file = "Arkiv"
 new_crayon = "Ny Crayon"
 new_lua = "Ny Lua"
 open = "Öppna…"
+convert_to_lua = "Konvertera till Lua"
 save = "Spara"
 save_as = "Spara som…"
 share = "Dela…"
@@ -160,8 +165,6 @@ graphics = "Grafik"
 sound = "Ljud"
 animation = "Animering"
 others = "Övrigt"
-import_cram = "Importera Cram…"
-export_cram = "Exportera som Cram…"
 replace = "Ersätt…"
 new_crapp = "Nytt projekt…"
 import_files = "Import Files…"
@@ -248,10 +251,6 @@ delete_title = "Radera skript"
 delete_text = "Ta bort ”{name}” och dess tillhörande filer? Detta kan inte ångras."
 delete_unsaved_text = "Ta bort ”{name}” och dess tillhörande filer? Osparade ändringar går förlorade. Detta kan inte ångras."
 share_save_text = "Spara ändringarna i {name} innan du delar?"
-export_cram_title = "Exportera som Cram"
-import_cram_title = "Importera ett Cram-projekt"
-filter_cram = "Cram-projekt"
-export_save_text = "Spara ändringarna i {name} före export?"
 filter_crapp = "Crayon Application"
 
 [app.file]
@@ -278,32 +277,6 @@ not_user = "Endast skrivbara skript i Crayon-mappen kan delas."
 failed = "Det gick inte att dela skriptet: {detail}"
 
 
-[app.cram]
-io = "Det gick inte att läsa eller skriva Cram-filen: {detail}"
-not_zip = "Den filen är inte ett giltigt Cram-projekt: {detail}"
-invalid_name = "Cram-projektet innehåller ett osäkert filnamn: ”{name}”."
-duplicate = "Cram-projektet innehåller två filer med namnet ”{name}”."
-too_many = "Cram-projektet innehåller för många filer."
-too_large = "Cram-projektet är för stort."
-unsupported_compression = "”{name}” använder en komprimeringsmetod som inte stöds."
-symlink = "Cram-projektet innehåller en länk, vilket inte är tillåtet: ”{name}”."
-comment_too_large = "Cram-beskrivningen är för lång."
-no_entry = "Cram-projektet innehåller inget skript."
-ambiguous_entry = "Cram-projektet har mer än ett möjligt huvudskript."
-asset_outside = "”{name}” börjar inte med huvudskriptets namn ”{stem}.”."
-export_not_user = "Endast skrivbara skript i Crayon-mappen kan exporteras."
-export_failed = "Det gick inte att exportera Cram-projektet: {detail}"
-import_failed = "Det gick inte att importera Cram-projektet: {detail}"
-destination_source = "Cram-filen kan inte ersätta skriptet som den exporterar."
-collision_title = "Filerna finns redan"
-collision_text = "Dessa filer finns redan i Crayon-mappen:\\n\\n{names}\\n\\nJa: ersätt dem.\\nNej: behåll båda (det importerade projektet byter namn).\\nAvbryt: gör ingenting."
-collision_open = "Några av dessa filer är öppna i ett annat fönster och kan inte ersättas:\\n\\n{names}\\n\\nBehåll båda (byt namn på det importerade projektet) eller avbryt."
-rewrite_title = "Uppdatera referenserna?"
-rewrite_text = "Det importerade projektet bytte namn för att undvika konflikten. Uppdatera filnamnen som skripten refererar till?"
-imported = "{name} importerades."
-imported_renamed = "{name} importerades som {new_name}."
-exported = "{name} exporterades ({count} filer)."
-more = "… och {count} till"
 [app.warnings]
 read_failed = "Kunde inte läsa skriptet ”{path}”: {detail}"
 busy = "(teckning pågår – vänta eller stäng fönstret)"
@@ -345,6 +318,16 @@ audio_unavailable = "ljudenheten ”{requested}” är otillgänglig; ”{actual
 "api.option.number" = "alternativet ”{key}” måste vara ett tal (fick: {got})"
 "api.option.bool" = "alternativet ”{key}” måste vara ett booleskt värde (fick: {got})"
 "api.option.string" = "alternativet ”{key}” måste vara en sträng (fick: {got})"
+"api.wait.seconds" = "sekunder måste vara ett ändligt tal mellan 0 och {limit} (fick: {n})"
+"api.wait.context" = "wait() kan bara användas i ett körande skript, inte i en meny- eller timer-callback"
+"api.timer.delay" = "fördröjningen måste vara ett ändligt tal mellan 0 och {limit} sekunder (fick: {n})"
+"api.timer.interval" = "intervallet måste vara ett ändligt tal större än 0 och högst {limit} sekunder (fick: {n})"
+"api.timer.callback" = "callbacken måste vara en funktion (fick: {got})"
+"api.timer.options" = "alternativen måste vara en tabell (fick: {got})"
+"api.timer.count" = "alternativet 'count' måste vara ett heltal på 1 eller mer (fick: {n})"
+"api.timer.unknown_option" = "alternativet '{key}' stöds inte (använd immediate eller count)"
+"api.timer.id" = "id:t måste vara ett heltal som timers.after eller timers.every returnerar (fick: {got})"
+"api.timer.limit" = "för många timers (gräns: {limit})"
 "api.arg.number_missing" = "argument {pos} ({name}) saknas (förväntat: ett tal)"
 "api.arg.number" = "argument {pos} ({name}) måste vara ett tal (fick: {got})"
 "api.arg.whole_missing" = "argument {pos} ({name}) saknas (förväntat: ett heltal)"
@@ -449,7 +432,7 @@ ANIMERING
 LJUD
   spelamusik("sång.mid")   spelaljud("pop.wav")
   spelanot(C4[, sekunder[, volym[, attack, release]]])
-                          attack/release är in-/uttoningstider i sekunder (-- version 2)
+                          attack/release är in-/uttoningstider i sekunder (API version 2)
 
 INDATA
   tangent(namn)   tangentned(namn)   tangentupp(namn)
@@ -462,7 +445,7 @@ UTDATA OCH INSTÄLLNINGAR
   skrivut(värde)        skriver en rad till utdata
   sparapng("utdata.png")
   inställning()   inställning(nyckel)   inställning(nyckel, värde)
-  språk()                 gränssnittets språkkod ("sv")  -- version 2
+  språk()                 gränssnittets språkkod ("sv")  API version 2
 
 HJÄLP
   hjälp                  den här listan
@@ -594,4 +577,3 @@ clear_reference_message = "”{path}” används av programmet. Rensa referensen
 read_only_hint = "Det här medföljande projektet är skrivskyddat. Använd Redigera för att skapa en kopia."
 details_hint = "Tab flyttar · Enter redigerar · Esc kör projektet"
 read_failed = "Kunde inte läsa ”{path}”: {detail}"
-import_description = "Importerat från {name}.cram."

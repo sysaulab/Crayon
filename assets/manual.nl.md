@@ -15,13 +15,10 @@ Een programma is als een recept. Elke regel zegt Crayon één ding te doen. De v
 Probeer dit in de editor en druk dan op ESC:
 
 ```crayon
--- version 1
--- translate clear wissen
--- translate fullcircle cirkelgevuld
 
-wissen skyblue
+clear skyblue
 pen yellow
-cirkelgevuld 800 300 100
+fullcircle 800 300 100
 ```
 
 `wissen` vult de pagina. `pen` kiest een kleur. `cirkelgevuld` tekent een gevulde cirkel.
@@ -35,8 +32,8 @@ Crayon heeft eenvoudige tekenopdrachten. De meeste gebruiken coördinaten in pix
 | `lijn x1 y1 x2 y2` | Een rechte lijn |
 | `cirkel cx cy r` | De omtrek van een cirkel |
 | `cirkelgevuld cx cy r` | Een gevulde cirkel |
-| `ellips cx cy rx ry` | De omtrek van een ellips (versie 2) |
-| `ellipsgevuld cx cy rx ry` | Een gevulde ellips (versie 2) |
+| `ellips cx cy rx ry` | De omtrek van een ellips (vereist een project met API-versie 2) |
+| `ellipsgevuld cx cy rx ry` | Een gevulde ellips (vereist een project met API-versie 2) |
 | `rechthoek x y w h` | De omtrek van een rechthoek |
 | `rechthoekgevuld x y w h` | Een gevulde rechthoek |
 | `veelhoek x1 y1 x2 y2 ...` | Een gesloten omtrek |
@@ -47,19 +44,16 @@ Crayon heeft eenvoudige tekenopdrachten. De meeste gebruiken coördinaten in pix
 Hier is een eenvoudig huis:
 
 ```crayon
--- version 1
--- translate fullpolygon veelhoekgevuld
--- translate fullrectangle rechthoekgevuld
 
 pen brown
-rechthoekgevuld 550 600 400 300
+fullrectangle 550 600 400 300
 pen red
-veelhoekgevuld 520 600 750 420 980 600
+fullpolygon 520 600 750 420 980 600
 pen black
-rechthoekgevuld 700 760 100 140
+fullrectangle 700 760 100 140
 pen lightyellow
-rechthoekgevuld 590 670 80 80
-rechthoekgevuld 830 670 80 80
+fullrectangle 590 670 80 80
+fullrectangle 830 670 80 80
 ```
 
 ## 3. Kleuren
@@ -67,14 +61,11 @@ rechthoekgevuld 830 670 80 80
 Gebruik X11-kleurnamen zoals `red`, `skyblue`, `lightyellow` of `light goldenrod yellow`. Namen met meerdere woorden moeten tussen aanhalingstekens. Je kunt ook hexkleuren gebruiken: `#f00` is rood en `#FF0000` is hetzelfde rood.
 
 ```crayon
--- version 1
--- translate fullcircle cirkelgevuld
--- translate line lijn
 
 pen "light goldenrod yellow"
-lijn 100 100 500 500
+line 100 100 500 500
 pen #2a9d8f
-cirkelgevuld 800 600 120
+fullcircle 800 600 120
 ```
 
 ## 4. Variabelen en rekenen
@@ -82,28 +73,22 @@ cirkelgevuld 800 600 120
 Een **variabele** bewaart een waarde zodat je die later kunt gebruiken. Dat maakt tekeningen makkelijker aan te passen.
 
 ```crayon
--- version 1
--- translate fullcircle cirkelgevuld
 
 cx = 800
 cy = 600
 r = 120
 pen orange
-cirkelgevuld cx cy r
+fullcircle cx cy r
 ```
 
 Je kunt rekenen met `+`, `-`, `*` en `/`:
 
 ```crayon
--- version 1
--- translate left links
--- translate line lijn
--- translate right rechts
 
-links = 300
-rechts = links + 500
+left = 300
+right = left + 500
 pen blue
-lijn links 900 rechts 900
+line left 900 right 900
 ```
 
 ## 5. Keuzes maken
@@ -111,21 +96,15 @@ lijn links 900 rechts 900
 `als` voert sommige regels alleen uit als iets waar is. `anders` voert andere regels uit. `einde` sluit de `als`.
 
 ```crayon
--- version 1
--- translate drawtext teksttekenen
--- translate else anders
--- translate end einde
--- translate if als
--- translate then dan
 
 score = 7
-als score > 5 dan
+if score > 5 then
   pen green
-  teksttekenen "Goed gedaan!"
-anders
+  drawtext "Goed gedaan!"
+else
   pen red
-  teksttekenen "Probeer opnieuw"
-einde
+  drawtext "Probeer opnieuw"
+end
 ```
 
 ## 6. Dingen herhalen
@@ -133,23 +112,16 @@ einde
 Een `lus` herhaalt de regels erin tot iets hem stopt. `stop` verlaat de lus. `einde` sluit de lus.
 
 ```crayon
--- version 1
--- translate break stop
--- translate end einde
--- translate fullcircle cirkelgevuld
--- translate if als
--- translate loop lus
--- translate then dan
 
 pen blue
 x = 100
-lus
-  cirkelgevuld x 300 20
+loop
+  fullcircle x 300 20
   x = x + 60
-  als x > 1000 dan
-    stop
-  einde
-einde
+  if x > 1000 then
+    break
+  end
+end
 ```
 
 ## 7. Animatie met draaien
@@ -157,31 +129,20 @@ einde
 Crayon kan beelden tonen als een flipboek. `animatie` start het flipboek. Elke keer dat je `draaien` aanroept, toont Crayon de huidige tekening en wacht op het volgende beeld. `animatieuit` stopt.
 
 ```crayon
--- version 1
--- translate break stop
--- translate clear wissen
--- translate end einde
--- translate flip draaien
--- translate flipoff animatieuit
--- translate flipon animatie
--- translate fullcircle cirkelgevuld
--- translate if als
--- translate loop lus
--- translate then dan
 
-animatie 30
+flipon 30
 beeld = 0
-lus
-  wissen skyblue
+loop
+  clear skyblue
   pen yellow
-  cirkelgevuld 200 + beeld * 8 300 80
+  fullcircle 200 + beeld * 8 300 80
   beeld = beeld + 1
-  als beeld > 100 dan
-    stop
-  einde
-  draaien
-einde
-animatieuit
+  if beeld > 100 then
+    break
+  end
+  flip
+end
+flipoff
 ```
 
 Het getal na `animatie` is de beeldsnelheid: 30 beelden per seconde.
@@ -191,94 +152,81 @@ Het getal na `animatie` is de beeldsnelheid: 30 beelden per seconde.
 Nu zetten we alles samen. Dit programma tekent een huis, een zon en drie mensen. De zon beweegt over de lucht en de mensen zwaaien.
 
 ```crayon
--- version 1
--- translate clear wissen
--- translate else anders
--- translate end einde
--- translate flip draaien
--- translate flipon animatie
--- translate fullcircle cirkelgevuld
--- translate fullpolygon veelhoekgevuld
--- translate fullrectangle rechthoekgevuld
--- translate if als
--- translate line lijn
--- translate loop lus
--- translate then dan
 
-animatie 30
+flipon 30
 beeld = 0
 zonx = 250
 
-lus
-  wissen skyblue
+loop
+  clear skyblue
 
   -- zon en stralen
   pen yellow
-  cirkelgevuld zonx 240 90
-  lijn zonx - 140 240 zonx - 100 240
-  lijn zonx + 100 240 zonx + 140 240
-  lijn zonx 100 zonx 140
-  lijn zonx 340 zonx 380
-  lijn zonx - 100 140 zonx - 70 170
-  lijn zonx + 100 140 zonx + 70 170
-  lijn zonx - 100 340 zonx - 70 310
-  lijn zonx + 100 340 zonx + 70 310
+  fullcircle zonx 240 90
+  line zonx - 140 240 zonx - 100 240
+  line zonx + 100 240 zonx + 140 240
+  line zonx 100 zonx 140
+  line zonx 340 zonx 380
+  line zonx - 100 140 zonx - 70 170
+  line zonx + 100 140 zonx + 70 170
+  line zonx - 100 340 zonx - 70 310
+  line zonx + 100 340 zonx + 70 310
 
   -- grond
   pen green
-  rechthoekgevuld 0 900 1600 300
+  fullrectangle 0 900 1600 300
 
   -- huis
   pen brown
-  rechthoekgevuld 550 600 400 300
+  fullrectangle 550 600 400 300
   pen red
-  veelhoekgevuld 520 600 750 420 980 600
+  fullpolygon 520 600 750 420 980 600
   pen black
-  rechthoekgevuld 700 760 100 140
+  fullrectangle 700 760 100 140
   pen lightyellow
-  rechthoekgevuld 590 670 80 80
-  rechthoekgevuld 830 670 80 80
+  fullrectangle 590 670 80 80
+  fullrectangle 830 670 80 80
 
   -- mensen
   zwaai = beeld % 20
 
   pen black
-  cirkelgevuld 1120 760 35
-  lijn 1120 795 1120 910
-  lijn 1120 910 1090 990
-  lijn 1120 910 1150 990
+  fullcircle 1120 760 35
+  line 1120 795 1120 910
+  line 1120 910 1090 990
+  line 1120 910 1150 990
 
-  cirkelgevuld 1320 740 35
-  lijn 1320 775 1320 900
-  lijn 1320 900 1290 980
-  lijn 1320 900 1350 980
+  fullcircle 1320 740 35
+  line 1320 775 1320 900
+  line 1320 900 1290 980
+  line 1320 900 1350 980
 
-  cirkelgevuld 1220 850 25
-  lijn 1220 875 1220 960
-  lijn 1220 960 1200 1010
-  lijn 1220 960 1240 1010
+  fullcircle 1220 850 25
+  line 1220 875 1220 960
+  line 1220 960 1200 1010
+  line 1220 960 1240 1010
 
   -- zwaaiende armen
-  als zwaai < 10 dan
-    lijn 1120 830 1070 780
-    lijn 1120 830 1170 830
-    lijn 1320 810 1270 760
-    lijn 1320 810 1370 810
-    lijn 1220 900 1190 860
-    lijn 1220 900 1250 870
-  anders
-    lijn 1120 830 1070 830
-    lijn 1120 830 1170 780
-    lijn 1320 810 1270 810
-    lijn 1320 810 1370 760
-    lijn 1220 900 1190 870
-    lijn 1220 900 1250 860
-  einde
+  if zwaai < 10 then
+    line 1120 830 1070 780
+    line 1120 830 1170 830
+    line 1320 810 1270 760
+    line 1320 810 1370 810
+    line 1220 900 1190 860
+    line 1220 900 1250 870
+  else
+    line 1120 830 1070 830
+    line 1120 830 1170 780
+    line 1320 810 1270 810
+    line 1320 810 1370 760
+    line 1220 900 1190 870
+    line 1220 900 1250 860
+  end
 
   beeld = beeld + 1
   zonx = 250 + (beeld * 6) % 1100
-  draaien
-einde
+  flip
+end
 ```
 
 De zon beweegt omdat `zonx` elk beeld verandert. De armen veranderen omdat `zwaai` tussen twee houdingen wisselt. De `lus` blijft nieuwe beelden tekenen en `draaien` toont ze.
@@ -288,25 +236,21 @@ De zon beweegt omdat `zonx` elk beeld verandert. De armen veranderen omdat `zwaa
 `teksttekenen` schrijft tekst bij de cursor en gaat naar de volgende regel:
 
 ```crayon
--- version 1
--- translate drawtext teksttekenen
 
 pen black
-teksttekenen "Hallo!"
-teksttekenen "Crayon kan ook schrijven."
+drawtext "Hallo!"
+drawtext "Crayon kan ook schrijven."
 ```
 
 Tekststijlen zijn woorden zoals `vet`, `cursief`, `onderstreept`, `dun`, `zwaar`, `smal` en `breed`.
 
 ```crayon
--- version 1
--- translate bold vet
--- translate drawtext teksttekenen
--- translate italic cursief
 
-teksttekenen "Groot nieuws" vet
-teksttekenen "Een stille noot" cursief
+drawtext "Groot nieuws" bold
+drawtext "Een stille noot" italic
 ```
+
+Projecten kunnen ook afbeeldingen tonen. `drawimage "assets/picture.png" 100 100 320 240` stempelt een lokale afbeelding in de tekening, in dezelfde volgorde als de waskrijtstreken. De afbeelding ligt zoals de tekening op het papier, en een ontbrekend of beschadigd bestand toont een zwart vak met een rode X in plaats van het programma te stoppen. Afbeeldingen werken in projecten met API-versie 2; losse scripts blijven op versie 1.
 
 ## 10. Als er iets misgaat
 
@@ -326,5 +270,8 @@ De opdracht `help` toont de lijst met opdrachten. In de editor toont `help("cirk
 ## 11. Waar nu heen
 
 Probeer de kleuren, de grootte van het huis of de snelheid van de zon te veranderen. Voeg meer mensen, sterren of wolken toe. Als je je op je gemak voelt, kun je ook `.lua`-scripts schrijven, met de volledige Lua-taal tot je beschikking.
+
+De meeste scripts zijn **losse scripts**: één `.crayon`- of `.lua`-bestand dat op zichzelf draait. Losse scripts gebruiken altijd API-versie 1 en Engelse namen voor opdrachten en sleutelwoorden. Een **project** is een `.crapp`-bestand dat scripts, afbeeldingen en een manifest bundelt. Het veld `api_version` in het manifest kiest de API-versie van het project, 1 of 2, en kan opdrachten en sleutelwoorden vertaalde namen geven via `[localization.language]`. Het tabblad **Details** toont de API-versie en de taal; nieuwe projecten die worden gemaakt terwijl de app in een andere taal staat, krijgen de bijbehorende vertaalde woordenschat.
+
 
 **Veel tekenplezier!**

@@ -69,6 +69,10 @@ help = "hjelp"
 print = "skrivut"
 language = "språk"
 cursor = "peker"
+drawimage = "tegnbilde"
+
+time = "tid"
+wait = "vent"
 
 [values.keys]
 mellomrom = "space"
@@ -129,6 +133,7 @@ file = "Fil"
 new_crayon = "Ny Crayon"
 new_lua = "Ny Lua"
 open = "Åpne…"
+convert_to_lua = "Konverter til Lua"
 save = "Lagre"
 save_as = "Lagre som…"
 share = "Del…"
@@ -160,8 +165,6 @@ graphics = "Grafikk"
 sound = "Lyd"
 animation = "Animasjon"
 others = "Annet"
-import_cram = "Importer Cram…"
-export_cram = "Eksporter som Cram…"
 replace = "Erstatt…"
 new_crapp = "Nytt prosjekt…"
 import_files = "Import Files…"
@@ -248,10 +251,6 @@ delete_title = "Slett skript"
 delete_text = "Slette «{name}» og de tilhørende filene? Dette kan ikke angres."
 delete_unsaved_text = "Slette «{name}» og de tilhørende filene? Ulagrede endringer går tapt. Dette kan ikke angres."
 share_save_text = "Lagre endringene i {name} før du deler?"
-export_cram_title = "Eksporter som Cram"
-import_cram_title = "Importer et Cram-prosjekt"
-filter_cram = "Cram-prosjekt"
-export_save_text = "Lagre endringer i {name} før eksport?"
 filter_crapp = "Crayon Application"
 
 [app.file]
@@ -278,32 +277,6 @@ not_user = "Bare skrivbare skript i Crayon-mappen kan deles."
 failed = "Kunne ikke dele skriptet: {detail}"
 
 
-[app.cram]
-io = "Cram-filen kunne ikke leses eller skrives: {detail}"
-not_zip = "Den filen er ikke et gyldig Cram-prosjekt: {detail}"
-invalid_name = "Cram-prosjektet inneholder et utrygt filnavn: «{name}»."
-duplicate = "Cram-prosjektet inneholder to filer med navnet «{name}»."
-too_many = "Cram-prosjektet inneholder for mange filer."
-too_large = "Cram-prosjektet er for stort."
-unsupported_compression = "«{name}» bruker en komprimeringsmetode som ikke støttes."
-symlink = "Cram-prosjektet inneholder en lenke, noe som ikke er tillatt: «{name}»."
-comment_too_large = "Cram-beskrivelsen er for lang."
-no_entry = "Cram-prosjektet inneholder ingen skript."
-ambiguous_entry = "Cram-prosjektet har mer enn ett mulig hovedskript."
-asset_outside = "«{name}» begynner ikke med hovedskriptets navn «{stem}.»."
-export_not_user = "Bare skrivbare skript i Crayon-mappen kan eksporteres."
-export_failed = "Cram-prosjektet kunne ikke eksporteres: {detail}"
-import_failed = "Cram-prosjektet kunne ikke importeres: {detail}"
-destination_source = "Cram-filen kan ikke erstatte skriptet den eksporterer."
-collision_title = "Filene finnes allerede"
-collision_text = "Disse filene finnes allerede i Crayon-mappen:\\n\\n{names}\\n\\nJa: erstatt dem.\\nNei: behold begge (det importerte prosjektet får nytt navn).\\nAvbryt: gjør ingenting."
-collision_open = "Noen av disse filene er åpne i et annet vindu og kan ikke erstattes:\\n\\n{names}\\n\\nBehold begge (gi det importerte prosjektet nytt navn) eller avbryt."
-rewrite_title = "Oppdatere referansene?"
-rewrite_text = "Det importerte prosjektet fikk nytt navn for å unngå konflikten. Oppdatere filnavnene som skriptene refererer til?"
-imported = "{name} importert."
-imported_renamed = "{name} importert som {new_name}."
-exported = "{name} eksportert ({count} filer)."
-more = "… og {count} til"
 [app.warnings]
 read_failed = "Kunne ikke lese skriptet «{path}»: {detail}"
 busy = "(tegning pågår – vent eller lukk vinduet)"
@@ -345,6 +318,16 @@ audio_unavailable = "lydenheten «{requested}» er utilgjengelig; «{actual}» b
 "api.option.number" = "valget «{key}» må være et tall (fikk: {got})"
 "api.option.bool" = "valget «{key}» må være en boolsk verdi (fikk: {got})"
 "api.option.string" = "valget «{key}» må være en tekststreng (fikk: {got})"
+"api.wait.seconds" = "sekunder må være et endelig tall mellom 0 og {limit} (fikk: {n})"
+"api.wait.context" = "wait() kan bare brukes i et kjørende skript, ikke i en meny- eller tidtaker-callback"
+"api.timer.delay" = "forsinkelsen må være et endelig tall mellom 0 og {limit} sekunder (fikk: {n})"
+"api.timer.interval" = "intervallet må være et endelig tall større enn 0 og høyst {limit} sekunder (fikk: {n})"
+"api.timer.callback" = "callbacken må være en funksjon (fikk: {got})"
+"api.timer.options" = "valgene må være en tabell (fikk: {got})"
+"api.timer.count" = "valget 'count' må være et heltall på 1 eller mer (fikk: {n})"
+"api.timer.unknown_option" = "valget '{key}' støttes ikke (bruk immediate eller count)"
+"api.timer.id" = "id-en må være et heltall som timers.after eller timers.every returnerer (fikk: {got})"
+"api.timer.limit" = "for mange tidtakere (grense: {limit})"
 "api.arg.number_missing" = "argument {pos} ({name}) mangler (forventet: et tall)"
 "api.arg.number" = "argument {pos} ({name}) må være et tall (fikk: {got})"
 "api.arg.whole_missing" = "argument {pos} ({name}) mangler (forventet: et heltall)"
@@ -462,7 +445,7 @@ UTDATA OG INNSTILLINGER
   skrivut(verdi)        skriver en linje til utdata
   lagrepng("utdata.png")
   innstilling()   innstilling(nøkkel)   innstilling(nøkkel, verdi)
-  språk()                 språkkoden for grensesnittet ("nb")  -- version 2
+  språk()                 språkkoden for grensesnittet ("nb")  API version 2
 
 HJELP
   hjelp                  denne listen
@@ -594,4 +577,3 @@ clear_reference_message = "«{path}» brukes av programmet. Fjerne referansen og
 read_only_hint = "Dette medfølgende prosjektet er skrivebeskyttet. Bruk Rediger for å lage en kopi."
 details_hint = "Tab flytter · Enter redigerer · Esc kjører prosjektet"
 read_failed = "Kunne ikke lese «{path}»: {detail}"
-import_description = "Importert fra {name}.cram."

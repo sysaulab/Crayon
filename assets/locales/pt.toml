@@ -69,6 +69,10 @@ help = "ajuda"
 print = "imprimir"
 language = "idioma"
 cursor = "cursor"
+drawimage = "desenharimagem"
+
+time = "tempo"
+wait = "esperar"
 
 [values.keys]
 "espaço" = "space"
@@ -129,6 +133,7 @@ file = "Arquivo"
 new_crayon = "Novo Crayon"
 new_lua = "Novo Lua"
 open = "Abrir…"
+convert_to_lua = "Converter para Lua"
 save = "Salvar"
 save_as = "Salvar como…"
 share = "Partilhar…"
@@ -160,8 +165,6 @@ graphics = "Gráficos"
 sound = "Som"
 animation = "Animação"
 others = "Outros"
-import_cram = "Importar Cram…"
-export_cram = "Exportar como Cram…"
 replace = "Substituir…"
 new_crapp = "Novo projeto…"
 import_files = "Import Files…"
@@ -248,10 +251,6 @@ delete_title = "Eliminar script"
 delete_text = "Eliminar «{name}» e os seus ficheiros associados? Esta ação não pode ser anulada."
 delete_unsaved_text = "Eliminar «{name}» e os seus ficheiros associados? As alterações não guardadas serão perdidas. Esta ação não pode ser anulada."
 share_save_text = "Guardar as alterações em {name} antes de partilhar?"
-export_cram_title = "Exportar como Cram"
-import_cram_title = "Importar um projeto Cram"
-filter_cram = "Projeto Cram"
-export_save_text = "Guardar as alterações a {name} antes de exportar?"
 filter_crapp = "Crayon Application"
 
 [app.file]
@@ -278,32 +277,6 @@ not_user = "Só é possível partilhar scripts editáveis na pasta Crayon."
 failed = "Não foi possível partilhar o script: {detail}"
 
 
-[app.cram]
-io = "Não foi possível ler ou escrever o ficheiro Cram: {detail}"
-not_zip = "Esse ficheiro não é um projeto Cram válido: {detail}"
-invalid_name = "O projeto Cram contém um nome de ficheiro inseguro: «{name}»."
-duplicate = "O projeto Cram contém dois ficheiros chamados «{name}»."
-too_many = "O projeto Cram contém demasiados ficheiros."
-too_large = "O projeto Cram é demasiado grande."
-unsupported_compression = "«{name}» usa um método de compressão não suportado."
-symlink = "O projeto Cram contém uma ligação, o que não é permitido: «{name}»."
-comment_too_large = "A descrição do Cram é demasiado longa."
-no_entry = "O projeto Cram não tem qualquer script."
-ambiguous_entry = "O projeto Cram tem mais do que um script principal possível."
-asset_outside = "«{name}» não começa pelo nome do script principal «{stem}.»."
-export_not_user = "Só os scripts editáveis na pasta Crayon podem ser exportados."
-export_failed = "Não foi possível exportar o projeto Cram: {detail}"
-import_failed = "Não foi possível importar o projeto Cram: {detail}"
-destination_source = "O ficheiro Cram não pode substituir o script que exporta."
-collision_title = "Os ficheiros já existem"
-collision_text = "Estes ficheiros já existem na pasta Crayon:\\n\\n{names}\\n\\nSim: substituí-los.\\nNão: manter ambos (o projeto importado é renomeado).\\nCancelar: não fazer nada."
-collision_open = "Alguns destes ficheiros estão abertos noutra janela e não podem ser substituídos:\\n\\n{names}\\n\\nManter ambos (renomear o projeto importado) ou cancelar."
-rewrite_title = "Atualizar as referências?"
-rewrite_text = "O projeto importado foi renomeado para evitar o conflito. Atualizar os nomes de ficheiros referenciados nos seus scripts?"
-imported = "{name} importado."
-imported_renamed = "{name} importado como {new_name}."
-exported = "{name} exportado ({count} ficheiros)."
-more = "… e mais {count}"
 [app.warnings]
 read_failed = "Não foi possível ler o script “{path}”: {detail}"
 busy = "(desenho em andamento — aguarde ou feche a janela)"
@@ -345,6 +318,16 @@ audio_unavailable = "o dispositivo de áudio “{requested}” não está dispon
 "api.option.number" = "a opção “{key}” deve ser um número (recebido: {got})"
 "api.option.bool" = "a opção “{key}” deve ser um booleano (recebido: {got})"
 "api.option.string" = "a opção “{key}” deve ser uma string (recebido: {got})"
+"api.wait.seconds" = "os segundos devem ser um número finito entre 0 e {limit} (recebido: {n})"
+"api.wait.context" = "wait() só pode ser usado dentro de um script em execução, não num callback de menu ou temporizador"
+"api.timer.delay" = "o atraso deve ser um número finito entre 0 e {limit} segundos (recebido: {n})"
+"api.timer.interval" = "o intervalo deve ser um número finito maior que 0 e no máximo {limit} segundos (recebido: {n})"
+"api.timer.callback" = "o callback deve ser uma função (recebido: {got})"
+"api.timer.options" = "as opções devem ser uma tabela (recebido: {got})"
+"api.timer.count" = "a opção 'count' deve ser um número inteiro de 1 ou mais (recebido: {n})"
+"api.timer.unknown_option" = "a opção '{key}' não é suportada (usa immediate ou count)"
+"api.timer.id" = "o id deve ser um inteiro devolvido por timers.after ou timers.every (recebido: {got})"
+"api.timer.limit" = "demasiados temporizadores (limite: {limit})"
 "api.arg.number_missing" = "o argumento {pos} ({name}) está faltando (esperado: um número)"
 "api.arg.number" = "o argumento {pos} ({name}) deve ser um número (recebido: {got})"
 "api.arg.whole_missing" = "o argumento {pos} ({name}) está faltando (esperado: um número inteiro)"
@@ -462,7 +445,7 @@ SAÍDA E CONFIGURAÇÕES
   imprimir(valor)        escreve uma linha na saída
   salvarpng("saída.png")
   configuração()   configuração(chave)   configuração(chave, valor)
-  idioma()                código do idioma da interface ("pt")  -- version 2
+  idioma()                código do idioma da interface ("pt")  API version 2
 
 AJUDA
   ajuda                  esta lista
@@ -595,4 +578,3 @@ clear_reference_message = "«{path}» é usado pelo aplicativo. Limpar a referê
 read_only_hint = "Este projeto incluído é somente leitura. Use Editar para criar uma cópia."
 details_hint = "Tab move · Enter edita · Esc executa o projeto"
 read_failed = "Não foi possível ler «{path}»: {detail}"
-import_description = "Importado de {name}.cram."

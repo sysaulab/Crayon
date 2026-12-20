@@ -69,6 +69,10 @@ help = "hilfe"
 print = "drucken"
 language = "sprache"
 cursor = "mauszeiger"
+drawimage = "bildzeichnen"
+
+time = "zeit"
+wait = "warten"
 
 [values.keys]
 leertaste = "space"
@@ -129,6 +133,7 @@ file = "Ablage"
 new_crayon = "Neues Crayon"
 new_lua = "Neues Lua"
 open = "Öffnen…"
+convert_to_lua = "In Lua umwandeln"
 save = "Sichern"
 save_as = "Sichern unter…"
 share = "Teilen…"
@@ -160,8 +165,6 @@ graphics = "Grafik"
 sound = "Klang"
 animation = "Animation"
 others = "Sonstiges"
-import_cram = "Cram importieren…"
-export_cram = "Als Cram exportieren…"
 replace = "Ersetzen…"
 new_crapp = "Neues Projekt…"
 import_files = "Import Files…"
@@ -248,10 +251,6 @@ delete_title = "Skript löschen"
 delete_text = "„{name}“ und die zugehörigen Dateien löschen? Dies kann nicht rückgängig gemacht werden."
 delete_unsaved_text = "„{name}“ und die zugehörigen Dateien löschen? Nicht gespeicherte Änderungen gehen verloren. Dies kann nicht rückgängig gemacht werden."
 share_save_text = "Änderungen an {name} vor dem Teilen speichern?"
-export_cram_title = "Als Cram exportieren"
-import_cram_title = "Cram-Projekt importieren"
-filter_cram = "Cram-Projekt"
-export_save_text = "Änderungen an {name} vor dem Export speichern?"
 filter_crapp = "Crayon Application"
 
 [app.file]
@@ -278,32 +277,6 @@ not_user = "Nur bearbeitbare Skripte im Crayon-Ordner können geteilt werden."
 failed = "Skript konnte nicht geteilt werden: {detail}"
 
 
-[app.cram]
-io = "Die Cram-Datei konnte nicht gelesen oder geschrieben werden: {detail}"
-not_zip = "Diese Datei ist kein gültiges Cram-Projekt: {detail}"
-invalid_name = "Das Cram-Projekt enthält einen unsicheren Dateinamen: „{name}“."
-duplicate = "Das Cram-Projekt enthält zwei Dateien namens „{name}“."
-too_many = "Das Cram-Projekt enthält zu viele Dateien."
-too_large = "Das Cram-Projekt ist zu groß."
-unsupported_compression = "„{name}“ verwendet eine nicht unterstützte Komprimierung."
-symlink = "Das Cram-Projekt enthält einen Link, was nicht erlaubt ist: „{name}“."
-comment_too_large = "Die Cram-Beschreibung ist zu lang."
-no_entry = "Das Cram-Projekt enthält kein Skript."
-ambiguous_entry = "Das Cram-Projekt hat mehrere mögliche Hauptskripte."
-asset_outside = "„{name}“ beginnt nicht mit dem Namen des Hauptskripts „{stem}.“."
-export_not_user = "Nur beschreibbare Skripte im Crayon-Ordner können exportiert werden."
-export_failed = "Das Cram-Projekt konnte nicht exportiert werden: {detail}"
-import_failed = "Das Cram-Projekt konnte nicht importiert werden: {detail}"
-destination_source = "Die Cram-Datei kann das Skript, das sie exportiert, nicht ersetzen."
-collision_title = "Dateien existieren bereits"
-collision_text = "Diese Dateien existieren bereits im Crayon-Ordner:\\n\\n{names}\\n\\nJa: ersetzen.\\nNein: beide behalten (das importierte Projekt wird umbenannt).\\nAbbrechen: nichts tun."
-collision_open = "Einige dieser Dateien sind in einem anderen Fenster geöffnet und können nicht ersetzt werden:\\n\\n{names}\\n\\nBeide behalten (importiertes Projekt umbenennen) oder abbrechen."
-rewrite_title = "Verweise aktualisieren?"
-rewrite_text = "Das importierte Projekt wurde umbenannt, um den Konflikt zu vermeiden. Sollen die darin referenzierten Dateinamen aktualisiert werden?"
-imported = "{name} importiert."
-imported_renamed = "{name} als {new_name} importiert."
-exported = "{name} exportiert ({count} Dateien)."
-more = "… und {count} weitere"
 [app.warnings]
 read_failed = "Das Skript „{path}“ konnte nicht gelesen werden: {detail}"
 busy = "(Zeichnen läuft — warte oder schließe das Fenster)"
@@ -345,6 +318,16 @@ audio_unavailable = "das Audiogerät „{requested}“ ist nicht verfügbar; „
 "api.option.number" = "die Option „{key}“ muss eine Zahl sein (erhalten: {got})"
 "api.option.bool" = "die Option „{key}“ muss ein Wahrheitswert sein (erhalten: {got})"
 "api.option.string" = "die Option „{key}“ muss eine Zeichenkette sein (erhalten: {got})"
+"api.wait.seconds" = "Sekunden müssen eine endliche Zahl zwischen 0 und {limit} sein (erhalten: {n})"
+"api.wait.context" = "wait() ist nur in einem laufenden Skript erlaubt, nicht in einem Menü- oder Timer-Callback"
+"api.timer.delay" = "die Verzögerung muss eine endliche Zahl zwischen 0 und {limit} Sekunden sein (erhalten: {n})"
+"api.timer.interval" = "das Intervall muss eine endliche Zahl größer als 0 und höchstens {limit} Sekunden sein (erhalten: {n})"
+"api.timer.callback" = "der Callback muss eine Funktion sein (erhalten: {got})"
+"api.timer.options" = "die Optionen müssen eine Tabelle sein (erhalten: {got})"
+"api.timer.count" = "die Option 'count' muss eine ganze Zahl von 1 oder mehr sein (erhalten: {n})"
+"api.timer.unknown_option" = "die Option '{key}' wird nicht unterstützt (verwende immediate oder count)"
+"api.timer.id" = "die id muss eine ganze Zahl sein, die timers.after oder timers.every zurückgibt (erhalten: {got})"
+"api.timer.limit" = "zu viele Timer (Grenze: {limit})"
 "api.arg.number_missing" = "Argument {pos} ({name}) fehlt (erwartet: Zahl)"
 "api.arg.number" = "Argument {pos} ({name}) muss eine Zahl sein (erhalten: {got})"
 "api.arg.whole_missing" = "Argument {pos} ({name}) fehlt (erwartet: ganze Zahl)"
@@ -462,7 +445,7 @@ AUSGABE UND EINSTELLUNGEN
   drucken(wert)          schreibt eine Zeile in die Ausgabe
   speichernpng("ausgabe.png")
   einstellung()   einstellung(schlüssel)   einstellung(schlüssel, wert)
-  sprache()               Sprachcode der Oberfläche ("de")  -- version 2
+  sprache()               Sprachcode der Oberfläche ("de")  API version 2
 
 HILFE
   hilfe                  diese Liste
@@ -595,4 +578,3 @@ clear_reference_message = "„{path}“ wird von der Anwendung verwendet. Verwei
 read_only_hint = "Dieses mitgelieferte Projekt ist schreibgeschützt. Nutze Bearbeiten, um eine Kopie zu erstellen."
 details_hint = "Tab wechselt · Eingabe bearbeitet · Esc startet das Projekt"
 read_failed = "„{path}“ konnte nicht gelesen werden: {detail}"
-import_description = "Importiert aus {name}.cram."
